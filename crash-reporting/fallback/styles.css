@@ -1,0 +1,127 @@
+[hidden] {
+	display: none !important;
+}
+#loading-fallback,
+.error-fallback {
+	box-sizing: border-box;
+	min-height: 100vh;
+	margin: 0;
+	padding: clamp(1rem, 4vw, 3rem);
+	font:
+		1rem/1.5 system-ui,
+		sans-serif;
+	color: #f8fafc;
+	background: #1e293b;
+}
+#loading-fallback {
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	gap: 1rem;
+}
+#loading-fallback h2,
+.error-fallback h1 {
+	margin: 0;
+}
+.error-fallback {
+	display: none;
+	overflow-y: auto;
+	max-height: 100dvh;
+}
+.error-fallback.show {
+	display: block;
+}
+.recovery-content {
+	max-width: 52rem;
+	margin: 0 auto;
+}
+.recovery-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin: 1rem 0;
+}
+.error-fallback .btn,
+#loading-fallback .btn {
+	min-height: 2.75rem;
+	padding: 0.5rem 1rem;
+	border: 2px solid transparent;
+	border-radius: 0.5rem;
+	background: #f8fafc;
+	color: #1e293b;
+	cursor: pointer;
+	font: inherit;
+	font-weight: 600;
+}
+.error-fallback .btn:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.error-fallback :focus-visible,
+#loading-fallback :focus-visible {
+	outline: 3px solid #fbbf24;
+	outline-offset: 3px;
+}
+.error-fallback label {
+	display: block;
+	font-weight: 600;
+	margin-top: 1rem;
+}
+.error-fallback textarea {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 6rem;
+	padding: 0.75rem;
+	border-radius: 0.5rem;
+	color: #0f172a;
+	background: #fff;
+	font: inherit;
+}
+.error-fallback details {
+	margin: 1rem 0;
+	padding: 1rem;
+	border: 1px solid #94a3b8;
+	border-radius: 0.5rem;
+}
+.error-fallback summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.error-fallback pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	max-height: 45vh;
+	overflow: auto;
+	padding: 0.75rem;
+	background: #0f172a;
+	font:
+		0.875rem/1.5 ui-monospace,
+		monospace;
+	user-select: text;
+}
+#recovery-status {
+	min-height: 3rem;
+	border-left: 3px solid #fbbf24;
+	padding-left: 0.75rem;
+}
+#boot-recovery-options {
+	max-width: 45rem;
+	padding: 1rem;
+	border: 1px solid #94a3b8;
+	border-radius: 0.5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+	#loading-fallback .spinner {
+		width: 2rem;
+		height: 2rem;
+		border: 3px solid #64748b;
+		border-top-color: #fff;
+		border-radius: 50%;
+		animation: recovery-spin 1s linear infinite;
+	}
+}
+@keyframes recovery-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}

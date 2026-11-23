@@ -1,0 +1,34 @@
+{
+  "id": "src/lib/ui/tpl/choice-menu.svelte",
+  "kind": "shared-ui-template-contract",
+  "boundary": "Rich single-choice menu composed from the existing Popup, Button and IconBtn templates. No persistence, permissions, provider calls or i18n dependency.",
+  "inputs": {
+    "id": "Required document-unique lowercase kebab-case instance ID. Every descendant is derived from it; choice/action IDs are code-point encoded to avoid collisions.",
+    "items": "Ordered ChoiceMenuItem[] from choice-menu.ts with unique stable IDs, translated labels, optional descriptions, SVG icon paths, semantic tones, disabled flags and one optional action per choice. Action labels must identify their target choice.",
+    "ariaLabel": "Required translated accessible name for trigger, popup and menu.",
+    "value/open": "Bindable selected choice ID and popup visibility. Defaults are empty selection and closed. Missing values show placeholder without silently selecting the first item.",
+    "placeholder": "Translated trigger text when value is absent or unknown; defaults to an empty string.",
+    "disabled": "Disables trigger and choices and closes an open menu.",
+    "width/placement": "Forwarded to Popup; defaults are 320px and above. Popup clamps to the viewport and owns scrolling.",
+    "onchange": "Receives the chosen item ID after value changes and open becomes false. Re-selecting the active choice closes without firing a change. Caller owns saving, failures and any rollback.",
+    "onAction": "Receives choiceId and actionId after open becomes false, without changing value. Actions without this callback are disabled; a disabled choice also disables its action.",
+    "onClose": "Optional notification forwarded from Popup for every close path. See Popup contract for dismissal and focus lifecycle."
+  },
+  "behavior": [
+    "Trigger uses aria-haspopup=dialog because shared Popup is a dialog; its content contains a single-choice menu with menuitemradio choices and sibling menuitem actions, never buttons nested inside options.",
+    "Opening focuses the selected enabled choice, otherwise the first enabled target; an empty/all-disabled menu focuses its container.",
+    "Up/Down wrap across enabled choices and actions; Home/End reach endpoints; typing finds a label. Focus navigation never changes selection. Enter/Space use native button activation.",
+    "One enabled menu target participates in tab order; Popup contains modal focus. Escape, outside left click and right-click dismissal and focus restoration belong to Popup.",
+    "Text inherits root font size/family. Icons use the shared fixed icon-app-md size. Only DaisyUI and Tailwind utilities are used; there is no local CSS.",
+    "Feature owners render the component in their existing global host and supply translated data and feature callbacks. The template contains no hardcoded user-visible labels."
+  ],
+  "example": "See choice-menu.md for the import and usage pattern.",
+  "verification": {
+    "component": "Svelte client compilation: zero warnings. Project pnpm check: no diagnostics in new files; three existing routing errors and five existing warnings elsewhere.",
+    "interaction": "Isolated browser preview: initial selected focus; arrow focus without selection; Enter selection and callbacks; separate settings callback without selection; disabled controls; Home/End and typeahead; Escape, outside-left-click and right-click dismissal; focus return.",
+    "typography": "Root fonts 14px and 20px with Arial: popup and text/action controls inherit the root size; shared icon widths remain 14px; no duplicate DOM IDs across five instances.",
+    "viewport": "390x640 at 20px: 30-item menu stays within viewport, has no horizontal overflow, shared body scrolls, and End reveals the last option.",
+    "edgeCases": "Empty and all-disabled lists focus the menu container and dismiss with Escape; component disabled state disables the trigger.",
+    "notChecked": "Native Tauri/WebView2 interaction and feature integrations. Existing P4 permission markup is not migrated by this addition."
+  }
+}

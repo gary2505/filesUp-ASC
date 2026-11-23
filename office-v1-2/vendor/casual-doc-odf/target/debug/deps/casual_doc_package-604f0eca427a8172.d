@@ -1,0 +1,10 @@
+D:\filesUp\office-v1-2\vendor\casual-doc-odf\target\debug\deps\casual_doc_package-604f0eca427a8172.d: C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\lib.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\archive.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\error.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\limits.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\package.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\path.rs
+
+D:\filesUp\office-v1-2\vendor\casual-doc-odf\target\debug\deps\libcasual_doc_package-604f0eca427a8172.rmeta: C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\lib.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\archive.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\error.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\limits.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\package.rs C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\path.rs
+
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\lib.rs:
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\archive.rs:
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\error.rs:
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\limits.rs:
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\package.rs:
+C:\Users\va250\.cargo\git\checkouts\opendoc-891b99b78f26fcfd\5ac261c\crates\casual-doc-package\src\path.rs:

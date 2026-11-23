@@ -1,0 +1,63 @@
+<div id="loading-fallback" role="status" aria-label="Loading FilesUP">
+	<h2>FilesUP</h2>
+	<div class="spinner" aria-hidden="true"></div>
+	<p>Loading application…</p>
+	<div id="boot-recovery-options" hidden>
+		<p>
+			Several launches have not reached a healthy state. Minimal mode skips optional diagnostics,
+			background services and automatic session restoration. Your settings and files are preserved.
+		</p>
+		<button class="btn" id="boot-minimal" type="button">Restart in minimal mode</button>
+	</div>
+</div>
+<main
+	id="error-fallback"
+	class="error-fallback"
+	aria-labelledby="recovery-title"
+	aria-describedby="error-message"
+	hidden
+>
+	<div class="recovery-content">
+		<h1 id="recovery-title" tabindex="-1">FilesUP needs to recover</h1>
+		<p id="error-message">The application could not continue safely.</p>
+		<p>
+			New actions are blocked. Active file writes stop only at safe checkpoints. Reloading can lose
+			unsaved changes; let active work settle before restarting.
+		</p>
+		<p id="recovery-mode"></p>
+		<div class="recovery-actions">
+			<button class="btn btn-primary" id="recovery-reload" type="button">Reload app</button>
+			<button class="btn" id="recovery-minimal" type="button">Restart in minimal mode</button>
+		</div>
+		<p>
+			Minimal mode skips optional diagnostics, background services and automatic session
+			restoration. It preserves settings and files and never resumes file operations automatically.
+		</p>
+		<label for="crash-user-comment">Optional comment for the report</label>
+		<textarea
+			class="textarea textarea-bordered"
+			id="crash-user-comment"
+			maxlength="2000"
+			aria-describedby="recovery-privacy"
+		></textarea>
+		<p id="recovery-privacy">
+			Avoid private information. Minimal reports omit comments. Detailed comments require the app's
+			diagnostic policy and redaction. Local reports stay in application data until explicitly
+			exported; retention is bounded. Review the exact report before sharing.
+		</p>
+		<div class="recovery-actions">
+			<button class="btn btn-primary" id="recovery-review" type="button">Review report</button>
+			<button class="btn" id="recovery-copy" type="button" disabled>Copy full report</button>
+			<button class="btn" id="recovery-download" type="button" disabled>
+				Download full report
+			</button>
+			<button class="btn" id="recovery-save" type="button" disabled>Save report locally</button>
+			<button class="btn" id="recovery-email" type="button" disabled>Open email draft</button>
+		</div>
+		<p id="recovery-status" role="status" aria-live="polite" aria-atomic="true"></p>
+		<details id="recovery-report-preview">
+			<summary>Full report preview</summary>
+			<pre id="error-details" tabindex="0">No report reviewed yet.</pre>
+		</details>
+	</div>
+</main>

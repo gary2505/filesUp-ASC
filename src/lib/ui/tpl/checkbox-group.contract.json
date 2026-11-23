@@ -1,0 +1,25 @@
+{
+  "id": "src/lib/ui/tpl/checkbox-group.svelte",
+  "kind": "shared-ui-template-contract",
+  "boundary": "Native fieldset and independently labeled checkboxes. Caller owns translations, permissions and persistence.",
+  "inputs": {
+    "id": "Required document-unique lowercase kebab-case instance ID. Descendant IDs derive from it and code-point-encoded item IDs.",
+    "legend": "Translated name for the group.",
+    "items": "Ordered CheckboxGroupItem[] with stable unique IDs, translated labels, optional descriptions and disabled flags.",
+    "value": "Bindable partial map from item ID to checked state. Missing values are unchecked. Edits replace the map without mutating the supplied object.",
+    "disabled": "Disables the whole group; individual items can also be disabled.",
+    "onchange": "Optional callback with the changed item ID and its checked state; sibling settings retain their values."
+  },
+  "behavior": [
+    "Use a native fieldset, legend and checkboxes. Labels activate their own checkbox, Tab moves between enabled controls and Space toggles the focused checkbox.",
+    "The template contains no hardcoded visible text and inherits app typography. Rows grow and wrap with longer text and larger fonts.",
+    "A toggle never submits, closes or saves a dialog. Supply draft values when used in a Save/Cancel form."
+  ],
+  "example": "See checkbox-group.md for usage; advanced-permissions-host.svelte composes five groups inside the existing Popup.",
+  "verification": {
+    "browser": "App preview opened all five groups with 17 checkboxes. Keyboard Space edited a draft; Cancel reopened with the original value and focus returned to the permission selector.",
+    "transaction": "Simulated storage: two checkbox edits made zero writes until Save, then applied in one write. A rejected write left the draft visible and applied values unchanged. Escape, X and outside dismissal discarded edits without additional writes.",
+    "typography": "14px and 20px app fonts checked; 390x640 at 20px stayed within viewport with no horizontal overflow or duplicate IDs.",
+    "native": "Native desktop save was not exercised; focused permission-store tests cover the bridge call and explicit error handling."
+  }
+}

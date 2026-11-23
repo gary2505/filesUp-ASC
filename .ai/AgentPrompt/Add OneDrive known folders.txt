@@ -1,0 +1,29 @@
+TASK: Add OneDrive known folders to the Pinned block of the P1 panel in our desktop app (FilesUp).
+
+1. New pinned items
+   - Add four items to the Pinned block in the P1 panel: Documents, Pictures, Music, Videos.
+   - Each item renders as: folder icon + label. Reuse the existing icon set and styling already used by other pinned items in the P1 panel.
+   - Clicking an item must open the corresponding folder in FilesUp as a NORMAL local folder — reuse the exact navigation/open-folder code path used for any other folder. No special OneDrive mode; cloud-only (placeholder) files are handled by Windows automatically at the filesystem level.
+
+2. Windows-only feature
+   - This feature must only be active on Windows.
+   - Use the EXISTING global OS-detection variable already present in the codebase (e.g. `isWindows` or a similar `OS*` global). Search the project and reuse what is already there; do NOT create a new one if one exists.
+   - On Linux and macOS these items must not be rendered at all.
+
+3. Resolving the OneDrive folder paths
+   - Do NOT hardcode "%USERPROFILE%\OneDrive" — the real path varies ("OneDrive", "OneDrive - CompanyName", etc.).
+   - Resolve the actual location of Documents / Pictures / Music / Videos, considering that OneDrive Known Folder Move (KFM) may have redirected the user's shell folders:
+     a. Preferred: read the user shell folders Windows Explorer itself uses (e.g. via SHGetKnownFolderPath, or registry HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders values "Personal", "My Pictures", "My Music", "My Video") — this returns the real path even when it points inside OneDrive.
+     b. Also detect the OneDrive root via env vars `OneDrive`, `OneDriveConsumer`, `OneDriveCommercial` and/or registry HKCU\Software\Microsoft\OneDrive\Accounts\Personal\UserFolder and ...\Business1\UserFolder, in case the folders live there but shell folders were not redirected.
+   - Only show a pinned item if the resolved directory actually exists on disk. If OneDrive is not installed or the folder is missing, hide the item (or show it disabled — follow whichever pattern the Pinned block already uses for missing targets).
+   - Re-evaluate the paths on every app start (user may set up OneDrive later).
+
+4. No authentication
+   - This works purely on the filesystem level. Do NOT add any OneDrive/Microsoft login, OAuth, API or Graph integration.
+
+5. Quality bar
+   - Follow the existing code style, structure and state-management patterns of the P1 panel.
+   - Handle edge cases: OneDrive installed but folders not synced; paths with spaces; OneDrive for Business (different root path).
+   - Keep the change minimal and isolated — no refactoring beyond what this feature needs.
+
+Before implementing: inspect the codebase to identify (a) the tech stack, (b) the existing OS-detection global, (c) how Pinned block items are defined and rendered, and follow those patterns.

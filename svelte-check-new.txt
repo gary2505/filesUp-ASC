@@ -1,0 +1,2326 @@
+﻿
+> fileup@1.330 check V:\filesUp
+> svelte-kit sync && svelte-check --tsconfig ./tsconfig.json
+
+pnpm : Browserslist: browsers data (caniuse-lite) is 7 months old. Please run:
+At line:1 char:1
++ pnpm check 2>&1 | Out-File -FilePath svelte-check-new.txt -Encoding u ...
++ ~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Browserslist: b...ld. Please run: 
+   :String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  npx update-browserslist-db@latest
+  Why you should do it regularly: 
+https://github.com/browserslist/update-db#readme
+
+≡ƒî╝   [35mdaisyUI[39m [2m4.12.24[22m
+Γö£ΓöÇ [32mΓ£ö∩╕Ä[39m 13 themes added[2m		https://daisyui.com/docs/themes[22m
+Γò░ΓöÇ [32mΓ¥ñ∩╕Ä[39m [0mSupport daisyUI project:[0m	[2mhttps://opencollective.com/daisyui[22m
+
+(node:7776) ExperimentalWarning: Type Stripping is an experimental feature and 
+might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Loading svelte-check in workspace: v:\filesUp
+Getting Svelte diagnostics...
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-preset-editor-dialog.svelte[39m:41:50
+[33mWarn[39m: This reference only captures the initial value of `preset`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	// Working copy ΓÇö mutations here don't affect parent until Save
+	let draft = $state<PdfPreset>(clonePresetSafely([35mpreset[36m));
+	let error = $state('');[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-component-editor-dialog.svelte[39m:35:3
+[33mWarn[39m: This reference only captures the initial value of `component`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	let draft = $state<PdfComponent>(
+		[35mcomponent[36m.id ? structuredClone(component) : {
+			...component,[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-component-editor-dialog.svelte[39m:35:34
+[33mWarn[39m: This reference only captures the initial value of `component`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	let draft = $state<PdfComponent>(
+		component.id ? structuredClone([35mcomponent[36m) : {
+			...component,[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-component-editor-dialog.svelte[39m:36:7
+[33mWarn[39m: This reference only captures the initial value of `component`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m		component.id ? structuredClone(component) : {
+			...[35mcomponent[36m,
+			id: crypto.randomUUID(),[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\style-popup-shell.svelte[39m:225:2
+[33mWarn[39m: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m	<!-- Header: title + drag grip + close/cancel -->
+	[35m<div
+		class="px-3 py-2 border-b border-base-300/70 flex items-center justify-between cursor-grab active:cursor-grabbing select-none"
+		onpointerdown={onGripDown}
+	>
+		<div class="text-sm font-semibold text-base-content/90" onpointerdown={(e) => e.stopPropagation()}>
+			{editMode ? editTitle : title}
+		</div>
+		<button
+			class="btn btn-ghost btn-xs p-0 min-h-6 h-6 w-6 rounded-[4px]"
+			onclick={editMode ? cancelEdit : onclose}
+			onpointerdown={(e) => e.stopPropagation()}
+			aria-label={editMode ? 'Cancel edit' : 'Close'}
+		>
+			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+			</svg>
+		</button>
+	</div>[36m[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\style-popup-shell.svelte[39m:229:3
+[33mWarn[39m: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m	>
+		[35m<div class="text-sm font-semibold text-base-content/90" onpointerdown={(e) => e.stopPropagation()}>
+			{editMode ? editTitle : title}
+		</div>[36m
+		<button[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-tools-panel.svelte[39m:1068:5
+[33mWarn[39m: Self-closing HTML tags for non-void elements are ambiguous ΓÇö use `<button ...></button>` rather than `<button ... />`
+https://svelte.dev/e/element_invalid_self_closing_tag (svelte)
+[36m			{#each Object.entries(HIGHLIGHT_COLORS) as [name, color]}
+				[35m<button
+					type="button"
+					class="w-4 h-4 rounded-full border border-base-content/20 shadow-sm"
+					style="background-color:{color};"
+					title={`Highlight sample: ${name}`}
+					aria-label={`Highlight ${name}`}
+					onclick={() => applyHighlightSample(color)}
+					ondblclick={() => applyHighlightSample(color)}
+				/[36m>
+			{/each}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-thumbnails.svelte[39m:57:55
+[33mWarn[39m: This reference only captures the initial value of `numPages`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m// ≡ƒöì SEARCH: "pdf-v2 thumb select all" - all pages selected when every page in pageOrder is in selectedPages
+let pageOrder = $state<number[]>(Array.from({ length: [35mnumPages[36m }, (_, i) => i + 1));
+let allSelected = $derived(pageOrder.length > 0 && pageOrder.every(p => selectedPages.has(p)));[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-annotation-overlay.svelte[39m:1722:3
+[33mWarn[39m: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		<!-- ≡ƒöì SEARCH: "pdf text wysiwyg editor div" - transparent overlay, font matches final annotation -->
+		[35m<div class="pdf-text-editor" style={textEditorStyle()} onpointerdown={(e) => e.stopPropagation()}>
+			<div
+				bind:this={textInputEl}
+				contenteditable="plaintext-only"
+				role="textbox"
+				aria-multiline="true"
+				data-placeholder="Type text and press Enter"
+				class="pdf-text-editor-input"
+				style={textEditorInnerStyle()}
+				oninput={onTextInput}
+				onpaste={onTextPaste}
+				onkeydown={onTextInputKeydown}
+				onblur={onTextInputBlur}
+			></div>
+		</div>[36m
+	{/if}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-annotation-overlay.svelte[39m:1723:4
+[33mWarn[39m: Elements with the 'textbox' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+[36m		<div class="pdf-text-editor" style={textEditorStyle()} onpointerdown={(e) => e.stopPropagation()}>
+			[35m<div
+				bind:this={textInputEl}
+				contenteditable="plaintext-only"
+				role="textbox"
+				aria-multiline="true"
+				data-placeholder="Type text and press Enter"
+				class="pdf-text-editor-input"
+				style={textEditorInnerStyle()}
+				oninput={onTextInput}
+				onpaste={onTextPaste}
+				onkeydown={onTextInputKeydown}
+				onblur={onTextInputBlur}
+			></div>[36m
+		</div>[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:55:43
+[33mWarn[39m: This reference only captures the initial value of `numPages`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	// Per-page measured heights (filled as pages render)
+	let pageHeights = $state<number[]>(Array([35mnumPages[36m + 1).fill(ESTIMATED_PAGE_HEIGHT));[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:58:39
+[33mWarn[39m: This reference only captures the initial value of `initialPage`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	// ≡ƒöì SEARCH: "pdf-v2 render set" - max 3 canvases alive at any time
+	let visiblePages = $state<number[]>([[35minitialPage[36m]);
+	let renderPageSet = $state(new Set<number>([initialPage]));[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:59:46
+[33mWarn[39m: This reference only captures the initial value of `initialPage`. Did you mean to reference it inside a derived instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	let visiblePages = $state<number[]>([initialPage]);
+	let renderPageSet = $state(new Set<number>([[35minitialPage[36m]));
+	let scrollDirection = $state<'down' | 'up'>('down');[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:64:27
+[33mWarn[39m: This reference only captures the initial value of `initialPage`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	let saveTimer: ReturnType<typeof setTimeout> | null = null;
+	let currentPage = $state([35minitialPage[36m);[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:73:38
+[33mWarn[39m: This reference only captures the initial value of `initialPage`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m	const pageCache = new PageViewCache();
+	const visibleSet = new Set<number>([[35minitialPage[36m]);
+	let _lastZoomProbe = '';[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-viewer.svelte[39m:423:1
+[33mWarn[39m: noninteractive element cannot have nonnegative tabIndex value
+https://svelte.dev/e/a11y_no_noninteractive_tabindex (svelte)
+[36m<!-- svelte-ignore a11y_no_static_element_interactions -->
+[35m<div
+	bind:this={scrollEl}
+	class="flex-1 overflow-y-auto overflow-x-auto bg-base-300 h-full outline-none"
+	tabindex="0"
+	onscroll={trackScroll}
+	onclick={handleViewerClick}
+	onkeydown={handleViewerKeydown}
+>
+	<!-- All page slots ΓÇö cheap divs, canvas only for renderPageSet -->
+	<div class="flex flex-col items-center py-4 gap-4">
+		{#each Array.from({ length: numPages }, (_, i) => i + 1) as page (page)}
+			{@const ph = pageHeights[page] ?? ESTIMATED_PAGE_HEIGHT}
+			{@const origPage = getOriginalPageNumber(page)}
+			<div
+				data-page={page}
+				use:observePage={page}
+				style={`width:${pageWidth}px; min-height:${ph}px;`}
+				class="relative bg-white shadow-lg"
+			>
+				{#if renderPageSet.has(page)}
+					<!-- ≡ƒöì SEARCH: "pdf-v2 canvas gate" - only 1-3 canvases alive at any time -->
+					<PdfV2Canvas
+						{pdf}
+						pageNumber={origPage}
+						cssWidth={pageWidth}
+						onRendered={(_, h) => onPageRendered(page, h, pageWidth, renderEpoch)}
+						cache={pageCache}
+						waitForReady={waitForRenderReady}
+					/>
+				{:else}
+					<!-- Placeholder ΓÇö sized div, no canvas, no GPU cost -->
+					<div
+						class="flex items-center justify-center text-xs opacity-20 select-none"
+						style={`width:${pageWidth}px; height:${ph}px;`}
+					>
+						{page}
+					</div>
+				{/if}
+				<!-- ≡ƒöì SEARCH: "pdf-v2 annotation overlay mount" | "per-page annotation layer" -->
+				<!-- CRITICAL for next agent: overlay mounted on every page slot (not just rendered ones) so annotations persist when page scrolls out of renderPageSet -->
+				{#if controller}
+					<PdfV2AnnotationOverlay
+						{controller}
+						pageNumber={page}
+						pageWidthPx={pageWidth}
+						pageHeightPx={pageHeights[page] ?? ESTIMATED_PAGE_HEIGHT}
+					/>
+				{/if}
+			</div>
+		{/each}
+	</div>
+</div>[36m[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:586:1
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m<!-- CRITICAL for next agent: keep annotations page-local and normalized so future save/export logic can serialize them without caring about current zoom. -->
+[35m<div
+	bind:this={overlayEl}
+	class="absolute inset-0 {tool === 'note' ? 'cursor-copy' : tool !== 'none' ? 'cursor-crosshair' : 'cursor-default'}"
+	onclick={(event) => {
+		if (event.currentTarget !== event.target) return;
+		clearSelectedAnnotation();
+		onSelectPage?.(pageNumber);
+	}}
+	onpointerdown={beginDraft}
+	onpointermove={(event) => {
+		if (annotationInteraction) {
+			updateAnnotationInteraction(event);
+			return;
+		}
+		updateDraft(event);
+	}}
+	onpointerup={finishDraft}
+	onpointercancel={cancelDraft}
+	onlostpointercapture={cancelDraft}
+>
+	{#each annotations as annotation (annotation.id)}
+		{#if annotation.kind === 'note'}
+			<div
+				class="group absolute rounded-md {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => event.stopPropagation()}
+			>
+				<div
+					class="flex h-full flex-col"
+					style={`background-color:${rgbaColor(annotation.color, 0.92)};color:${noteForegroundColor(annotation.color)};`}
+				>
+					<div
+						class="flex items-center justify-between gap-1 border-b px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide cursor-move"
+						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
+						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+					>
+						<span>Note</span>
+						<button
+							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
+							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
+							onclick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onDeleteAnnotation?.(annotation.id);
+							}}
+							aria-label="Delete note"
+							title="Delete note"
+						>
+							├ù
+						</button>
+					</div>
+					<!-- ≡ƒöì SEARCH: "pdf note annotation editor" - inline editable page note card stored as normalized annotation state -->
+					<!-- CRITICAL for next agent: keep note editing local and lightweight; update parent state directly without introducing modal/editor chrome. -->
+					<textarea
+						class="min-h-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[11px] leading-tight outline-none"
+						style={`color:${noteForegroundColor(annotation.color)};`}
+						value={annotation.text ?? ''}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLTextAreaElement).value
+							})}
+						placeholder="Note"
+					></textarea>
+				</div>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize note ${handle}`}
+							title="Resize note"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'stamp'}
+			<div
+				class="group absolute rounded-md border-2 shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('stamp', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.08)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]"
+					style={`color:${annotation.color};`}
+				>
+					<input
+						class="w-full bg-transparent text-center text-[11px] font-black uppercase tracking-[0.18em] outline-none"
+						style={`color:${annotation.color};`}
+						value={annotation.text ?? 'APPROVED'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value.toUpperCase()
+							})}
+						placeholder="STAMP"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete stamp"
+					title="Delete stamp"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize stamp ${handle}`}
+							title="Resize stamp"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'signature'}
+			<div
+				class="group absolute rounded-md border shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('signature', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.04)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center px-2">
+					<input
+						class="w-full bg-transparent text-left text-[16px] italic tracking-wide outline-none"
+						style={`color:${annotation.color};font-family:Georgia, 'Times New Roman', serif;`}
+						value={annotation.text ?? 'Signed'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value
+							})}
+						placeholder="Signed"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete signature"
+					title="Delete signature"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize signature ${handle}`}
+							title="Resize signature"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'ink'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<svg class="absolute inset-0 overflow-visible pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(annotation.points ?? [], annotation)}
+						fill="none"
+						stroke={annotation.color}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink', annotation.strokeWidth) / Math.max(annotation.height, 0.0001)) * 100)}
+					/>
+				</svg>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+			</div>
+		{:else if annotation.kind === 'redaction'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('redaction', annotation.strokeWidth)}px;background-color:${rgbaColor('#111111', 0.96)};border-color:#111111;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 pointer-events-none">
+					Redacted
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete redaction"
+					title="Delete redaction"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize redaction ${handle}`}
+							title="Resize redaction"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class={`absolute left-0 right-0 h-[3px] rounded-full ${
+						annotation.kind === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'
+					}`}
+					style={`background-color:${annotation.color};height:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				></div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{/if}
+	{/each}
+
+	{#if draftInkPoints && tool === 'ink' && getInkBounds(draftInkPoints)}
+		{@const inkDraftBounds = getInkBounds(draftInkPoints)}
+		{#if inkDraftBounds}
+			<!-- ≡ƒöì SEARCH: "pdf ink draft preview" - temporary freehand path preview before an ink annotation is committed -->
+			<!-- CRITICAL for next agent: ink preview and saved ink path must use the same normalized points so drawing feels trustworthy. -->
+			{@const draftInkColor = resolveDraftColor('ink')}
+			<div
+				class="absolute rounded-sm pointer-events-none"
+				style={annotationStyle({ ...inkDraftBounds, kind: 'ink', color: draftInkColor })}
+			>
+				<svg class="absolute inset-0 overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(draftInkPoints, inkDraftBounds)}
+						fill="none"
+						stroke={draftInkColor}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink') / Math.max(inkDraftBounds.height, 0.0001)) * 100)}
+					/>
+				</svg>
+			</div>
+		{/if}
+	{/if}
+
+	{#if draftRect}
+		<!-- ≡ƒöì SEARCH: "pdf underline draft preview" - temporary live preview for box/highlight/underline drawing before the annotation is committed -->
+		<!-- CRITICAL for next agent: keep draft visuals aligned with final annotation kind so users can trust what will be saved/exported. -->
+		{@const draftKind = tool === 'none' ? 'highlight' : tool}
+		{@const draftColor = resolveDraftColor(draftKind)}
+		{@const draftStrokeWidth = strokeWidthPx(draftKind, resolveAnnotationStrokeWidth(draftKind))}
+		<div
+			class="absolute rounded-sm {tool === 'box' || tool === 'stamp' || tool === 'signature' ? 'border-2 border-primary bg-transparent' : tool === 'redaction' ? 'border border-neutral bg-neutral/95' : tool === 'underline' || tool === 'strikeout' ? 'bg-transparent' : 'border border-primary bg-primary/20'}"
+			style={`${annotationStyle({ ...draftRect, kind: draftKind, color: draftColor })};border-width:${draftKind === 'box' || draftKind === 'highlight' || draftKind === 'stamp' || draftKind === 'signature' ? draftStrokeWidth : 0}px;`}
+		>
+			{#if tool === 'redaction'}
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90">
+					Redacted
+				</div>
+			{/if}
+			{#if tool === 'stamp'}
+				<div class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.08)};`}>
+					APPROVED
+				</div>
+			{/if}
+			{#if tool === 'signature'}
+				<div class="flex h-full w-full items-center px-2 text-left text-[16px] italic tracking-wide" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.04)};font-family:Georgia, 'Times New Roman', serif;`}>
+					Signed
+				</div>
+			{/if}
+			{#if tool === 'underline' || tool === 'strikeout'}
+				<div
+					class="absolute left-0 right-0 rounded-full {tool === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'}"
+					style={`background-color:${draftColor};height:${draftStrokeWidth}px;`}
+				></div>
+			{/if}
+		</div>
+	{/if}
+</div>[36m[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:586:1
+[33mWarn[39m: `<div>` with a click, pointerdown, pointermove, pointerup or pointercancel handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m<!-- CRITICAL for next agent: keep annotations page-local and normalized so future save/export logic can serialize them without caring about current zoom. -->
+[35m<div
+	bind:this={overlayEl}
+	class="absolute inset-0 {tool === 'note' ? 'cursor-copy' : tool !== 'none' ? 'cursor-crosshair' : 'cursor-default'}"
+	onclick={(event) => {
+		if (event.currentTarget !== event.target) return;
+		clearSelectedAnnotation();
+		onSelectPage?.(pageNumber);
+	}}
+	onpointerdown={beginDraft}
+	onpointermove={(event) => {
+		if (annotationInteraction) {
+			updateAnnotationInteraction(event);
+			return;
+		}
+		updateDraft(event);
+	}}
+	onpointerup={finishDraft}
+	onpointercancel={cancelDraft}
+	onlostpointercapture={cancelDraft}
+>
+	{#each annotations as annotation (annotation.id)}
+		{#if annotation.kind === 'note'}
+			<div
+				class="group absolute rounded-md {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => event.stopPropagation()}
+			>
+				<div
+					class="flex h-full flex-col"
+					style={`background-color:${rgbaColor(annotation.color, 0.92)};color:${noteForegroundColor(annotation.color)};`}
+				>
+					<div
+						class="flex items-center justify-between gap-1 border-b px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide cursor-move"
+						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
+						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+					>
+						<span>Note</span>
+						<button
+							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
+							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
+							onclick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onDeleteAnnotation?.(annotation.id);
+							}}
+							aria-label="Delete note"
+							title="Delete note"
+						>
+							├ù
+						</button>
+					</div>
+					<!-- ≡ƒöì SEARCH: "pdf note annotation editor" - inline editable page note card stored as normalized annotation state -->
+					<!-- CRITICAL for next agent: keep note editing local and lightweight; update parent state directly without introducing modal/editor chrome. -->
+					<textarea
+						class="min-h-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[11px] leading-tight outline-none"
+						style={`color:${noteForegroundColor(annotation.color)};`}
+						value={annotation.text ?? ''}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLTextAreaElement).value
+							})}
+						placeholder="Note"
+					></textarea>
+				</div>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize note ${handle}`}
+							title="Resize note"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'stamp'}
+			<div
+				class="group absolute rounded-md border-2 shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('stamp', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.08)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]"
+					style={`color:${annotation.color};`}
+				>
+					<input
+						class="w-full bg-transparent text-center text-[11px] font-black uppercase tracking-[0.18em] outline-none"
+						style={`color:${annotation.color};`}
+						value={annotation.text ?? 'APPROVED'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value.toUpperCase()
+							})}
+						placeholder="STAMP"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete stamp"
+					title="Delete stamp"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize stamp ${handle}`}
+							title="Resize stamp"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'signature'}
+			<div
+				class="group absolute rounded-md border shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('signature', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.04)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center px-2">
+					<input
+						class="w-full bg-transparent text-left text-[16px] italic tracking-wide outline-none"
+						style={`color:${annotation.color};font-family:Georgia, 'Times New Roman', serif;`}
+						value={annotation.text ?? 'Signed'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value
+							})}
+						placeholder="Signed"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete signature"
+					title="Delete signature"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize signature ${handle}`}
+							title="Resize signature"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'ink'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<svg class="absolute inset-0 overflow-visible pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(annotation.points ?? [], annotation)}
+						fill="none"
+						stroke={annotation.color}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink', annotation.strokeWidth) / Math.max(annotation.height, 0.0001)) * 100)}
+					/>
+				</svg>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+			</div>
+		{:else if annotation.kind === 'redaction'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('redaction', annotation.strokeWidth)}px;background-color:${rgbaColor('#111111', 0.96)};border-color:#111111;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 pointer-events-none">
+					Redacted
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete redaction"
+					title="Delete redaction"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize redaction ${handle}`}
+							title="Resize redaction"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class={`absolute left-0 right-0 h-[3px] rounded-full ${
+						annotation.kind === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'
+					}`}
+					style={`background-color:${annotation.color};height:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				></div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{:else}
+			<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>
+		{/if}
+	{/each}
+
+	{#if draftInkPoints && tool === 'ink' && getInkBounds(draftInkPoints)}
+		{@const inkDraftBounds = getInkBounds(draftInkPoints)}
+		{#if inkDraftBounds}
+			<!-- ≡ƒöì SEARCH: "pdf ink draft preview" - temporary freehand path preview before an ink annotation is committed -->
+			<!-- CRITICAL for next agent: ink preview and saved ink path must use the same normalized points so drawing feels trustworthy. -->
+			{@const draftInkColor = resolveDraftColor('ink')}
+			<div
+				class="absolute rounded-sm pointer-events-none"
+				style={annotationStyle({ ...inkDraftBounds, kind: 'ink', color: draftInkColor })}
+			>
+				<svg class="absolute inset-0 overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(draftInkPoints, inkDraftBounds)}
+						fill="none"
+						stroke={draftInkColor}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink') / Math.max(inkDraftBounds.height, 0.0001)) * 100)}
+					/>
+				</svg>
+			</div>
+		{/if}
+	{/if}
+
+	{#if draftRect}
+		<!-- ≡ƒöì SEARCH: "pdf underline draft preview" - temporary live preview for box/highlight/underline drawing before the annotation is committed -->
+		<!-- CRITICAL for next agent: keep draft visuals aligned with final annotation kind so users can trust what will be saved/exported. -->
+		{@const draftKind = tool === 'none' ? 'highlight' : tool}
+		{@const draftColor = resolveDraftColor(draftKind)}
+		{@const draftStrokeWidth = strokeWidthPx(draftKind, resolveAnnotationStrokeWidth(draftKind))}
+		<div
+			class="absolute rounded-sm {tool === 'box' || tool === 'stamp' || tool === 'signature' ? 'border-2 border-primary bg-transparent' : tool === 'redaction' ? 'border border-neutral bg-neutral/95' : tool === 'underline' || tool === 'strikeout' ? 'bg-transparent' : 'border border-primary bg-primary/20'}"
+			style={`${annotationStyle({ ...draftRect, kind: draftKind, color: draftColor })};border-width:${draftKind === 'box' || draftKind === 'highlight' || draftKind === 'stamp' || draftKind === 'signature' ? draftStrokeWidth : 0}px;`}
+		>
+			{#if tool === 'redaction'}
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90">
+					Redacted
+				</div>
+			{/if}
+			{#if tool === 'stamp'}
+				<div class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.08)};`}>
+					APPROVED
+				</div>
+			{/if}
+			{#if tool === 'signature'}
+				<div class="flex h-full w-full items-center px-2 text-left text-[16px] italic tracking-wide" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.04)};font-family:Georgia, 'Times New Roman', serif;`}>
+					Signed
+				</div>
+			{/if}
+			{#if tool === 'underline' || tool === 'strikeout'}
+				<div
+					class="absolute left-0 right-0 rounded-full {tool === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'}"
+					style={`background-color:${draftColor};height:${draftStrokeWidth}px;`}
+				></div>
+			{/if}
+		</div>
+	{/if}
+</div>[36m[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:608:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{#if annotation.kind === 'note'}
+			[35m<div
+				class="group absolute rounded-md {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => event.stopPropagation()}
+			>
+				<div
+					class="flex h-full flex-col"
+					style={`background-color:${rgbaColor(annotation.color, 0.92)};color:${noteForegroundColor(annotation.color)};`}
+				>
+					<div
+						class="flex items-center justify-between gap-1 border-b px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide cursor-move"
+						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
+						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+					>
+						<span>Note</span>
+						<button
+							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
+							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
+							onclick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onDeleteAnnotation?.(annotation.id);
+							}}
+							aria-label="Delete note"
+							title="Delete note"
+						>
+							├ù
+						</button>
+					</div>
+					<!-- ≡ƒöì SEARCH: "pdf note annotation editor" - inline editable page note card stored as normalized annotation state -->
+					<!-- CRITICAL for next agent: keep note editing local and lightweight; update parent state directly without introducing modal/editor chrome. -->
+					<textarea
+						class="min-h-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[11px] leading-tight outline-none"
+						style={`color:${noteForegroundColor(annotation.color)};`}
+						value={annotation.text ?? ''}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLTextAreaElement).value
+							})}
+						placeholder="Note"
+					></textarea>
+				</div>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize note ${handle}`}
+							title="Resize note"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'stamp'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:608:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{#if annotation.kind === 'note'}
+			[35m<div
+				class="group absolute rounded-md {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => event.stopPropagation()}
+			>
+				<div
+					class="flex h-full flex-col"
+					style={`background-color:${rgbaColor(annotation.color, 0.92)};color:${noteForegroundColor(annotation.color)};`}
+				>
+					<div
+						class="flex items-center justify-between gap-1 border-b px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide cursor-move"
+						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
+						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+					>
+						<span>Note</span>
+						<button
+							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
+							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
+							onclick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onDeleteAnnotation?.(annotation.id);
+							}}
+							aria-label="Delete note"
+							title="Delete note"
+						>
+							├ù
+						</button>
+					</div>
+					<!-- ≡ƒöì SEARCH: "pdf note annotation editor" - inline editable page note card stored as normalized annotation state -->
+					<!-- CRITICAL for next agent: keep note editing local and lightweight; update parent state directly without introducing modal/editor chrome. -->
+					<textarea
+						class="min-h-0 flex-1 resize-none bg-transparent px-1.5 py-1 text-[11px] leading-tight outline-none"
+						style={`color:${noteForegroundColor(annotation.color)};`}
+						value={annotation.text ?? ''}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLTextAreaElement).value
+							})}
+						placeholder="Note"
+					></textarea>
+				</div>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize note ${handle}`}
+							title="Resize note"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'stamp'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:621:6
+[33mWarn[39m: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m				>
+					[35m<div
+						class="flex items-center justify-between gap-1 border-b px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide cursor-move"
+						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
+						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+					>
+						<span>Note</span>
+						<button
+							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
+							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
+							onclick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								onDeleteAnnotation?.(annotation.id);
+							}}
+							aria-label="Delete note"
+							title="Delete note"
+						>
+							├ù
+						</button>
+					</div>[36m
+					<!-- ≡ƒöì SEARCH: "pdf note annotation editor" - inline editable page note card stored as normalized annotation state -->[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:672:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else if annotation.kind === 'stamp'}
+			[35m<div
+				class="group absolute rounded-md border-2 shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('stamp', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.08)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]"
+					style={`color:${annotation.color};`}
+				>
+					<input
+						class="w-full bg-transparent text-center text-[11px] font-black uppercase tracking-[0.18em] outline-none"
+						style={`color:${annotation.color};`}
+						value={annotation.text ?? 'APPROVED'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value.toUpperCase()
+							})}
+						placeholder="STAMP"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete stamp"
+					title="Delete stamp"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize stamp ${handle}`}
+							title="Resize stamp"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'signature'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:672:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else if annotation.kind === 'stamp'}
+			[35m<div
+				class="group absolute rounded-md border-2 shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('stamp', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.08)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]"
+					style={`color:${annotation.color};`}
+				>
+					<input
+						class="w-full bg-transparent text-center text-[11px] font-black uppercase tracking-[0.18em] outline-none"
+						style={`color:${annotation.color};`}
+						value={annotation.text ?? 'APPROVED'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value.toUpperCase()
+							})}
+						placeholder="STAMP"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete stamp"
+					title="Delete stamp"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize stamp ${handle}`}
+							title="Resize stamp"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'signature'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:726:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else if annotation.kind === 'signature'}
+			[35m<div
+				class="group absolute rounded-md border shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('signature', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.04)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center px-2">
+					<input
+						class="w-full bg-transparent text-left text-[16px] italic tracking-wide outline-none"
+						style={`color:${annotation.color};font-family:Georgia, 'Times New Roman', serif;`}
+						value={annotation.text ?? 'Signed'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value
+							})}
+						placeholder="Signed"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete signature"
+					title="Delete signature"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize signature ${handle}`}
+							title="Resize signature"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'ink'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:726:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else if annotation.kind === 'signature'}
+			[35m<div
+				class="group absolute rounded-md border shadow-sm {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('signature', annotation.strokeWidth)}px;background-color:${rgbaColor(annotation.color, 0.04)};`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center px-2">
+					<input
+						class="w-full bg-transparent text-left text-[16px] italic tracking-wide outline-none"
+						style={`color:${annotation.color};font-family:Georgia, 'Times New Roman', serif;`}
+						value={annotation.text ?? 'Signed'}
+						onclick={(event) => {
+							event.stopPropagation();
+							selectAnnotation(annotation.id);
+						}}
+						onpointerdown={(event) => event.stopPropagation()}
+						oninput={(event) =>
+							onUpdateAnnotation?.(annotation.id, {
+								text: (event.currentTarget as HTMLInputElement).value
+							})}
+						placeholder="Signed"
+					/>
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete signature"
+					title="Delete signature"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize signature ${handle}`}
+							title="Resize signature"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'ink'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:777:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else if annotation.kind === 'ink'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<svg class="absolute inset-0 overflow-visible pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(annotation.points ?? [], annotation)}
+						fill="none"
+						stroke={annotation.color}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink', annotation.strokeWidth) / Math.max(annotation.height, 0.0001)) * 100)}
+					/>
+				</svg>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+			</div>[36m
+		{:else if annotation.kind === 'redaction'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:777:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else if annotation.kind === 'ink'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<svg class="absolute inset-0 overflow-visible pointer-events-none" viewBox="0 0 100 100" preserveAspectRatio="none">
+					<path
+						d={inkSvgPath(annotation.points ?? [], annotation)}
+						fill="none"
+						stroke={annotation.color}
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						stroke-width={Math.max(1.2, (resolveAnnotationStrokeWidth('ink', annotation.strokeWidth) / Math.max(annotation.height, 0.0001)) * 100)}
+					/>
+				</svg>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+			</div>[36m
+		{:else if annotation.kind === 'redaction'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:810:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else if annotation.kind === 'redaction'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('redaction', annotation.strokeWidth)}px;background-color:${rgbaColor('#111111', 0.96)};border-color:#111111;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 pointer-events-none">
+					Redacted
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete redaction"
+					title="Delete redaction"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize redaction ${handle}`}
+							title="Resize redaction"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:810:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else if annotation.kind === 'redaction'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx('redaction', annotation.strokeWidth)}px;background-color:${rgbaColor('#111111', 0.96)};border-color:#111111;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 pointer-events-none">
+					Redacted
+				</div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete redaction"
+					title="Delete redaction"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize redaction ${handle}`}
+							title="Resize redaction"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:847:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class={`absolute left-0 right-0 h-[3px] rounded-full ${
+						annotation.kind === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'
+					}`}
+					style={`background-color:${annotation.color};height:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				></div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:847:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else if annotation.kind === 'underline' || annotation.kind === 'strikeout'}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={annotationStyle(annotation)}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<div
+					class={`absolute left-0 right-0 h-[3px] rounded-full ${
+						annotation.kind === 'underline' ? 'bottom-0' : 'top-1/2 -translate-y-1/2'
+					}`}
+					style={`background-color:${annotation.color};height:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				></div>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{:else}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:887:4
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m		{:else}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{/if}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-annotation-layer.svelte[39m:887:4
+[33mWarn[39m: `<div>` with a click or pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		{:else}
+			[35m<div
+				class="group absolute rounded-sm {annotationClasses(annotation)} {selected ? 'ring-1 ring-primary/20' : ''}"
+				style={`${annotationStyle(annotation)};border-width:${strokeWidthPx(annotation.kind, annotation.strokeWidth)}px;`}
+				onclick={(event) => {
+					event.stopPropagation();
+					selectAnnotation(annotation.id);
+				}}
+				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
+			>
+				<button
+					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
+					onclick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onDeleteAnnotation?.(annotation.id);
+					}}
+					aria-label="Delete annotation"
+					title="Delete annotation"
+				>
+					├ù
+				</button>
+				{#if selected && isSelectedAnnotation(annotation.id)}
+					{#each RESIZE_HANDLES as handle (handle)}
+						<button
+							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
+							style={resizeHandleStyle(handle)}
+							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
+							aria-label={`Resize annotation ${handle}`}
+							title="Resize annotation"
+						></button>
+					{/each}
+				{/if}
+			</div>[36m
+		{/if}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-canvas.svelte[39m:803:23
+[33mWarn[39m: This reference only captures the initial value of `stableVisiblePageNums`. Did you mean to reference it inside a closure instead?
+https://svelte.dev/e/state_referenced_locally (svelte)
+[36m  let _plPrevUrl = '';
+  let _plPrevStable = [35mstableVisiblePageNums[36m;
+  let _plPrevMountTick = -1; // ≡ƒöì SEARCH: "pdf dep tracker mount" - tracks canvasMountTick to detect new canvas availability in planner logs[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-workspace\components\pdf-organizer.svelte[39m:335:5
+[33mWarn[39m: `<div>` with a dragover or drop handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m			{#each pages as pageNumber}
+				[35m<div
+					class="rounded-lg border p-2 shadow-sm transition-colors {pageNumber === selectedPage ? 'border-primary bg-base-100 ring-1 ring-primary/30' : isPageSelected(pageNumber) ? 'border-warning/60 bg-base-100' : 'border-base-300 bg-base-100/80'} {dropTargetPageNumber === pageNumber && draggedPageNumber !== null && draggedPageNumber !== pageNumber ? 'ring-2 ring-accent/40 border-accent/60' : ''} {draggedPageNumber === pageNumber ? 'opacity-70' : ''}"
+					ondragover={(event) => handleDragOver(event, pageNumber)}
+					ondrop={(event) => handleDrop(event, pageNumber)}
+				>
+					<div class="mb-2 flex items-center justify-between gap-2">
+						<label class="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wide opacity-70">
+							<input
+								type="checkbox"
+								class="checkbox checkbox-xs"
+								checked={isPageSelected(pageNumber)}
+								onchange={() => onTogglePageSelection?.(pageNumber)}
+								disabled={busy}
+							/>
+							<span>Pick</span>
+						</label>
+						<span class="text-[10px] font-mono uppercase tracking-wide opacity-50">P{pageNumber}</span>
+					</div>
+					<button
+						use:registerButton={pageNumber}
+						class="w-full text-left"
+						draggable={!busy}
+						onclick={() => selectPage(pageNumber)}
+						ondragstart={(event) => handleDragStart(event, pageNumber)}
+						ondragend={() => clearDragState()}
+						disabled={busy}
+					>
+						<div class="mb-2 flex aspect-[3/4] items-center justify-center overflow-hidden rounded border border-dashed border-base-300 bg-base-200/40 text-[11px] opacity-60">
+							{#if pageCount > 0}
+								<canvas use:registerCanvas={pageNumber} class="block max-h-full max-w-full rounded-sm"></canvas>
+							{:else if isLoading}
+								<div class="text-[9px] opacity-50">ΓÇª</div>
+							{:else}
+								{pageNumber}
+							{/if}
+						</div>
+						<div class="text-[10px] font-mono uppercase tracking-wide opacity-70">Page {pageNumber}</div>
+					</button>
+				</div>[36m
+			{/each}[39m
+
+v:\filesUp\[32msrc\lib\P3\Preview\drawing\drawing-canvas.svelte[39m:3933:4
+[33mWarn[39m: Elements with the 'textbox' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+[36m		>
+			[35m<div
+				bind:this={textInputEl}
+				contenteditable="plaintext-only"
+				role="textbox"
+				aria-multiline="true"
+				data-placeholder="Type text and press Enter"
+				class="drawing-text-wysiwyg"
+				style={`font-size:${Math.max(8, controller.fontSize)}px; font-family:${controller.textFontFamily}; font-weight:${controller.textBold ? 700 : 400}; font-style:${controller.textItalic ? 'italic' : 'normal'}; text-decoration:${[controller.textUnderline ? 'underline' : '', controller.textStrikethrough ? 'line-through' : ''].filter(Boolean).join(' ') || 'none'}; text-align:${controller.textAlign}; line-height:${controller.textLineHeight}; letter-spacing:${controller.textLetterSpacing}px; color:${controller.strokeColor}; outline:none; border:1.5px dashed #8888; border-radius:2px; padding:4px 6px; min-width:80px; background:transparent; white-space:pre-wrap; word-break:break-word; cursor:text; caret-color:currentColor;`}
+				oninput={onTextInput}
+				onpaste={onTextPaste}
+				onkeydown={textKeydown}
+				onblur={commitText}
+			></div>[36m
+		</div>[39m
+
+v:\filesUp\[32msrc\lib\db1hub\bookmarks\bookmarks-bar.svelte[39m:2202:3
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m	<div use:portal class="modal-overlay" role="presentation" onclick={(e) => e.target === e.currentTarget && closeCreateGroupModal()}>
+		[35m<div class="modal-box group-modal" use:disableInputAssist role="dialog" tabindex="-1" style={`transform: translate(${groupModalOffsetX}px, ${groupModalOffsetY}px);`} onclick={stopEvent}>
+			<div class="group-modal-header" bind:this={groupModalHeaderEl} onpointerdown={handleGroupModalHeaderPointerDown}>
+				<h3>{editingGroup ? 'Edit Group' : 'Create Group'}</h3>
+				<button class="group-modal-close" type="button" aria-label="Close" title="Close" onpointerdown={stopPointerEvent} onclick={closeCreateGroupModal}>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+						<path d="M18 6 6 18" />
+						<path d="m6 6 12 12" />
+					</svg>
+				</button>
+			</div>
+			<div class="group-name-row">
+				<label class="group-inline-label" for="group-name-input">Name</label>
+				<input id="group-name-input" type="text" class="modal-input" bind:value={newGroupName} onkeydown={(e) => {
+					if (e.key === 'Enter') handleCreateGroup();
+					if (e.key === 'Escape') closeCreateGroupModal();
+				}} placeholder="Group name" />
+			</div>
+			<div class="group-preview group-preview-top">
+				<span>Preview</span>
+				<div class="group-preview-chips">
+					<div class="group-preview-state">
+						<span class="preview-stage-label">Normal</span>
+						<span class="preview-chip" style={getGroupStyle({ color: newGroupColor, opacity: newGroupOpacity, hoverColor: getModalHoverColor(), hoverOpacity: newGroupHoverOpacity, hoverLinked: newGroupHoverLinked })}>
+							{newGroupName || 'Group'}
+						</span>
+					</div>
+					<div class="group-preview-state">
+						<span class="preview-stage-label">Hover</span>
+						<span class="preview-chip preview-chip-hover" style={getGroupStyle({ color: newGroupColor, opacity: newGroupOpacity, hoverColor: getModalHoverColor(), hoverOpacity: newGroupHoverOpacity, hoverLinked: newGroupHoverLinked })}>
+							{newGroupName || 'Group'}
+						</span>
+					</div>
+				</div>
+			</div>
+			<div class="group-style-table" role="group" aria-label="Group color and opacity settings">
+				<div class="group-style-head">Color</div>
+				<div class="group-style-head">Opacity</div>
+				<button type="button" class="group-color-swatch" bind:this={groupColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(newGroupColor)}; --swatch-op:${(newGroupOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('base')} title="Select base group color" aria-label={`Select base group color ${newGroupColor}`}></button>
+				<div class="group-style-slider-cell">
+					<input id="group-opacity-range" type="range" class="group-modal-slider" style={`--pct:${getGroupOpacitySliderPct(newGroupOpacity)}%`} min="20" max="100" step="1" value={newGroupOpacity} oninput={(e) => setGroupOpacityFromSlider(e, 'base')} />
+					<span class="group-style-value">{newGroupOpacity}%</span>
+				</div>
+				<div class="group-style-link-row">
+					<button type="button" class="group-link-toggle" class:linked={newGroupHoverLinked} aria-pressed={newGroupHoverLinked} onclick={toggleHoverColorLink}>
+						{#if newGroupHoverLinked}
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4" />
+								<path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19" />
+							</svg>
+						{:else}
+							<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4" />
+								<path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19" />
+								<path d="M3 3l18 18" />
+							</svg>
+						{/if}
+						<span>Connect hover color</span>
+						<span class="group-link-state">{newGroupHoverLinked ? 'On' : 'Off'}</span>
+					</button>
+				</div>
+				<div class="group-style-head">Hover</div>
+				<div class="group-style-head">Opacity</div>
+				<button type="button" class="group-color-swatch" class:linked-swatch={newGroupHoverLinked} bind:this={groupHoverColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(getModalHoverColor())}; --swatch-op:${(newGroupHoverOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('hover')} title={newGroupHoverLinked ? 'Click to unlink and change hover color' : 'Select hover color'} aria-label={newGroupHoverLinked ? 'Click to unlink and change hover color' : `Select hover color ${newGroupHoverColor}`}>
+					{#if newGroupHoverLinked}
+						<span class="group-color-swatch-badge">≡ƒöù</span>
+					{/if}
+				</button>
+				<div class="group-style-slider-cell">
+					<input id="group-hover-opacity-range" type="range" class="group-modal-slider" style={`--pct:${getGroupOpacitySliderPct(newGroupHoverOpacity)}%`} min="20" max="100" step="1" value={newGroupHoverOpacity} oninput={(e) => setGroupOpacityFromSlider(e, 'hover')} />
+					<span class="group-style-value">{newGroupHoverOpacity}%</span>
+				</div>
+			</div>
+			<div class="modal-actions">
+				<button class="modal-btn" onclick={closeCreateGroupModal}>Cancel</button>
+				<button class="modal-btn primary" onclick={handleCreateGroup} disabled={!newGroupName.trim()}>{editingGroup ? 'Save' : 'Create'}</button>
+			</div>
+		</div>[36m
+	</div>[39m
+
+v:\filesUp\[32msrc\lib\db1hub\bookmarks\bookmarks-bar.svelte[39m:2203:4
+[33mWarn[39m: `<div>` with a pointerdown handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m		<div class="modal-box group-modal" use:disableInputAssist role="dialog" tabindex="-1" style={`transform: translate(${groupModalOffsetX}px, ${groupModalOffsetY}px);`} onclick={stopEvent}>
+			[35m<div class="group-modal-header" bind:this={groupModalHeaderEl} onpointerdown={handleGroupModalHeaderPointerDown}>
+				<h3>{editingGroup ? 'Edit Group' : 'Create Group'}</h3>
+				<button class="group-modal-close" type="button" aria-label="Close" title="Close" onpointerdown={stopPointerEvent} onclick={closeCreateGroupModal}>
+					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+						<path d="M18 6 6 18" />
+						<path d="m6 6 12 12" />
+					</svg>
+				</button>
+			</div>[36m
+			<div class="group-name-row">[39m
+
+v:\filesUp\[32msrc\lib\db1hub\bookmarks\bookmarks-bar.svelte[39m:345:6
+[33mWarn[39m: `groupModalHeaderEl` is updated, but is not declared with `$state(...)`. Changing its value will not correctly trigger updates
+https://svelte.dev/e/non_reactive_update (svelte)
+[36m	let groupModalDragOriginY = 0;
+	let [35mgroupModalHeaderEl[36m: HTMLDivElement | null = null;
+	let groupColorButtonEl: HTMLButtonElement | null = null;[39m
+
+v:\filesUp\[32msrc\lib\db1hub\bookmarks\bookmarks-bar.svelte[39m:346:6
+[33mWarn[39m: `groupColorButtonEl` is updated, but is not declared with `$state(...)`. Changing its value will not correctly trigger updates
+https://svelte.dev/e/non_reactive_update (svelte)
+[36m	let groupModalHeaderEl: HTMLDivElement | null = null;
+	let [35mgroupColorButtonEl[36m: HTMLButtonElement | null = null;
+	let groupHoverColorButtonEl: HTMLButtonElement | null = null;[39m
+
+v:\filesUp\[32msrc\lib\db1hub\bookmarks\bookmarks-bar.svelte[39m:347:6
+[33mWarn[39m: `groupHoverColorButtonEl` is updated, but is not declared with `$state(...)`. Changing its value will not correctly trigger updates
+https://svelte.dev/e/non_reactive_update (svelte)
+[36m	let groupColorButtonEl: HTMLButtonElement | null = null;
+	let [35mgroupHoverColorButtonEl[36m: HTMLButtonElement | null = null;
+	let groupColorPaletteOpen = $state(false);[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceDataPanel.svelte[39m:1540:20
+[33mWarn[39m: Empty block
+https://svelte.dev/e/block_empty (svelte)
+[36m				loadingΓÇª
+			{:else if error}[35m
+			[36m{:else if countLoading && !totalCountReady}
+				counting rowsΓÇª ┬╖ {durationMs}ms[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceDataPanel.svelte[39m:1899:50
+[33mWarn[39m: Empty block
+https://svelte.dev/e/block_empty (svelte)
+[36m										<div class="min-h-[1rem] font-mono text-[11px] leading-snug break-words text-base-content/80" style="display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;">
+											{#if selectedInsertData[col] === null}[35m
+												
+											[36m{:else if displayString(selectedInsertData[col]) === ''}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceDataPanel.svelte[39m:1901:68
+[33mWarn[39m: Empty block
+https://svelte.dev/e/block_empty (svelte)
+[36m												
+											{:else if displayString(selectedInsertData[col]) === ''}[35m
+												
+											[36m{:else}{largeTextPreview(selectedInsertData[col], 160)}{/if}
+										</div>[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceDataPanel.svelte[39m:2155:2
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m	3) Save inserts into the FK table immediately, appends the new option locally, and selects it in the current row. -->
+	[35m<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm"
+		onclick={(e) => { if (e.target === e.currentTarget) foreignKeyModalAdd = null; }}
+	>
+		<div class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
+			<div class="flex items-center justify-between px-4 py-3 border-b border-base-300 bg-base-200 shrink-0">
+				<div>
+					<h2 class="text-sm font-semibold">Add new item</h2>
+					<p class="text-xs opacity-50 mt-0.5">Fill the required fields for this list item.</p>
+				</div>
+				<button class="btn btn-ghost btn-xs px-1" onclick={() => (foreignKeyModalAdd = null)} aria-label="Close">
+					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+				</button>
+			</div>
+			<div class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+				{#each foreignKeyModalAdd.fields as field}
+					<div class="space-y-1">
+						<div class="font-medium opacity-70">{field.label}{#if field.required}<span class="text-error ml-0.5">*</span>{/if}</div>
+						<input
+							class="input input-xs input-bordered w-full"
+							type="text"
+							value={field.value}
+							oninput={(e) => updateForeignKeyModalField(field.name, (e.target as HTMLInputElement).value)}
+							placeholder={field.required ? '' : field.dataType.toUpperCase()}
+						/>
+					</div>
+				{/each}
+				{#if foreignKeyModalAdd.error}
+					<div class="text-xs text-error">{foreignKeyModalAdd.error}</div>
+				{/if}
+			</div>
+			<div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-base-300 bg-base-200 shrink-0">
+				<button class="btn btn-ghost btn-sm" onclick={() => (foreignKeyModalAdd = null)} disabled={foreignKeyModalAdd.saving}>Cancel</button>
+				<button class="btn btn-primary btn-sm" onclick={() => void saveModalForeignKeyItem()} disabled={foreignKeyModalAdd.saving}>
+					{#if foreignKeyModalAdd.saving}<span class="loading loading-spinner loading-xs"></span>{/if}
+					Add item
+				</button>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceDataPanel.svelte[39m:2155:2
+[33mWarn[39m: `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m	3) Save inserts into the FK table immediately, appends the new option locally, and selects it in the current row. -->
+	[35m<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm"
+		onclick={(e) => { if (e.target === e.currentTarget) foreignKeyModalAdd = null; }}
+	>
+		<div class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
+			<div class="flex items-center justify-between px-4 py-3 border-b border-base-300 bg-base-200 shrink-0">
+				<div>
+					<h2 class="text-sm font-semibold">Add new item</h2>
+					<p class="text-xs opacity-50 mt-0.5">Fill the required fields for this list item.</p>
+				</div>
+				<button class="btn btn-ghost btn-xs px-1" onclick={() => (foreignKeyModalAdd = null)} aria-label="Close">
+					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+				</button>
+			</div>
+			<div class="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-xs">
+				{#each foreignKeyModalAdd.fields as field}
+					<div class="space-y-1">
+						<div class="font-medium opacity-70">{field.label}{#if field.required}<span class="text-error ml-0.5">*</span>{/if}</div>
+						<input
+							class="input input-xs input-bordered w-full"
+							type="text"
+							value={field.value}
+							oninput={(e) => updateForeignKeyModalField(field.name, (e.target as HTMLInputElement).value)}
+							placeholder={field.required ? '' : field.dataType.toUpperCase()}
+						/>
+					</div>
+				{/each}
+				{#if foreignKeyModalAdd.error}
+					<div class="text-xs text-error">{foreignKeyModalAdd.error}</div>
+				{/if}
+			</div>
+			<div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-base-300 bg-base-200 shrink-0">
+				<button class="btn btn-ghost btn-sm" onclick={() => (foreignKeyModalAdd = null)} disabled={foreignKeyModalAdd.saving}>Cancel</button>
+				<button class="btn btn-primary btn-sm" onclick={() => void saveModalForeignKeyItem()} disabled={foreignKeyModalAdd.saving}>
+					{#if foreignKeyModalAdd.saving}<span class="loading loading-spinner loading-xs"></span>{/if}
+					Add item
+				</button>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceTestDataPanel.svelte[39m:971:2
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m{#if saveModalOpen}
+	[35m<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) closeSaveModal(); }}>
+		<div class="w-full max-w-md rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
+			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
+				<h2 class="text-sm font-semibold">Save Script</h2>
+				<p class="text-xs opacity-60 mt-1">Save this generated script for quick reuse on {displayTableName}.</p>
+			</div>
+			<div class="p-4 space-y-3">
+				<label class="form-control gap-1">
+					<span class="text-xs font-medium opacity-70">Script name</span>
+					<input class="input input-sm input-bordered w-full" value={saveNameInput} oninput={(e) => (saveNameInput = (e.target as HTMLInputElement).value)} />
+				</label>
+			</div>
+			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-end gap-2">
+				<button class="btn btn-ghost btn-sm" onclick={closeSaveModal}>Cancel</button>
+				<button class="btn btn-primary btn-sm" onclick={() => saveCurrentScript()}>Save Script</button>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceTestDataPanel.svelte[39m:971:2
+[33mWarn[39m: `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m{#if saveModalOpen}
+	[35m<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) closeSaveModal(); }}>
+		<div class="w-full max-w-md rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
+			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
+				<h2 class="text-sm font-semibold">Save Script</h2>
+				<p class="text-xs opacity-60 mt-1">Save this generated script for quick reuse on {displayTableName}.</p>
+			</div>
+			<div class="p-4 space-y-3">
+				<label class="form-control gap-1">
+					<span class="text-xs font-medium opacity-70">Script name</span>
+					<input class="input input-sm input-bordered w-full" value={saveNameInput} oninput={(e) => (saveNameInput = (e.target as HTMLInputElement).value)} />
+				</label>
+			</div>
+			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-end gap-2">
+				<button class="btn btn-ghost btn-sm" onclick={closeSaveModal}>Cancel</button>
+				<button class="btn btn-primary btn-sm" onclick={() => saveCurrentScript()}>Save Script</button>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceTestDataPanel.svelte[39m:992:2
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m{#if unsavedPromptOpen}
+	[35m<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) cancelUnsavedPrompt(); }}>
+		<div class="w-full max-w-lg rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
+			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
+				<h2 class="text-sm font-semibold">Save current script before opening another one?</h2>
+				<p class="text-xs opacity-60 mt-1">If you save now, the current script will be stored and then the selected saved script will open in the left editor.</p>
+			</div>
+			<div class="p-4 space-y-3">
+				<label class="form-control gap-1">
+					<span class="text-xs font-medium opacity-70">Name for the current script</span>
+					<input class="input input-sm input-bordered w-full" value={unsavedPromptName} oninput={(e) => (unsavedPromptName = (e.target as HTMLInputElement).value)} />
+				</label>
+			</div>
+			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-between gap-2 flex-wrap">
+				<button class="btn btn-ghost btn-sm" onclick={cancelUnsavedPrompt}>Cancel</button>
+				<div class="flex items-center gap-2">
+					<button class="btn btn-ghost btn-sm" onclick={discardUnsavedAndOpen}>DonΓÇÖt Save</button>
+					<button class="btn btn-primary btn-sm" onclick={saveUnsavedAndOpen}>Save and Open</button>
+				</div>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\WorkspaceTestDataPanel.svelte[39m:992:2
+[33mWarn[39m: `<div>` with a click handler must have an ARIA role
+https://svelte.dev/e/a11y_no_static_element_interactions (svelte)
+[36m{#if unsavedPromptOpen}
+	[35m<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) cancelUnsavedPrompt(); }}>
+		<div class="w-full max-w-lg rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
+			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
+				<h2 class="text-sm font-semibold">Save current script before opening another one?</h2>
+				<p class="text-xs opacity-60 mt-1">If you save now, the current script will be stored and then the selected saved script will open in the left editor.</p>
+			</div>
+			<div class="p-4 space-y-3">
+				<label class="form-control gap-1">
+					<span class="text-xs font-medium opacity-70">Name for the current script</span>
+					<input class="input input-sm input-bordered w-full" value={unsavedPromptName} oninput={(e) => (unsavedPromptName = (e.target as HTMLInputElement).value)} />
+				</label>
+			</div>
+			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-between gap-2 flex-wrap">
+				<button class="btn btn-ghost btn-sm" onclick={cancelUnsavedPrompt}>Cancel</button>
+				<div class="flex items-center gap-2">
+					<button class="btn btn-ghost btn-sm" onclick={discardUnsavedAndOpen}>DonΓÇÖt Save</button>
+					<button class="btn btn-primary btn-sm" onclick={saveUnsavedAndOpen}>Save and Open</button>
+				</div>
+			</div>
+		</div>
+	</div>[36m
+{/if}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\TableDesignerColumns.svelte[39m:533:3
+[33mWarn[39m: Non-interactive element `<div>` should not be assigned mouse or keyboard event listeners
+https://svelte.dev/e/a11y_no_noninteractive_element_interactions (svelte)
+[36m		<!-- resize grip on left edge -->
+		[35m<div
+			class="absolute left-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/30 active:bg-primary/50 z-10"
+			onmousedown={onResizeHandleMousedown}
+			title="Drag to resize"
+			role="separator"
+			aria-label="Resize column properties panel"
+		></div>[36m
+		{#if hasSelection}[39m
+
+v:\filesUp\[32msrc\lib\db1hub\workspace\CreateTablePanel.svelte[39m:979:3
+[33mWarn[39m: Elements with the 'dialog' interactive role must have a tabindex value
+https://svelte.dev/e/a11y_interactive_supports_focus (svelte)
+[36m	>
+		[35m<div
+			class="relative bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-md flex flex-col overflow-hidden"
+			style="transform:translate({nextStepDragX}px,{nextStepDragY}px)"
+			onclick={(e) => e.stopPropagation()}
+			role="dialog"
+			aria-modal="true"
+			aria-label="Table created successfully"
+		>
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div
+				class="flex items-start justify-between gap-3 px-5 pt-4 pb-3 border-b border-base-300 shrink-0 cursor-move select-none"
+				onpointerdown={nextStepDragStart}
+				onpointermove={nextStepDragMove}
+				onpointerup={nextStepDragEnd}
+			>
+				<h2 class="text-sm font-semibold leading-5">Table ΓÇ£{createdTableInfo.tableName}ΓÇ¥ created successfully</h2>
+				<button class="btn btn-ghost btn-xs px-1 shrink-0" type="button" onclick={() => applyNextStepChoice('create-another')} aria-label="Close">
+					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
+				</button>
+			</div>
+
+			<div class="px-5 py-4 space-y-4">
+				<p class="text-sm text-base-content/80">What would you like to do next?</p>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('create-another')}>Create another table</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('data')}>Add data</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('indexes')}>Create index</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('query')}>Open queries</button>
+				</div>
+
+				<label class="flex items-start gap-2 text-xs cursor-pointer select-none">
+					<input type="checkbox" class="checkbox checkbox-xs mt-0.5" bind:checked={rememberNextStepChoice} />
+					<span>Remember my choice and donΓÇÖt show this again.</span>
+				</label>
+			</div>
+		</div>[36m
+	</div>[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-bookmarks-panel.svelte[39m:43:5
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				[35m<div
+					class="group flex items-center gap-1.5 px-2 py-1.5 cursor-pointer border-b border-base-300/40 transition-colors
+						{isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-base-200'}"
+					onclick={() => handleRowClick(ann.id, ann.pageNumber)}
+					role="option"
+					aria-selected={isSelected}
+					tabindex="-1"
+				>
+					<span class="text-[10px] text-warning shrink-0">Γÿà</span>
+					<div class="flex-1 min-w-0 flex flex-col gap-0">
+						<span class="text-[11px] truncate">{ann.label || ann.type}</span>
+						<span class="text-[10px] opacity-50">Page {ann.pageNumber}</span>
+					</div>
+					<!-- Remove bookmark -->
+					<button
+						type="button"
+						class="btn btn-ghost p-0 w-5 h-5 min-h-0 text-[10px] opacity-0 group-hover:opacity-100 text-error"
+						title="Remove bookmark"
+						onclick={(e) => { e.stopPropagation(); controller.toggleBookmark(ann.id); }}
+					>├ù</button>
+				</div>[36m
+			{/each}[39m
+
+v:\filesUp\[32msrc\lib\features\pdf-js-v2\components\pdf-v2-objects-panel.svelte[39m:83:5
+[33mWarn[39m: Visible, non-interactive elements with a click event must be accompanied by a keyboard event handler. Consider whether an interactive element such as `<button type="button">` or `<a>` might be more appropriate
+https://svelte.dev/e/a11y_click_events_have_key_events (svelte)
+[36m				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				[35m<div
+					class="group flex items-center gap-1.5 px-1.5 py-1 cursor-pointer border-b border-base-300/40 transition-colors
+						{isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-base-200'}"
+					draggable="true"
+					ondragstart={() => onDragStart(ann.id)}
+					ondragover={(e) => onDragOver(e, ann.id)}
+					ondrop={(e) => onDrop(e, ann.id)}
+					ondragend={onDragEnd}
+					onclick={(e) => {
+						controller.selectAnnotation(ann.id, e.shiftKey ? 'add' : 'replace');
+					}}
+					role="option"
+					aria-selected={isSelected}
+					tabindex="-1"
+				>
+					<!-- Shape icon mini preview -->
+					<svg class="w-4 h-4 shrink-0 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+						<path d={shapeIcon(ann.type)} />
+					</svg>
+
+					<!-- Label (double-click to edit) -->
+					<span
+						class="flex-1 min-w-0 text-[11px] truncate"
+						ondblclick={(e) => {
+							e.stopPropagation();
+							const input = (e.target as HTMLElement).closest('[data-label-cell]')?.querySelector('input') as HTMLInputElement | null;
+							if (input) { input.style.display = 'block'; input.focus(); }
+						}}
+						data-label-cell
+					>
+						{ann.label || ann.type}
+					</span>
+
+					<!-- Action icons (show on hover/selected) -->
+					<div class="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 {isSelected ? 'opacity-100' : ''}">
+						<!-- Visibility -->
+						<button
+							type="button"
+							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] {ann.visible ? '' : 'opacity-40'}"
+							title={ann.visible ? 'Hide' : 'Show'}
+							onclick={(e) => { e.stopPropagation(); controller.patchSelected({ visible: !ann.visible }); if (!controller.selectedIds.includes(ann.id)) { const prev = controller.selectedIds; controller.selectAnnotation(ann.id, 'replace'); controller.patchSelected({ visible: !ann.visible }); controller.selectMultiple(prev); } }}
+						>≡ƒæü</button>
+						<!-- Lock -->
+						<button
+							type="button"
+							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px]"
+							title={ann.locked ? 'Unlock' : 'Lock'}
+							onclick={(e) => { e.stopPropagation(); controller.toggleLock(ann.id); }}
+						>{ann.locked ? '≡ƒöÆ' : '≡ƒöô'}</button>
+						<!-- Bookmark -->
+						<button
+							type="button"
+							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] {ann.bookmarked ? 'text-warning' : ''}"
+							title="Bookmark"
+							onclick={(e) => { e.stopPropagation(); controller.toggleBookmark(ann.id); }}
+						>Γÿà</button>
+						<!-- Delete -->
+						<button
+							type="button"
+							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] text-error"
+							title="Delete"
+							onclick={(e) => { e.stopPropagation(); controller.deleteAnnotation(ann.id); }}
+						>├ù</button>
+					</div>
+				</div>[36m
+			{/each}[39m
+
+====================================
+[33msvelte-check found 0 errors and 54 warnings in 18 files
+[39m

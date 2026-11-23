@@ -1,0 +1,55 @@
+[package]
+name = "filesup-office"
+version = "1.2.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+description = "FilesUP-owned offline Office API v2 with replaceable native components"
+
+[lib]
+path = "src/office-lib.rs"
+
+[[example]]
+name = "office-demo"
+required-features = ["opendoc-backend"]
+
+[[example]]
+name = "office-typing-bench"
+required-features = ["page-rendering"]
+
+[features]
+default = ["opendoc-backend", "legacy-doc", "page-rendering"]
+opendoc-backend = ["dep:casual-doc-io", "dep:casual-doc-model", "dep:casual-doc-edit", "dep:casual-doc-transaction", "dep:zip", "dep:roxmltree", "dep:quick-xml"]
+legacy-doc = ["opendoc-backend", "dep:craft-doc-binary", "dep:craft-wordmodel"]
+page-rendering = ["opendoc-backend", "dep:casual-doc-layout", "dep:casual-doc-render", "dep:image", "dep:usvg"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "1"
+blake3 = "1"
+tempfile = "3"
+unicode-segmentation = "1.13.3"
+casual-doc-io = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+casual-doc-model = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+casual-doc-edit = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+casual-doc-transaction = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+casual-doc-layout = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+casual-doc-render = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949", optional = true }
+craft-doc-binary = { git = "https://github.com/storytold/craft-libs", rev = "93dac78c93a7f1fd66e2022edeb089233b1dc45a", optional = true }
+craft-wordmodel = { git = "https://github.com/storytold/craft-libs", rev = "93dac78c93a7f1fd66e2022edeb089233b1dc45a", optional = true }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"], optional = true }
+roxmltree = { version = "0.21", optional = true }
+quick-xml = { version = "0.41", default-features = false, optional = true }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "tiff", "webp"], optional = true }
+usvg = { version = "0.45", default-features = false, optional = true }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[patch."https://github.com/CasualOffice/opendoc"]
+casual-doc-odf = { path = "vendor/casual-doc-odf" }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+

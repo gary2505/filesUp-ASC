@@ -1,0 +1,19 @@
+# CPU-bound Office layout, fonts, rasterization and PNG encoding.
+# Keep unrelated app dependencies at Cargo's normal development settings.
+[profile.dev.package]
+filesup-office = { opt-level = 3 }
+casual-doc-model = { opt-level = 3 }
+casual-doc-layout = { opt-level = 3 }
+casual-doc-render = { opt-level = 3 }
+parley = { opt-level = 3 }
+fontique = { opt-level = 3 }
+harfrust = { opt-level = 3 }
+skrifa = { opt-level = 3 }
+read-fonts = { opt-level = 3 }
+font-types = { opt-level = 3 }
+tiny-skia = { opt-level = 3 }
+tiny-skia-path = { opt-level = 3 }
+image = { opt-level = 3 }
+png = { opt-level = 3 }
+fdeflate = { opt-level = 3 }
+miniz_oxide = { opt-level = 3 }

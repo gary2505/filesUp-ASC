@@ -1,0 +1,45 @@
+{
+  "id": "src/lib/ui/tpl/popup.svelte",
+  "stage": "V1-10",
+  "kind": "shared-ui-template-contract",
+  "boundary": "Reusable popup template owned by fractalApp UI template layer.",
+  "inputs": {
+    "id": "Required parent-based lowercase kebab-case instance ID; all rendered descendants derive their IDs from it.",
+    "open": "bindable boolean",
+    "title": "visible Dialog.Title text",
+    "titleClass": "Optional title typography classes; defaults to font-semibold. Send options uses the Model list font-normal text-xs classes; other consumers retain their default.",
+    "description": "Dialog.Description text, rendered sr-only when present",
+    "onClose": "parent callback after Bits Dialog closes",
+    "closeOnOutside": "Optional boolean, default true. Enables dismissal by clicking the backdrop with either mouse button.",
+    "closeOnInsideContextMenu": "Optional boolean, default true. Set false to keep the dialog open and allow native context menus inside.",
+    "point": "Optional viewport x/y coordinates for context menus; takes precedence over anchorEl and clamps to viewport.",
+    "preventHorizontalScroll": "Optional boolean, default false. Hides horizontal overflow for narrow menus while retaining vertical scrolling."
+  },
+  "outputs": {
+    "render": "Modal popup with a non-shrinking header and a shared Scrollbar body, close icon, and optional theme-default backgrounds.",
+    "close": "X, Esc, outside click, and right-click inside the popup or on its overlay close through bound Dialog open state. Right-button outside pointerdown defers to contextmenu to prevent reopening a menu underneath.",
+    "focus": "initial focus prefers data-popup-initial-focus, then selected option, then first option, then first focusable. Inputs can opt into selecting their value at that point with data-popup-select-initial-value.",
+    "drag": "header drag changes popup position and clamps to viewport",
+    "viewport": "Default maximum height accounts for the top offset and bottom margin. Anchored/dragged positions are reclamped on window resize and panel size changes."
+  },
+  "rules": [
+    "Bits UI Dialog owns dialog behavior and close state.",
+    "Dialog.Close owns X close.",
+    "Dialog.Description must render when description exists; sr-only is OK.",
+    "Close id must be unique: {id}-close.",
+    "Focus must start on active row before X when data-popup-initial-focus is present.",
+    "Header and body background props are optional; omitted props use theme defaults.",
+    "Body scrolling belongs to ./scrollbar.svelte with the existing {id}-body identity; horizontal scrolling follows preventHorizontalScroll.",
+    "Default height must reserve the top-20 offset; the whole popup must remain inside the viewport.",
+    "Close SVG uses icon-app-md for a fixed 14px size independent of root font settings; title and control text retain inherited typography."
+  ],
+  "proof": {
+    "load": "Component imports Dialog from bits-ui, IconBtn from ./icon-btn.svelte, XIcon from ../icons/x.svelte, and Scrollbar from ./scrollbar.svelte.",
+    "render": "Popup renders Dialog.Root, Portal, Overlay, Content, Title, Description, Close, and children inside the shared Scrollbar body.",
+    "interaction": "X/Esc/outside/right-click close updates open=false; onClose informs parent. Visible headers provide drag and X controls, including thinHeader.",
+    "parentCallback": "Consumer receives onClose and unmounts/hides popup.",
+    "notCheckedHere": "Native desktop dragging and live provider operations were not exercised by the isolated layout fixture.",
+    "viewport": "Actual shared Popup + Select Models components were rendered with synthetic models in 640x480 and 360x320 frames. Popup and confirmation button stayed within each viewport; shared body scrollHeight exceeded clientHeight, and keyboard navigation reached the last model while the confirmation stayed visible.",
+    "typography": "Rendered typography checked at 14px and 20px (including Arial), with inherited text, fixed 14px shared icons, unique IDs, and bounded dialogs at 1280x720 and selected 390x640 layouts. Dropdown Escape preserves the enclosing popup; a second Escape closes it."
+  }
+}

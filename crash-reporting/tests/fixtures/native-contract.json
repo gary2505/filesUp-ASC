@@ -1,0 +1,68 @@
+[
+  {
+    "label": "pending",
+    "policy": 1,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"captureStatus\":{\"logs\":\"disabled\",\"telemetry\":\"disabled\",\"operations\":\"disabled\",\"native\":\"disabled\"},\"comment\":\"\",\"truncated\":false}"
+  },
+  {
+    "label": "off",
+    "policy": 0,
+    "accepted": false,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"disabled\",\"firstCause\":{\"category\":\"disabled\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"captureStatus\":{\"logs\":\"disabled\",\"telemetry\":\"disabled\",\"operations\":\"disabled\",\"native\":\"disabled\"},\"comment\":\"\",\"truncated\":false}"
+  },
+  {
+    "label": "minimal",
+    "policy": 3,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"captureStatus\":{\"logs\":\"disabled\",\"telemetry\":\"disabled\",\"operations\":\"disabled\",\"native\":\"disabled\"},\"comment\":\"\",\"truncated\":false}"
+  },
+  {
+    "label": "crash",
+    "policy": 5,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"code\":\"E_TEST\"},\"logs\":[{\"level\":\"error\",\"scope\":\"test\",\"message\":\"[OMITTED: free text]\",\"details\":{\"code\":\"E_TEST\"}}],\"telemetry\":[],\"activeOps\":[{\"opId\":\"test-op\",\"kind\":\"copy\",\"phase\":\"running\",\"files\":2}],\"recentCompletedOps\":[],\"native\":null,\"captureStatus\":{\"logs\":\"captured\",\"telemetry\":\"disabled\",\"operations\":\"captured\",\"native\":\"disabled\"},\"comment\":\"[SECRET] [PATH] [URL]\",\"truncated\":false}"
+  },
+  {
+    "label": "performance",
+    "policy": 6,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"code\":\"E_TEST\"},\"logs\":[{\"level\":\"error\",\"scope\":\"test\",\"message\":\"[OMITTED: free text]\",\"details\":{\"code\":\"E_TEST\"}}],\"telemetry\":[{\"type\":\"perf.render\",\"data\":{\"durationMs\":10}}],\"activeOps\":[{\"opId\":\"test-op\",\"kind\":\"copy\",\"phase\":\"running\",\"files\":2}],\"recentCompletedOps\":[],\"native\":null,\"captureStatus\":{\"logs\":\"captured\",\"telemetry\":\"captured\",\"operations\":\"captured\",\"native\":\"disabled\"},\"comment\":\"[SECRET] [PATH] [URL]\",\"truncated\":false}"
+  },
+  {
+    "label": "full",
+    "policy": 7,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"code\":\"E_TEST\"},\"logs\":[{\"level\":\"error\",\"scope\":\"test\",\"message\":\"[OMITTED: free text]\",\"details\":{\"code\":\"E_TEST\"}}],\"telemetry\":[{\"type\":\"perf.render\",\"data\":{\"durationMs\":10}},{\"type\":\"op.completed\",\"data\":{\"kind\":\"copy\"}}],\"activeOps\":[{\"opId\":\"test-op\",\"kind\":\"copy\",\"phase\":\"running\",\"files\":2}],\"recentCompletedOps\":[],\"native\":{\"interruptedSession\":true,\"truncated\":false,\"data\":[{\"category\":\"panic\",\"elapsedMs\":12}]},\"captureStatus\":{\"logs\":\"captured\",\"telemetry\":\"captured\",\"operations\":\"captured\",\"native\":\"captured\"},\"comment\":\"[SECRET] [PATH] [URL]\",\"truncated\":false}"
+  },
+  {
+    "label": "dev-tail-crash-only",
+    "policy": 1,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"comment\":\"\",\"truncated\":false,\"captureStatus\":{\"logs\":\"disabled\",\"telemetry\":\"disabled\",\"operations\":\"disabled\",\"native\":\"disabled\",\"devTail\":\"captured\"},\"devTail\":{\"lines\":[\"144|P2T|READDIR_START|D:|count=11 total=11\",\"148090|P2T|TRFR|D:|TMPD full-refresh\"],\"truncated\":true}}"
+  },
+  {
+    "label": "dev-tail-cause-text",
+    "policy": 5,
+    "accepted": true,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"name\":\"TypeError\",\"message\":\"Cannot read properties of undefined (reading items)\",\"stack\":\"at loadChildren ([URL]) 118:42\\nat onClick ([PATH]) 57:9\"},\"logs\":[{\"level\":\"error\",\"scope\":\"test\",\"message\":\"[OMITTED: free text]\"}],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"comment\":\"\",\"truncated\":false,\"captureStatus\":{\"logs\":\"captured\",\"telemetry\":\"disabled\",\"operations\":\"disabled\",\"native\":\"disabled\",\"devTail\":\"captured\"},\"devTail\":{\"lines\":[\"D:|TMPD count=11 total=11\"],\"truncated\":false}}"
+  },
+  {
+    "label": "dev-tail-oversize",
+    "policy": 5,
+    "accepted": false,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"comment\":\"\",\"truncated\":false,\"devTail\":{\"lines\":[\"0\",\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\",\"15\",\"16\",\"17\",\"18\",\"19\",\"20\",\"21\",\"22\",\"23\",\"24\",\"25\",\"26\",\"27\",\"28\",\"29\",\"30\",\"31\",\"32\",\"33\",\"34\",\"35\",\"36\",\"37\",\"38\",\"39\",\"40\",\"41\",\"42\",\"43\",\"44\",\"45\",\"46\",\"47\",\"48\",\"49\",\"50\",\"51\",\"52\",\"53\",\"54\",\"55\",\"56\",\"57\",\"58\",\"59\",\"60\",\"61\",\"62\",\"63\",\"64\",\"65\",\"66\",\"67\",\"68\",\"69\",\"70\",\"71\",\"72\",\"73\",\"74\",\"75\",\"76\",\"77\",\"78\",\"79\",\"80\",\"81\",\"82\",\"83\",\"84\",\"85\",\"86\",\"87\",\"88\",\"89\",\"90\",\"91\",\"92\",\"93\",\"94\",\"95\",\"96\",\"97\",\"98\",\"99\",\"100\"],\"truncated\":false}}"
+  },
+  {
+    "label": "first-cause-message-without-telemetry",
+    "policy": 1,
+    "accepted": false,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"message\":\"Cannot read properties of undefined\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"comment\":\"\",\"truncated\":false}"
+  },
+  {
+    "label": "first-cause-stack-needs-redaction",
+    "policy": 5,
+    "accepted": false,
+    "json": "{\"schemaVersion\":1,\"reportId\":\"contract-report\",\"sessionId\":\"contract-session\",\"buildId\":\"contract-build\",\"capturedAt\":123,\"category\":\"fatal\",\"firstCause\":{\"category\":\"fatal\",\"stack\":\"at fn (http://localhost:1420/src/app.ts:1:2)\"},\"logs\":[],\"telemetry\":[],\"activeOps\":[],\"recentCompletedOps\":[],\"native\":null,\"comment\":\"\",\"truncated\":false}"
+  }
+]

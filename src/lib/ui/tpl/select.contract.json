@@ -1,0 +1,23 @@
+{
+  "id": "src/lib/ui/tpl/select.svelte",
+  "kind": "shared-ui-template-contract",
+  "inputs": {
+    "id": "Required unique kebab-case instance ID; rendered descendant IDs derive from it.",
+    "items": "Ordered options with unique value, translated label, and optional disabled flag. Empty string is a valid value.",
+    "value": "Bindable selected string value.",
+    "open": "Bindable dropdown visibility; defaults to false.",
+    "ariaLabel": "Required translated accessible name.",
+    "borderWidth": "Border width in pixels; defaults to 1.",
+    "onchange": "Receives the selected string value; may return false or a promise of false to restore a failed saved selection.",
+    "size": "Optional sm or md (default). sm opts this control and its portalled options into the logical S font size and a compact trigger."
+  },
+  "behavior": [
+    "Bits UI Select provides arrows, Home/End, Enter/Space selection, disabled options, and typeahead.",
+    "Escape closes the select without closing an enclosing popup.",
+    "Outside left and right pointer clicks close the select.",
+    "scrollbar.svelte owns dropdown scrolling; highlighted options are revealed without using Bits' scrollbar-hiding Viewport.",
+    "Caller supplies translated labels; the template contains no visible hardcoded text.",
+    "Chevron SVG uses icon-app-md for a fixed 14px size independent of root font settings; trigger and option text inherit the root font."
+  ],
+  "verification": "Rendered typography checked at 14px and 20px (including Arial), with inherited text, fixed 14px shared icons, unique IDs, and bounded dialogs at 1280x720 and selected 390x640 layouts. Dropdown Escape preserves the enclosing popup; a second Escape closes it."
+}

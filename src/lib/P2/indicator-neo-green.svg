@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="418" height="63" viewBox="0 0 418 63" role="img" aria-label="Drive capacity: 85% free" style="--percent-font-size: 14px">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#030e09"/>
+      <stop offset=".7" stop-color="#06160d"/>
+      <stop offset="1" stop-color="#02100a"/>
+    </linearGradient>
+    <linearGradient id="fill" x1="0" y1="0" x2="1" y2=".28">
+      <stop stop-color="#b8ff16"/>
+      <stop offset=".30" stop-color="#96ff18"/>
+      <stop offset=".65" stop-color="#50fb24"/>
+      <stop offset="1" stop-color="#0df226"/>
+    </linearGradient>
+    <linearGradient id="verticalLight" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#ffffff" stop-opacity=".65"/>
+      <stop offset=".18" stop-color="#ffffff" stop-opacity=".18"/>
+      <stop offset=".52" stop-color="#fff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#005400" stop-opacity=".17"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#baff00"/>
+      <stop offset=".54" stop-color="#35ff06"/>
+      <stop offset="1" stop-color="#20db42"/>
+    </linearGradient>
+    <filter id="glow" x="-12%" y="-100%" width="124%" height="300%">
+      <feGaussianBlur stdDeviation="3"/>
+    </filter>
+    <clipPath id="capsule"><rect x="11" y="18" width="394" height="34" rx="17"/></clipPath>
+  </defs>
+
+  <rect width="418" height="63" fill="url(#background)"/>
+
+  <!-- The thin green rail continues beyond the filled end. -->
+  <path d="M27 15 H418 M27 56 H418" stroke="#19c50c" stroke-opacity=".48" stroke-width="1.5"/>
+
+  <!-- Outer neon halo and dark outline. -->
+  <rect x="7" y="16" width="399" height="39" rx="19.5" fill="none" stroke="#56ff06" stroke-width="3" opacity=".55" filter="url(#glow)"/>
+  <rect x="7" y="16" width="399" height="39" rx="19.5" fill="#061307" stroke="url(#rim)" stroke-width="1.8"/>
+  <rect x="9" y="17.5" width="397" height="36" rx="18" fill="none" stroke="#7aff06" stroke-opacity=".32"/>
+
+  <!-- 85% free: filled green bar. The base track remains 100% wide. -->
+  <rect x="11" y="18" width="334.9" height="34" rx="17" fill="url(#fill)"/>
+  <g clip-path="url(#capsule)">
+    <rect x="11" y="18" width="334.9" height="34" rx="17" fill="url(#verticalLight)"/>
+    <path d="M28 19 H326" fill="none" stroke="#edfff3" stroke-opacity=".55" stroke-width="1.4"/>
+  </g>
+
+  <!-- EDIT FONT SIZE HERE: change --percent-font-size in the outer <svg> tag. -->
+  <text x="336" y="35" text-anchor="end" dominant-baseline="middle"
+        font-family="Arial, Helvetica, sans-serif" font-weight="700"
+        fill="#0b4108" style="font-size:var(--percent-font-size)">85%</text>
+</svg>

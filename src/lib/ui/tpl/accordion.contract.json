@@ -1,0 +1,29 @@
+{
+  "id": "src/lib/ui/tpl/accordion.svelte",
+  "stage": "V1-17",
+  "kind": "shared-ui-template-contract",
+  "boundary": "Reusable accordion template owned by fractalApp UI template layer.",
+  "inputs": {
+    "id": "Required parent-based lowercase kebab-case instance ID; descendant IDs include the stable item ID.",
+    "items": "AccordionItem[] — { id: string, label: string, content: string }. Label must be pre-translated by parent.",
+    "openSections": "Set<string> — set of currently open section ids",
+    "onToggle": "(id: string) => void — callback to toggle a section open/closed"
+  },
+  "outputs": {
+    "render": "List of collapsible sections with chevron icons, labels, and content bodies",
+    "interaction": "Click on section header toggles open/close via onToggle callback"
+  },
+  "rules": [
+    "No i18n dependency — parent pre-translates labels.",
+    "No localStorage or config logic.",
+    "No drag logic (drag belongs in popup reorder, not accordion).",
+    "DaisyUI classes only. No custom CSS.",
+    "Font inherits from :root."
+  ],
+  "proof": {
+    "load": "Component has no external deps beyond Svelte.",
+    "render": "Renders each item as a collapsible section with chevron rotation.",
+    "interaction": "Click fires onToggle(id); parent mutates openSections set.",
+    "notCheckedHere": "pnpm check and runtime UI proof must be run in local repo."
+  }
+}

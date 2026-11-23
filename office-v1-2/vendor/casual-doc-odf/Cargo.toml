@@ -1,0 +1,16 @@
+[package]
+name = "casual-doc-odf"
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.88.0"
+license = "Apache-2.0"
+repository = "https://github.com/CasualOffice/opendoc"
+authors = ["CasualOffice contributors"]
+description = "OpenDoc ODF importer with FilesUP layout preservation fixes"
+publish = false
+
+[dependencies]
+casual-doc-model = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949" }
+casual-doc-package = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949" }
+quick-xml = { version = "0.41.0", default-features = false }
+zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }

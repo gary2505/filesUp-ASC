@@ -1,0 +1,19 @@
+{
+  "id": "src/lib/ui/tpl/contex-menu.svelte",
+  "kind": "shared-ui-template-contract",
+  "boundary": "DaisyUI context menu composed from popup.svelte; spelling retained as requested.",
+  "inputs": {
+    "id": "Required unique kebab-case instance ID; descendant IDs derive from action IDs.",
+    "open": "Bindable boolean",
+    "point": "Optional viewport x/y coordinates; popup clamps to viewport edges.",
+    "anchorEl": "Optional element anchor when no point is provided.",
+    "title/closeLabel/quickLabel": "Localized accessible labels supplied by caller.",
+    "quickActions/items": "Stable action IDs, localized labels, icon paths, disabled flags, optional keepOpen, shortcut and separatorBefore flags."
+  },
+  "outputs": {
+    "onAction": "Selected action ID; normal actions close, keepOpen actions retain the menu.",
+    "onClose": "Inherited popup close lifecycle: X, Escape, outside click and right-click. Thin header provides dragging and the X close icon.",
+    "keyboard": "Arrow keys cycle enabled actions; Home/End jump to endpoints; popup handles Escape and focus restoration.",
+    "render": "231px wide (110% of 210px), compact horizontal icon row, wrapping text items with optional shortcuts and separators; no horizontal scrolling."
+  }
+}

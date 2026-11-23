@@ -1,0 +1,238 @@
+<svelte:options runes={false} />
+
+<script lang="ts">
+	import { tick } from 'svelte';
+	import { createReportActions, type ReportSnapshot, type ActionResult } from '../../core';
+	export let open = false;
+	export let capture: () => ReportSnapshot;
+	export let review: (snapshot: ReportSnapshot, comment: string) => ReportSnapshot;
+	export let isCurrent: (snapshot: ReportSnapshot) => boolean;
+	export let save: (snapshot: ReportSnapshot) => Promise<ActionResult>;
+	export let includeNative: ((snapshot: ReportSnapshot) => Promise<ReportSnapshot>) | undefined =
+		undefined;
+	export let allowComments = false;
+	export let allowNative = false;
+	export let allowReport = true;
+	export let policyVersion = 0;
+	export let canReturnFocus: () => boolean = () => true;
+	export let recipient = '';
+	let snapshot: ReportSnapshot | null = null;
+	let comment = '';
+	let reviewed = false;
+	let status = '';
+	let busy = false;
+	let wasOpen = false;
+	let generation = 0;
+	let dialog: HTMLDivElement;
+	let previousFocus: HTMLElement | null = null;
+	const actions = createReportActions(
+		{
+			copy: (json) => navigator.clipboard.writeText(json),
+			download: (filename, json) => {
+				const url = URL.createObjectURL(
+					new Blob([json], { type: 'application/json;charset=utf-8' })
+				);
+				const link = document.createElement('a');
+				try {
+					link.href = url;
+					link.download = filename;
+					document.body.appendChild(link);
+					link.click();
+				} finally {
+					link.remove();
+					setTimeout(() => URL.revokeObjectURL(url), 1000);
+				}
+			},
+			openDraft: (url) => {
+				if (window.open(url, '_blank', 'noopener,noreferrer') === null) {
+					throw new Error('Email handler unavailable or opening cannot be confirmed');
+				}
+			}
+		},
+		isCurrent
+	);
+	$: if (open && !wasOpen) begin();
+	$: if (!open && wasOpen) finish();
+	$: canExport = !!snapshot && reviewed && allowReport && isCurrent(snapshot);
+	$: if (policyVersion && snapshot && !isCurrent(snapshot)) {
+		snapshot = null;
+		reviewed = false;
+		status = 'Privacy settings changed. Close and reopen to capture a new report.';
+	}
+	async function begin() {
+		wasOpen = true;
+		generation++;
+		previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		try {
+			snapshot = capture();
+			status = 'Review the minimized report before copying, saving or sharing.';
+		} catch {
+			status = 'Report capture is unavailable. Dismiss this dialog or reload the application.';
+		}
+		await tick();
+		if (open) dialog?.focus();
+	}
+	function finish() {
+		generation++;
+		wasOpen = false;
+		snapshot = null;
+		comment = '';
+		reviewed = false;
+		status = '';
+		busy = false;
+		if (canReturnFocus() && previousFocus?.isConnected && !previousFocus.closest('[inert]'))
+			previousFocus.focus();
+		previousFocus = null;
+	}
+	function reviewReport() {
+		if (!snapshot || !allowReport) return;
+		try {
+			snapshot = review(snapshot, comment);
+			reviewed = true;
+			status = 'Review complete. The preview is the full report used by every action.';
+		} catch {
+			status =
+				'Review failed. Close and reopen to capture a report under the current privacy settings.';
+		}
+	}
+	async function run(kind: 'copy' | 'download' | 'email' | 'save') {
+		if (!snapshot || !canExport || busy) return;
+		busy = true;
+		try {
+			const result =
+				kind === 'save'
+					? await save(snapshot)
+					: kind === 'email'
+						? await actions.openDraft(snapshot, recipient)
+						: await actions[kind](snapshot);
+			status = result.message;
+		} catch {
+			status = 'Action failed. The full report is still available in its preview.';
+		} finally {
+			busy = false;
+		}
+	}
+	async function nativeReview() {
+		if (!snapshot || !includeNative || !allowNative || busy) return;
+		busy = true;
+		const currentGeneration = generation;
+		try {
+			const updated = await includeNative(snapshot);
+			if (generation !== currentGeneration || !open) return;
+			snapshot = updated;
+			reviewed = false;
+			status = 'Native evidence added. Review the changed report before exporting.';
+		} catch {
+			if (generation === currentGeneration)
+				status = 'Native evidence is unavailable. The existing report remains available.';
+		} finally {
+			if (generation === currentGeneration) busy = false;
+		}
+	}
+	function keydown(event: KeyboardEvent) {
+		if (event.key === 'Escape') {
+			event.preventDefault();
+			open = false;
+			return;
+		}
+		if (event.key !== 'Tab') return;
+		const controls = [
+			...dialog.querySelectorAll<HTMLElement>(
+				'button:not(:disabled),textarea:not(:disabled),summary,[tabindex="0"]'
+			)
+		];
+		if (!controls.length) {
+			event.preventDefault();
+			dialog.focus();
+			return;
+		}
+		const first = controls[0],
+			last = controls[controls.length - 1];
+		if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+			event.preventDefault();
+			last.focus();
+		} else if (
+			!event.shiftKey &&
+			(document.activeElement === last || document.activeElement === dialog)
+		) {
+			event.preventDefault();
+			first.focus();
+		}
+	}
+</script>
+
+{#if open}
+	<div
+		class="fixed inset-0 bg-black/40 flex items-center justify-center p-3 z-[100]"
+		role="presentation"
+	>
+		<div
+			class="modal-box bg-base-100 w-[44rem] max-w-full max-h-[90vh] overflow-y-auto"
+			role="alertdialog"
+			aria-modal="true"
+			aria-labelledby="runtime-report-title"
+			aria-describedby="runtime-report-privacy"
+			tabindex="-1"
+			bind:this={dialog}
+			on:keydown={keydown}
+		>
+			<h2 id="runtime-report-title" class="font-bold text-lg">Review error report</h2>
+			<p id="runtime-report-privacy" class="my-3 text-sm">
+				Privacy settings control captured evidence. Local reports use bounded application-data
+				storage. Copy, download and email require your action. Avoid private information in
+				comments.
+			</p>
+			{#if !allowReport}<p class="alert">
+					Reports are disabled in Privacy &amp; Diagnostics settings.
+				</p>{/if}
+			<label class="label" for="runtime-report-comment">Optional comment</label>
+			<textarea
+				id="runtime-report-comment"
+				class="textarea textarea-bordered w-full"
+				maxlength="1024"
+				disabled={!allowComments}
+				bind:value={comment}
+				on:input={() => {
+					reviewed = false;
+					status = 'Comment changed. Review the report again.';
+				}}
+			></textarea>
+			{#if !allowComments}<p class="text-sm opacity-70">
+					Comments are omitted by the current privacy policy.
+				</p>{/if}
+			{#if allowNative && includeNative}<button
+					class="btn btn-sm my-2"
+					disabled={busy}
+					on:click={nativeReview}>Include and review previous native evidence</button
+				>{/if}
+			<label class="label" for="runtime-report-preview">Full report preview</label>
+			<textarea
+				id="runtime-report-preview"
+				class="textarea textarea-bordered font-mono text-xs w-full h-48"
+				readonly
+				value={snapshot?.json ?? ''}
+			></textarea>
+			<p role="status" aria-live="polite" class="my-3 text-sm">{status}</p>
+			<div class="flex flex-wrap gap-2 justify-end">
+				<button
+					class="btn btn-sm btn-primary"
+					disabled={!snapshot || busy || !allowReport}
+					on:click={reviewReport}>Review report</button
+				>
+				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('copy')}
+					>Copy full report</button
+				>
+				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('download')}
+					>Download full report</button
+				>
+				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('save')}
+					>Save locally</button
+				>
+				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('email')}
+					>Open email draft</button
+				>
+				<button class="btn btn-sm btn-ghost" on:click={() => (open = false)}>Dismiss</button>
+			</div>
+		</div>
+	</div>
+{/if}

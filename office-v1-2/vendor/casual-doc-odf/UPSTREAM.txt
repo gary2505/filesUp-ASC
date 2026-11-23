@@ -1,0 +1,14 @@
+Source: https://github.com/CasualOffice/opendoc
+Commit: 5ac261ceadbb0fa0bcbe729ce3c2e20721756949
+Original path: crates/casual-doc-odf
+License: Apache-2.0 (LICENSE retained)
+
+FilesUP changes, 2026-11-22:
+- Use the first master page's referenced page layout, not default-page-layout.
+- Preserve absolute/minimum line heights and their inheritance/reset behavior.
+- Preserve paragraph mark run properties, including empty-paragraph font size.
+- Resolve style:font-name through the document's font-face declarations.
+- Preserve all supported paragraph defaults.
+
+This replaces the pinned ODF dependency through Cargo [patch]; it is not an
+additional document engine. Other OpenDoc crates remain at the original pin.
