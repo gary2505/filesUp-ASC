@@ -43,6 +43,7 @@ export type ClickHandlers = {
 export type ClickControllerOptions = {
 	/** Delay before firing single-click (ms). If not set, uses adaptive timing. */
 	delayMs?: number;
+	doubleClickThresholdMs?: number;
 };
 
 export const MIN_DOUBLE_CLICK_INTERVAL_MS = 30;
@@ -76,7 +77,7 @@ export function resolveClickStreak(input: ClickStreakInput): number {
 export function createClickController(handlers: ClickHandlers, opts: ClickControllerOptions = {}) {
 	// Use adaptive delay unless explicitly overridden
 	// CRITICAL: Delay must be >= DOUBLE_CLICK_THRESHOLD to prevent single firing before second click arrives
-	const DOUBLE_CLICK_THRESHOLD = DEFAULT_DOUBLE_CLICK_THRESHOLD_MS; // ms - max time between clicks for double-click
+	const DOUBLE_CLICK_THRESHOLD = opts.doubleClickThresholdMs ?? DEFAULT_DOUBLE_CLICK_THRESHOLD_MS;
 	const getDelayMs = () => {
 		const adaptiveDelay = opts.delayMs ?? adaptiveClickTiming.getDelay();
 		// Ensure delay is at least the double-click threshold

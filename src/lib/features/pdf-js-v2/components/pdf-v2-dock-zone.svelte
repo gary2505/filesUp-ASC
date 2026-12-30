@@ -5,6 +5,7 @@ PURPOSE: Generic drop target. Accepts widgetSlots array — supports pager, zoom
 CRITICAL: always renders — width controlled by CSS so Svelte {#if} doesn't remount.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { Snippet } from 'svelte';
 	import { llog } from '$lib/system/logging/llog';
 
@@ -71,6 +72,6 @@ CRITICAL: always renders — width controlled by CSS so Svelte {#if} doesn't rem
 			{/if}
 		{/each}
 	{:else if hasDragging}
-		<span class="text-[9px] opacity-40 select-none">drop</span>
+		<span class="text-[9px] opacity-40 select-none">{$uiText("ui.pdf_js_v2.drop" /* drop */, "drop")}</span>
 	{/if}
 </div>

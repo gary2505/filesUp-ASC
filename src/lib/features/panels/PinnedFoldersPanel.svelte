@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		pinnedRaw,
@@ -99,8 +100,8 @@
 <div class="h-full flex flex-col bg-base-100">
 	<!-- Header -->
 	<div class="flex items-center justify-between p-2 border-b border-base-300">
-		<h3 class="text-sm font-medium">Pinned</h3>
-		<button class="btn btn-ghost btn-xs" title="Manage pinned list"> ⚙️ </button>
+		<h3 class="text-sm font-medium">{$uiText("ui.panels.pinned" /* Pinned */, "Pinned")}</h3>
+		<button class="btn btn-ghost btn-xs" title={$uiText("ui.panels.manage_pinned_list" /* Manage pinned list */, "Manage pinned list")}> ⚙️ </button>
 	</div>
 
 	<!-- Content -->
@@ -108,10 +109,10 @@
 		{#if isLoading}
 			<div class="flex items-center justify-center h-16">
 				<span class="loading loading-spinner loading-sm"></span>
-				<span class="ml-2 text-sm">Loading...</span>
+				<span class="ml-2 text-sm">{$uiText("ui.common.loading", "Loading...")}</span>
 			</div>
 		{:else if visibleItems.length === 0}
-			<div class="p-4 text-center text-sm text-base-content/60">No pinned folders</div>
+			<div class="p-4 text-center text-sm text-base-content/60">{$uiText("ui.panels.no_pinned_folders" /* No pinned folders */, "No pinned folders")}</div>
 		{:else}
 			<ul class="menu menu-sm px-2">
 				{#each visibleItems as item (item.id)}
@@ -123,18 +124,18 @@
                      {item._inaccessible && !item._missingPath ? 'text-warning' : ''}"
 							onclick={() => handlePinnedClick(item)}
 							title={item._missingPath
-								? 'Missing path'
+								? $uiText("ui.copy.missing_path" /* Missing path */, "Missing path")
 								: item._inaccessible
-									? item._lastError || 'No access'
+									? item._lastError || $uiText("ui.p1.no_access" /* No access */, "No access")
 									: item.path}
 						>
 							<span class="text-base">{getIconClass(item.icon)}</span>
 							<span class="truncate flex-1">{item.name}</span>
 
 							{#if item._missingPath}
-								<span class="badge badge-error badge-xs">Missing</span>
+								<span class="badge badge-error badge-xs">{$uiText("ui.panels.missing" /* Missing */, "Missing")}</span>
 							{:else if item._inaccessible}
-								<span class="badge badge-warning badge-xs">No access</span>
+								<span class="badge badge-warning badge-xs">{$uiText("ui.panels.no_access" /* No access */, "No access")}</span>
 							{/if}
 						</button>
 					</li>

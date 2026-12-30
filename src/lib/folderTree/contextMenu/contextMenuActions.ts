@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * FILE: src/lib/P2/contextMenu/contextMenuActions.ts
@@ -40,6 +41,7 @@ import type { ViewMode, IconSize } from '$lib/P2/store/view.store';
 import { toast } from '$lib/shared/toast';
 import { statusBarActions } from '$lib/features/statusbar/statusbar.store';
 import { notifyHint } from '$lib/shared/ui/notify';
+import { copyToClipboard } from '$lib/shared/copyPathUtils';
 import { clearClipboard as clearGlobalClipboard } from '$lib/features/clipboard/clipboard.store';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -61,6 +63,12 @@ import {
 import { alertMissingSelection, handleCreationResult } from '$lib/folderTree/contextMenu/NewFolderCommand';
 import { p3Actions } from '$lib/P3/Preview/stores/p3.store';
 import { previewWindowsActions } from '$lib/P3/Preview/stores/previewWindows.store';
+import { globalSelection } from '$lib/stores/globalSelection.store';
+import { compareStore } from '$lib/features/compare/compare-store.svelte';
+import { getNodeForAbsPath } from '$lib/features/compare/compare-adapter';
+import { openComparison, pickCompareFile } from '$lib/compare-v1/service';
+import { fileCompare } from '$lib/compare-v1/store.svelte';
+import { extensionOf } from '$lib/compare-v1/utils';
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // Types
@@ -199,13 +207,13 @@ async function handleRename(
 		if (selectedPaths.length === 1) {
 			renamePathCandidate = selectedPaths[0];
 		} else if (selectedPaths.length > 1) {
-			toast.warn('Select a single item to rename.');
+			toast.warn(uiMessage("ui.copy.select_a_single_item_to_rename" /* Select a single item to rename. */, "Select a single item to rename."));
 			return { success: false, closeMenu: true };
 		}
 	}
 
 	if (!renamePathCandidate) {
-		toast.warn('Select an item to rename first.');
+		toast.warn(uiMessage("ui.copy.select_an_item_to_rename_first" /* Select an item to rename first. */, "Select an item to rename first."));
 		return { success: false, closeMenu: true };
 	}
 
@@ -215,7 +223,7 @@ async function handleRename(
 		null;
 
 	if (!renameNode) {
-		toast.warn('Unable to start rename for this item. Try again.');
+		toast.warn(uiMessage("ui.copy.unable_to_start_rename_for_this_item_try_again" /* Unable to start rename for this item. Try again. */, "Unable to start rename for this item. Try again."));
 		return { success: false, closeMenu: true };
 	}
 
@@ -296,7 +304,7 @@ async function handlePreviewInWindow(target: ContextTarget | null): Promise<Acti
 
 	// Don't preview folders in floating window
 	if (target.isFolder) {
-		toast.info('Preview in window is only available for files');
+		toast.info(uiMessage("ui.copy.preview_in_window_is_only_available_for_files" /* Preview in window is only available for files */, "Preview in window is only available for files"));
 		return { success: false, closeMenu: true };
 	}
 
@@ -316,7 +324,7 @@ async function handlePreviewInWindow(target: ContextTarget | null): Promise<Acti
 async function handleOpenInWindow(target: ContextTarget | null): Promise<ActionResult> {
 	if (!target) return { success: false, closeMenu: true };
 	console.log('[ContextMenu] Open in new window:', target.path);
-	toast.info('New window feature coming soon');
+	toast.info(uiMessage("ui.copy.new_window_feature_coming_soon" /* New window feature coming soon */, "New window feature coming soon"));
 	return { success: true, closeMenu: true };
 }
 
@@ -324,7 +332,7 @@ async function handleOpenWith(target: ContextTarget | null): Promise<ActionResul
 	if (!target) return { success: false, closeMenu: true };
 	try {
 		await fileOps.revealInOS(target.path);
-		toast.success('Opened with default application');
+		toast.success(uiMessage("ui.copy.opened_with_default_application" /* Opened with default application */, "Opened with default application"));
 		return { success: true, closeMenu: true };
 	} catch (err: any) {
 		console.error('[ContextMenu] Open with error:', err);
@@ -341,7 +349,7 @@ async function handleOpenInTerminal(target: ContextTarget | null): Promise<Actio
 		return { success: true, closeMenu: true };
 	} catch (err: any) {
 		console.error('[ContextMenu] Open in Terminal error:', err);
-		toast.error(err?.message || 'Failed to open terminal');
+		toast.error(err?.message || uiMessage("ui.copy.failed_to_open_terminal" /* Failed to open terminal */, "Failed to open terminal"));
 		return { success: false, closeMenu: true, error: err.message };
 	}
 }
@@ -376,16 +384,73 @@ async function handleZip(target: ContextTarget | null, ctx: ActionContext): Prom
 	return { success: true, closeMenu: true };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// File compare (compare-v1)
+// Every entry ends in openComparison(): the comparison opens in place of P2, P23 and
+// P3 and gives them back unchanged when it closes.
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** "Select for Compare" keeps the file until it is paired or replaced. */
 async function handleSelectForCompare(target: ContextTarget | null): Promise<ActionResult> {
-	if (!target) return { success: false, closeMenu: true };
-	console.log('[ContextMenu] Select for compare:', target.path);
-	toast.info('Compare feature coming soon');
+	if (!target?.path) return { success: false, closeMenu: true };
+	fileCompare.remember(target.path);
 	return { success: true, closeMenu: true };
+}
+
+async function handleCompareWithSelected(target: ContextTarget | null): Promise<ActionResult> {
+	const first = target ? fileCompare.rememberedOtherThan(target.path) : null;
+	if (!target?.path || !first) return { success: false, closeMenu: true };
+	return { success: await openComparison(first, target.path), closeMenu: true };
+}
+
+/** The clicked file stays on the left; the file picker chooses the one on the right. */
+async function handleCompareWith(target: ContextTarget | null): Promise<ActionResult> {
+	if (!target?.path) return { success: false, closeMenu: true };
+	const picked = await pickCompareFile(target.path, extensionOf(target.path));
+	return { success: !!picked && await openComparison(target.path, picked), closeMenu: true };
+}
+
+/** The two checked files of one panel, in the order they were checked. */
+async function handleCompareSelected(ctx: ActionContext): Promise<ActionResult> {
+	const pair = Array.from(ctx.getSelection());
+	if (pair.length !== 2) {
+		notifyHint({ messageKey: 'diff.error.selection' });
+		return { success: false, closeMenu: true };
+	}
+	return { success: await openComparison(pair[0], pair[1]), closeMenu: true };
+}
+
+/** The file checked in P2 goes left, the one checked in P3 goes right. */
+async function handleComparePanels(): Promise<ActionResult> {
+	const left = globalSelection.getSelectedPaths('P2');
+	const right = globalSelection.getSelectedPaths('P3');
+	const problem = left.length > 1 ? 'diff.error.multiple_left' : right.length > 1 ? 'diff.error.multiple_right' : null;
+	if (problem || left.length === 0 || right.length === 0) {
+		notifyHint({ messageKey: problem ?? 'diff.error.selection' });
+		return { success: false, closeMenu: true };
+	}
+	return { success: await openComparison(left[0], right[0]), closeMenu: true };
+}
+
+/** A folder-comparison path (relative, with `/`) under one of the two compared folders. */
+function joinUnder(root: string, relPath: string): string {
+	return `${root.replace(/[\\/]+$/, '')}\\${relPath.replaceAll('/', '\\')}`;
+}
+
+/** Folder comparison: both sides of a file that differs, compared as text. */
+async function handleCompareContents(target: ContextTarget | null, ctx: ActionContext): Promise<ActionResult> {
+	const side = ctx.panelId === 'P2' ? 'left' : ctx.panelId === 'P3' ? 'right' : null;
+	const node = target?.path && side ? getNodeForAbsPath(target.path, side) : null;
+	if (!node || node.isDir || !compareStore.leftPath || !compareStore.rightPath) {
+		return { success: false, closeMenu: true };
+	}
+	const success = await openComparison(joinUnder(compareStore.leftPath, node.relPath), joinUnder(compareStore.rightPath, node.relPath));
+	return { success, closeMenu: true };
 }
 
 async function handleCopyAsPath(target: ContextTarget | null): Promise<ActionResult> {
 	if (!target) return { success: false, closeMenu: true };
-	await navigator.clipboard.writeText(target.path);
+	await copyToClipboard(target.path);
 	statusBarActions.setMessage('Path copied to clipboard', 'success', 3000);
 	return { success: true, closeMenu: true };
 }
@@ -437,7 +502,7 @@ async function handleSidebarPin(target: ContextTarget | null): Promise<ActionRes
 		// CRITICAL for next agent: save_pinned_list requires isWindows from the frontend invoke payload or Tauri rejects the call.
 		if (existingIndex >= 0) {
 			if (items[existingIndex].locked) {
-				toast.warn('Pinned item is locked and cannot be removed');
+				toast.warn(uiMessage("ui.copy.pinned_item_is_locked_and_cannot_be_removed" /* Pinned item is locked and cannot be removed */, "Pinned item is locked and cannot be removed"));
 				return { success: false, closeMenu: true };
 			}
 			items.splice(existingIndex, 1);
@@ -467,7 +532,7 @@ async function handleSidebarPin(target: ContextTarget | null): Promise<ActionRes
 		return { success: true, closeMenu: true };
 	} catch (error) {
 		console.error('[ContextMenuActions] Sidebar pin toggle failed', error);
-		toast.error('Failed to update pinned items');
+		toast.error(uiMessage("ui.copy.failed_to_update_pinned_items" /* Failed to update pinned items */, "Failed to update pinned items"));
 		return { success: false, closeMenu: true };
 	}
 }
@@ -540,6 +605,17 @@ async function handleCollapseAll(ctx: ActionContext): Promise<ActionResult> {
 	// Dispatch collapse-all event
 	if (typeof window !== 'undefined') {
 		window.dispatchEvent(new CustomEvent('filesup:collapse-all', { detail: { panelId: ctx.panelId } }));
+	}
+	return { success: true, closeMenu: true };
+}
+
+async function handleClosePanel(ctx: ActionContext): Promise<ActionResult> {
+	// P3 uses its own visibility (same as the ✕ in the P3 navbar); P2 hides its column (re-open via navbar toggle)
+	if (ctx.panelId === 'P3') {
+		p3Actions.setVisible(false);
+	} else if (ctx.panelId === 'P2') {
+		const { panelVisibilityActions } = await import('$lib/stores/panelVisibility.store');
+		panelVisibilityActions.hideP2();
 	}
 	return { success: true, closeMenu: true };
 }
@@ -676,6 +752,16 @@ export async function executeContextMenuAction(
 				return await handleZip(target, ctx);
 			case 'select-for-compare':
 				return await handleSelectForCompare(target);
+			case 'compare-with-selected':
+				return await handleCompareWithSelected(target);
+			case 'compare-with':
+				return await handleCompareWith(target);
+			case 'compare-selected':
+				return await handleCompareSelected(ctx);
+			case 'compare-files':
+				return await handleComparePanels();
+			case 'compare-contents':
+				return await handleCompareContents(target, ctx);
 			case 'copy-as-path':
 				return await handleCopyAsPath(target);
 			case 'bookmark':
@@ -698,6 +784,8 @@ export async function executeContextMenuAction(
 				return await handleCollapseAll(ctx);
 			case 'smart-expand':
 				return await handleSmartExpand(target, ctx);
+			case 'close-panel':
+				return await handleClosePanel(ctx);
 
 			// Cancel clipboard
 			case 'cancel':

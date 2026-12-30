@@ -1,11 +1,16 @@
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let {
 		onpinnedFolderSelected,
-		onpinnedContextMenu
+		onpinnedContextMenu,
+		onpinnedDrop
 	}: {
 		onpinnedFolderSelected?: (detail: { path: string; name: string; isDirectory: boolean; isPinned?: boolean }) => void;
 		onpinnedContextMenu?: (item: StorePinnedItem, ev: MouseEvent) => void;
+		/** Drop of FilesUP items onto a pinned folder; the panel executes it. */
+		onpinnedDrop?: (detail: DropItemsDetail) => void;
 	} = $props();
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
@@ -17,6 +22,14 @@
 		type PinnedItem,
 		type StorePinnedItem
 	} from '$lib/stores/pinned.store';
+	import {
+		acceptDragOver,
+		clearDragOver,
+		getDragPaths,
+		hasDragPaths,
+		setDragPaths,
+		type DropItemsDetail
+	} from '$lib/folderTree/parts/drag-drop';
 	import { invoke } from '@tauri-apps/api/core';
 	import { notifyHint } from '$lib/shared/ui/notify';
 	import { toast } from '$lib/shared/toast';
@@ -31,6 +44,7 @@
 	/* LLOG-T:TPNV:end */
 	import { Request } from '$lib/system/async/request';
 	import { CanceledError, TimeoutError } from '$lib/system/async/errors';
+	import { panelStates } from '$lib/features/sidepanel/side-panel-store';
 	import {
 		canLoadPinnedFolders,
 		startupCoordinator
@@ -160,7 +174,7 @@
 			loading = false;
 			// Signal completion whether success or error (async, but don't await)
 			startupCoordinator
-				.completePinnedFoldersLoading()
+				.completePinnedFoldersLoading(panelStates)
 				.catch((e) =>
 					log.warn(SCOPE, 'startup.complete', 'Failed to signal pinned folders completion', {
 						error: String(e)
@@ -266,7 +280,7 @@
 
 	function openManageModal() {
 		// TODO: Implement pinned folders management modal
-		toast.info('Manage pinned folders - coming soon!');
+		toast.info(uiMessage("ui.copy.manage_pinned_folders_coming_soon" /* Manage pinned folders - coming soon! */, "Manage pinned folders - coming soon!"));
 	}
 
 	async function handleUnpin(item: StorePinnedItem) {
@@ -288,7 +302,7 @@
 			pinnedRaw.set(normalizePinned(updatedList.items));
 		} catch (error) {
 			console.error('[PinnedFoldersSection] Failed to unpin item', error);
-			toast.error('Failed to update pinned items');
+			toast.error(uiMessage("ui.copy.failed_to_update_pinned_items" /* Failed to update pinned items */, "Failed to update pinned items"));
 		}
 	}
 </script>
@@ -297,8 +311,8 @@
 <div class="section" style="padding: 0 10px 8px 10px;">
 	{#if loading}
 		<div class="flex items-center justify-center p-2">
-			<div class="loading loading-spinner loading-xs" aria-label="Loading pinned folders"></div>
-			<span class="ml-2 text-xs text-base-content/70">Loading…</span>
+			<div class="loading loading-spinner loading-xs" aria-label={$uiText("ui.p1.loading_pinned_folders" /* Loading pinned folders */, "Loading pinned folders")}></div>
+			<span class="ml-2 text-xs text-base-content/70">{$uiText("diff.status.loading", "Loading…")}</span>
 		</div>
 	{:else}
 		<div class="space-y-1" role="list">
@@ -312,7 +326,26 @@
 						class:opacity-60={item._missingPath || item._inaccessible}
 						onclick={() => handlePinnedClick(item)}
 						oncontextmenu={(ev) => onpinnedContextMenu?.(item, ev)}
-						title={item._missingPath ? 'Missing path' : item._inaccessible ? 'No access' : item.path}
+						draggable={!item._inaccessible}
+						ondragstart={(ev) => setDragPaths(ev, [item.path])}
+						ondragover={(ev) => {
+							if (!onpinnedDrop || !hasDragPaths(ev)) return;
+							acceptDragOver(ev);
+							ev.currentTarget.classList.add('drag-over');
+						}}
+						ondragleave={clearDragOver}
+						ondrop={(ev) => {
+							clearDragOver(ev);
+							const sourcePaths = getDragPaths(ev);
+							if (!sourcePaths || !onpinnedDrop) return;
+							ev.preventDefault();
+							onpinnedDrop({
+								sourcePaths,
+								targetPath: item.path,
+								operation: ev.ctrlKey ? 'copy' : 'move'
+							});
+						}}
+						title={item._missingPath ? $uiText("ui.copy.missing_path" /* Missing path */, "Missing path") : item._inaccessible ? $uiText("ui.p1.no_access" /* No access */, "No access") : item.path}
 					>
 						<svg
 							class="w-4 h-4 flex-shrink-0"
@@ -331,13 +364,13 @@
 						</svg>
 						<span class="text-sm text-base-content truncate flex-1">{item.name}</span>
 						{#if item._missingPath}
-							<span class="badge badge-error badge-xs">Missing</span>
+							<span class="badge badge-error badge-xs">{$uiText("ui.p1.missing" /* Missing */, "Missing")}</span>
 						{:else if item._inaccessible}
-							<span class="badge badge-warning badge-xs">No access</span>
+							<span class="badge badge-warning badge-xs">{$uiText("ui.p1.no_access" /* No access */, "No access")}</span>
 						{/if}
 					</button>
 					{#if !item.dynamic}
-					<div class="tooltip tooltip-left" data-tip="Unpin from Sidebar">
+					<div class="tooltip tooltip-left" data-tip={$uiText("ui.common.unpin_sidebar", "Unpin from Sidebar")}>
 						<button
 							type="button"
 							class="mr-1 inline-flex h-3.5 w-3.5 items-center justify-center text-[10px] leading-none text-base-content/60 opacity-0 transition-[opacity,color] duration-150 group-hover:opacity-100 group-focus-within:opacity-100 hover:text-error focus-visible:text-error focus-visible:outline-none"
@@ -345,8 +378,8 @@
 								event.stopPropagation();
 								void handleUnpin(item);
 							}}
-							title="Unpin from Sidebar"
-							aria-label="Unpin from Sidebar"
+							title={$uiText("ui.common.unpin_sidebar", "Unpin from Sidebar")}
+							aria-label={$uiText("ui.common.unpin_sidebar", "Unpin from Sidebar")}
 						>
 							✕
 						</button>
@@ -356,8 +389,16 @@
 			{/each}
 
 			{#if $pinnedVisible.length === 0}
-				<div class="p-2 text-center text-base-content/55 text-xs">No pinned folders</div>
+				<div class="p-2 text-center text-base-content/55 text-xs">{$uiText("ui.p1.no_pinned_folders" /* No pinned folders */, "No pinned folders")}</div>
 			{/if}
 		</div>
 	{/if}
 </div>
+
+<style>
+	/* Drop target while a FilesUP drag hovers the pinned folder */
+	button:global(.drag-over) {
+		outline: 2px dashed oklch(var(--p));
+		outline-offset: -2px;
+	}
+</style>

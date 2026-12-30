@@ -8,14 +8,17 @@
  * State 1: Sidebar hidden, P1 visible
  * State 2: Both hidden
  * State 3: Both visible (user explicitly restored after auto-hide)
+ * State 4: Sidebar visible, P1 hidden
  *
  * Cycle: 0|3 → 1 → 2 → 1 → 0
  */
-import { writable, derived } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
+import { activePanel } from '$lib/features/tabs/active-panel-store';
+import { p2ModeActions } from '$lib/stores/p2Mode.store';
 import { llog } from '$lib/system/logging/llog';
 
-// Visibility state: 0 = both visible (default), 1 = sidebar hidden, 2 = both hidden, 3 = both visible (user set)
-const visibilityState = writable<0 | 1 | 2 | 3>(0);
+export type PanelVisibilityState = 0 | 1 | 2 | 3 | 4;
+const visibilityState = writable<PanelVisibilityState>(0);
 
 // Track whether panels were auto-hidden for preview (so we can restore on close)
 let _autoHiddenForPreview = false;
@@ -25,10 +28,11 @@ let _inPreview = false;
 
 // User's preferred panel layout during preview (persists across preview sessions)
 // null = no preference (use auto-hide), 0|1|2|3 = user explicitly chose this during a preview
-let _previewPanelPreference: 0 | 1 | 2 | 3 | null = null;
+let _previewPanelPreference: PanelVisibilityState | null = null;
 
 // The state to restore when leaving preview (captured before auto-hide)
-let _stateBeforePreview: 0 | 1 | 2 | 3 = 0;
+let _stateBeforePreview: PanelVisibilityState = 0;
+let _p2HiddenForPreview = false;
 
 // Track whether panels were auto-hidden for P23 (so we can restore on close)
 let _autoHiddenForP23 = false;
@@ -38,17 +42,49 @@ let _p23Open = false;
 
 // User's preferred panel layout during P23 (persists across P23 sessions)
 // null = no preference (use auto-hide), 0|1|2|3 = user explicitly chose this during P23
-let _p23PanelPreference: 0 | 1 | 2 | 3 | null = null;
+let _p23PanelPreference: PanelVisibilityState | null = null;
 
 // The state to restore when closing P23 (captured before auto-hide)
-let _stateBeforeP23: 0 | 1 | 2 | 3 = 0;
+let _stateBeforeP23: PanelVisibilityState = 0;
+
+// Track whether panels were auto-hidden for the find/replace popup (so we can restore on close)
+let _autoHiddenForSearch = false;
+
+// Whether the find/replace popup is currently open (set by code-editor.svelte find widget)
+let _searchOpen = false;
+
+// The state to restore when closing the find/replace popup (captured before auto-hide)
+let _stateBeforeSearch: PanelVisibilityState = 0;
 
 // Derived stores for individual panel visibility
-export const sidebarVisible = derived(visibilityState, ($state) => $state === 0 || $state === 3);
-export const p1Visible = derived(visibilityState, ($state) => $state !== 2);
+export const sidebarVisible = derived(visibilityState, ($state) => $state !== 1 && $state !== 2);
+export const p1Visible = derived(visibilityState, ($state) => $state !== 2 && $state !== 4);
 
 // Current state for button icon display
 export const panelVisibilityState = derived(visibilityState, ($state) => $state);
+
+function updateUserVisibility(update: (state: PanelVisibilityState) => PanelVisibilityState) {
+	visibilityState.update((state) => {
+		const next = update(state);
+		if (next === state) return state;
+		if (_inPreview) {
+			_autoHiddenForPreview = false;
+			_previewPanelPreference = next;
+		}
+		if (_p23Open) {
+			_autoHiddenForP23 = false;
+			_p23PanelPreference = next;
+		}
+		if (_searchOpen) _autoHiddenForSearch = false;
+		return next;
+	});
+}
+
+function hideP1(state: PanelVisibilityState): PanelVisibilityState {
+	if (state === 1) return 2;
+	if (state === 0 || state === 3) return 4;
+	return state;
+}
 
 // Actions
 export const panelVisibilityActions = {
@@ -58,9 +94,10 @@ export const panelVisibilityActions = {
 	 * 1 → 2 (hide P1)
 	 * 2 → 1 (show P1)
 	 * 1 → 0 (show sidebar)
+	 * 4 → 3 (show P1 while keeping the sidebar visible)
 	 */
 	toggle: () => {
-		visibilityState.update((state) => {
+		updateUserVisibility((state) => {
 			const direction = (window as any).__panelVisDirection ?? 'hiding';
 
 			let next = state;
@@ -68,6 +105,8 @@ export const panelVisibilityActions = {
 				// Both visible (default or user-set) → hide sidebar
 				(window as any).__panelVisDirection = 'hiding';
 				next = 1;
+			} else if (state === 4) {
+				next = 3;
 			} else if (state === 1 && direction === 'hiding') {
 				// Sidebar hidden → hide P1 too
 				next = 2;
@@ -81,20 +120,31 @@ export const panelVisibilityActions = {
 				next = 0;
 			}
 
-			// If user toggles during preview, save their choice as preference
-			if (_inPreview && next !== state) {
-				_autoHiddenForPreview = false; // user took control
-				_previewPanelPreference = next as 0 | 1 | 2 | 3;
-			}
-
-			// If user toggles during P23, save their choice as preference
-			if (_p23Open && next !== state) {
-				_autoHiddenForP23 = false; // user took control
-				_p23PanelPreference = next as 0 | 1 | 2 | 3;
-			}
-
-			return next as 0 | 1 | 2 | 3;
+			return next;
 		});
+	},
+	toggleP1: () => updateUserVisibility((state) => {
+		if (state === 4) return 3;
+		if (state === 2) return 1;
+		return hideP1(state);
+	}),
+	hideP1: () => updateUserVisibility(hideP1),
+	showSidebar: () => updateUserVisibility((state) => {
+		if (state === 1) return 3;
+		if (state === 2) return 4;
+		return state;
+	}),
+	hideP2: () => {
+		p2Visible.set(false);
+		const { currentPanelFocus, isP3Open } = activePanel.get();
+		if (currentPanelFocus !== 'P2') return;
+		if (isP3Open) activePanel.setFocus('P3');
+		else if (get(p1Visible)) activePanel.setFocus('P1');
+	},
+	focusP2Files: () => {
+		p2ModeActions.setFilesMode();
+		p2Visible.set(true);
+		activePanel.setFocus('P2');
 	},
 
 	// Reset to all visible (app default)
@@ -116,7 +166,7 @@ export const panelVisibilityActions = {
 	},
 
 	// Direct state setter (e.g. for session restore)
-	setState: (state: 0 | 1 | 2 | 3) => {
+	setState: (state: PanelVisibilityState) => {
 		visibilityState.set(state);
 	},
 
@@ -134,7 +184,7 @@ export const panelVisibilityActions = {
 			if (!wasAlreadyInPreview) {
 				_stateBeforePreview = state;
 			}
-			let next: 0 | 1 | 2 | 3;
+			let next: PanelVisibilityState;
 
 			if (_previewPanelPreference !== null) {
 				// User previously set a preferred layout during preview — apply it
@@ -154,6 +204,16 @@ export const panelVisibilityActions = {
 		});
 	},
 
+	// Document rows open in P3 with the sidebar as the only visible navigation panel.
+	focusDocumentPreview: () => {
+		_autoHiddenForPreview = true;
+		visibilityState.set(4);
+		if (get(p2Visible)) {
+			_p2HiddenForPreview = true;
+			panelVisibilityActions.hideP2();
+		}
+	},
+
 	/**
 	 * Restore side panels after closing preview.
 	 * - If auto-hidden (user didn't touch during preview) → restore pre-preview state
@@ -161,6 +221,10 @@ export const panelVisibilityActions = {
 	 */
 	restoreAfterPreview: () => {
 		_inPreview = false;
+		if (_p2HiddenForPreview) {
+			_p2HiddenForPreview = false;
+			p2Visible.set(true);
+		}
 		if (_autoHiddenForPreview) {
 			_autoHiddenForPreview = false;
 			(window as any).__panelVisDirection = 'hiding';
@@ -211,9 +275,45 @@ export const panelVisibilityActions = {
 		}
 		// If user changed panels during P23 (_autoHiddenForP23=false),
 		// keep current state — user's choice persists
+	},
+
+	/**
+	 * Auto-hide P1 when the editor find/replace popup opens (code-editor.svelte).
+	 * Hides the side panels when P1 is visible.
+	 */
+	autoHideForSearch: () => {
+		const firstOpen = !_searchOpen;
+		_searchOpen = true;
+		visibilityState.update((state) => {
+			// Only capture restore-point on the FIRST call; ignore duplicate opens
+			if (firstOpen) _stateBeforeSearch = state;
+			if (state !== 2 && state !== 4) {
+				_autoHiddenForSearch = true;
+				return 2;
+			}
+			return state;
+		});
+	},
+
+	/**
+	 * Restore panels after closing the find/replace popup.
+	 * - If auto-hidden (user didn't toggle during search) → restore pre-search state
+	 * - If user toggled during search → keep their choice (no restore)
+	 */
+	restoreAfterSearch: () => {
+		if (!_searchOpen) return;
+		_searchOpen = false;
+		if (_autoHiddenForSearch) {
+			_autoHiddenForSearch = false;
+			(window as any).__panelVisDirection = 'hiding';
+			visibilityState.set(_stateBeforeSearch);
+		}
 	}
 };
 
 // 🔍 SEARCH: "p4 visibility" - P4 Tools panel visibility (hidden by default)
 export const p4Visible = writable(false);
+
+// 🔍 SEARCH: "p2 visibility" - P2 Files panel column (hidden via context menu "Close the panel"; re-open via files-nav-bar toggle)
+export const p2Visible = writable(true);
 

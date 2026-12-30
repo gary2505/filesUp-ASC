@@ -10,6 +10,7 @@ CRITICAL:
 3) Hover-only actions must stay quiet by default to avoid toolbar noise
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { ConnectionProfile } from '../types/db1hub.types';
 
 	interface Props {
@@ -56,7 +57,7 @@ CRITICAL:
 			class="btn btn-ghost btn-xs px-1 min-h-0 h-6 opacity-55 hover:opacity-100"
 			onclick={() => onToggle?.(conn.id)}
 			aria-label={(expanded ? 'Collapse ' : 'Expand ') + conn.label}
-			title={expanded ? 'Collapse' : 'Expand'}
+			title={expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 		>
 			<!-- 🔍 SEARCH: "db1hub chevron" - matches P1 expand-button.svelte: M9 5l7 7-7 7, 12x12, rotate-90 when open -->
 			<svg class="w-3 h-3 shrink-0 transition-transform duration-200 {expanded ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
@@ -80,8 +81,8 @@ CRITICAL:
 		<button
 			class="btn btn-ghost btn-xs opacity-0 group-hover/conn:opacity-40 hover:!opacity-90 px-1 transition-opacity"
 			onclick={() => onPing(conn.id)}
-			title="Ping"
-			aria-label={`Ping ${conn.label}`}
+			title={$uiText("ui.db1hub.ping" /* Ping */, "Ping")}
+			aria-label={$uiText("ui.copy.ping" /* Ping {value1} */, "Ping {value1}", { value1: (conn.label) })}
 		>⟳</button>
 	{/if}
 

@@ -38,8 +38,20 @@ use quick_xml::NsReader;
 use quick_xml::events::{BytesRef, BytesStart, Event};
 use quick_xml::name::{Namespace, ResolveResult};
 
+#[path = "enhanced-path.rs"]
+mod enhanced_path;
+#[path = "gradient-fill.rs"]
+mod gradient_fill;
+#[path = "affine-raster.rs"]
+mod affine_raster;
+#[path = "picture-geometry.rs"]
+mod picture_geometry;
 #[path = "font_names.rs"]
 mod font_names;
+#[path = "loext-theme.rs"]
+mod loext_theme;
+#[path = "layout-properties.rs"]
+pub(crate) mod layout_properties;
 
 use crate::section_timeline::{SectionEvent, SectionEventKind};
 use crate::{OdfError, OdfVersion};
@@ -128,6 +140,11 @@ pub struct CompatibilityReport {
 /// Successful atomic ODT semantic import.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct OdtImport {
+    /// OpenOffice editing-session IDs keyed by source style and revision kind.
+    /// These are provenance, not tracked insertions or deletions.
+    pub revision_ids: BTreeMap<(String, String, String), u32>,
+    /// Writer's language-dependent defaults, retained even when hyphenation is off.
+    pub hyphenation_options: BTreeMap<(String, String), String>,
     /// Validated normalized schema-v1 document.
     pub document: Document,
     /// Explicit findings for deferred or unrepresented source constructs.
@@ -421,6 +438,7 @@ enum InlineDraft {
     /// extent (built into a single-paragraph `TextBox`, no definition/id
     /// dependency).
     TextBox {
+        appearance: Box<BoxAppearance>,
         body: String,
         extent: Option<(i64, i64)>,
     },
@@ -507,6 +525,12 @@ struct BookmarkDraft {
 /// is referenced, not decoded).
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct DrawingDraft {
+    crop: Option<casual_doc_model::v1::CropRect>,
+    horizontal_margins: [i32; 2],
+    opacity: Option<u32>,
+    flip_h: bool,
+    flip_v: bool,
+    border: Option<(RgbColor, i64)>,
     /// Safe internal package part name (the `draw:image/@xlink:href`).
     part_name: String,
     /// Content type inferred from the part-name extension.
@@ -525,6 +549,11 @@ struct DrawingDraft {
 /// positioning, and the picture transforms are deferred with a finding.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct AnchoredDrawingDraft {
+    /// Original package relationship, even when the render resource is derived.
+    source_href: String,
+    rotation: Option<i32>,
+    crop: Option<casual_doc_model::v1::CropRect>,
+    opacity: Option<u32>,
     /// Safe internal package part name (the `draw:image/@xlink:href`).
     part_name: String,
     /// Content type inferred from the part-name extension.
@@ -554,6 +583,8 @@ struct AnchoredDrawingDraft {
     /// graphic style; `Square` (the ODF default) when there is none.
     wrap: WrapMode,
     behind_doc: bool,
+    wrap_side: Option<casual_doc_model::v1::WrapSide>,
+    allow_overlap: bool,
     /// `fo:margin-*` text-exclusion distances in EMU (0 when absent).
     wrap_top_emu: i64,
     wrap_bottom_emu: i64,
@@ -574,6 +605,9 @@ struct AnchoredDrawingDraft {
 /// other geometries, gradients, dashes, arrowheads, rotation, and flips are deferred.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ShapeDraft {
+    radial_center: Option<([u32; 2], OdfGradientKind, i32)>,
+    transform: Option<String>,
+    shadow: Option<casual_doc_model::v1::ShapeShadow>,
     /// The preset geometry, from the ODF element name (`draw:rect` → Rectangle,
     /// `draw:ellipse` → Ellipse, `draw:line` → Line).
     geometry: ShapeGeometry,
@@ -586,6 +620,8 @@ struct ShapeDraft {
     height_emu: i64,
     wrap: WrapMode,
     behind_doc: bool,
+    wrap_side: Option<casual_doc_model::v1::WrapSide>,
+    allow_overlap: bool,
     /// The resolved shape fill (`None` = no fill; always `None` for a line): a solid
     /// color or a two-stop gradient.
     fill: Option<Fill>,
@@ -602,6 +638,8 @@ struct ShapeDraft {
 /// build time). Mirrors `ShapeDraft` minus the anchor/wrap (which live on the group).
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct GroupShapeDraft {
+    path: Option<casual_doc_model::v1::CustomGeometry>,
+    shadow: Option<casual_doc_model::v1::ShapeShadow>,
     geometry: ShapeGeometry,
     abs_x_emu: i64,
     abs_y_emu: i64,
@@ -620,6 +658,10 @@ struct GroupShapeDraft {
 /// `MediaReference` at build time (mirroring the inline-image path).
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct GroupPictureDraft {
+    opacity: Option<u32>,
+    flip_h: bool,
+    flip_v: bool,
+    border: Option<(RgbColor, i64)>,
     abs_x_emu: i64,
     abs_y_emu: i64,
     width_emu: i64,
@@ -654,6 +696,8 @@ struct GroupDraft {
     relative_height: Option<u32>,
     wrap: WrapMode,
     behind_doc: bool,
+    wrap_side: Option<casual_doc_model::v1::WrapSide>,
+    allow_overlap: bool,
     children: Vec<GroupChildDraft>,
 }
 
@@ -672,6 +716,7 @@ enum FrameContent {
 /// natural size. Fill, border, and floating anchor are dropped for this slice.
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct TextBoxDraft {
+    appearance: Box<BoxAppearance>,
     body: String,
     /// `svg:width`/`svg:height` in EMU (the box extent), when both parse.
     width_emu: Option<i64>,
@@ -722,6 +767,7 @@ struct ParagraphDraft {
     master_page: Option<String>,
     /// The style chain resolved `fo:break-before="column"`: the paragraph opens
     /// in the next column of the enclosing multi-column section.
+    page_break_after: bool,
     column_break_before: bool,
 }
 
@@ -762,10 +808,12 @@ struct OpenSection {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct TableDraft {
+    name: Option<String>,
     columns: usize,
     /// Declared-column widths in twips; may be shorter than `columns`.
     column_widths: Vec<Option<i32>>,
     alignment: Option<Alignment>,
+    indent_twips: Option<i32>,
     width: Option<TableWidth>,
     rows: Vec<TableRowDraft>,
 }
@@ -784,11 +832,12 @@ struct TableRowDraft {
 #[allow(clippy::large_enum_variant)]
 enum TableSlotDraft {
     Cell(TableCellDraft),
-    Covered,
+    Covered(Option<String>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct TableCellDraft {
+    style_name: Option<String>,
     column_span: u32,
     row_span: u32,
     shading_fill: Option<RgbColor>,
@@ -831,8 +880,10 @@ struct OpenNote {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct OpenTable {
     depth: usize,
+    name: Option<String>,
     columns: usize,
     alignment: Option<Alignment>,
+    indent_twips: Option<i32>,
     width: Option<TableWidth>,
     /// Per-declared-column width in twips (from each `table:table-column`'s style,
     /// `number-columns-repeated` expanded). Shorter than `columns` when rows imply
@@ -858,6 +909,7 @@ struct OpenTableRow {
 struct OpenTableCell {
     depth: usize,
     repeat: usize,
+    style_name: Option<String>,
     column_span: u32,
     row_span: u32,
     shading_fill: Option<RgbColor>,
@@ -872,6 +924,7 @@ type TableOwners = BTreeMap<TableCoordinate, TableCoordinate>;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct ListParagraphDraft {
+    sync_label: Option<String>,
     instance: usize,
     level: u8,
     style_name: Option<String>,
@@ -946,10 +999,26 @@ enum StyleFamily {
     TableRow,
     Table,
     Graphic,
+    Section,
+    DrawingPage,
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct OdfStyle {
+    theme_color: Option<casual_doc_model::v1::ThemeColorRef>,
+    effects: GraphicEffects,
+    default_tab_stop: Option<i32>,
+    auto_hyphenation: Option<bool>,
+    consecutive_hyphen_limit: Option<i32>,
+    hyphenation_zone: Option<i32>,
+    no_cap_hyphenation: Option<bool>,
+    display_name: Option<String>,
+    list_style: Option<String>,
+    linked_style: Option<String>,
+    next_style: Option<String>,
+    explicit_tabs: bool,
+    horizontal_ltr: Option<bool>,
+    physical_alignment: bool,
     family: Option<StyleFamily>,
     parent: Option<String>,
     /// True when this style came from the common `office:styles` (a named style a
@@ -963,7 +1032,10 @@ struct OdfStyle {
     alignment: Option<Alignment>,
     run_properties: RunProperties,
     /// A style:font-name alias resolved through font-face-decls before inheritance.
+    font_hints: [font_names::Hints; 3],
     font_face_name: Option<String>,
+    complex_face: Option<String>,
+    asian_face: Option<String>,
     /// The supported paragraph-formatting subset (indent, spacing, keeps, break);
     /// `alignment` above stays separate for the existing cascade.
     paragraph_properties: ParagraphProperties,
@@ -974,6 +1046,7 @@ struct OdfStyle {
     /// `fo:break-before="column"` for a `paragraph` style: the paragraph starts
     /// in the next column of the enclosing multi-column section. Tri-state so an
     /// explicit `auto`/`none` cancels an inherited column break.
+    page_break_after: Option<bool>,
     column_break_before: Option<bool>,
     /// `style:column-width` for a `table-column` style, in twips.
     column_width_twips: Option<i32>,
@@ -987,8 +1060,10 @@ struct OdfStyle {
     cell_margins: CellMargins,
     /// `style:row-height`/`style:min-row-height` for a `table-row` style.
     row_height: RowHeight,
+    explicit_row_height: bool,
     /// `table:align` for a `table` style.
     table_alignment: Option<Alignment>,
+    table_indent_twips: Option<i32>,
     /// `style:width`/`style:rel-width` for a `table` style.
     table_width: Option<TableWidth>,
     /// `style:wrap` for a `graphic` style (a floating frame's text wrap).
@@ -1019,6 +1094,9 @@ struct OdfStyle {
     /// `style:horizontal-pos`/`style:vertical-pos` for a floating frame's anchor
     /// (`left`/`center`/`right`/`from-left`/`top`/`middle`/`bottom`/`from-top`/…),
     /// retained verbatim; an alignment keyword selects alignment positioning.
+    graphic_anchor: Option<String>,
+    graphic_x: Option<i64>,
+    graphic_y: Option<i64>,
     graphic_horizontal_pos: Option<String>,
     graphic_vertical_pos: Option<String>,
     /// `style:horizontal-rel`/`style:vertical-rel` for a floating frame's anchor
@@ -1031,15 +1109,19 @@ struct OdfStyle {
     /// (`horizontal`/`vertical`/`horizontal vertical`). Retained verbatim; only the
     /// plain axis tokens map to the model's flip pair, the page-parity variants
     /// (`horizontal-on-even`/`-odd`) degrade with a finding.
+    graphic_clip: Option<[i64; 4]>,
     graphic_mirror: Option<String>,
     /// `fo:border` for a floating image's graphic style, parsed to a solid outline
     /// (RGB color + width in EMU). Only a solid, colored border round-trips; a
     /// non-solid or color-less border degrades to none with a finding.
     graphic_border: Option<(RgbColor, i64)>,
+    explicit_graphic_border: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct OpenStyle {
+    in_paragraph_properties: bool,
+    in_tab_stops: bool,
     depth: usize,
     name: String,
     style: OdfStyle,
@@ -1049,6 +1131,12 @@ struct OpenStyle {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct OdfListLevel {
+    sync: bool,
+    faces: [Option<String>; 3],
+    label_style: Option<String>,
+    run: Option<RunProperties>,
+    paragraph: Option<ParagraphProperties>,
+    suffix: LevelSuffix,
     level: u8,
     num_fmt: NumberFormat,
     lvl_text: String,
@@ -1057,6 +1145,9 @@ struct OdfListLevel {
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct OpenListStyle {
+    outline: bool,
+    current_level: Option<u8>,
+    in_properties: bool,
     depth: usize,
     name: String,
     levels: BTreeMap<u8, OdfListLevel>,
@@ -1071,6 +1162,8 @@ struct OpenSpan {
 
 #[derive(Debug)]
 struct Reporter {
+    revision_ids: BTreeMap<(String, String, String), u32>,
+    hyphenation_options: BTreeMap<(String, String), String>,
     counts: BTreeMap<(String, ModelOutcome, RetentionOutcome), u32>,
     overflow: u32,
     max_features: usize,
@@ -1079,6 +1172,8 @@ struct Reporter {
 impl Reporter {
     fn new(max_features: usize) -> Self {
         Self {
+            revision_ids: BTreeMap::new(),
+            hyphenation_options: BTreeMap::new(),
             counts: BTreeMap::new(),
             overflow: 0,
             max_features,
@@ -1144,23 +1239,27 @@ type DefaultStyles = BTreeMap<StyleFamily, OdfStyle>;
 /// both `office:styles` (styles.xml) and `office:automatic-styles` (content.xml).
 type Gradients = BTreeMap<String, OdfGradient>;
 
-/// A parsed `<draw:gradient>` definition: the two endpoint colors, the sweep style,
-/// and the ODF `draw:angle` (1/10 degree). Only the two-color linear/radial subset
-/// is modeled; intensity/border detail is deferred with a finding at resolution.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 struct OdfGradient {
-    /// The `draw:style` keyword (`linear`/`axial` → linear, everything else radial).
+    center: [u32; 2],
+    intensity: [u32; 2],
     kind: OdfGradientKind,
     start_color: RgbColor,
     end_color: RgbColor,
-    /// `draw:angle` in 1/10 of a degree (0 for a radial gradient).
-    angle_tenths: i32,
+    angle: i32,
+    border: u32,
+    stops: Vec<(i32, RgbColor)>,
+    invalid_stops: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum OdfGradientKind {
     Linear,
+    Axial,
     Radial,
+    Ellipsoid,
+    Rectangular,
+    Square,
 }
 
 /// Named `<draw:stroke-dash>` definitions (`draw:name` → geometry), collected from
@@ -1280,6 +1379,9 @@ fn dash_style_from_def(def: &OdfDashDef) -> DashStyle {
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct StyleCatalog {
+    palette: Option<casual_doc_model::v1::ColorScheme>,
+    notes: NoteSettings,
+    fonts: BTreeMap<String, casual_doc_model::v1::FontDescriptor>,
     automatic: AutomaticStyles,
     lists: ListStyles,
     defaults: DefaultStyles,
@@ -1309,7 +1411,7 @@ fn parse_style_catalog(
     } else {
         StyleCatalog::default()
     };
-    let content_styles = parse_style_document(
+    let mut content_styles = parse_style_document(
         content,
         b"document-content",
         false,
@@ -1318,6 +1420,9 @@ fn parse_style_catalog(
         cancellation,
         reporter,
     )?;
+    // XML parts can bind the same face alias to different families.
+    // Resolve each catalog in its own scope before inheriting across parts.
+    font_names::resolve(&mut catalog, &mut content_styles, content, styles_part)?;
     for (key, style) in content_styles.automatic {
         if catalog.automatic.insert(key, style).is_some() {
             reporter.report("odf.style.shadowed".to_owned(), ModelOutcome::Degraded);
@@ -1350,8 +1455,27 @@ fn parse_style_catalog(
     for (family, default) in content_styles.defaults {
         catalog.defaults.entry(family).or_insert(default);
     }
-    font_names::resolve(&mut catalog, content, styles_part)?;
+    for style in catalog.automatic.values_mut().chain(catalog.defaults.values_mut()) {
+        if let Some(slot) = style.theme_color.take() {
+            if catalog.palette.is_some() {
+                style.run_properties.color = Some(Color::Theme(casual_doc_model::v1::ThemeColor {
+                    slot, theme_tint: None, theme_shade: None,
+                }));
+            } else {
+                reporter.report("odf.theme.missing-palette".into(), ModelOutcome::Degraded);
+            }
+        }
+    }
+    if let Some(default) = catalog.defaults.get_mut(&StyleFamily::Paragraph) {
+        resolve_physical_alignment(default, reporter);
+        for style in catalog.automatic.values_mut() {
+            if style.family == Some(StyleFamily::Paragraph) && style.parent.is_none() {
+                style.horizontal_ltr = style.horizontal_ltr.or(default.horizontal_ltr);
+            }
+        }
+    }
     catalog.automatic = resolve_style_inheritance(&catalog.automatic, limits, reporter)?;
+    font_names::apply_hints(&mut catalog, reporter);
     Ok(catalog)
 }
 
@@ -1384,9 +1508,14 @@ fn parse_style_document(
     let mut styles = AutomaticStyles::new();
     let mut list_styles = ListStyles::new();
     let mut defaults = DefaultStyles::new();
+    let mut note_settings = NoteSettings::default();
+    let mut palette = loext_theme::Palette::default();
     let mut gradients = Gradients::new();
+    let mut active_gradient = None;
     let mut dashes = DashDefs::new();
     let mut common_container = false;
+    let mut page_layout = false;
+    let mut page_properties = false;
 
     loop {
         check_cancelled(cancellation)?;
@@ -1407,6 +1536,12 @@ fn parse_style_document(
                 )?;
                 validate_name(&element, limits)?;
                 let name = resolved_name(&reader, &element);
+                if depth == 3 {
+                    page_layout = name.namespace == NamespaceKind::Style
+                        && matches!(name.local.as_slice(), b"page-layout" | b"default-page-layout");
+                } else if depth == 4 {
+                    page_properties = page_layout && is_name(&name, NamespaceKind::Style, b"page-layout-properties");
+                }
                 if is_active(&name) {
                     // Style catalog is a count-only pass: report the active
                     // content and let it fall through to be counted, never
@@ -1466,7 +1601,11 @@ fn parse_style_document(
                         &mut open_list_style,
                         &mut list_styles,
                         &mut gradients,
+                        &mut active_gradient,
                         &mut dashes,
+                        &mut note_settings,
+                        &mut palette,
+                        page_properties,
                         common_container,
                         false,
                         reporter,
@@ -1484,7 +1623,7 @@ fn parse_style_document(
                 )?;
                 validate_name(&element, limits)?;
                 let name = resolved_name(&reader, &element);
-                if is_active(&name) {
+                if is_active(&name) && !is_name(&name, NamespaceKind::Office, b"scripts") {
                     reporter.report(ACTIVE_CONTENT_FINDING.to_owned(), ModelOutcome::Degraded);
                 }
                 let event_depth = depth.checked_add(1).ok_or(OdfError::MalformedContent)?;
@@ -1522,7 +1661,11 @@ fn parse_style_document(
                         &mut open_list_style,
                         &mut list_styles,
                         &mut gradients,
+                        &mut active_gradient,
                         &mut dashes,
+                        &mut note_settings,
+                        &mut palette,
+                        page_properties,
                         common_container,
                         true,
                         reporter,
@@ -1532,6 +1675,22 @@ fn parse_style_document(
                 }
             }
             Event::End(element) => {
+                if depth == 4 { palette.colors = false; }
+                if depth == 3 { palette.active = false; }
+                if let Some(list) = open_list_style.as_mut() {
+                    if depth == list.depth + 1 {
+                        list.current_level = None;
+                    } else if depth == list.depth + 2 {
+                        list.in_properties = false;
+                    }
+                }
+                if let Some(style) = open_style.as_mut() {
+                    if depth == style.depth + 2 {
+                        style.in_tab_stops = false;
+                    } else if depth == style.depth + 1 {
+                        style.in_paragraph_properties = false;
+                    }
+                }
                 if open_style
                     .as_ref()
                     .is_some_and(|style: &OpenStyle| style.depth == depth)
@@ -1588,12 +1747,26 @@ fn parse_style_document(
         return Err(OdfError::MalformedContent);
     }
     Ok(StyleCatalog {
+        palette: palette.finish(reporter),
+        notes: note_settings,
+        fonts: BTreeMap::new(),
         automatic: styles,
         lists: list_styles,
         defaults,
         gradients,
         dashes,
     })
+}
+
+// Resolve after inheritance so a child can use the parent's writing mode.
+// Physical alignment cannot be represented in the logical model for RTL or
+// vertical text. Keep those cases visible in the compatibility report.
+fn resolve_physical_alignment(style: &mut OdfStyle, reporter: &mut Reporter) {
+    if style.physical_alignment && style.horizontal_ltr == Some(false) {
+        style.alignment = None;
+        style.physical_alignment = false;
+        reporter.report("odf.attribute.fo.text-align".to_owned(), ModelOutcome::Degraded);
+    }
 }
 
 fn resolve_style_inheritance(
@@ -1644,9 +1817,16 @@ fn resolve_style(
                 limits,
                 reporter,
             )?;
+            inherited.horizontal_ltr = style.horizontal_ltr.or(inherited.horizontal_ltr);
             if style.alignment.is_some() {
+                inherited.physical_alignment = style.physical_alignment;
                 inherited.alignment = style.alignment;
             }
+            if style.explicit_tabs {
+                inherited.explicit_tabs = true;
+                inherited.paragraph_properties.tabs.clone_from(&style.paragraph_properties.tabs);
+            }
+            inherited.font_hints.clone_from(&style.font_hints);
             merge_run_properties(&mut inherited.run_properties, &style.run_properties);
             merge_paragraph_properties(
                 &mut inherited.paragraph_properties,
@@ -1655,6 +1835,9 @@ fn resolve_style(
             // Table-family direct-formatting fields also cascade child-over-parent
             // (a child's set value wins), so an inheriting table-column/cell/row
             // style keeps its own property instead of silently losing it.
+            if style.table_indent_twips.is_some() {
+                inherited.table_indent_twips = style.table_indent_twips;
+            }
             if style.column_width_twips.is_some() {
                 inherited.column_width_twips = style.column_width_twips;
             }
@@ -1663,6 +1846,9 @@ fn resolve_style(
             // inherits the parent's (ODF resolves both through the chain).
             if style.master_page_name.is_some() {
                 inherited.master_page_name = style.master_page_name.clone();
+            }
+            if style.page_break_after.is_some() {
+                inherited.page_break_after = style.page_break_after;
             }
             if style.column_break_before.is_some() {
                 inherited.column_break_before = style.column_break_before;
@@ -1690,7 +1876,7 @@ fn resolve_style(
             if style.cell_margins.end_twips.is_some() {
                 inherited.cell_margins.end_twips = style.cell_margins.end_twips;
             }
-            if style.row_height != RowHeight::default() {
+            if style.explicit_row_height {
                 inherited.row_height = style.row_height;
             }
             // Graphic-family fields cascade child-over-parent the same way, so an
@@ -1710,6 +1896,15 @@ fn resolve_style(
             }
             if style.graphic_margin_left.is_some() {
                 inherited.graphic_margin_left = style.graphic_margin_left;
+            }
+            if style.explicit_graphic_border {
+                inherited.graphic_border = style.graphic_border;
+                inherited.explicit_graphic_border = true;
+            }
+            inherited.effects.overlay(&style.effects);
+            inherited.graphic_clip = style.graphic_clip.or(inherited.graphic_clip);
+            if style.graphic_mirror.is_some() {
+                inherited.graphic_mirror.clone_from(&style.graphic_mirror);
             }
             if style.graphic_margin_right.is_some() {
                 inherited.graphic_margin_right = style.graphic_margin_right;
@@ -1735,6 +1930,9 @@ fn resolve_style(
             if style.graphic_stroke_width.is_some() {
                 inherited.graphic_stroke_width = style.graphic_stroke_width;
             }
+            if style.graphic_anchor.is_some() { inherited.graphic_anchor.clone_from(&style.graphic_anchor); }
+            inherited.graphic_x = style.graphic_x.or(inherited.graphic_x);
+            inherited.graphic_y = style.graphic_y.or(inherited.graphic_y);
             if style.graphic_horizontal_pos.is_some() {
                 inherited.graphic_horizontal_pos = style.graphic_horizontal_pos.clone();
             }
@@ -1751,6 +1949,10 @@ fn resolve_style(
             // The identity (named marker + own name) is the child's, never the
             // parent's, so it survives the flatten.
             inherited.named = style.named;
+            inherited.display_name = style.display_name.clone();
+            if style.list_style.is_some() { inherited.list_style.clone_from(&style.list_style); }
+            inherited.linked_style = style.linked_style.clone();
+            inherited.next_style = style.next_style.clone();
             inherited.style_name = style.style_name.clone();
             inherited.parent = None;
             style = inherited;
@@ -1762,9 +1964,90 @@ fn resolve_style(
             style.parent = None;
         }
     }
+    resolve_physical_alignment(&mut style, reporter);
     visiting.remove(key);
     resolved.insert(key.clone(), style.clone());
     Ok(style)
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct NoteSettings {
+    footnotes: casual_doc_model::v1::NoteProperties,
+    endnotes: casual_doc_model::v1::NoteProperties,
+}
+
+impl NoteSettings {
+    fn read(
+        &mut self,
+        reader: &NsReader<&[u8]>,
+        element: &BytesStart<'_>,
+        reporter: &mut Reporter,
+    ) -> Result<(), OdfError> {
+        use casual_doc_model::v1::{NoteNumberRestart, NotePosition, NoteProperties};
+        let mut props = NoteProperties::default();
+        let mut class = None;
+        for attr in element.attributes() {
+            let attr = attr.map_err(|_| OdfError::MalformedContent)?;
+            if is_namespace_declaration(&attr) { continue; }
+            let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+            let value = decode_attribute(&attr)?;
+            let mapped = match (namespace_kind(&ns), local.as_ref()) {
+                (NamespaceKind::Text, b"note-class") => {
+                    class = Some(value);
+                    true
+                }
+                (NamespaceKind::Text, b"start-value") => {
+                    // The ODF counter stores the offset before the first note.
+                    props.number_start = value.parse::<i32>().ok()
+                        .filter(|v| (0..32767).contains(v)).map(|v| v + 1);
+                    props.number_start.is_some()
+                }
+                (NamespaceKind::Text, b"start-numbering-at") => {
+                    props.number_restart = match value.as_str() {
+                        "document" => Some(NoteNumberRestart::Continuous),
+                        "page" => Some(NoteNumberRestart::EachPage),
+                        _ => None,
+                    };
+                    props.number_restart.is_some()
+                }
+                (NamespaceKind::Text, b"footnotes-position") => {
+                    props.position = match value.as_str() {
+                        "page" => Some(NotePosition::PageBottom),
+                        "document" => Some(NotePosition::DocumentEnd),
+                        _ => None,
+                    };
+                    props.position.is_some()
+                }
+                (NamespaceKind::Style, b"num-format") => {
+                    props.number_format = odf_number_format(&value);
+                    props.number_format.is_some()
+                }
+                _ => false,
+            };
+            if !mapped {
+                reporter.report(attribute_feature(reader, &attr), ModelOutcome::Degraded);
+            }
+        }
+        match class.as_deref() {
+            Some("footnote") => self.footnotes = props,
+            Some("endnote") => self.endnotes = props,
+            _ => reporter.report("odf.element.text.notes-configuration".into(), ModelOutcome::Degraded),
+        }
+        Ok(())
+    }
+}
+
+fn odf_number_format(value: &str) -> Option<NumberFormat> {
+    match value {
+        "" => Some(NumberFormat::None),
+        "01" => Some(NumberFormat::DecimalZero),
+        "1" => Some(NumberFormat::Decimal),
+        "a" => Some(NumberFormat::LowerLetter),
+        "A" => Some(NumberFormat::UpperLetter),
+        "i" => Some(NumberFormat::LowerRoman),
+        "I" => Some(NumberFormat::UpperRoman),
+        _ => None,
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1782,12 +2065,69 @@ fn process_style_element(
     open_list_style: &mut Option<OpenListStyle>,
     list_styles: &mut ListStyles,
     gradients: &mut Gradients,
+    active_gradient: &mut Option<String>,
     dashes: &mut DashDefs,
+    note_settings: &mut NoteSettings,
+    palette: &mut loext_theme::Palette,
+    page_properties: bool,
     common_container: bool,
     empty: bool,
     reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
-    if depth == 3 && is_name(name, NamespaceKind::Draw, b"stroke-dash") {
+    let (namespace, _) = reader.resolver().resolve_element(element.name());
+    if depth <= 3 { *active_gradient = None; }
+    if depth == 4 && name.local == b"gradient-stop" && loext_theme::matches_ns(&namespace)
+        && let Some(gradient) = active_gradient.as_ref().and_then(|key| gradients.get_mut(key))
+    {
+        count_attributes_only(element, attributes, attribute_bytes, limits)?;
+        return gradient_fill::read_stop(reader, element, gradient, reporter);
+    }
+    let family = open_style.as_ref().and_then(|style| style.style.family);
+    let section = family == Some(StyleFamily::Section);
+    let layout = match (name.namespace, name.local.as_slice()) {
+        (NamespaceKind::Style, b"section-properties" | b"column") => section,
+        (NamespaceKind::Style, b"column-sep") => section || (page_properties && depth == 6),
+        (NamespaceKind::Style, b"columns") => section || (page_properties && depth == 5),
+        (NamespaceKind::Style, b"drawing-page-properties") => family == Some(StyleFamily::DrawingPage),
+        (NamespaceKind::Style, b"page-layout" | b"default-page-layout") => depth == 3,
+        (NamespaceKind::Style, b"page-layout-properties") => depth == 4 && open_style.is_none(),
+        (NamespaceKind::Style, b"header-style" | b"footer-style") => depth == 4 && open_style.is_none(),
+        (NamespaceKind::Style, b"header-footer-properties") => depth == 5 && open_style.is_none(),
+        (NamespaceKind::Style, b"background-image") => empty && family == Some(StyleFamily::TableCell),
+        (NamespaceKind::Text, b"linenumbering-configuration") => common_container && depth == 3,
+        _ => false,
+    };
+    if layout && layout_properties::delegated(reader, element, &name.local, section, reporter)? {
+        count_attributes_only(element, attributes, attribute_bytes, limits)?;
+        return Ok(());
+    }
+    if loext_theme::matches_ns(&namespace) {
+        if empty && name.local == b"graphic-properties"
+            && let Some(style) = open_style.as_mut().filter(|s| depth == s.depth + 1 && family == Some(StyleFamily::Paragraph))
+        {
+            count_attributes_only(element, attributes, attribute_bytes, limits)?;
+            loext_theme::paragraph_fill(reader, element, &mut style.style.paragraph_properties.shading, reporter)?;
+            return Ok(());
+        }
+        if common_container && matches!(name.local.as_slice(), b"theme" | b"theme-colors" | b"color")
+            && palette.read(reader, element, depth, &name.local)?
+        {
+            count_attributes_only(element, attributes, attribute_bytes, limits)?;
+            return Ok(());
+        }
+        if empty && name.local == b"char-complex-color"
+            && let Some(style) = open_style.as_mut().filter(|s| depth == s.depth + 2)
+            && let Some(slot) = loext_theme::reference(reader, element)?
+        {
+            count_attributes_only(element, attributes, attribute_bytes, limits)?;
+            style.style.theme_color = Some(slot);
+            return Ok(());
+        }
+    }
+    if depth == 3 && common_container && is_name(name, NamespaceKind::Text, b"notes-configuration") {
+        count_attributes_only(element, attributes, attribute_bytes, limits)?;
+        note_settings.read(reader, element, reporter)?;
+    } else if depth == 3 && is_name(name, NamespaceKind::Draw, b"stroke-dash") {
         // A named `<draw:stroke-dash>` outline definition, a direct child of the style
         // container. Like `<draw:gradient>` it carries no subtree, so both the
         // self-closing and (spec-invalid) open forms are read here.
@@ -1801,10 +2141,6 @@ fn process_style_element(
             reporter,
         )?;
     } else if depth == 3 && is_name(name, NamespaceKind::Draw, b"gradient") {
-        // A named `<draw:gradient>` fill definition, a direct child of the style
-        // container (`office:styles` or `office:automatic-styles`). It carries no
-        // subtree, so both the self-closing and (spec-invalid) open forms are read
-        // here; an open form's `End` merely decrements depth (no `open_style`).
         read_draw_gradient(
             reader,
             element,
@@ -1812,6 +2148,7 @@ fn process_style_element(
             attributes,
             attribute_bytes,
             gradients,
+            active_gradient,
             reporter,
         )?;
     } else if depth == 3 && is_name(name, NamespaceKind::Style, b"style") {
@@ -1864,11 +2201,13 @@ fn process_style_element(
         if empty {
             finish_style(open_style, styles, defaults, reporter)?;
         }
-    } else if depth == 3 && is_name(name, NamespaceKind::Text, b"list-style") {
+    } else if depth == 3 && (is_name(name, NamespaceKind::Text, b"list-style")
+        || is_name(name, NamespaceKind::Text, b"outline-style")) {
         if open_style.is_some() || open_list_style.is_some() {
             return Err(OdfError::MalformedContent);
         }
         *open_list_style = Some(read_list_style_header(
+            name.local == b"outline-style",
             reader,
             element,
             depth,
@@ -1883,7 +2222,8 @@ fn process_style_element(
     } else if let Some(list_style) = open_list_style {
         if depth == list_style.depth + 1
             && (is_name(name, NamespaceKind::Text, b"list-level-style-bullet")
-                || is_name(name, NamespaceKind::Text, b"list-level-style-number"))
+                || is_name(name, NamespaceKind::Text, b"list-level-style-number")
+                || (list_style.outline && is_name(name, NamespaceKind::Text, b"outline-level-style")))
         {
             let level = read_list_level(
                 reader,
@@ -1894,9 +2234,51 @@ fn process_style_element(
                 attribute_bytes,
                 reporter,
             )?;
+            if list_style.outline && (level.num_fmt != NumberFormat::None || !level.lvl_text.is_empty()) {
+                reporter.report("odf.text.outline-numbering".into(), ModelOutcome::Degraded);
+            }
+            list_style.current_level = (!empty).then_some(level.level);
             if list_style.levels.insert(level.level, level).is_some() {
                 return Err(OdfError::MalformedContent);
             }
+        } else if list_style.current_level.is_some() && depth == list_style.depth + 2
+            && is_name(name, NamespaceKind::Style, b"text-properties")
+        {
+            let level = list_style.current_level.and_then(|id| list_style.levels.get_mut(&id))
+                .ok_or(OdfError::MalformedContent)?;
+            let mut marker = OpenStyle {
+                depth, name: String::new(), is_default: false,
+                in_paragraph_properties: false, in_tab_stops: false,
+                style: OdfStyle { family: Some(StyleFamily::Text), ..OdfStyle::default() },
+            };
+            read_text_style_properties(reader, element, limits, attributes, attribute_bytes, &mut marker, reporter)?;
+            level.faces = [marker.style.font_face_name, marker.style.complex_face, marker.style.asian_face];
+            level.run = Some(marker.style.run_properties);
+        } else if list_style.current_level.is_some() && depth == list_style.depth + 2
+            && is_name(name, NamespaceKind::Style, b"list-level-properties")
+        {
+            list_style.in_properties = !empty;
+            for attribute in element.attributes() {
+                let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
+                count_attribute(&attribute, attributes, attribute_bytes, limits)?;
+                let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                if namespace_kind(&namespace) == NamespaceKind::Text
+                    && local.as_ref() == b"list-level-position-and-space-mode"
+                    && decode_attribute(&attribute)? == "label-alignment"
+                {
+                    continue;
+                }
+                if !is_namespace_declaration(&attribute) {
+                    reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
+                }
+            }
+        } else if list_style.in_properties && depth == list_style.depth + 3
+            && is_name(name, NamespaceKind::Style, b"list-level-label-alignment")
+        {
+            let level = list_style.current_level.and_then(|id| list_style.levels.get_mut(&id))
+                .ok_or(OdfError::MalformedContent)?;
+            count_attributes_only(element, attributes, attribute_bytes, limits)?;
+            read_list_alignment(reader, element, level, reporter)?;
         } else {
             count_and_report_attributes(
                 reader,
@@ -1909,8 +2291,28 @@ fn process_style_element(
             reporter.report(feature("element", name), ModelOutcome::Degraded);
         }
     } else if let Some(style) = open_style {
+        if style.in_paragraph_properties && depth == style.depth + 2
+            && is_name(name, NamespaceKind::Style, b"tab-stops")
+        {
+            count_and_report_attributes(reader, element, attributes, attribute_bytes, limits, reporter)?;
+            style.in_tab_stops = !empty;
+            style.style.explicit_tabs = true;
+            style.style.paragraph_properties.tabs.clear();
+            return Ok(());
+        }
+        if style.in_tab_stops && depth == style.depth + 3
+            && is_name(name, NamespaceKind::Style, b"tab-stop")
+        {
+            count_attributes_only(element, attributes, attribute_bytes, limits)?;
+            if let Some(stop) = read_tab_stop(reader, element, reporter)? {
+                style.style.paragraph_properties.tabs.push(stop);
+            } else {
+                reporter.report(feature("element", name), ModelOutcome::Degraded);
+            }
+            return Ok(());
+        }
         if depth != style.depth + 1 {
-            // A grandchild of the style element — e.g. style:tab-stops or a
+            // A grandchild of the style element — e.g. a
             // drop-cap/background-image inside style:paragraph-properties. These
             // are not in the modeled subset; report and skip rather than fail.
             count_and_report_attributes(
@@ -1935,6 +2337,7 @@ fn process_style_element(
                 reporter,
             )?;
         } else if is_name(name, NamespaceKind::Style, b"paragraph-properties") {
+            style.in_paragraph_properties = !empty && style.style.family == Some(StyleFamily::Paragraph);
             read_paragraph_style_properties(
                 reader,
                 element,
@@ -2021,6 +2424,7 @@ fn process_style_element(
 
 #[allow(clippy::too_many_arguments)]
 fn read_list_style_header(
+    outline: bool,
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
     depth: usize,
@@ -2039,6 +2443,12 @@ fn read_list_style_header(
                 return Err(OdfError::MalformedContent);
             }
             style_name = Some(decode_attribute(&attribute)?);
+        } else if namespace_kind(&namespace) == NamespaceKind::Style && local.as_ref() == b"display-name" {
+            // The list catalog is keyed by style:name. A display alias is UI metadata.
+            let alias = decode_attribute(&attribute)?;
+            if alias.trim().is_empty() || alias.len() > 255 {
+                reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
+            }
         } else if !is_namespace_declaration(&attribute) {
             reporter.report(
                 attribute_feature(reader, &attribute),
@@ -2046,11 +2456,19 @@ fn read_list_style_header(
             );
         }
     }
-    let name = style_name.ok_or(OdfError::MalformedContent)?;
-    if name.is_empty() {
+    let name = if outline {
+        // Outline definitions have a separate namespace and may be anonymous.
+        style_name.unwrap_or_default()
+    } else {
+        style_name.ok_or(OdfError::MalformedContent)?
+    };
+    if !outline && name.is_empty() {
         return Err(OdfError::MalformedContent);
     }
     Ok(OpenListStyle {
+        outline,
+        current_level: None,
+        in_properties: false,
         depth,
         name,
         levels: BTreeMap::new(),
@@ -2069,15 +2487,22 @@ fn read_list_level(
 ) -> Result<OdfListLevel, OdfError> {
     let bullet = element_name.local == b"list-level-style-bullet";
     let mut source_level = None;
+    let mut label_style = None;
     let mut bullet_char = None;
+    let mut sync = false;
     let mut num_format = None;
     let mut prefix = String::new();
     let mut suffix = String::new();
+    let mut list_format = None;
     let mut start = 1_u16;
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if loext_theme::matches_ns(&namespace) && local.as_ref() == b"num-list-format" {
+            list_format = Some(decode_attribute(&attribute)?);
+            continue;
+        }
         let namespace = namespace_kind(&namespace);
         match (namespace, local.as_ref()) {
             (NamespaceKind::Text, b"level") => {
@@ -2090,9 +2515,15 @@ fn read_list_level(
                         .map_err(|_| OdfError::MalformedContent)?,
                 );
             }
+            (NamespaceKind::Text, b"style-name") => label_style = Some(decode_attribute(&attribute)?),
             (NamespaceKind::Text, b"bullet-char") if bullet => {
                 bullet_char = Some(decode_attribute(&attribute)?);
             }
+            (NamespaceKind::Style, b"num-letter-sync") if !bullet => match decode_attribute(&attribute)?.as_str() {
+                "true" | "1" => sync = true,
+                "false" | "0" => {},
+                _ => reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded),
+            },
             (NamespaceKind::Style, b"num-format") if !bullet => {
                 num_format = Some(decode_attribute(&attribute)?);
             }
@@ -2121,34 +2552,57 @@ fn read_list_level(
         return Err(OdfError::MalformedContent);
     }
     let level = u8::try_from(source_level - 1).map_err(|_| OdfError::MalformedContent)?;
+    // LibreOffice encloses each one-based level in percent signs.
+    let template = list_format.and_then(|raw| {
+        let mut result = String::new();
+        let mut parts = raw.split('%');
+        result.push_str(parts.next()?);
+        while let Some(number) = parts.next() {
+            let Some((index, literal)) = number.parse::<u16>().ok()
+                .filter(|n| (1..=source_level).contains(n)).zip(parts.next()) else {
+                reporter.report("odf.attribute.loext.num-list-format".into(), ModelOutcome::Degraded);
+                return None;
+            };
+            result.push_str(&format!("%{index}{literal}"));
+        }
+        if bullet && result != format!("%{source_level}") {
+            reporter.report("odf.attribute.loext.num-list-format".into(), ModelOutcome::Degraded);
+        }
+        Some(result)
+    });
     let (num_fmt, lvl_text) = if bullet {
         let glyph = bullet_char.ok_or(OdfError::MalformedContent)?;
-        if glyph.is_empty() || glyph.len() > 255 {
+        if glyph.is_empty() && template.as_deref() == Some(&format!("%{source_level}")) {
+            (NumberFormat::None, String::new())
+        } else if glyph.is_empty() || glyph.len() > 255 {
             return Err(OdfError::MalformedContent);
+        } else {
+            (NumberFormat::Bullet, glyph)
         }
-        (NumberFormat::Bullet, glyph)
     } else {
-        let format = match num_format.as_deref().unwrap_or("1") {
-            "1" => NumberFormat::Decimal,
-            "a" => NumberFormat::LowerLetter,
-            "A" => NumberFormat::UpperLetter,
-            "i" => NumberFormat::LowerRoman,
-            "I" => NumberFormat::UpperRoman,
-            _ => {
-                reporter.report(
-                    "odf.list-style.number-format".to_owned(),
-                    ModelOutcome::Degraded,
-                );
-                NumberFormat::Decimal
-            }
+        let format = odf_number_format(num_format.as_deref().unwrap_or("1")).unwrap_or_else(|| {
+            reporter.report("odf.list-style.number-format".to_owned(), ModelOutcome::Degraded);
+            NumberFormat::Decimal
+        });
+        let template = if format == NumberFormat::None {
+            format!("{prefix}{suffix}")
+        } else if let Some(explicit) = template {
+            explicit
+        } else {
+            format!("{prefix}%{}{suffix}", u16::from(level) + 1)
         };
-        let template = format!("{prefix}%{}{suffix}", u16::from(level) + 1);
         if template.len() > 255 {
             return Err(OdfError::MalformedContent);
         }
         (format, template)
     };
     Ok(OdfListLevel {
+        sync,
+        faces: Default::default(),
+        label_style,
+        run: None,
+        paragraph: None,
+        suffix: LevelSuffix::Tab,
         level,
         num_fmt,
         lvl_text,
@@ -2156,11 +2610,63 @@ fn read_list_level(
     })
 }
 
+fn read_list_alignment(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    level: &mut OdfListLevel,
+    reporter: &mut Reporter,
+) -> Result<(), OdfError> {
+    use casual_doc_model::v1::{TabAlignment, TabStop};
+    let paragraph = level.paragraph.get_or_insert_with(Default::default);
+    for attr in element.attributes() {
+        let attr = attr.map_err(|_| OdfError::MalformedContent)?;
+        if is_namespace_declaration(&attr) { continue; }
+        let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+        let value = decode_attribute(&attr)?;
+        let mapped = match (namespace_kind(&ns), local.as_ref()) {
+            (NamespaceKind::Text, b"label-followed-by") => {
+                match value.as_str() {
+                    "listtab" => level.suffix = LevelSuffix::Tab,
+                    "space" => level.suffix = LevelSuffix::Space,
+                    "nothing" => level.suffix = LevelSuffix::Nothing,
+                    _ => {
+                        reporter.report(attribute_feature(reader, &attr), ModelOutcome::Degraded);
+                    }
+                }
+                true
+            }
+            (NamespaceKind::Text, b"list-tab-stop-position") => {
+                if let Some(position_twips) = parse_length_to_twips(&value).filter(|v| (0..=31680).contains(v)) {
+                    paragraph.tabs.push(TabStop { position_twips, alignment: TabAlignment::Start, leader: None });
+                    true
+                } else { false }
+            }
+            (NamespaceKind::Fo, b"margin-left") => set_indent_field(paragraph, |i| &mut i.start_twips, &value),
+            (NamespaceKind::Fo, b"margin-right") => set_indent_field(paragraph, |i| &mut i.end_twips, &value),
+            (NamespaceKind::Fo, b"text-indent") => {
+                if let Some(twips) = parse_length_to_twips(&value) {
+                    let indent = paragraph.indentation.get_or_insert_with(Default::default);
+                    if twips < 0 { indent.hanging_twips = Some(-twips); }
+                    else { indent.first_line_twips = Some(twips); }
+                    true
+                } else { false }
+            }
+            _ => false,
+        };
+        if !mapped {
+            reporter.report(attribute_feature(reader, &attr), ModelOutcome::Degraded);
+        }
+    }
+    Ok(())
+}
+
 fn finish_list_style(
     open_list_style: &mut Option<OpenListStyle>,
     list_styles: &mut ListStyles,
 ) -> Result<(), OdfError> {
     let style = open_list_style.take().ok_or(OdfError::MalformedContent)?;
+    // Unnumbered headings already carry text:outline-level on the paragraph.
+    if style.outline { return Ok(()); }
     if list_styles.insert(style.name, style.levels).is_some() {
         return Err(OdfError::MalformedContent);
     }
@@ -2183,6 +2689,10 @@ fn read_style_header(
     let mut family_seen = false;
     let mut parent = None;
     let mut master_page_name = None;
+    let mut display_name = None;
+    let mut list_style = None;
+    let mut linked_style = None;
+    let mut next_style = None;
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
@@ -2192,6 +2702,26 @@ fn read_style_header(
                 return Err(OdfError::MalformedContent);
             }
             name = Some(decode_attribute(&attribute)?);
+        } else if common_container && namespace_kind(&namespace) == NamespaceKind::Style
+            && local.as_ref() == b"class"
+            && matches!(decode_attribute(&attribute)?.as_str(), "text" | "chapter" | "list" | "index" | "extra" | "html")
+        {
+            // Writer's Styles sidebar category has no effect on formatting.
+        } else if namespace_kind(&namespace) == NamespaceKind::Style && local.as_ref() == b"list-style-name" {
+            list_style = Some(decode_attribute(&attribute)?);
+        } else if common_container && loext_theme::matches_ns(&namespace) && local.as_ref() == b"linked-style-name" {
+            linked_style = Some(decode_attribute(&attribute)?);
+        } else if namespace_kind(&namespace) == NamespaceKind::Style
+            && common_container && matches!(local.as_ref(), b"display-name" | b"next-style-name")
+        {
+            let value = decode_attribute(&attribute)?;
+            if value.is_empty() || value.len() > 255 {
+                reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
+            } else if local.as_ref() == b"display-name" {
+                display_name = Some(value);
+            } else {
+                next_style = Some(value);
+            }
         } else if namespace_kind(&namespace) == NamespaceKind::Style
             && local.as_ref() == b"master-page-name"
         {
@@ -2216,6 +2746,8 @@ fn read_style_header(
                 "table-row" => Some(StyleFamily::TableRow),
                 "table" => Some(StyleFamily::Table),
                 "graphic" => Some(StyleFamily::Graphic),
+                "section" => Some(StyleFamily::Section),
+                "drawing-page" => Some(StyleFamily::DrawingPage),
                 _ => {
                     reporter.report(
                         "odf.style.unsupported-family".to_owned(),
@@ -2246,12 +2778,18 @@ fn read_style_header(
         return Err(OdfError::MalformedContent);
     }
     Ok(OpenStyle {
+        in_paragraph_properties: false,
+        in_tab_stops: false,
         depth,
         name: name.clone(),
         style: OdfStyle {
             family,
             parent,
             named: common_container,
+            display_name,
+            list_style,
+            linked_style,
+            next_style,
             style_name: Some(name),
             master_page_name,
             ..OdfStyle::default()
@@ -2301,6 +2839,8 @@ fn read_default_style_header(
         }
     }
     Ok(OpenStyle {
+        in_paragraph_properties: false,
+        in_tab_stops: false,
         depth,
         name: String::new(),
         style: OdfStyle {
@@ -2341,7 +2881,74 @@ fn finish_style(
     Ok(())
 }
 
+#[derive(Default)]
+struct LocaleParts {
+    language: Option<String>,
+    country: Option<String>,
+}
+
+impl LocaleParts {
+    fn set_language(&mut self, value: &str) -> bool {
+        if !(2..=3).contains(&value.len()) || !value.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return false;
+        }
+        self.language = Some(value.to_ascii_lowercase());
+        true
+    }
+
+    fn set_country(&mut self, value: &str) -> bool {
+        if value.len() != 2 || !value.bytes().all(|b| b.is_ascii_alphabetic()) {
+            return false;
+        }
+        self.country = Some(value.to_ascii_uppercase());
+        true
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
+fn default_hyphenation(style: &mut OpenStyle, ns: &ResolveResult<'_>, key: &[u8], value: &str,
+    reporter: &mut Reporter) -> bool {
+    let extension = loext_theme::matches_ns(ns);
+    let standard = namespace_kind(ns) == NamespaceKind::Fo;
+    if !extension && !standard { return false; }
+    if !style.is_default { return false; }
+    match key {
+        b"hyphenation-no-caps" if extension => {
+            style.style.no_cap_hyphenation = parse_toggle(value, "true", "false");
+            style.style.no_cap_hyphenation.is_some()
+        }
+        b"hyphenation-zone" if extension => {
+            style.style.hyphenation_zone = match value.trim() {
+                "no-limit" => Some(0),
+                length => parse_length_to_twips(length).filter(|v| (0..=31_680).contains(v)),
+            };
+            style.style.hyphenation_zone.is_some()
+        }
+        _ => {
+            let valid = match key {
+                b"hyphenation-remain-char-count" | b"hyphenation-push-char-count" if standard =>
+                    value.parse::<u8>().is_ok(),
+                b"hyphenation-compound-remain-char-count" | b"hyphenation-compound-push-char-count"
+                | b"hyphenation-word-char-count" if extension => value.parse::<u8>().is_ok(),
+                b"hyphenation-no-last-word" | b"hyphenation-keep-line" if extension =>
+                    matches!(value, "true" | "false"),
+                b"hyphenation-keep-type" if extension =>
+                    matches!(value, "auto" | "column" | "page" | "spread"),
+                _ => false,
+            };
+            if valid {
+                let family = match style.style.family {
+                    Some(StyleFamily::Paragraph) => "paragraph",
+                    Some(StyleFamily::Text) => "text",
+                    _ => return false,
+                };
+                reporter.hyphenation_options.insert((family.into(), String::from_utf8_lossy(key).into_owned()), value.into());
+            }
+            valid
+        }
+    }
+}
+
 fn read_text_style_properties(
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
@@ -2369,14 +2976,131 @@ fn read_text_style_properties(
         );
         return Ok(());
     }
+    let mut asian = RunProperties::default();
+    let mut window_color = false;
+    let mut locales = [LocaleParts::default(), LocaleParts::default(), LocaleParts::default()];
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let value = decode_attribute(&attribute)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if default_hyphenation(style, &namespace, local.as_ref(), &value, reporter) {
+            continue;
+        }
+        let run = &mut style.style.run_properties;
         let mapped = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Fo, b"letter-spacing") => {
+                let spacing = match value.trim() {
+                    "normal" => Some(0),
+                    v => parse_length_to_twips(v).filter(|v| (-31_680..=31_680).contains(v)),
+                };
+                if let Some(spacing) = spacing {
+                    run.character_spacing_twips = Some(spacing);
+                }
+                spacing.is_some()
+            }
+            (NamespaceKind::Fo, b"background-color") => background(&value, &mut run.shading),
+            (NamespaceKind::Foreign, b"rsid" | b"paragraph-rsid")
+                if matches!(&namespace, ResolveResult::Bound(uri) if uri.as_ref() == b"http://openoffice.org/2009/office")
+                    && value.len() == 8 && value.bytes().all(|c| c.is_ascii_hexdigit()) => {
+                let family = if style.style.family == Some(StyleFamily::Paragraph) { "paragraph" } else { "text" };
+                let id = u32::from_str_radix(&value, 16).map_err(|_| OdfError::MalformedContent)?;
+                reporter.revision_ids.insert((family.into(), style.name.clone(),
+                    String::from_utf8_lossy(local.as_ref()).into_owned()), id);
+                true
+            }
+            (NamespaceKind::Style, b"use-window-font-color") if matches!(value.as_str(), "true" | "false") => {
+                window_color = value == "true";
+                true
+            }
+            (NamespaceKind::Foreign, b"opacity") if loext_theme::matches_ns(&namespace) => {
+                match parse_opacity(&value) {
+                    Some(alpha @ (0 | 100_000)) => {
+                        run.no_text_fill = Some(alpha == 0);
+                        true
+                    }
+                    _ => false,
+                }
+            }
+            (NamespaceKind::Foreign, b"font-optical-sizing") if loext_theme::matches_ns(&namespace)
+                && matches!(value.as_str(), "none" | "auto") => true,
+            (NamespaceKind::Fo, b"hyphenate") if style.is_default => {
+                style.style.auto_hyphenation = parse_toggle(&value, "true", "false");
+                style.style.auto_hyphenation.is_some()
+            }
+            (NamespaceKind::Fo, b"language") => locales[0].set_language(&value),
+            (NamespaceKind::Fo, b"country") => locales[0].set_country(&value),
+            (NamespaceKind::Style, b"language-asian") => locales[1].set_language(&value),
+            (NamespaceKind::Style, b"country-asian") => locales[1].set_country(&value),
+            (NamespaceKind::Style, b"language-complex") => locales[2].set_language(&value),
+            (NamespaceKind::Style, b"country-complex") => locales[2].set_country(&value),
+            (NamespaceKind::Style, b"font-name-complex" | b"font-name-asian")
+                if !value.is_empty() && value.len() <= 255 => {
+                if local.as_ref() == b"font-name-complex" {
+                    style.style.complex_face = Some(value.clone());
+                } else {
+                    style.style.asian_face = Some(value.clone());
+                }
+                true
+            }
+            (NamespaceKind::Style, b"font-family-complex" | b"font-family-asian") => {
+                let family = font_names::first_family(&value).map(|name| FontRef::Named(FontName { name }));
+                let target = if local.as_ref() == b"font-family-complex" {
+                    &mut run.font_ref_cs
+                } else {
+                    &mut run.font_ref_east_asia
+                };
+                *target = family;
+                target.is_some()
+            }
+            (NamespaceKind::Style, b"font-size-asian") => {
+                asian.size_half_points = parse_half_points(&value);
+                asian.size_half_points.is_some()
+            }
+            (NamespaceKind::Style, b"font-weight-asian") => {
+                asian.bold = parse_toggle(&value, "bold", "normal");
+                asian.bold.is_some()
+            }
+            (NamespaceKind::Style, b"font-style-asian") => {
+                asian.italic = parse_toggle(&value, "italic", "normal");
+                asian.italic.is_some()
+            }
+            (NamespaceKind::Style, b"font-style-name") if value == "Regular" => true,
+            (NamespaceKind::Style, b"letter-kerning") => {
+                // The shaper enables kerning at or above this size. Zero means always.
+                run.kerning_half_points = parse_toggle(&value, "true", "false")
+                    .map(|enabled| if enabled { 0 } else { 65_534 });
+                run.kerning_half_points.is_some()
+            }
+            (NamespaceKind::Style, b"font-size-complex") => {
+                run.size_complex_half_points = parse_half_points(&value);
+                run.size_complex_half_points.is_some()
+            }
+            (NamespaceKind::Style, b"font-style-complex") => {
+                run.italic_complex = parse_toggle(&value, "italic", "normal");
+                run.italic_complex.is_some()
+            }
+            (NamespaceKind::Style, b"font-weight-complex") => {
+                run.bold_complex = parse_toggle(&value, "bold", "normal");
+                run.bold_complex.is_some()
+            }
+            (NamespaceKind::Style, b"text-scale") => {
+                run.character_scale_percent = value.strip_suffix('%')
+                    .and_then(|v| v.parse().ok()).filter(|v| (1..=600).contains(v));
+                run.character_scale_percent.is_some()
+            }
+            (NamespaceKind::Style, b"text-underline-color") if value == "font-color" => true,
+            (NamespaceKind::Style, b"text-underline-color") => {
+                run.underline_color = parse_rgb_color(&value);
+                run.underline_color.is_some()
+            }
+            (NamespaceKind::Style, b"text-underline-width") if value == "auto" => true,
             (NamespaceKind::Fo, b"font-weight") => {
-                style.style.run_properties.bold = parse_toggle(&value, "bold", "normal");
+                style.style.run_properties.bold = match value.trim() {
+                    "400" => Some(false),
+                    "700" => Some(true),
+                    _ => parse_toggle(&value, "bold", "normal"),
+                };
                 style.style.run_properties.bold.is_some()
             }
             (NamespaceKind::Fo, b"font-style") => {
@@ -2386,6 +3110,10 @@ fn read_text_style_properties(
             (NamespaceKind::Style, b"text-underline-style") => {
                 style.style.run_properties.underline = parse_toggle(&value, "solid", "none");
                 style.style.run_properties.underline.is_some()
+            }
+            (NamespaceKind::Style, b"text-line-through-type") if value == "none" => {
+                style.style.run_properties.strike = Some(false);
+                true
             }
             (NamespaceKind::Style, b"text-line-through-style") => {
                 style.style.run_properties.strike = parse_toggle(&value, "solid", "none");
@@ -2399,6 +3127,7 @@ fn read_text_style_properties(
                 style.style.run_properties.size_half_points = parse_half_points(&value);
                 style.style.run_properties.size_half_points.is_some()
             }
+            (NamespaceKind::Style, key) if font_names::hint(&mut style.style.font_hints, key, &value) => true,
             (NamespaceKind::Style, b"font-name") => {
                 if value.is_empty() || value.len() > 255 { false } else {
                     style.style.font_face_name = Some(value.clone());
@@ -2413,7 +3142,7 @@ fn read_text_style_properties(
                     false
                 } else {
                     style.style.run_properties.font_ref = Some(FontRef::Named(FontName {
-                        name: value.clone(),
+                        name: if value.contains(['\'', '"', ',']) { font_names::first_family(&value).unwrap_or_else(|| value.clone()) } else { value.clone() },
                     }));
                     true
                 }
@@ -2458,10 +3187,88 @@ fn read_text_style_properties(
             );
         }
     }
+    for (index, locale) in locales.into_iter().enumerate() {
+        if let Some(language) = locale.language {
+            let tag = match locale.country {
+                Some(country) => format!("{language}-{country}"),
+                None => language,
+            };
+            let target = style.style.run_properties.language.get_or_insert_with(Default::default);
+            match index {
+                0 => target.value = Some(tag),
+                1 => target.east_asia = Some(tag),
+                _ => target.bidi = Some(tag),
+            }
+        } else if locale.country.is_some() {
+            reporter.report(["odf.attribute.fo.country", "odf.attribute.style.country-asian",
+                "odf.attribute.style.country-complex"][index].to_owned(), ModelOutcome::Degraded);
+        }
+    }
+    // The model shares size and emphasis between Latin and East Asian scripts.
+    // Compare after reading both attributes, independent of XML ordering.
+    let western = &style.style.run_properties;
+    for (key, differs) in [
+        ("font-size-asian", asian.size_half_points.is_some() && asian.size_half_points != western.size_half_points),
+        ("font-style-asian", asian.italic.is_some() && asian.italic != western.italic),
+        ("font-weight-asian", asian.bold.is_some() && asian.bold != western.bold),
+    ] {
+        if differs { reporter.report(format!("odf.attribute.style.{key}"), ModelOutcome::Degraded); }
+    }
+    if window_color {
+        // Automatic foreground takes precedence over the fallback color's opacity.
+        style.style.run_properties.color = Some(Color::Auto);
+        style.style.run_properties.no_text_fill = Some(false);
+    }
     Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]
+fn read_tab_stop(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    reporter: &mut Reporter,
+) -> Result<Option<casual_doc_model::v1::TabStop>, OdfError> {
+    use casual_doc_model::v1::{TabAlignment, TabLeader, TabStop};
+    let mut position = None;
+    let mut alignment = TabAlignment::Start;
+    let mut leader = None;
+    let mut supported = true;
+    for attribute in element.attributes() {
+        let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
+        if is_namespace_declaration(&attribute) {
+            continue;
+        }
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        let value = decode_attribute(&attribute)?;
+        match (namespace_kind(&namespace), local.as_ref(), value.trim()) {
+            (NamespaceKind::Style, b"position", length) => {
+                position = parse_length_to_twips(length).filter(|p| (0..=31680).contains(p));
+                if position.is_some() { continue; }
+            }
+            (NamespaceKind::Style, b"type", "left") => continue,
+            (NamespaceKind::Style, b"type", "center") => {
+                alignment = TabAlignment::Center;
+                continue;
+            }
+            (NamespaceKind::Style, b"type", "right") => {
+                alignment = TabAlignment::End;
+                continue;
+            }
+            (NamespaceKind::Style, b"type", _) => supported = false,
+            (NamespaceKind::Style, b"leader-style", "none") => continue,
+            (NamespaceKind::Style, b"leader-style", "dotted") => {
+                leader = Some(TabLeader::Dot);
+                continue;
+            }
+            _ => {}
+        }
+        reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
+    }
+    Ok(position.filter(|_| supported).map(|position_twips| TabStop {
+        position_twips, alignment, leader,
+    }))
+}
+
 fn read_paragraph_style_properties(
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
@@ -2486,15 +3293,114 @@ fn read_paragraph_style_properties(
         );
         return Ok(());
     }
+    // Resolve shorthand first, then side overrides regardless of XML order.
+    let mut borders: [Option<BorderEdge>; 5] = Default::default();
+    let mut padding = [None; 5];
+    let composer_off = element.attributes().flatten().any(|a| {
+        let (ns, name) = reader.resolver().resolve_attribute(a.key);
+        loext_theme::matches_ns(&ns) && name.as_ref() == b"paragraph-composer"
+            && decode_attribute(&a).ok().as_deref() == Some("false")
+    });
+    let mut widows = None;
+    let mut orphans = None;
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let value = decode_attribute(&attribute)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if default_hyphenation(style, &namespace, local.as_ref(), &value, reporter) {
+            continue;
+        }
+        if namespace_kind(&namespace) == NamespaceKind::Fo {
+            let key = local.as_ref();
+            let border = key.starts_with(b"border");
+            if let Some(suffix) = key.strip_prefix(b"border").or_else(|| key.strip_prefix(b"padding"))
+                && let Some(i) = [b"".as_slice(), b"-top", b"-left", b"-bottom", b"-right"]
+                    .iter().position(|name| *name == suffix)
+            {
+                if border {
+                    if let Some(edge) = parse_fo_border(&value)
+                        && matches!(edge.style.as_str(), "solid" | "none" | "dotted" | "dashed" | "double")
+                    {
+                        borders[i] = Some(edge);
+                        continue;
+                    }
+                } else if let Some(twips) = parse_cell_padding(&value) {
+                    padding[i] = Some(twips);
+                    if twips % 20 == 0 && twips <= 620 { continue; }
+                }
+            }
+        }
         let paragraph = &mut style.style.paragraph_properties;
         let mapped = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Fo, b"background-color") => background(&value, &mut paragraph.shading),
+            // Writer persists the inactive composer's limits on ordinary paragraphs.
+            (NamespaceKind::Foreign, b"word-spacing-minimum" | b"word-spacing-maximum")
+                if composer_off && loext_theme::matches_ns(&namespace) => {
+                matches!((local.as_ref(), value.as_str()), (b"word-spacing-minimum", "75%") | (b"word-spacing-maximum", "133%"))
+            }
+            (NamespaceKind::Foreign, b"paragraph-composer") if loext_theme::matches_ns(&namespace)
+                && value == "false" => true,
+            (NamespaceKind::Foreign, b"tab-stop-distance") if loext_theme::matches_ns(&namespace)
+                && parse_length_to_twips(&value) == Some(0) => true,
+            (NamespaceKind::Fo, b"widows" | b"orphans") => {
+                let target = if local.as_ref() == b"widows" { &mut widows } else { &mut orphans };
+                *target = Some(value.clone());
+                true
+            }
+            (NamespaceKind::Fo, b"hyphenation-ladder-count") if style.is_default => {
+                style.style.consecutive_hyphen_limit = match value.trim() {
+                    "no-limit" => Some(0),
+                    n => n.parse::<i32>().ok().filter(|v| (1..=32767).contains(v)),
+                };
+                style.style.consecutive_hyphen_limit.is_some()
+            }
+            (NamespaceKind::Style, b"auto-text-indent") if value == "false" => true,
+            (NamespaceKind::Style, b"justify-single-word") if value == "false" => true,
+            (NamespaceKind::Style, b"tab-stop-distance") if style.is_default => {
+                style.style.default_tab_stop = parse_length_to_twips(&value)
+                    .filter(|value| (1..=31_680).contains(value));
+                style.style.default_tab_stop.is_some()
+            }
+            (NamespaceKind::Style, b"contextual-spacing") => {
+                paragraph.contextual_spacing = parse_toggle(&value, "true", "false");
+                paragraph.contextual_spacing.is_some()
+            }
+            (NamespaceKind::Text, b"number-lines") => {
+                paragraph.suppress_line_numbers = parse_toggle(&value, "false", "true");
+                paragraph.suppress_line_numbers.is_some()
+            }
+            (NamespaceKind::Style, b"writing-mode") if value != "page" => {
+                style.style.horizontal_ltr = match value.trim() {
+                    "lr-tb" | "lr" => Some(true),
+                    "rl-tb" | "rl" => Some(false),
+                    _ => None,
+                };
+                paragraph.bidi = style.style.horizontal_ltr.map(|ltr| !ltr);
+                paragraph.bidi.is_some()
+            }
+            (NamespaceKind::Style, b"text-autospace") if matches!(value.as_str(), "ideograph-alpha" | "none") => {
+                paragraph.auto_space_de = Some(value == "ideograph-alpha");
+                true
+            }
+            (NamespaceKind::Style, b"punctuation-wrap") => {
+                paragraph.overflow_punct = parse_toggle(&value, "hanging", "simple");
+                paragraph.overflow_punct.is_some()
+            }
+            (NamespaceKind::Style, b"line-break") => {
+                paragraph.kinsoku = parse_toggle(&value, "strict", "normal");
+                paragraph.kinsoku.is_some()
+            }
+            (NamespaceKind::Style, b"page-number") if value == "auto" => true,
+            (NamespaceKind::Style, b"writing-mode") if value == "page" => true,
+            (NamespaceKind::Style, b"font-independent-line-spacing") if value == "false" => true,
+            (NamespaceKind::Text, b"line-number") if value == "0" => true,
+            (NamespaceKind::Fo, b"hyphenation-keep") if value == "auto" => true,
             (NamespaceKind::Fo, b"text-align") => {
+                style.style.physical_alignment = matches!(value.as_str(), "left" | "right");
                 style.style.alignment = match value.as_str() {
+                    "left" => Some(Alignment::Start),
+                    "right" => Some(Alignment::End),
                     "start" => Some(Alignment::Start),
                     "end" => Some(Alignment::End),
                     "center" => Some(Alignment::Center),
@@ -2575,6 +3481,10 @@ fn read_paragraph_style_properties(
                 paragraph.keep_lines = keep_flag(&value, "always");
                 paragraph.keep_lines.is_some()
             }
+            (NamespaceKind::Fo, b"break-after") => {
+                style.style.page_break_after = keep_flag(&value, "page");
+                style.style.page_break_after.is_some()
+            }
             (NamespaceKind::Fo, b"break-before") => {
                 if value.trim() == "column" {
                     // A column break is paragraph-scoped in ODF but run-scoped in
@@ -2601,6 +3511,37 @@ fn read_paragraph_style_properties(
                 attribute_feature(reader, &attribute),
                 ModelOutcome::Degraded,
             );
+        }
+    }
+    for i in 1..=4 {
+        let space = padding[i].or(padding[0]);
+        let Some(mut edge) = borders[i].as_ref().or(borders[0].as_ref()).cloned() else {
+            if space.is_some_and(|n| n > 0) {
+                reporter.report("odf.attribute.fo.padding".into(), ModelOutcome::Degraded);
+            }
+            continue;
+        };
+        edge.space_points = space.map(|n| ((n + 10) / 20).min(31) as u32);
+        let target = &mut style.style.paragraph_properties.borders;
+        match i {
+            1 => target.top = Some(edge),
+            2 => target.start = Some(edge),
+            3 => target.bottom = Some(edge),
+            _ => target.end = Some(edge),
+        }
+    }
+    match (widows.as_deref(), orphans.as_deref()) {
+        (Some("2"), Some("2")) => style.style.paragraph_properties.widow_control = Some(true),
+        (Some("0"), Some("0")) | (Some("1"), Some("1")) => {
+            style.style.paragraph_properties.widow_control = Some(false);
+        }
+        _ => {
+            if widows.is_some() {
+                reporter.report("odf.attribute.fo.widows".into(), ModelOutcome::Degraded);
+            }
+            if orphans.is_some() {
+                reporter.report("odf.attribute.fo.orphans".into(), ModelOutcome::Degraded);
+            }
         }
     }
     Ok(())
@@ -2639,6 +3580,13 @@ fn read_table_style_properties(
         let value = decode_attribute(&attribute)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
         let mapped = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Fo, b"margin-left") => {
+                style.style.table_indent_twips = parse_length_to_twips(&value);
+                style.style.table_indent_twips.is_some()
+            }
+            (NamespaceKind::Fo, b"margin-top" | b"margin-bottom") => parse_length_to_twips(&value) == Some(0),
+            (NamespaceKind::Style, b"writing-mode") => value == "page" || value == "lr-tb",
+            (NamespaceKind::Table, b"border-model") if value == "collapsing" => true,
             (NamespaceKind::Table, b"align") => match value.trim() {
                 "left" | "start" => {
                     style.style.table_alignment = Some(Alignment::Start);
@@ -2726,33 +3674,30 @@ fn read_table_row_style_properties(
         );
         return Ok(());
     }
+    // Writer may emit a cached row-height alongside an automatic minimum.
+    // Resolve the three attributes as a set, independent of XML order.
+    let (mut exact, mut minimum, mut optimal) = (None, None, None);
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let value = decode_attribute(&attribute)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-        let mapped = if namespace_kind(&namespace) == NamespaceKind::Style
-            && matches!(local.as_ref(), b"row-height" | b"min-row-height")
-        {
-            // Exact height uses style:row-height; a minimum uses
-            // style:min-row-height. Bound to the model's twips domain.
-            match parse_length_to_twips(&value) {
-                Some(twips) if (0..=31_680).contains(&twips) => {
-                    let rule = if local.as_ref() == b"row-height" {
-                        HeightRule::Exact
-                    } else {
-                        HeightRule::AtLeast
-                    };
-                    style.style.row_height = RowHeight {
-                        value_twips: Some(u32::try_from(twips).unwrap_or(0)),
-                        rule: Some(rule),
-                    };
-                    true
-                }
-                _ => false,
+        let mapped = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Fo, b"keep-together") if value == "auto" => true,
+            (NamespaceKind::Style, b"use-optimal-row-height") => {
+                optimal = match value.trim() {
+                    "true" | "1" => Some(true),
+                    "false" | "0" => Some(false),
+                    _ => None,
+                };
+                optimal.is_some()
             }
-        } else {
-            false
+            (NamespaceKind::Style, key @ (b"row-height" | b"min-row-height")) => {
+                let slot = if key == b"row-height" { &mut exact } else { &mut minimum };
+                *slot = parse_length_to_twips(&value).filter(|n| (0..=31_680).contains(n));
+                slot.is_some()
+            }
+            _ => false,
         };
         if !mapped && !is_namespace_declaration(&attribute) {
             reporter.report(
@@ -2760,6 +3705,15 @@ fn read_table_row_style_properties(
                 ModelOutcome::Degraded,
             );
         }
+    }
+    if exact.is_some() || minimum.is_some() || optimal == Some(true) {
+        let fixed = exact.is_some() && optimal != Some(true);
+        let value = if fixed { exact } else { minimum };
+        style.style.row_height = RowHeight {
+            value_twips: value.map(|v| v as u32),
+            rule: value.map(|_| if fixed { HeightRule::Exact } else { HeightRule::AtLeast }),
+        };
+        style.style.explicit_row_height = true;
     }
     Ok(())
 }
@@ -2888,13 +3842,7 @@ fn read_table_cell_style_properties(
 /// the `fo:margin-*` text-exclusion distances. Positioning (`style:*-pos`/`-rel`) and
 /// the contour are deferred to a later increment and reported. Distances that fail
 /// to parse (negative/out-of-range) are dropped, never reaching validation.
-/// Parses one `<draw:gradient>` definition (`draw:name`, `draw:style`,
-/// `draw:start-color`/`draw:end-color`, `draw:angle`) into the gradient catalog.
-/// Only the two-color linear/radial subset is modeled: a non-100% intensity or a
-/// non-zero border is retained as a finding but not applied, and an unknown
-/// `draw:style` collapses to a concentric (radial) fill. A definition missing a
-/// name or either endpoint color is reported and dropped (a referencing shape then
-/// degrades to no fill).
+/// Read the standard endpoints before collecting optional Writer stops.
 fn read_draw_gradient(
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
@@ -2902,13 +3850,16 @@ fn read_draw_gradient(
     attributes: &mut usize,
     attribute_bytes: &mut usize,
     gradients: &mut Gradients,
+    active_gradient: &mut Option<String>,
     reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
     let mut name: Option<String> = None;
     let mut style_kind: Option<OdfGradientKind> = None;
     let mut start_color: Option<RgbColor> = None;
     let mut end_color: Option<RgbColor> = None;
-    let mut angle_tenths = 0_i32;
+    let (mut angle, mut border) = (0,0);
+    let mut intensity = [100000;2];
+    let mut center = [0;2];
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
@@ -2921,8 +3872,17 @@ fn read_draw_gradient(
             b"name" => name = Some(value.trim().to_owned()),
             b"style" => {
                 style_kind = Some(match value.trim() {
-                    "linear" | "axial" => OdfGradientKind::Linear,
-                    "radial" | "ellipsoid" | "square" | "rectangular" => OdfGradientKind::Radial,
+                    "linear" => OdfGradientKind::Linear,
+                    "axial" => OdfGradientKind::Axial,
+                    "radial" => OdfGradientKind::Radial,
+                    "ellipsoid" | "rectangular" | "square" => {
+                        reporter.report("odf.draw.gradient-style".into(), ModelOutcome::Degraded);
+                        match value.trim() {
+                            "ellipsoid" => OdfGradientKind::Ellipsoid,
+                            "square" => OdfGradientKind::Square,
+                            _ => OdfGradientKind::Rectangular,
+                        }
+                    }
                     _ => {
                         reporter
                             .report("odf.draw.gradient-style".to_owned(), ModelOutcome::Degraded);
@@ -2932,25 +3892,24 @@ fn read_draw_gradient(
             }
             b"start-color" => start_color = parse_rgb_color(value.trim()),
             b"end-color" => end_color = parse_rgb_color(value.trim()),
-            b"angle" => angle_tenths = value.trim().parse::<i32>().unwrap_or(0),
-            b"start-intensity" | b"end-intensity" => {
-                if value.trim() != "100%" {
-                    reporter.report(
-                        "odf.draw.gradient-intensity".to_owned(),
-                        ModelOutcome::Degraded,
-                    );
-                }
-            }
-            b"border" => {
-                let border = value.trim();
-                if border != "0%" && border != "0" {
-                    reporter.report(
-                        "odf.draw.gradient-border".to_owned(),
-                        ModelOutcome::Degraded,
-                    );
-                }
-            }
-            _ => {}
+            b"angle" => match gradient_fill::angle(&value) {
+                Some(v) => angle = v,
+                None => reporter.report("odf.draw.gradient-angle".into(), ModelOutcome::Degraded),
+            },
+            b"start-intensity" | b"end-intensity" => match parse_opacity(&value) {
+                Some(v) => intensity[usize::from(local.as_ref()==b"end-intensity")] = v,
+                None => reporter.report("odf.draw.gradient-intensity".into(), ModelOutcome::Degraded),
+            },
+            b"border" if value.trim()=="0" => {}
+            b"border" => match parse_opacity(&value) {
+                Some(v) if v<100000 => border = v,
+                _ => reporter.report("odf.draw.gradient-border".into(), ModelOutcome::Degraded),
+            },
+            b"cx" | b"cy" => match parse_opacity(&value) {
+                Some(v) => center[usize::from(local.as_ref() == b"cy")] = v,
+                None => reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded),
+            },
+            _ => reporter.report(attribute_feature(reader,&attribute),ModelOutcome::Degraded),
         }
     }
     let (Some(name), Some(start_color), Some(end_color)) = (name, start_color, end_color) else {
@@ -2961,16 +3920,16 @@ fn read_draw_gradient(
         return Ok(());
     };
     let kind = style_kind.unwrap_or(OdfGradientKind::Linear);
+    if kind == OdfGradientKind::Radial && center != [50000,50000] {
+        reporter.report("odf.draw.gradient-center".into(),ModelOutcome::Degraded);
+    }
+    *active_gradient = Some(name.clone());
     let gradient = OdfGradient {
-        kind,
-        start_color,
-        end_color,
-        // A radial gradient has no meaningful sweep; normalize the angle away so it
-        // never leaks into the model or a re-export.
-        angle_tenths: match kind {
-            OdfGradientKind::Linear => angle_tenths,
-            OdfGradientKind::Radial => 0,
-        },
+        kind, angle, border, center,
+        intensity,
+        start_color: gradient_fill::scaled(start_color,intensity[0]),
+        end_color: gradient_fill::scaled(end_color,intensity[1]),
+        stops: Vec::new(), invalid_stops: false,
     };
     if gradients.insert(name, gradient).is_some() {
         reporter.report(
@@ -3072,12 +4031,128 @@ fn read_graphic_style_properties(
         );
         return Ok(());
     }
+    // Fill parameters can precede draw:fill on the same element.
+    let mut no_fill = false;
+    let mut run_through = false;
+    for attr in element.attributes() {
+        let attr = attr.map_err(|_| OdfError::MalformedContent)?;
+        let (ns, key) = reader.resolver().resolve_attribute(attr.key);
+        if namespace_kind(&ns) == NamespaceKind::Draw && key.as_ref() == b"fill" {
+            no_fill = decode_attribute(&attr)? == "none";
+        } else if namespace_kind(&ns) == NamespaceKind::Style && key.as_ref() == b"wrap" {
+            run_through = decode_attribute(&attr)? == "run-through";
+        }
+    }
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let value = decode_attribute(&attribute)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
         let mapped = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Draw, b"fill-hatch-name" | b"fill-image-name" | b"secondary-fill-color" | b"gradient-step-count"
+                | b"fill-hatch-solid" | b"fill-image-width" | b"fill-image-height"
+                | b"fill-image-ref-point" | b"fill-image-ref-point-x"
+                | b"fill-image-ref-point-y" | b"tile-repeat-offset") if no_fill => true,
+            (NamespaceKind::Style, b"repeat") if no_fill => true,
+            (NamespaceKind::Foreign, b"decorative" | b"fill-use-slide-background")
+                if loext_theme::matches_ns(&namespace) && value == "false" => true,
+            (NamespaceKind::Foreign, b"shadow-blur") if loext_theme::matches_ns(&namespace) => {
+                style.style.effects.shadow_blur = parse_emu(&value).filter(|v| (0..=MAX_EMU).contains(v));
+                style.style.effects.shadow_blur.is_some()
+            }
+            (NamespaceKind::Style, b"wrap-contour" | b"flow-with-text") if value == "false" => true,
+            (NamespaceKind::Style, b"writing-mode") if value == "lr-tb" => true,
+            (NamespaceKind::Style, b"number-wrapped-paragraphs") if value == "no-limit" => true,
+            (NamespaceKind::Draw, b"wrap-influence-on-position") if value == "once-concurrent"
+                && run_through => true,
+            (NamespaceKind::Fo, b"background-color") if value == "transparent" && no_fill => true,
+            (NamespaceKind::Svg, b"stroke-linecap") if value == "butt" => true,
+            (NamespaceKind::Fo, b"wrap-option") if value == "wrap" => true,
+            (NamespaceKind::Fo, side @ (b"padding" | b"padding-left" | b"padding-top" | b"padding-right" | b"padding-bottom")) => {
+                let length = parse_emu(&value).and_then(|n| i32::try_from(n).ok());
+                let padding = &mut style.style.effects.padding;
+                match side {
+                    b"padding-left" => padding[0] = length,
+                    b"padding-top" => padding[1] = length,
+                    b"padding-right" => padding[2] = length,
+                    b"padding-bottom" => padding[3] = length,
+                    _ => {
+                        for side in padding {
+                            *side = side.or(length);
+                        }
+                    }
+                }
+                length.is_some()
+            }
+            (NamespaceKind::Draw, b"auto-grow-height") => {
+                style.style.effects.grow_height = parse_toggle(&value, "true", "false");
+                style.style.effects.grow_height.is_some()
+            }
+            (NamespaceKind::Draw, b"stroke-linejoin") if matches!(value.as_str(), "round" | "miter") => {
+                style.style.effects.round_join = Some(value == "round");
+                true
+            }
+            (NamespaceKind::Draw, b"textarea-horizontal-align") => {
+                style.style.effects.text_alignment = match value.trim() {
+                    "left" => Some(Alignment::Start),
+                    "center" => Some(Alignment::Center),
+                    "right" => Some(Alignment::End),
+                    "justify" => Some(Alignment::Justify),
+                    _ => None,
+                };
+                style.style.effects.text_alignment.is_some()
+            }
+            (NamespaceKind::Draw, b"textarea-vertical-align") => {
+                use casual_doc_model::v1::TextBoxVerticalAnchor;
+                style.style.effects.vertical_anchor = match value.trim() {
+                    "top" => Some(TextBoxVerticalAnchor::Top),
+                    "middle" => Some(TextBoxVerticalAnchor::Center),
+                    "bottom" => Some(TextBoxVerticalAnchor::Bottom),
+                    _ => None,
+                };
+                style.style.effects.vertical_anchor.is_some()
+            }
+            // Explicit identity filters require no pixel transformation.
+            (NamespaceKind::Draw, b"red" | b"green" | b"blue" | b"contrast" | b"luminance")
+                if value.trim() == "0%" => true,
+            (NamespaceKind::Draw, b"gamma") if value.trim() == "100%" => true,
+            (NamespaceKind::Draw, b"color-mode") if value.trim() == "standard" => true,
+            (NamespaceKind::Draw, b"color-inversion") if value.trim() == "false" => true,
+            (NamespaceKind::Draw, b"image-opacity") => {
+                style.style.effects.image_opacity = parse_opacity(&value);
+                style.style.effects.image_opacity.is_some()
+            }
+            (NamespaceKind::Draw, b"opacity") => {
+                style.style.effects.fill_opacity = parse_opacity(&value);
+                style.style.effects.fill_opacity.is_some()
+            }
+            (NamespaceKind::Draw, b"shadow") => {
+                style.style.effects.shadow_visible = parse_toggle(&value, "visible", "hidden");
+                style.style.effects.shadow_visible.is_some()
+            }
+            (NamespaceKind::Draw, b"shadow-color") => {
+                style.style.effects.shadow_color = parse_rgb_color(&value);
+                style.style.effects.shadow_color.is_some()
+            }
+            (NamespaceKind::Draw, b"shadow-opacity") => {
+                style.style.effects.shadow_opacity = parse_opacity(&value);
+                style.style.effects.shadow_opacity.is_some()
+            }
+            (NamespaceKind::Draw, b"shadow-offset-x" | b"shadow-offset-y") => {
+                let offset = parse_offset_emu(&value);
+                if local.as_ref() == b"shadow-offset-x" {
+                    style.style.effects.shadow_x = offset;
+                } else {
+                    style.style.effects.shadow_y = offset;
+                }
+                offset.is_some()
+            }
+            (NamespaceKind::Foreign, b"allow-overlap")
+                if matches!(&namespace, ResolveResult::Bound(uri)
+                    if uri.as_ref() == b"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0") => {
+                style.style.effects.overlap = parse_toggle(&value, "true", "false");
+                style.style.effects.overlap.is_some()
+            }
             (NamespaceKind::Style, b"wrap") => {
                 style.style.graphic_wrap = Some(value.trim().to_owned());
                 true
@@ -3128,6 +4203,10 @@ fn read_graphic_style_properties(
                 style.style.graphic_stroke_dash_name = Some(value.trim().to_owned());
                 true
             }
+            (NamespaceKind::Svg, b"stroke-opacity") => {
+                style.style.effects.stroke_opacity = parse_opacity(&value);
+                style.style.effects.stroke_opacity.is_some()
+            }
             (NamespaceKind::Svg, b"stroke-color") => {
                 style.style.graphic_stroke_color = parse_rgb_color(&value);
                 style.style.graphic_stroke_color.is_some()
@@ -3135,6 +4214,15 @@ fn read_graphic_style_properties(
             (NamespaceKind::Svg, b"stroke-width") => {
                 style.style.graphic_stroke_width = parse_emu(&value);
                 style.style.graphic_stroke_width.is_some()
+            }
+            (NamespaceKind::Text, b"anchor-type") if value == "as-char" || floating_anchor_rels(&value).is_some() => {
+                style.style.graphic_anchor = Some(value.clone());
+                true
+            }
+            (NamespaceKind::Svg, b"x" | b"y") => {
+                let target = if local.as_ref() == b"x" { &mut style.style.graphic_x } else { &mut style.style.graphic_y };
+                *target = parse_offset_emu(&value);
+                target.is_some()
             }
             (NamespaceKind::Style, b"horizontal-pos") => {
                 style.style.graphic_horizontal_pos = Some(value.trim().to_owned());
@@ -3152,23 +4240,20 @@ fn read_graphic_style_properties(
                 style.style.graphic_vertical_rel = Some(value.trim().to_owned());
                 true
             }
-            (NamespaceKind::Draw, b"mirror") => {
+            (NamespaceKind::Draw | NamespaceKind::Style, b"mirror") => {
                 style.style.graphic_mirror = Some(value.trim().to_owned());
                 true
             }
             (NamespaceKind::Fo, b"clip") => {
-                // A rectangular image crop. The `rect(...)` insets are lengths off the
-                // INTRINSIC image edges, so recovering the model's source-fraction crop
-                // needs the picture's natural pixel size, which the importer does not
-                // decode — deferred with a finding rather than modeled lossily.
-                reporter.report(
-                    "odf.style.graphic-clip-deferred".to_owned(),
-                    ModelOutcome::Degraded,
-                );
+                style.style.graphic_clip = picture_geometry::insets(&value);
+                if style.style.graphic_clip.is_none() {
+                    reporter.report("odf.style.graphic-clip-deferred".into(), ModelOutcome::Degraded);
+                }
                 true
             }
             (NamespaceKind::Fo, b"border") => {
                 let trimmed = value.trim();
+                style.style.explicit_graphic_border = true;
                 // `none`/empty is a genuine no-border (nothing lost). A solid,
                 // colored border maps to the model's stroke; any other form
                 // (double/dashed/color-less) degrades to no border with a finding.
@@ -3253,10 +4338,7 @@ fn parse_fo_border(value: &str) -> Option<BorderEdge> {
                 return None;
             }
             color = Some(rgb);
-        } else if token.ends_with("pt")
-            || token.ends_with("cm")
-            || token.ends_with("mm")
-            || token.ends_with("in")
+        } else if token.ends_with("pt") || absolute_points(token).is_some()
         {
             if width.is_some() {
                 return None;
@@ -3337,6 +4419,12 @@ fn parse_graphic_border(value: &str) -> Option<(RgbColor, i64)> {
 /// Parses a border width length into eighth-points (`w:sz`, 1 eighth-pt =
 /// 0.125pt), bounded to the model domain `0..=1024`. `pt` is exact; `cm`/`mm`/`in`
 /// are rounded.
+fn absolute_points(value: &str) -> Option<(&str, f64)> {
+    [("cm", 72. / 2.54), ("mm", 72. / 25.4), ("in", 72.), ("pc", 12.)]
+        .into_iter()
+        .find_map(|(unit, scale)| value.strip_suffix(unit).map(|n| (n.trim(), scale)))
+}
+
 fn parse_border_width_eighths(token: &str) -> Option<u32> {
     let eighths = if let Some(pt) = token.strip_suffix("pt") {
         // 1 eighth-pt = 0.125pt, so eighths = round(thousandths-of-a-pt / 125).
@@ -3347,15 +4435,7 @@ fn parse_border_width_eighths(token: &str) -> Option<u32> {
         let thousandths = parse_decimal_thousandths(pt.trim())?;
         u32::try_from(thousandths.checked_mul(8)?.checked_add(500)? / 1000).ok()?
     } else {
-        let (number, pt_per_unit) = if let Some(cm) = token.strip_suffix("cm") {
-            (cm, 72.0 / 2.54)
-        } else if let Some(mm) = token.strip_suffix("mm") {
-            (mm, 72.0 / 25.4)
-        } else if let Some(inch) = token.strip_suffix("in") {
-            (inch, 72.0)
-        } else {
-            return None;
-        };
+        let (number, pt_per_unit) = absolute_points(token)?;
         let pt: f64 = number.trim().parse().ok()?;
         let eighths = (pt * pt_per_unit * 8.0).round();
         if !eighths.is_finite() || eighths < 0.0 || eighths > f64::from(u32::MAX) {
@@ -3570,6 +4650,14 @@ fn parse_text_position(value: &str) -> Option<VerticalAlignment> {
     }
 }
 
+fn background(value: &str, shading: &mut Shading) -> bool {
+    let fill = parse_rgb_color(value);
+    let fill_none = value.trim() == "transparent";
+    if fill.is_none() && !fill_none { return false; }
+    *shading = Shading { fill, fill_none, ..Default::default() };
+    true
+}
+
 fn parse_rgb_color(value: &str) -> Option<RgbColor> {
     let value = value.strip_prefix('#')?;
     if value.len() != 6 || !value.is_ascii() {
@@ -3582,7 +4670,22 @@ fn parse_rgb_color(value: &str) -> Option<RgbColor> {
     })
 }
 
+#[test]
+fn absolute_font_and_border_units() {
+    assert_eq!(parse_half_points("1pc"), Some(24));
+    assert_eq!(parse_half_points("0.125in"), Some(18));
+    assert_eq!(parse_half_points("10.25pt"), None);
+    assert_eq!(parse_fo_border("0.125pc solid #123456"), parse_fo_border("1.5pt solid #123456"));
+}
+
 fn parse_half_points(value: &str) -> Option<u32> {
+    // Only accept exact half-points. Keep the unsupported-value finding otherwise.
+    if !value.ends_with("pt") {
+        let (number, points) = absolute_points(value)?;
+        let size = number.parse::<f64>().ok()? * points * 2.;
+        return ((1.0..=65534.).contains(&size) && (size-size.round()).abs()<1e-9)
+            .then(|| size.round() as u32);
+    }
     let value = value.strip_suffix("pt")?;
     let (whole, fraction) = value.split_once('.').unwrap_or((value, ""));
     let whole = whole.parse::<u32>().ok()?;
@@ -3646,6 +4749,7 @@ pub(crate) fn import_content_xml_with_styles_and_cancellation(
         limits,
         cancellation,
         None,
+        None,
     )
 }
 
@@ -3661,6 +4765,7 @@ pub(crate) fn import_content_xml_with_styles_and_cancellation(
 /// with identical content (a default and an even header both reading "Draft")
 /// still mint distinct node ids, and none collide with the body's.
 pub(crate) fn import_region_flow(
+    package: &mut crate::OdtPackage<'_>,
     bytes: &[u8],
     styles_bytes: &[u8],
     expected_version: OdfVersion,
@@ -3675,17 +4780,19 @@ pub(crate) fn import_region_flow(
         limits,
         cancellation,
         Some(salt),
+        Some(package),
     )
 }
 
 /// The one text-flow importer behind the body and the page regions.
-fn import_text_flow(
+pub(crate) fn import_text_flow(
     bytes: &[u8],
     styles_bytes: Option<&[u8]>,
     expected_version: OdfVersion,
     limits: OdfImportLimits,
     cancellation: &CancellationToken,
     salt: Option<&[u8]>,
+    mut package: Option<&mut crate::OdtPackage<'_>>,
 ) -> Result<OdtImport, OdfError> {
     limits.validate()?;
     enforce("odf_content_bytes", bytes.len(), limits.max_content_bytes)?;
@@ -3745,8 +4852,9 @@ fn import_text_flow(
     let mut open_lists = Vec::new();
     let mut open_list_items = Vec::new();
     let mut list_count = 0_usize;
-    let mut list_instances = 0_usize;
+    let mut list_instances = BTreeMap::new();
     let mut list_overrides: BTreeMap<(usize, u8), u16> = BTreeMap::new();
+    let mut sizes = picture_geometry::Sizes::default();
     let mut drawings: Vec<DrawingDraft> = Vec::new();
     let mut anchored_drawings: Vec<AnchoredDrawingDraft> = Vec::new();
     let mut shapes: Vec<ShapeDraft> = Vec::new();
@@ -4002,6 +5110,7 @@ fn import_text_flow(
                         // parse_draw_frame consumes the matching `End`, so the
                         // depth increment made for this `Start` is undone below.
                         if let Some(content) = parse_draw_frame(
+                            package.as_deref_mut(), &mut sizes,
                             &mut reader,
                             &element,
                             depth,
@@ -4026,6 +5135,7 @@ fn import_text_flow(
                                         _ => None,
                                     };
                                     InlineDraft::TextBox {
+                                        appearance: text_box.appearance,
                                         body: text_box.body,
                                         extent,
                                     }
@@ -4076,8 +5186,8 @@ fn import_text_flow(
                             cancellation,
                             &mut reporter,
                         )? {
-                            let index = shapes.len();
-                            shapes.push(shape);
+                            let node = gradient_fill::place(shape, &mut shapes, &mut anchored_drawings,
+                            package.as_deref_mut(), limits, &mut reporter);
                             inline_nodes = checked_increment(inline_nodes)?;
                             enforce(
                                 "odf_content_inline_nodes",
@@ -4087,7 +5197,7 @@ fn import_text_flow(
                             push_inline_draft(
                                 current.as_mut().ok_or(OdfError::MalformedContent)?,
                                 &mut active_link,
-                                InlineDraft::Shape(index),
+                                node,
                             );
                         }
                         depth = depth.checked_sub(1).ok_or(OdfError::MalformedContent)?;
@@ -4111,8 +5221,8 @@ fn import_text_flow(
                             cancellation,
                             &mut reporter,
                         )? {
-                            let index = shapes.len();
-                            shapes.push(shape);
+                            let node = gradient_fill::place(shape, &mut shapes, &mut anchored_drawings,
+                            package.as_deref_mut(), limits, &mut reporter);
                             inline_nodes = checked_increment(inline_nodes)?;
                             enforce(
                                 "odf_content_inline_nodes",
@@ -4122,7 +5232,7 @@ fn import_text_flow(
                             push_inline_draft(
                                 current.as_mut().ok_or(OdfError::MalformedContent)?,
                                 &mut active_link,
-                                InlineDraft::Shape(index),
+                                node,
                             );
                         }
                         depth = depth.checked_sub(1).ok_or(OdfError::MalformedContent)?;
@@ -4352,11 +5462,11 @@ fn import_text_flow(
                 }
                 let name = resolved_name(&reader, &element);
                 if is_active(&name) {
-                    // Empty active-content element (e.g. `<office:scripts/>` or a
-                    // self-closing `script:event-listener`): drop it with a
-                    // finding, count it for limits, and move on. No subtree, so
-                    // no depth adjustment is needed.
-                    reporter.report(ACTIVE_CONTENT_FINDING.to_owned(), ModelOutcome::Degraded);
+                    // An empty scripts container has no executable children.
+                    // Empty event listeners still carry behavior in attributes.
+                    if !is_name(&name, NamespaceKind::Office, b"scripts") {
+                        reporter.report(ACTIVE_CONTENT_FINDING.to_owned(), ModelOutcome::Degraded);
+                    }
                     count_attributes_only(&element, &mut attributes, &mut attribute_bytes, limits)?;
                     buffer.clear();
                     continue;
@@ -4414,8 +5524,8 @@ fn import_text_flow(
                         draw_defs,
                         &mut reporter,
                     )? {
-                        let index = shapes.len();
-                        shapes.push(shape);
+                        let node = gradient_fill::place(shape, &mut shapes, &mut anchored_drawings,
+                            package.as_deref_mut(), limits, &mut reporter);
                         inline_nodes = checked_increment(inline_nodes)?;
                         enforce(
                             "odf_content_inline_nodes",
@@ -4425,7 +5535,7 @@ fn import_text_flow(
                         push_inline_draft(
                             current.as_mut().ok_or(OdfError::MalformedContent)?,
                             &mut active_link,
-                            InlineDraft::Shape(index),
+                            node,
                         );
                     }
                 } else if text_body_depth.is_some()
@@ -4444,8 +5554,8 @@ fn import_text_flow(
                         draw_defs,
                         &mut reporter,
                     )? {
-                        let index = shapes.len();
-                        shapes.push(shape);
+                        let node = gradient_fill::place(shape, &mut shapes, &mut anchored_drawings,
+                            package.as_deref_mut(), limits, &mut reporter);
                         inline_nodes = checked_increment(inline_nodes)?;
                         enforce(
                             "odf_content_inline_nodes",
@@ -4455,7 +5565,7 @@ fn import_text_flow(
                         push_inline_draft(
                             current.as_mut().ok_or(OdfError::MalformedContent)?,
                             &mut active_link,
-                            InlineDraft::Shape(index),
+                            node,
                         );
                     }
                 } else if text_body_depth.is_some()
@@ -4832,7 +5942,7 @@ fn import_text_flow(
                     table.row_container_header = false;
                 }
                 if open_tables.last().is_some_and(|table| table.depth == depth) {
-                    finish_table(&mut open_tables, &mut blocks, &mut open_note)?;
+                    finish_table(&mut open_tables, &mut blocks, &mut open_note, &mut reporter)?;
                 }
                 if open_note
                     .as_ref()
@@ -5056,6 +6166,7 @@ fn import_text_flow(
                 style_ref: None,
                 paragraph_style_ref: None,
                 master_page: None,
+                page_break_after: false,
                 column_break_before: false,
             },
             limits,
@@ -5073,33 +6184,9 @@ fn import_text_flow(
     for paragraph in &mut paragraphs {
         normalize_inline_drafts(&mut paragraph.inlines, &bookmarks, &mut reporter);
     }
+    sync_letters::apply(&mut paragraphs, &style_catalog.lists, &list_overrides, &mut reporter);
     enforce_expanded_block_limits(&blocks, &notes, &paragraphs, limits)?;
-    // The named text styles referenceable by a run's `style_ref` token, resolved
-    // to their (flattened) run properties for building `Style` definitions.
-    let named_styles: BTreeMap<String, RunProperties> = style_catalog
-        .automatic
-        .iter()
-        .filter(|((family, _), style)| *family == StyleFamily::Text && style.named)
-        .map(|((_, name), style)| (name.clone(), style.run_properties.clone()))
-        .collect();
-    // The named paragraph styles referenceable by a paragraph's `style_ref`,
-    // resolved to their (inheritance-flattened) paragraph properties (alignment
-    // folded in) for building `Style` definitions.
-    let named_paragraph_styles: BTreeMap<String, ParagraphProperties> = style_catalog
-        .automatic
-        .iter()
-        .filter(|((family, _), style)| *family == StyleFamily::Paragraph && style.named)
-        .map(|((_, name), style)| {
-            (
-                name.clone(),
-                ParagraphProperties {
-                    alignment: style.alignment,
-                    ..style.paragraph_properties.clone()
-                },
-            )
-        })
-        .collect();
-    let document = build_document(
+    let mut document = build_document(
         expected_version,
         &paragraphs,
         &blocks,
@@ -5112,14 +6199,20 @@ fn import_text_flow(
         &shapes,
         &groups,
         &comments,
-        &named_styles,
-        &named_paragraph_styles,
+        &style_catalog.automatic,
         &style_catalog.defaults,
         salt,
         &mut reporter,
     )?;
+    let definitions = document.definitions_mut();
+    definitions.color_scheme = style_catalog.palette;
+    definitions.font_table = style_catalog.fonts.into_values().collect();
+    definitions.settings.footnote_props = style_catalog.notes.footnotes;
+    definitions.settings.endnote_props = style_catalog.notes.endnotes;
     Ok(OdtImport {
         document,
+        revision_ids: std::mem::take(&mut reporter.revision_ids),
+        hyphenation_options: std::mem::take(&mut reporter.hyphenation_options),
         report: reporter.finish(),
         section_events,
     })
@@ -5136,7 +6229,7 @@ fn start_list(
     open_lists: &mut Vec<OpenList>,
     open_list_items: &[OpenListItem],
     list_count: &mut usize,
-    list_instances: &mut usize,
+    list_instances: &mut BTreeMap<String, usize>,
     list_styles: &ListStyles,
     reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
@@ -5154,6 +6247,7 @@ fn start_list(
         .checked_add(1)
         .ok_or(OdfError::MalformedContent)?;
     enforce("odf_content_list_depth", list_depth, limits.max_list_depth)?;
+    let mut resume = false;
     let mut explicit_style = None;
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
@@ -5165,7 +6259,15 @@ fn start_list(
             }
             explicit_style = Some(decode_attribute(&attribute)?);
         } else if namespace_kind(&namespace) == NamespaceKind::Text
-            && matches!(local.as_ref(), b"continue-list" | b"continue-numbering")
+            && local.as_ref() == b"continue-numbering"
+        {
+            match decode_attribute(&attribute)?.as_str() {
+                "true" | "1" => resume = true,
+                "false" | "0" => {}
+                _ => reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded),
+            }
+        } else if namespace_kind(&namespace) == NamespaceKind::Text
+            && local.as_ref() == b"continue-list"
         {
             reporter.report("odf.list.continuation".to_owned(), ModelOutcome::Degraded);
         } else if !is_namespace_declaration(&attribute) {
@@ -5183,19 +6285,20 @@ fn start_list(
             "odf.list-style.unresolved".to_owned(),
             ModelOutcome::Degraded,
         ),
-        None => reporter.report(
-            "odf.list-style.defaulted".to_owned(),
-            ModelOutcome::Degraded,
-        ),
+        None => {} // A paragraph style may provide the list name.
     }
     let (instance, level) = if let Some(parent) = open_lists.first() {
         let level = u8::try_from(open_lists.len()).map_err(|_| OdfError::MalformedContent)?;
         (parent.instance, level)
     } else {
-        let instance = *list_instances;
-        *list_instances = list_instances
-            .checked_add(1)
-            .ok_or(OdfError::MalformedContent)?;
+        // ODF continues the preceding top-level list with this style. Keep
+        // the same numbering instance across intervening prose and tables.
+        let previous = style_name.as_ref().and_then(|key| list_instances.get(key)).copied();
+        if resume && previous.is_none() {
+            reporter.report("odf.list.continuation".into(), ModelOutcome::Degraded);
+        }
+        let instance = if resume { previous.unwrap_or(*list_count) } else { *list_count };
+        if let Some(key) = &style_name { list_instances.insert(key.clone(), instance); }
         (instance, 0)
     };
     open_lists.push(OpenList {
@@ -5281,6 +6384,9 @@ fn start_list_item(
     Ok(())
 }
 
+#[path = "sync-letters.rs"]
+mod sync_letters;
+
 fn list_numbering(
     paragraph_depth: usize,
     open_lists: &[OpenList],
@@ -5300,6 +6406,7 @@ fn list_numbering(
     }
     item.first_paragraph = false;
     Ok(Some(ListParagraphDraft {
+        sync_label: None,
         instance: list.instance,
         level: list.level,
         style_name: list.style_name.clone(),
@@ -5319,6 +6426,7 @@ fn floating_anchor_rels(anchor_type: &str) -> Option<(HorizontalAnchor, Vertical
     match anchor_type {
         "page" => Some((HorizontalAnchor::Page, VerticalAnchor::Page)),
         "paragraph" => Some((HorizontalAnchor::Column, VerticalAnchor::Paragraph)),
+        "char" => Some((HorizontalAnchor::Character, VerticalAnchor::Line)),
         _ => None,
     }
 }
@@ -5415,9 +6523,20 @@ fn resolve_vertical_rel(
 }
 
 /// Maps a graphic style's `style:wrap` (+ `style:run-through`) to the model wrap and
-/// z-band. The one-sided/dynamic ODF wraps have no model form and degrade to `Square`
-/// with a finding; an unknown value likewise. Absent wrap is the ODF default `Square`.
-fn resolve_graphic_wrap(style: &OdfStyle, reporter: &mut Reporter) -> (WrapMode, bool) {
+/// z-band, text-flow side and overlap policy.
+fn resolve_graphic_wrap(style: &OdfStyle, reporter: &mut Reporter) -> (WrapMode, bool, Option<casual_doc_model::v1::WrapSide>, bool) {
+    use casual_doc_model::v1::WrapSide;
+    let side = match style.graphic_wrap.as_deref() {
+        Some("left") => Some(WrapSide::Left),
+        Some("right") => Some(WrapSide::Right),
+        Some("biggest" | "dynamic") => Some(WrapSide::Largest),
+        _ => None,
+    };
+    let (wrap, behind) = graphic_wrap_mode(style, reporter);
+    (wrap, behind, side, style.effects.overlap.unwrap_or(true))
+}
+
+fn graphic_wrap_mode(style: &OdfStyle, reporter: &mut Reporter) -> (WrapMode, bool) {
     match style.graphic_wrap.as_deref() {
         None | Some("parallel") => (WrapMode::Square, false),
         Some("none") => (WrapMode::TopAndBottom, false),
@@ -5425,13 +6544,7 @@ fn resolve_graphic_wrap(style: &OdfStyle, reporter: &mut Reporter) -> (WrapMode,
             WrapMode::None,
             style.graphic_run_through.as_deref() == Some("background"),
         ),
-        Some("left" | "right" | "dynamic" | "biggest") => {
-            reporter.report(
-                "odf.style.graphic-wrap-side".to_owned(),
-                ModelOutcome::Degraded,
-            );
-            (WrapMode::Square, false)
-        }
+        Some("left" | "right" | "dynamic" | "biggest") => (WrapMode::Square, false),
         Some(_) => {
             reporter.report("odf.style.graphic-wrap".to_owned(), ModelOutcome::Degraded);
             (WrapMode::Square, false)
@@ -5467,6 +6580,7 @@ struct DrawDefs<'a> {
 /// decorations are not resolved this increment).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ResolvedStroke {
+    opacity: Option<u32>,
     color: RgbColor,
     width_emu: i64,
     dash: Option<DashStyle>,
@@ -5480,16 +6594,22 @@ struct ResolvedStroke {
 /// kind (bitmap, hatch) degrades to no fill with a finding.
 fn resolve_shape_fill(
     style: &OdfStyle,
+    geometry: &ShapeGeometry,
     defs: DrawDefs<'_>,
     reporter: &mut Reporter,
 ) -> Option<Fill> {
+    // Single segments and ellipses have no corners to join.
+    if matches!(geometry, ShapeGeometry::Rectangle) && style.effects.round_join == Some(true)
+        && matches!(style.graphic_stroke.as_deref(), Some("solid" | "dash")) {
+        reporter.report("odf.attribute.draw.stroke-linejoin".into(), ModelOutcome::Degraded);
+    }
     match style.graphic_fill.as_deref() {
         Some("solid") => {
             let Some(color) = style.graphic_fill_color else {
                 reporter.report("odf.draw.shape-fill".to_owned(), ModelOutcome::Degraded);
                 return None;
             };
-            Some(Fill::Solid(rgb_to_rgba(color)))
+            Some(Fill::Solid(with_opacity(color, style.effects.fill_opacity)))
         }
         Some("gradient") => {
             let gradient = style
@@ -5500,25 +6620,7 @@ fn resolve_shape_fill(
                 reporter.report("odf.draw.shape-fill".to_owned(), ModelOutcome::Degraded);
                 return None;
             };
-            Some(Fill::Gradient {
-                stops: vec![
-                    GradientStop {
-                        position: 0,
-                        color: rgb_to_rgba(gradient.start_color),
-                    },
-                    GradientStop {
-                        position: 100_000,
-                        color: rgb_to_rgba(gradient.end_color),
-                    },
-                ],
-                kind: match gradient.kind {
-                    // ODF `draw:angle` is 1/10 of a degree; the model is 60000ths.
-                    OdfGradientKind::Linear => GradientKind::Linear {
-                        angle: gradient.angle_tenths * 6000,
-                    },
-                    OdfGradientKind::Radial => GradientKind::Radial,
-                },
-            })
+            Some(gradient_fill::fill(gradient, style.effects.fill_opacity, reporter))
         }
         None | Some("none") => None,
         Some(_) => {
@@ -5528,7 +6630,117 @@ fn resolve_shape_fill(
     }
 }
 
-/// Widens an opaque ODF `RgbColor` to a model `Rgba` (alpha 255).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct GraphicEffects {
+    image_opacity: Option<u32>,
+    fill_opacity: Option<u32>,
+    stroke_opacity: Option<u32>,
+    overlap: Option<bool>,
+    padding: [Option<i32>; 4],
+    text_alignment: Option<Alignment>,
+    round_join: Option<bool>,
+    grow_height: Option<bool>,
+    vertical_anchor: Option<casual_doc_model::v1::TextBoxVerticalAnchor>,
+    shadow_visible: Option<bool>,
+    shadow_color: Option<RgbColor>,
+    shadow_opacity: Option<u32>,
+    shadow_x: Option<i64>,
+    shadow_y: Option<i64>,
+    shadow_blur: Option<i64>,
+}
+
+impl GraphicEffects {
+    fn overlay(&mut self, child: &Self) {
+        self.image_opacity = child.image_opacity.or(self.image_opacity);
+        self.fill_opacity = child.fill_opacity.or(self.fill_opacity);
+        self.stroke_opacity = child.stroke_opacity.or(self.stroke_opacity);
+        self.overlap = child.overlap.or(self.overlap);
+        for (side, authored) in self.padding.iter_mut().zip(child.padding) {
+            *side = authored.or(*side);
+        }
+        self.text_alignment = child.text_alignment.or(self.text_alignment);
+        self.round_join = child.round_join.or(self.round_join);
+        self.grow_height = child.grow_height.or(self.grow_height);
+        self.vertical_anchor = child.vertical_anchor.or(self.vertical_anchor);
+        self.shadow_visible = child.shadow_visible.or(self.shadow_visible);
+        self.shadow_color = child.shadow_color.or(self.shadow_color);
+        self.shadow_opacity = child.shadow_opacity.or(self.shadow_opacity);
+        self.shadow_x = child.shadow_x.or(self.shadow_x);
+        self.shadow_y = child.shadow_y.or(self.shadow_y);
+        self.shadow_blur = child.shadow_blur.or(self.shadow_blur);
+    }
+
+    fn shadow(&self) -> Option<casual_doc_model::v1::ShapeShadow> {
+        if self.shadow_visible != Some(true) {
+            return None;
+        }
+        let x = self.shadow_x.unwrap_or(0) as f64;
+        let y = self.shadow_y.unwrap_or(0) as f64;
+        let direction = (y.atan2(x).to_degrees() * 60_000.0).round() as i32;
+        let mut color = Rgba { r: 0, g: 0, b: 0, a: 255 };
+        if let Some(rgb) = self.shadow_color {
+            color = rgb_to_rgba(rgb);
+        }
+        color.a = opacity_byte(self.shadow_opacity);
+        Some(casual_doc_model::v1::ShapeShadow {
+            color,
+            blur_rad_emu: self.shadow_blur.unwrap_or(0),
+            dist_emu: (x.hypot(y).round() as i64).min(MAX_EMU),
+            dir: direction.rem_euclid(360 * 60_000),
+            alignment: None,
+            rot_with_shape: None,
+            sx: None, sy: None, kx: None, ky: None,
+        })
+    }
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+struct BoxAppearance {
+    alignment: Option<Alignment>,
+    properties: casual_doc_model::v1::TextBoxBodyProperties,
+    shadow: Option<casual_doc_model::v1::ShapeShadow>,
+    fill: Option<Fill>,
+    border: Option<(RgbColor, i64)>,
+}
+
+impl BoxAppearance {
+    fn from_style(style: &OdfStyle) -> Self {
+        let effects = &style.effects;
+        let mut properties = casual_doc_model::v1::TextBoxBodyProperties::default();
+        let insets = &mut properties.insets;
+        insets.left_emu = effects.padding[0].unwrap_or(insets.left_emu);
+        insets.top_emu = effects.padding[1].unwrap_or(insets.top_emu);
+        insets.right_emu = effects.padding[2].unwrap_or(insets.right_emu);
+        insets.bottom_emu = effects.padding[3].unwrap_or(insets.bottom_emu);
+        properties.vertical_anchor = effects.vertical_anchor.unwrap_or_default();
+        if effects.grow_height == Some(true) {
+            properties.auto_fit = casual_doc_model::v1::TextBoxAutoFit::Shape;
+        }
+        let fill = match (style.graphic_fill.as_deref(), style.graphic_fill_color) {
+            (Some("solid"), Some(color)) => Some(Fill::Solid(with_opacity(color, effects.fill_opacity))),
+            _ => None,
+        };
+        Self { alignment: effects.text_alignment, properties, fill, border: style.graphic_border, shadow: effects.shadow() }
+    }
+}
+
+fn parse_opacity(value: &str) -> Option<u32> {
+    let percent = value.trim().strip_suffix('%')?.parse::<f64>().ok()?;
+    (0.0..=100.0).contains(&percent).then(|| (percent * 1000.0).round() as u32)
+}
+
+fn opacity_byte(opacity: Option<u32>) -> u8 {
+    ((opacity.unwrap_or(100_000) * 255 + 50_000) / 100_000) as u8
+}
+
+fn with_opacity(color: RgbColor, opacity: Option<u32>) -> Rgba {
+    Rgba { a: opacity_byte(opacity), ..rgb_to_rgba(color) }
+}
+
+fn picture_border((color, width_emu): (RgbColor, i64)) -> ShapeStroke {
+    ShapeStroke { color: rgb_to_rgba(color), width_emu, dash: None, head_end: None, tail_end: None }
+}
+
 const fn rgb_to_rgba(color: RgbColor) -> Rgba {
     Rgba {
         r: color.r,
@@ -5583,6 +6795,7 @@ fn resolve_shape_stroke(
         None
     };
     Some(ResolvedStroke {
+        opacity: style.effects.stroke_opacity,
         color,
         width_emu: style.graphic_stroke_width.unwrap_or(0),
         dash,
@@ -5599,6 +6812,7 @@ fn resolve_graphic_mirror(style: &OdfStyle, reporter: &mut Reporter) -> (bool, b
     let Some(value) = style.graphic_mirror.as_deref() else {
         return (false, false);
     };
+    if value == "none" { return (false, false); }
     let mut flip_h = false;
     let mut flip_v = false;
     let mut clean = true;
@@ -5643,6 +6857,7 @@ fn build_shape_draft(
     let mut offset_clamped = false;
     let mut z_index: Option<u32> = None;
     let mut style_name: Option<String> = None;
+    let mut transform = None;
     for attribute in shape.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
@@ -5652,11 +6867,11 @@ fn build_shape_draft(
                 b"width" => width_emu = parse_emu(&decode_attribute(&attribute)?),
                 b"height" => height_emu = parse_emu(&decode_attribute(&attribute)?),
                 b"x" => {
-                    x_emu = parse_emu(&decode_attribute(&attribute)?);
+                    x_emu = parse_offset_emu(&decode_attribute(&attribute)?);
                     offset_clamped |= x_emu.is_none();
                 }
                 b"y" => {
-                    y_emu = parse_emu(&decode_attribute(&attribute)?);
+                    y_emu = parse_offset_emu(&decode_attribute(&attribute)?);
                     offset_clamped |= y_emu.is_none();
                 }
                 _ => {}
@@ -5665,6 +6880,7 @@ fn build_shape_draft(
                 anchor_type = Some(decode_attribute(&attribute)?);
             }
             NamespaceKind::Draw => match local.as_ref() {
+                b"transform" => transform = Some(decode_attribute(&attribute)?),
                 b"z-index" => {
                     z_index = decode_attribute(&attribute)?
                         .parse::<i64>()
@@ -5701,12 +6917,18 @@ fn build_shape_draft(
     let style = style_name
         .as_deref()
         .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.to_owned())));
-    let (wrap, behind_doc) = style
+    let (wrap, behind_doc, wrap_side, allow_overlap) = style
         .map(|style| resolve_graphic_wrap(style, reporter))
-        .unwrap_or((WrapMode::Square, false));
-    let fill = style.and_then(|style| resolve_shape_fill(style, defs, reporter));
+        .unwrap_or((WrapMode::Square, false, None, true));
+    let fill = style.and_then(|style| resolve_shape_fill(style, &geometry, defs, reporter));
     let stroke = style.and_then(|style| resolve_shape_stroke(style, defs, reporter));
     Ok(Some(ShapeDraft {
+        radial_center: style.and_then(|s| s.graphic_fill_gradient_name.as_ref()).and_then(|name| defs.gradients.get(name))
+            .filter(|g| !matches!(g.kind, OdfGradientKind::Linear | OdfGradientKind::Axial)
+                && (g.kind != OdfGradientKind::Radial || g.center != [50000, 50000] || transform.is_some()))
+            .map(|g| (g.center, g.kind, g.angle)),
+        transform,
+        shadow: style.and_then(|s| s.effects.shadow()),
         geometry,
         horizontal_rel,
         vertical_rel,
@@ -5717,6 +6939,8 @@ fn build_shape_draft(
         height_emu,
         wrap,
         behind_doc,
+        wrap_side,
+        allow_overlap,
         fill,
         stroke,
         flip_h: false,
@@ -5754,10 +6978,10 @@ fn build_line_draft(
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
         match namespace_kind(&namespace) {
             NamespaceKind::Svg => match local.as_ref() {
-                b"x1" => x1 = parse_emu(&decode_attribute(&attribute)?),
-                b"y1" => y1 = parse_emu(&decode_attribute(&attribute)?),
-                b"x2" => x2 = parse_emu(&decode_attribute(&attribute)?),
-                b"y2" => y2 = parse_emu(&decode_attribute(&attribute)?),
+                b"x1" => x1 = parse_offset_emu(&decode_attribute(&attribute)?),
+                b"y1" => y1 = parse_offset_emu(&decode_attribute(&attribute)?),
+                b"x2" => x2 = parse_offset_emu(&decode_attribute(&attribute)?),
+                b"y2" => y2 = parse_offset_emu(&decode_attribute(&attribute)?),
                 _ => {}
             },
             NamespaceKind::Text if local.as_ref() == b"anchor-type" => {
@@ -5783,8 +7007,6 @@ fn build_line_draft(
         return Ok(None);
     };
     let (Some(x1), Some(y1), Some(x2), Some(y2)) = (x1, y1, x2, y2) else {
-        // A missing or non-parsing (negative/out-of-range) endpoint cannot be
-        // modeled without a signed codec; skip the line rather than misplace it.
         reporter.report(
             "odf.draw.line-endpoint-missing".to_owned(),
             ModelOutcome::Degraded,
@@ -5795,17 +7017,24 @@ fn build_line_draft(
     let offset_y = y1.min(y2);
     let width_emu = (x2 - x1).abs();
     let height_emu = (y2 - y1).abs();
+    if width_emu > MAX_EMU || height_emu > MAX_EMU {
+        reporter.report("odf.draw.line-extent-out-of-range".into(), ModelOutcome::Degraded);
+        return Ok(None);
+    }
     let style = style_name
         .as_deref()
         .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.to_owned())));
-    let (wrap, behind_doc) = style
+    let (wrap, behind_doc, wrap_side, allow_overlap) = style
         .map(|style| resolve_graphic_wrap(style, reporter))
-        .unwrap_or((WrapMode::Square, false));
+        .unwrap_or((WrapMode::Square, false, None, true));
     let stroke = style.and_then(|style| resolve_shape_stroke(style, defs, reporter));
     Ok(Some(ShapeDraft {
+        radial_center: None,
+        transform: None,
+        shadow: style.and_then(|s| s.effects.shadow()),
         geometry: ShapeGeometry::Line,
-        horizontal_rel,
-        vertical_rel,
+        horizontal_rel: style.map_or(horizontal_rel, |s| resolve_horizontal_rel(s, horizontal_rel, reporter)),
+        vertical_rel: style.map_or(vertical_rel, |s| resolve_vertical_rel(s, vertical_rel, reporter)),
         horizontal_offset_emu: offset_x,
         vertical_offset_emu: offset_y,
         relative_height: z_index,
@@ -5813,6 +7042,8 @@ fn build_line_draft(
         height_emu,
         wrap,
         behind_doc,
+        wrap_side,
+        allow_overlap,
         fill: None,
         stroke,
         flip_h: x1 > x2,
@@ -5826,6 +7057,7 @@ fn build_line_draft(
 /// `Start`'s depth increment; this consumes the matching `End`.
 #[allow(clippy::too_many_arguments)]
 fn consume_shape_subtree(
+    mut custom: Option<&mut Option<casual_doc_model::v1::CustomGeometry>>,
     reader: &mut NsReader<&[u8]>,
     shape_depth: usize,
     limits: OdfImportLimits,
@@ -5890,7 +7122,17 @@ fn consume_shape_subtree(
                 )?;
                 validate_name(&element, limits)?;
                 count_attributes_only(&element, attributes, attribute_bytes, limits)?;
-                body_dropped = true;
+                // LibreOffice emits an empty paragraph on connectors with no caption.
+                let placeholder = sub_depth == 0 && element.attributes().next().is_none()
+                    && is_name(&resolved_name(reader, &element), NamespaceKind::Text, b"p");
+                if sub_depth == 0 && is_name(&resolved_name(reader, &element), NamespaceKind::Draw, b"enhanced-geometry")
+                    && let Some(slot) = custom.take()
+                {
+                    *slot = enhanced_path::read(reader, &element);
+                    body_dropped |= slot.is_none();
+                } else {
+                    body_dropped |= !placeholder;
+                }
             }
             Event::End(_) => {
                 if sub_depth == 0 {
@@ -5946,6 +7188,7 @@ fn parse_draw_shape(
         reporter,
     )?;
     consume_shape_subtree(
+        None,
         reader,
         shape_depth,
         limits,
@@ -5985,6 +7228,7 @@ fn parse_draw_line(
         reporter,
     )?;
     consume_shape_subtree(
+        None,
         reader,
         line_depth,
         limits,
@@ -6045,9 +7289,11 @@ fn read_group_box_child(
     let style = style_name
         .as_deref()
         .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.to_owned())));
-    let fill = style.and_then(|style| resolve_shape_fill(style, defs, reporter));
+    let fill = style.and_then(|style| resolve_shape_fill(style, &geometry, defs, reporter));
     let stroke = style.and_then(|style| resolve_shape_stroke(style, defs, reporter));
     Ok(Some(GroupChildDraft::Shape(GroupShapeDraft {
+        path: None,
+        shadow: style.and_then(|s| s.effects.shadow()),
         geometry,
         abs_x_emu: x,
         abs_y_emu: y,
@@ -6109,6 +7355,8 @@ fn read_group_line_child(
         .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.to_owned())));
     let stroke = style.and_then(|style| resolve_shape_stroke(style, defs, reporter));
     Ok(Some(GroupChildDraft::Shape(GroupShapeDraft {
+        path: None,
+        shadow: style.and_then(|s| s.effects.shadow()),
         geometry: ShapeGeometry::Line,
         abs_x_emu: x1.min(x2),
         abs_y_emu: y1.min(y2),
@@ -6173,11 +7421,11 @@ fn parse_draw_group(
             _ => {}
         }
     }
-    let (wrap, behind_doc) = style_name
+    let (wrap, behind_doc, wrap_side, allow_overlap) = style_name
         .as_deref()
         .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.to_owned())))
         .map(|style| resolve_graphic_wrap(style, reporter))
-        .unwrap_or((WrapMode::Square, false));
+        .unwrap_or((WrapMode::Square, false, None, true));
 
     let children = parse_group_children(
         reader,
@@ -6227,6 +7475,8 @@ fn parse_draw_group(
         relative_height: z_index,
         wrap,
         behind_doc,
+        wrap_side,
+        allow_overlap,
         children,
     }))
 }
@@ -6310,6 +7560,21 @@ fn parse_group_children(
             buffer.clear();
             continue;
         }
+        if is_start && is_name(&name, NamespaceKind::Draw, b"custom-shape") {
+            let draft = read_group_box_child(reader, &element, ShapeGeometry::Other, limits,
+                attributes, attribute_bytes, automatic_styles, defs, reporter)?;
+            let mut path = None;
+            consume_shape_subtree(Some(&mut path), reader, child_depth, limits, elements,
+                attributes, attribute_bytes, cancellation, reporter)?;
+            if let (Some(GroupChildDraft::Shape(mut shape)), Some(geometry)) = (draft, path) {
+                shape.path = Some(geometry);
+                children.push(GroupChildDraft::Shape(shape));
+            } else {
+                reporter.report("odf.draw.group-content".into(), ModelOutcome::Degraded);
+            }
+            buffer.clear();
+            continue;
+        }
         let child = if let Some(geometry) = draw_shape_geometry(&name) {
             read_group_box_child(
                 reader,
@@ -6359,6 +7624,7 @@ fn parse_group_children(
                 reporter.report("odf.draw.group-depth".to_owned(), ModelOutcome::Degraded);
                 if is_start {
                     consume_shape_subtree(
+                        None,
                         reader,
                         child_depth,
                         limits,
@@ -6427,6 +7693,7 @@ fn parse_group_children(
                 // typing, alt-text capture, active-content stripping); it consumes the
                 // frame's subtree AND its matching `End`.
                 match parse_draw_frame(
+                    None, &mut picture_geometry::Sizes::default(),
                     reader,
                     &element,
                     child_depth,
@@ -6440,10 +7707,11 @@ fn parse_group_children(
                     reporter,
                 )? {
                     Some(FrameContent::Image(image)) => {
-                        Some((image.part_name, image.media_type, image.descr))
+                        Some((image.part_name, image.media_type, image.descr, image.opacity, image.flip_h, image.flip_v, image.border))
                     }
                     Some(FrameContent::AnchoredImage(anchored)) => {
-                        Some((anchored.part_name, anchored.media_type, anchored.descr))
+                        if anchored.rotation.is_some() { reporter.report("odf.draw.group-transform".into(), ModelOutcome::Degraded); }
+                        Some((anchored.part_name, anchored.media_type, anchored.descr, anchored.opacity, anchored.flip_h, anchored.flip_v, anchored.border))
                     }
                     // A text box or an image-less/unsafe frame: no picture to model.
                     Some(FrameContent::TextBox(_)) | None => None,
@@ -6454,9 +7722,10 @@ fn parse_group_children(
                 None
             };
             match image {
-                Some((part_name, media_type, descr)) => {
+                Some((part_name, media_type, descr, opacity, flip_h, flip_v, border)) => {
                     if let (Some(x), Some(y), Some(width), Some(height)) = (fx, fy, fw, fh) {
                         children.push(GroupChildDraft::Picture(GroupPictureDraft {
+                            opacity, flip_h, flip_v, border,
                             abs_x_emu: x,
                             abs_y_emu: y,
                             width_emu: width,
@@ -6494,6 +7763,7 @@ fn parse_group_children(
         // group's next child (or its own `End`).
         if is_start {
             consume_shape_subtree(
+                None,
                 reader,
                 child_depth,
                 limits,
@@ -6547,6 +7817,8 @@ fn group_children_bbox(children: &[GroupChildDraft]) -> Option<(i64, i64, i64, i
 
 #[allow(clippy::too_many_arguments)]
 fn parse_draw_frame(
+    mut package: Option<&mut crate::OdtPackage<'_>>,
+    sizes: &mut picture_geometry::Sizes,
     reader: &mut NsReader<&[u8]>,
     frame: &BytesStart<'_>,
     frame_depth: usize,
@@ -6564,11 +7836,12 @@ fn parse_draw_frame(
     let mut anchor_type: Option<String> = None;
     let mut x_emu: Option<i64> = None;
     let mut y_emu: Option<i64> = None;
-    // A present `svg:x`/`svg:y` that fails to parse (negative/out of range) stays
+    // A present `svg:x`/`svg:y` that fails to parse or exceeds the offset limit stays
     // `None`; the offset then defaults to 0 and the drop is reported per-axis at the
     // anchored-image construction (only for an axis actually using the offset).
     let mut z_index: Option<u32> = None;
     let mut graphic_style_name: Option<String> = None;
+    let mut transform = None;
     for attribute in frame.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
@@ -6577,8 +7850,8 @@ fn parse_draw_frame(
             NamespaceKind::Svg => match local.as_ref() {
                 b"width" => width_emu = parse_emu(&decode_attribute(&attribute)?),
                 b"height" => height_emu = parse_emu(&decode_attribute(&attribute)?),
-                b"x" => x_emu = parse_emu(&decode_attribute(&attribute)?),
-                b"y" => y_emu = parse_emu(&decode_attribute(&attribute)?),
+                b"x" => x_emu = parse_offset_emu(&decode_attribute(&attribute)?),
+                b"y" => y_emu = parse_offset_emu(&decode_attribute(&attribute)?),
                 _ => {}
             },
             NamespaceKind::Text if local.as_ref() == b"anchor-type" => {
@@ -6592,18 +7865,13 @@ fn parse_draw_frame(
                         .map(|value| value.clamp(0, i64::from(u32::MAX)) as u32);
                 }
                 b"style-name" => graphic_style_name = Some(decode_attribute(&attribute)?),
-                b"transform" => {
-                    // A `rotate(...) translate(...)` frame transform (rotation). A
-                    // center-anchored rotate+translate has no byte-stable model fixed
-                    // point under the `cm` quantization the writer uses, so rotation is
-                    // deferred with a finding rather than modeled.
-                    reporter.report(
-                        "odf.draw.frame-transform-deferred".to_owned(),
-                        ModelOutcome::Degraded,
-                    );
-                }
-                _ => {}
+                b"transform" => transform = Some(decode_attribute(&attribute)?),
+                b"name" => {}
+                _ => reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded),
             },
+            NamespaceKind::Foreign if !is_namespace_declaration(&attribute) => {
+                reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
+            }
             _ => {}
         }
     }
@@ -6855,7 +8123,35 @@ fn parse_draw_frame(
         buffer.clear();
     }
 
-    if let Some(href) = href {
+    let mut skew = None;
+    if let Some(style) = graphic_style_name.as_ref().and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.clone()))) {
+        anchor_type = anchor_type.or_else(|| style.graphic_anchor.clone());
+        if anchor_type.as_deref() != Some("as-char") && transform.is_none() {
+            x_emu = x_emu.or(style.graphic_x);
+            y_emu = y_emu.or(style.graphic_y);
+        }
+    }
+    let mut rotation = None;
+    if let Some(value) = transform {
+        let style = graphic_style_name.as_ref().and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.clone())));
+        if let (Some(w), Some(h)) = (width_emu, height_emu)
+            && let Some(map) = affine_raster::Map::new(&value, w, h)
+            && href.is_some()
+            && anchor_type.as_deref().and_then(floating_anchor_rels).is_some()
+            && x_emu.is_none() && y_emu.is_none()
+            && style.is_none_or(|s| matches!(s.graphic_horizontal_pos.as_deref(), None | Some("from-left"))
+                && matches!(s.graphic_vertical_pos.as_deref(), None | Some("from-top")))
+        {
+            if let Some((x,y,angle))=map.rigid(w,h) {
+                x_emu = Some(x);
+                y_emu = Some(y);
+                rotation = angle;
+            } else { skew=Some(map); }
+        } else {
+            reporter.report("odf.draw.frame-transform-deferred".into(), ModelOutcome::Degraded);
+        }
+    }
+    if let Some(mut href) = href {
         // An image wins when a frame carries both (rare/malformed); the text box,
         // if any, is dropped with the frame-content finding already reported.
         if !is_safe_media_href(&href) {
@@ -6867,6 +8163,38 @@ fn parse_draw_frame(
             return Ok(None);
         }
         let descr = descr.filter(|value| !value.is_empty() && value.len() <= MAX_DESCR_BYTES);
+        let graphic = graphic_style_name.as_deref().and_then(|name| {
+            automatic_styles.get(&(StyleFamily::Graphic, name.to_owned()))
+        });
+        if graphic_style_name.is_some() && graphic.is_none() {
+            reporter.report("odf.style.unresolved".into(), ModelOutcome::Degraded);
+        }
+        let mut crop = sizes.crop(package.as_deref_mut(), &href, graphic.and_then(|s| s.graphic_clip),
+            limits, cancellation, reporter)?;
+        let opacity = graphic.and_then(|style| style.effects.image_opacity).filter(|v| *v < 100_000);
+        let (flip_h, flip_v) = graphic.map(|style| resolve_graphic_mirror(style, reporter))
+            .unwrap_or((false, false));
+        let border = graphic.and_then(|style| style.graphic_border);
+        let source_href = href.clone();
+        if let Some(map) = skew {
+            let path = crate::package::normalized_part_path(&href);
+            if !flip_h && !flip_v && border.is_none()
+                && let Some(pkg) = package
+                && pkg.entries().iter().any(|e| e.part_name == path && e.expanded_bytes <= limits.max_retained_part_bytes.min(16*1024*1024) as u64)
+                && let bytes = pkg.read_part_with_cancellation(&path, cancellation)?
+                && let Some(name) = pkg.raster_part(limits, || map.picture(&bytes,crop.as_ref()))
+            {
+                href=name;
+                crop=None;
+                x_emu=Some(map.x);
+                y_emu=Some(map.y);
+                width_emu=Some(map.width);
+                height_emu=Some(map.height);
+                reporter.report("odf.draw.transform-rasterized".into(),ModelOutcome::Degraded);
+            } else {
+                reporter.report("odf.draw.frame-transform-deferred".into(),ModelOutcome::Degraded);
+            }
+        }
         // A floating anchor routes to an `AnchoredImage` when the anchor type is one
         // this increment maps (page/paragraph) and the extent is known; otherwise the
         // image stays inline and the dropped anchor is reported.
@@ -6875,9 +8203,7 @@ fn parse_draw_frame(
                 // Resolve the frame's graphic style for the wrap + exclusion
                 // distances (positioning stays offset-only this increment). Absent
                 // or unresolvable → the ODF-default Square wrap with no distances.
-                let graphic = graphic_style_name.as_deref().and_then(|name| {
-                    automatic_styles.get(&(StyleFamily::Graphic, name.to_owned()))
-                });
+
                 // The style's `style:horizontal-rel`/`style:vertical-rel` pin the
                 // per-axis reference precisely when present; absent, the axis keeps
                 // the `text:anchor-type`-derived reference above.
@@ -6887,9 +8213,9 @@ fn parse_draw_frame(
                 let vertical_rel = graphic
                     .map(|style| resolve_vertical_rel(style, vertical_rel, reporter))
                     .unwrap_or(vertical_rel);
-                let (wrap, behind_doc) = graphic
+                let (wrap, behind_doc, wrap_side, allow_overlap) = graphic
                     .map(|style| resolve_graphic_wrap(style, reporter))
-                    .unwrap_or((WrapMode::Square, false));
+                    .unwrap_or((WrapMode::Square, false, None, true));
                 let distances = graphic
                     .map(|style| {
                         (
@@ -6908,12 +8234,8 @@ fn parse_draw_frame(
                 let vertical_align =
                     graphic.and_then(|style| resolve_vertical_align(style, reporter));
                 // Picture transforms carried on the graphic style: the flip pair
-                // (`draw:mirror`) and a solid border (`fo:border`). Crop and rotation
-                // remain deferred (see the frame-level finding on their ODF forms).
-                let (flip_h, flip_v) = graphic
-                    .map(|style| resolve_graphic_mirror(style, reporter))
-                    .unwrap_or((false, false));
-                let border = graphic.and_then(|style| style.graphic_border);
+                // (`draw:mirror`) and a solid border (`fo:border`).
+
                 if let (Some(width_emu), Some(height_emu)) = (width_emu, height_emu) {
                     // Report a clamped offset only for an axis that is actually using
                     // the offset (an aligned axis legitimately ignores its `svg:x`/`y`,
@@ -6927,6 +8249,9 @@ fn parse_draw_frame(
                         );
                     }
                     return Ok(Some(FrameContent::AnchoredImage(AnchoredDrawingDraft {
+                        source_href,
+                        crop, rotation,
+                        opacity,
                         media_type: media_type_from_href(&href),
                         part_name: href,
                         width_emu,
@@ -6941,6 +8266,8 @@ fn parse_draw_frame(
                         relative_height: z_index,
                         wrap,
                         behind_doc,
+                        wrap_side,
+                        allow_overlap,
                         wrap_top_emu: distances.0,
                         wrap_bottom_emu: distances.1,
                         wrap_start_emu: distances.2,
@@ -6966,6 +8293,10 @@ fn parse_draw_frame(
             }
         }
         return Ok(Some(FrameContent::Image(DrawingDraft {
+            crop,
+            horizontal_margins: graphic.map(|s| [s.graphic_margin_left, s.graphic_margin_right]
+                .map(|m| ((m.unwrap_or_default() + 317) / 635) as i32)).unwrap_or_default(),
+            opacity, flip_h, flip_v, border,
             media_type: media_type_from_href(&href),
             part_name: href,
             width_emu,
@@ -6980,7 +8311,11 @@ fn parse_draw_frame(
                 ModelOutcome::Degraded,
             );
         }
+        let appearance = graphic_style_name.as_ref()
+            .and_then(|name| automatic_styles.get(&(StyleFamily::Graphic, name.clone())))
+            .map(BoxAppearance::from_style).unwrap_or_default();
         return Ok(Some(FrameContent::TextBox(TextBoxDraft {
+            appearance: Box::new(appearance),
             body,
             width_emu,
             height_emu,
@@ -7955,6 +9290,25 @@ fn media_type_from_href(href: &str) -> String {
 
 /// Parses an ODF physical length (`svg:width`/`svg:height`) into EMU within the
 /// model domain, returning `None` for unsupported units or out-of-range values.
+fn frame_translation(value: &str) -> Option<(i64, i64)> {
+    let args = value.trim().strip_prefix("translate")?.trim().strip_prefix('(')?.strip_suffix(')')?;
+    let parse = |v: &str| if v == "0" { Some(0) } else { parse_offset_emu(v) };
+    if let Some((x, y)) = args.split_once(',') {
+        return Some((parse(x.trim())?, parse(y.trim())?));
+    }
+    let mut args = args.split_whitespace();
+    let x = parse(args.next()?)?;
+    let y = parse(args.next().unwrap_or("0"))?;
+    args.next().is_none().then_some((x, y))
+}
+
+fn parse_offset_emu(value: &str) -> Option<i64> {
+    match value.trim().strip_prefix('-') {
+        Some(length) => parse_emu(length).map(|n| -n),
+        None => parse_emu(value),
+    }
+}
+
 fn parse_emu(value: &str) -> Option<i64> {
     let value = value.trim();
     let split = value
@@ -8198,6 +9552,8 @@ fn start_table(
     enforce("odf_content_table_depth", nesting, limits.max_table_depth)?;
     // Count/report every attribute, resolving table:style-name to the table
     // style's alignment/width rather than reporting it.
+    let mut name = None;
+    let mut indent_twips = None;
     let mut alignment = None;
     let mut width = None;
     for attribute in element.attributes() {
@@ -8209,11 +9565,19 @@ fn start_table(
             match automatic_styles.get(&(StyleFamily::Table, style_name)) {
                 Some(style) => {
                     alignment = style.table_alignment;
+                    indent_twips = style.table_indent_twips;
                     width = style.table_width;
                 }
                 None => {
                     reporter.report("odf.style.unresolved".to_owned(), ModelOutcome::Degraded);
                 }
+            }
+        } else if namespace_kind(&namespace) == NamespaceKind::Table && local.as_ref() == b"name" {
+            let value = decode_attribute(&attribute)?;
+            if !value.trim().is_empty() && value.len() <= 255 {
+                name = Some(value);
+            } else {
+                reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
             }
         } else if !is_namespace_declaration(&attribute) {
             reporter.report(
@@ -8224,8 +9588,10 @@ fn start_table(
     }
     open_tables.push(OpenTable {
         depth,
+        name,
         columns: 0,
         alignment,
+        indent_twips,
         width,
         column_widths: Vec::new(),
         rows: Vec::new(),
@@ -8400,6 +9766,7 @@ fn start_table_cell(
         return Err(OdfError::MalformedContent);
     }
     let mut repeat = None;
+    let mut cell_style = None;
     let mut column_span = None;
     let mut row_span = None;
     let mut shading_fill = None;
@@ -8410,9 +9777,15 @@ fn start_table_cell(
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if namespace_kind(&namespace) == NamespaceKind::Office && local.as_ref() == b"value-type"
+            && decode_attribute(&attribute)? == "string" {
+            // String cells derive their value from the paragraphs imported below.
+            continue;
+        }
         if namespace_kind(&namespace) == NamespaceKind::Table {
             if local.as_ref() == b"style-name" {
                 let style_name = decode_attribute(&attribute)?;
+                cell_style = Some(style_name.clone());
                 match automatic_styles.get(&(StyleFamily::TableCell, style_name)) {
                     Some(style) => {
                         shading_fill = style.cell_shading_fill;
@@ -8458,6 +9831,7 @@ fn start_table_cell(
     row.current_cell = Some(OpenTableCell {
         depth,
         repeat,
+        style_name: cell_style,
         column_span,
         row_span,
         shading_fill,
@@ -8491,12 +9865,24 @@ fn add_covered_table_cells(
         reader,
         element,
         b"number-columns-repeated",
-        &[],
+        &[b"style-name"],
         limits,
         attributes,
         attribute_bytes,
         reporter,
     )?;
+    let mut style = None;
+    for attr in element.attributes().flatten() {
+        let (ns, local) = reader.resolver().resolve_attribute(attr.key);
+        if namespace_kind(&ns) == NamespaceKind::Table && local.as_ref() == b"style-name" {
+            let name = decode_attribute(&attr)?;
+            if name.len() > 255 || name.is_empty() {
+                reporter.report(attribute_feature(reader, &attr), ModelOutcome::Degraded);
+            } else {
+                style = Some(name);
+            }
+        }
+    }
     let observed = row
         .slots
         .len()
@@ -8505,7 +9891,7 @@ fn add_covered_table_cells(
     enforce("odf_content_table_columns", observed, MAX_TABLE_COLUMNS)?;
     enforce("odf_content_table_cells", observed, limits.max_table_cells)?;
     row.slots
-        .extend(std::iter::repeat_n(TableSlotDraft::Covered, repeat));
+        .extend(std::iter::repeat_n(TableSlotDraft::Covered(style), repeat));
     Ok(())
 }
 
@@ -8571,6 +9957,7 @@ fn finish_table_cell(
     enforce("odf_content_table_columns", observed, MAX_TABLE_COLUMNS)?;
     enforce("odf_content_table_cells", observed, limits.max_table_cells)?;
     let draft = TableCellDraft {
+        style_name: cell.style_name,
         column_span: cell.column_span,
         row_span: cell.row_span,
         shading_fill: cell.shading_fill,
@@ -8633,6 +10020,7 @@ fn finish_table(
     open_tables: &mut Vec<OpenTable>,
     blocks: &mut Vec<BlockDraft>,
     open_note: &mut Option<OpenNote>,
+    reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
     let table = open_tables.pop().ok_or(OdfError::MalformedContent)?;
     if table.current_row.is_some() || table.row_container_depth.is_some() || table.rows.is_empty() {
@@ -8648,16 +10036,18 @@ fn finish_table(
     enforce("odf_content_table_columns", columns, MAX_TABLE_COLUMNS)?;
     let draft = TableDraft {
         columns,
+        name: table.name,
         column_widths: table.column_widths,
         alignment: table.alignment,
+        indent_twips: table.indent_twips,
         width: table.width,
         rows: table.rows,
     };
-    validate_table_topology(&draft)?;
+    validate_table_topology(&draft, reporter)?;
     push_block_draft(blocks, open_tables, open_note, BlockDraft::Table(draft))
 }
 
-fn validate_table_topology(table: &TableDraft) -> Result<(), OdfError> {
+fn validate_table_topology(table: &TableDraft, reporter: &mut Reporter) -> Result<(), OdfError> {
     let mut occupied = BTreeMap::<(usize, usize), (usize, usize)>::new();
     for (row_index, row) in table.rows.iter().enumerate() {
         for (column_index, slot) in row.slots.iter().enumerate() {
@@ -8692,10 +10082,15 @@ fn validate_table_topology(table: &TableDraft) -> Result<(), OdfError> {
                     {
                         return Err(OdfError::MalformedContent);
                     }
+                    if let Some(TableSlotDraft::Covered(Some(name))) = target_row.slots.get(covered_column)
+                        && cell.style_name.as_ref() != Some(name)
+                    {
+                        reporter.report("odf.attribute.table.style-name".into(), ModelOutcome::Degraded);
+                    }
                     if coordinate != (row_index, column_index)
                         && !matches!(
                             target_row.slots.get(covered_column),
-                            Some(TableSlotDraft::Covered)
+                            Some(TableSlotDraft::Covered(_))
                         )
                     {
                         return Err(OdfError::MalformedContent);
@@ -8706,7 +10101,7 @@ fn validate_table_topology(table: &TableDraft) -> Result<(), OdfError> {
     }
     for (row_index, row) in table.rows.iter().enumerate() {
         for (column_index, slot) in row.slots.iter().enumerate() {
-            if matches!(slot, TableSlotDraft::Covered)
+            if matches!(slot, TableSlotDraft::Covered(_))
                 && !occupied.contains_key(&(row_index, column_index))
             {
                 return Err(OdfError::MalformedContent);
@@ -8977,7 +10372,11 @@ fn process_start(
     open_spans: &mut Vec<OpenSpan>,
     reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
-    if is_name(name, NamespaceKind::Office, b"body") {
+    if depth == 2 && is_name(name, NamespaceKind::Office, b"font-face-decls") {
+        count_and_report_attributes(reader, element, attributes, attribute_bytes, limits, reporter)?;
+    } else if depth == 3 && body_depth.is_none() && is_name(name, NamespaceKind::Style, b"font-face") {
+        read_face_attributes(reader, element, attributes, attribute_bytes, limits, reporter)?;
+    } else if is_name(name, NamespaceKind::Office, b"body") {
         if *body_seen || body_depth.is_some() || depth != 2 {
             return Err(OdfError::MalformedContent);
         }
@@ -9123,6 +10522,9 @@ fn process_empty(
     section_events: &mut Vec<SectionEvent>,
     reporter: &mut Reporter,
 ) -> Result<(), OdfError> {
+    if depth == 3 && body_depth.is_none() && is_name(name, NamespaceKind::Style, b"font-face") {
+        return read_face_attributes(reader, element, attributes, attribute_bytes, limits, reporter);
+    }
     if is_name(name, NamespaceKind::Office, b"body") && depth == 2 {
         if *body_seen {
             return Err(OdfError::MalformedContent);
@@ -9197,6 +10599,13 @@ fn process_empty(
             limits,
             reporter,
         )?;
+    } else if is_name(name, NamespaceKind::Text, b"soft-page-break")
+        && open_tables.is_empty()
+        && open_note.is_none()
+        && let Some(paragraph) = current.as_mut()
+        && paragraph.inlines.is_empty()
+    {
+        paragraph.paragraph_properties.page_break_before = Some(true);
     } else if current.is_some() {
         process_inline(
             reader,
@@ -9268,12 +10677,19 @@ fn start_paragraph(
     let mut paragraph_properties = ParagraphProperties::default();
     let mut paragraph_style_ref = None;
     let mut master_page = None;
+    let mut page_break_after = false;
+    let mut numbering = numbering;
+    let mut marker = None;
     let mut column_break_before = false;
     *active_run_properties = RunProperties::default();
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         count_attribute(&attribute, attributes, attribute_bytes, limits)?;
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if loext_theme::matches_ns(&namespace) && local.as_ref() == b"marker-style-name" {
+            marker = Some(decode_attribute(&attribute)?);
+            continue;
+        }
         if heading
             && namespace_kind(&namespace) == NamespaceKind::Text
             && local.as_ref() == b"outline-level"
@@ -9299,6 +10715,11 @@ fn start_paragraph(
             let style_name = decode_attribute(&attribute)?;
             if let Some(style) = automatic_styles.get(&(StyleFamily::Paragraph, style_name.clone()))
             {
+                if let Some(number) = &mut numbering {
+                    if number.style_name.is_none() {
+                        number.style_name = style.list_style.clone().filter(|name| !name.is_empty());
+                    }
+                }
                 if style.named {
                     // A named paragraph style is preserved as a referenced `Style`
                     // identity; its resolved properties live on that definition, so
@@ -9312,6 +10733,7 @@ fn start_paragraph(
                 // automatic styles: they shape pagination, not the paragraph's
                 // own formatting.
                 master_page = style.master_page_name.clone();
+                page_break_after = style.page_break_after == Some(true);
                 column_break_before = style.column_break_before == Some(true);
                 *active_run_properties = style.run_properties.clone();
                 if style.run_properties != RunProperties::default() {
@@ -9325,6 +10747,15 @@ fn start_paragraph(
                 attribute_feature(reader, &attribute),
                 ModelOutcome::Degraded,
             );
+        }
+    }
+    if let Some(name) = marker {
+        if let Some(style) = automatic_styles.get(&(StyleFamily::Text, name)) {
+            let mut mark = active_run_properties.clone();
+            merge_run_properties(&mut mark, &style.run_properties);
+            paragraph_properties.mark_run = Some(Box::new(mark));
+        } else {
+            reporter.report("odf.attribute.loext.marker-style-name".into(), ModelOutcome::Degraded);
         }
     }
     if heading && outline_level.is_none() {
@@ -9341,6 +10772,7 @@ fn start_paragraph(
         style_ref: None,
         paragraph_style_ref,
         master_page,
+        page_break_after,
         column_break_before,
     });
     Ok(())
@@ -9539,6 +10971,26 @@ fn read_span_properties(
 }
 
 fn merge_run_properties(target: &mut RunProperties, overlay: &RunProperties) {
+    if overlay.shading != Shading::default() { target.shading = overlay.shading.clone(); }
+    target.character_spacing_twips = overlay.character_spacing_twips.or(target.character_spacing_twips);
+    target.kerning_half_points = overlay.kerning_half_points.or(target.kerning_half_points);
+    target.no_text_fill = overlay.no_text_fill.or(target.no_text_fill);
+    target.bold_complex = overlay.bold_complex.or(target.bold_complex);
+    target.italic_complex = overlay.italic_complex.or(target.italic_complex);
+    target.size_complex_half_points = overlay.size_complex_half_points.or(target.size_complex_half_points);
+    target.character_scale_percent = overlay.character_scale_percent.or(target.character_scale_percent);
+    if overlay.font_ref_cs.is_some() {
+        target.font_ref_cs.clone_from(&overlay.font_ref_cs);
+    }
+    if overlay.font_ref_east_asia.is_some() {
+        target.font_ref_east_asia.clone_from(&overlay.font_ref_east_asia);
+    }
+    if let Some(lang) = &overlay.language {
+        let merged = target.language.get_or_insert_with(Default::default);
+        if lang.value.is_some() { merged.value.clone_from(&lang.value); }
+        if lang.east_asia.is_some() { merged.east_asia.clone_from(&lang.east_asia); }
+        if lang.bidi.is_some() { merged.bidi.clone_from(&lang.bidi); }
+    }
     if overlay.bold.is_some() {
         target.bold = overlay.bold;
     }
@@ -9548,6 +11000,7 @@ fn merge_run_properties(target: &mut RunProperties, overlay: &RunProperties) {
     if overlay.underline.is_some() {
         target.underline = overlay.underline;
     }
+    if overlay.underline_color.is_some() { target.underline_color = overlay.underline_color; }
     if overlay.strike.is_some() {
         target.strike = overlay.strike;
     }
@@ -9576,6 +11029,21 @@ fn merge_run_properties(target: &mut RunProperties, overlay: &RunProperties) {
 /// independently, so indent/spacing sub-fields are merged one at a time — a child
 /// setting only `fo:margin-left` must not erase the parent's `fo:margin-right`.
 fn merge_paragraph_properties(target: &mut ParagraphProperties, overlay: &ParagraphProperties) {
+    if !overlay.borders.is_empty() {
+        let dest = &mut *target.borders;
+        for (slot, edge) in [(&mut dest.top, &overlay.borders.top), (&mut dest.start, &overlay.borders.start),
+            (&mut dest.bottom, &overlay.borders.bottom), (&mut dest.end, &overlay.borders.end)] {
+            if edge.is_some() { slot.clone_from(edge); }
+        }
+    }
+    if overlay.shading != Shading::default() { target.shading = overlay.shading.clone(); }
+    target.bidi = overlay.bidi.or(target.bidi);
+    target.kinsoku = overlay.kinsoku.or(target.kinsoku);
+    target.overflow_punct = overlay.overflow_punct.or(target.overflow_punct);
+    target.auto_space_de = overlay.auto_space_de.or(target.auto_space_de);
+    target.contextual_spacing = overlay.contextual_spacing.or(target.contextual_spacing);
+    target.widow_control = overlay.widow_control.or(target.widow_control);
+    target.suppress_line_numbers = overlay.suppress_line_numbers.or(target.suppress_line_numbers);
     if let Some(overlay_indent) = &overlay.indentation {
         let indent = target.indentation.get_or_insert_with(Default::default);
         if overlay_indent.start_twips.is_some() {
@@ -9984,7 +11452,7 @@ fn count_expanded_blocks(
                                     )?;
                                 }
                             }
-                            TableSlotDraft::Covered => {
+                            TableSlotDraft::Covered(_) => {
                                 let (anchor_row, anchor_column) = owners
                                     .get(&(row_index, column_index))
                                     .copied()
@@ -10157,6 +11625,15 @@ fn push_paragraph_block(
     limits: OdfImportLimits,
 ) -> Result<(), OdfError> {
     let index = paragraphs.len();
+    let mut paragraph = paragraph;
+    // Carry an ODF break-after to the next paragraph in the same body flow.
+    if open_tables.is_empty()
+        && open_note.is_none()
+        && let Some(BlockDraft::Paragraph(previous)) = blocks.last()
+        && paragraphs[*previous].page_break_after
+    {
+        paragraph.paragraph_properties.page_break_before = Some(true);
+    }
     push_paragraph(paragraphs, paragraph, limits)?;
     push_block_draft(blocks, open_tables, open_note, BlockDraft::Paragraph(index))
 }
@@ -10184,11 +11661,11 @@ fn start_text_section(
             if !value.is_empty() && value.len() <= 255 {
                 style_name = Some(value);
             }
+        } else if namespace_kind(&namespace) == NamespaceKind::Text && local.as_ref() == b"name"
+            && !decode_attribute(&attribute)?.is_empty() {
+            // A section's display name is distinct from its layout style.
         } else if !is_namespace_declaration(&attribute) {
-            reporter.report(
-                attribute_feature(reader, &attribute),
-                ModelOutcome::Degraded,
-            );
+            reporter.report(attribute_feature(reader, &attribute), ModelOutcome::Degraded);
         }
     }
     Ok(style_name)
@@ -10223,7 +11700,7 @@ fn record_section_context(
         });
         *current_master = Some(master.clone());
     }
-    if body_flow && paragraph.column_break_before {
+    if body_flow && paragraph.column_break_before && paragraph.paragraph_properties.page_break_before != Some(true) {
         paragraph.inlines.insert(0, InlineDraft::ColumnBreak);
         *inline_nodes = checked_increment(*inline_nodes)?;
         enforce(
@@ -10269,8 +11746,7 @@ fn build_document(
     shapes: &[ShapeDraft],
     groups: &[GroupDraft],
     comments: &[CommentDraft],
-    named_styles: &BTreeMap<String, RunProperties>,
-    named_paragraph_styles: &BTreeMap<String, ParagraphProperties>,
+    styles: &AutomaticStyles,
     defaults: &DefaultStyles,
     salt: Option<&[u8]>,
     reporter: &mut Reporter,
@@ -10344,24 +11820,45 @@ fn build_document(
         let Some(numbering) = &paragraph.numbering else {
             continue;
         };
-        let resolved = numbering
+        let mut resolved = numbering
             .style_name
             .as_ref()
             .and_then(|name| list_styles.get(name))
             .and_then(|levels| levels.get(&numbering.level))
             .cloned()
             .unwrap_or_else(|| {
-                reporter.report(
-                    "odf.list-style.missing-level".to_owned(),
-                    ModelOutcome::Degraded,
-                );
+                let feature = match numbering.style_name.as_ref() {
+                    None => "odf.list-style.defaulted",
+                    Some(name) if list_styles.contains_key(name) => "odf.list-style.missing-level",
+                    Some(_) => "odf.list-style.unresolved",
+                };
+                reporter.report(feature.into(), ModelOutcome::Degraded);
                 OdfListLevel {
+                    sync: false,
+                    faces: Default::default(),
+                    label_style: None,
+                    run: None,
+                    paragraph: None,
+                    suffix: LevelSuffix::Tab,
                     level: numbering.level,
                     num_fmt: NumberFormat::Bullet,
                     lvl_text: "\u{2022}".to_owned(),
                     start: 1,
                 }
             });
+        if let Some(marker) = &numbering.sync_label {
+            resolved.lvl_text.clone_from(marker);
+            resolved.num_fmt = NumberFormat::None;
+        }
+        if let Some(label) = resolved.label_style.take() {
+            if let Some(style) = styles.get(&(StyleFamily::Text, label)) {
+                let mut run = style.run_properties.clone();
+                if let Some(direct) = &resolved.run { merge_run_properties(&mut run, direct); }
+                resolved.run = Some(run);
+            } else {
+                reporter.report("odf.list.label-style".into(), ModelOutcome::Degraded);
+            }
+        }
         if let Some(previous) = list_levels
             .entry(numbering.instance)
             .or_default()
@@ -10410,10 +11907,10 @@ fn build_document(
                         num_fmt: Some(level.num_fmt),
                         lvl_text: Some(level.lvl_text),
                         lvl_jc: Some(LevelJustification::Start),
-                        suff: Some(LevelSuffix::Tab),
+                        suff: Some(level.suffix),
                         is_lgl: false,
-                        paragraph_properties: None,
-                        run_properties: None,
+                        paragraph_properties: level.paragraph,
+                        run_properties: level.run,
                         style_ref: None,
                         pstyle: None,
                         lvl_restart: None,
@@ -10480,7 +11977,7 @@ fn build_document(
         definitions.media.insert(
             media_id,
             MediaReference {
-                relationship_id: drawing.part_name.clone(),
+                relationship_id: drawing.source_href.clone(),
                 media_type: drawing.media_type.clone(),
                 part_name: drawing.part_name.clone(),
             },
@@ -10538,39 +12035,6 @@ fn build_document(
     for paragraph in paragraphs {
         collect_style_refs(&paragraph.inlines, &mut referenced_styles);
     }
-    let mut style_ids: BTreeMap<String, StyleId> = BTreeMap::new();
-    for name in &referenced_styles {
-        let Some(run_props) = named_styles.get(name) else {
-            continue;
-        };
-        let style_id = StyleId::new(ids.next_id().map_err(|_| OdfError::InvalidModel)?);
-        definitions.styles.insert(
-            style_id,
-            ModelStyle {
-                kind: StyleKind::Character,
-                is_default: false,
-                name: Some(name.clone()),
-                aliases: None,
-                based_on: None,
-                next: None,
-                link: None,
-                hidden: false,
-                ui_priority: None,
-                semi_hidden: false,
-                unhide_when_used: false,
-                q_format: false,
-                locked: false,
-                paragraph: None,
-                run: Some(run_props.clone()),
-                table: None,
-                table_row: None,
-                table_cell: None,
-                conditional: Vec::new(),
-                custom_style: false,
-            },
-        );
-        style_ids.insert(name.clone(), style_id);
-    }
     // Paragraph-style identities: mirror the character path for each referenced
     // named paragraph style. Kept in a separate name→id map from the character
     // styles because ODF allows a paragraph and a text style to share a name.
@@ -10580,30 +12044,72 @@ fn build_document(
             referenced_paragraph_styles.insert(name.clone());
         }
     }
-    let mut paragraph_style_ids: BTreeMap<String, StyleId> = BTreeMap::new();
-    for name in &referenced_paragraph_styles {
-        let Some(paragraph_props) = named_paragraph_styles.get(name) else {
+    // Preserve linked pairs even when only one side occurs in the body.
+    for ((family, name), style) in styles {
+        if !style.named { continue; }
+        // Keep the common style catalog once, including unused definitions
+        // available for later edits. Region imports only need reachable styles.
+        if salt.is_none() {
+            match family {
+                StyleFamily::Paragraph => { referenced_paragraph_styles.insert(name.clone()); }
+                StyleFamily::Text => { referenced_styles.insert(name.clone()); }
+                _ => {}
+            }
+        }
+        let Some(target) = &style.linked_style else { continue; };
+        let (paragraph, character) = match family {
+            StyleFamily::Text => (target, name),
+            StyleFamily::Paragraph => (name, target),
+            _ => continue,
+        };
+        if styles.get(&(StyleFamily::Paragraph, paragraph.clone())).is_some_and(|s| s.named)
+            && styles.get(&(StyleFamily::Text, character.clone())).is_some_and(|s| s.named) {
+            referenced_paragraph_styles.insert(paragraph.clone());
+            referenced_styles.insert(character.clone());
+        } else {
+            reporter.report("odf.attribute.loext.linked-style-name".into(), ModelOutcome::Degraded);
+        }
+    }
+    // Include styles reached only by pressing Enter after a named paragraph.
+    // Allocate their identities first so self-references and cycles resolve.
+    let mut paragraph_style_ids = BTreeMap::new();
+    while let Some(name) = referenced_paragraph_styles.pop_first() {
+        let Some(style) = styles.get(&(StyleFamily::Paragraph, name.clone())).filter(|s| s.named) else {
+            reporter.report("odf.attribute.style.next-style-name".into(), ModelOutcome::Degraded);
+            continue;
+        };
+        let id = StyleId::new(ids.next_id().map_err(|_| OdfError::InvalidModel)?);
+        paragraph_style_ids.insert(name, id);
+        if let Some(next) = &style.next_style {
+            if !paragraph_style_ids.contains_key(next) {
+                referenced_paragraph_styles.insert(next.clone());
+            }
+        }
+    }
+    let mut style_ids: BTreeMap<String, StyleId> = BTreeMap::new();
+    for name in &referenced_styles {
+        let Some(style) = styles.get(&(StyleFamily::Text, name.clone())).filter(|s| s.named) else {
             continue;
         };
         let style_id = StyleId::new(ids.next_id().map_err(|_| OdfError::InvalidModel)?);
         definitions.styles.insert(
             style_id,
             ModelStyle {
-                kind: StyleKind::Paragraph,
+                kind: StyleKind::Character,
                 is_default: false,
-                name: Some(name.clone()),
-                aliases: None,
+                name: Some(style.display_name.clone().unwrap_or_else(|| name.clone())),
+                aliases: style.display_name.as_ref().map(|_| name.clone()),
                 based_on: None,
                 next: None,
-                link: None,
+                link: style.linked_style.as_ref().and_then(|target| paragraph_style_ids.get(target).copied()),
                 hidden: false,
                 ui_priority: None,
                 semi_hidden: false,
                 unhide_when_used: false,
                 q_format: false,
                 locked: false,
-                paragraph: Some(paragraph_props.clone()),
-                run: None,
+                paragraph: None,
+                run: Some(style.run_properties.clone()),
                 table: None,
                 table_row: None,
                 table_cell: None,
@@ -10611,7 +12117,40 @@ fn build_document(
                 custom_style: false,
             },
         );
-        paragraph_style_ids.insert(name.clone(), style_id);
+        style_ids.insert(name.clone(), style_id);
+    }
+    for (name, &style_id) in &paragraph_style_ids {
+        let style = &styles[&(StyleFamily::Paragraph, name.clone())];
+        let paragraph_props = ParagraphProperties {
+            alignment: style.alignment,
+            ..style.paragraph_properties.clone()
+        };
+        definitions.styles.insert(
+            style_id,
+            ModelStyle {
+                kind: StyleKind::Paragraph,
+                is_default: false,
+                name: Some(style.display_name.clone().unwrap_or_else(|| name.clone())),
+                aliases: style.display_name.as_ref().map(|_| name.clone()),
+                based_on: None,
+                next: style.next_style.as_ref().and_then(|next| paragraph_style_ids.get(next).copied()),
+                link: style.linked_style.as_ref().and_then(|target| style_ids.get(target).copied()),
+                hidden: false,
+                ui_priority: None,
+                semi_hidden: false,
+                unhide_when_used: false,
+                q_format: false,
+                locked: false,
+                paragraph: Some(paragraph_props),
+                run: (style.run_properties != RunProperties::default()).then(|| style.run_properties.clone()),
+                table: None,
+                table_row: None,
+                table_cell: None,
+                conditional: Vec::new(),
+                custom_style: false,
+            },
+        );
+
     }
     for (index, note) in notes.iter().enumerate() {
         let blocks = build_blocks(
@@ -10663,6 +12202,21 @@ fn build_document(
         groups,
         &group_media_ids,
     )?;
+    if let Some(default) = defaults.get(&StyleFamily::Paragraph) {
+        definitions.settings.default_tab_stop = default.default_tab_stop;
+        definitions.settings.consecutive_hyphen_limit = default.consecutive_hyphen_limit;
+        definitions.settings.hyphenation_zone = default.hyphenation_zone;
+        definitions.settings.do_not_hyphenate_caps = default.no_cap_hyphenation.unwrap_or(false);
+    }
+    definitions.settings.auto_hyphenation = defaults.get(&StyleFamily::Text)
+        .and_then(|style| style.auto_hyphenation)
+        .or_else(|| defaults.get(&StyleFamily::Paragraph).and_then(|style| style.auto_hyphenation))
+        .unwrap_or(false);
+    if definitions.settings.auto_hyphenation {
+        for (_, option) in reporter.hyphenation_options.keys().cloned().collect::<Vec<_>>() {
+            reporter.report(format!("odf.hyphenation.{option}"), ModelOutcome::Degraded);
+        }
+    }
     definitions.document_defaults = build_document_defaults(defaults);
     Document::new(document_id, body, definitions).map_err(|_| OdfError::InvalidModel)
 }
@@ -10711,7 +12265,7 @@ fn hash_block_drafts(hash: &mut u64, blocks: &[BlockDraft]) {
                     hash_bytes(hash, &[u8::from(row.header)]);
                     for slot in &row.slots {
                         match slot {
-                            TableSlotDraft::Covered => hash_bytes(hash, b"covered"),
+                            TableSlotDraft::Covered(_) => hash_bytes(hash, b"covered"),
                             TableSlotDraft::Cell(cell) => {
                                 hash_bytes(hash, b"cell");
                                 hash_bytes(hash, &cell.column_span.to_le_bytes());
@@ -10848,7 +12402,7 @@ fn build_paragraph(
     group_media_ids: &[Vec<MediaId>],
 ) -> Result<Paragraph, OdfError> {
     let id = ids.next_id().map_err(|_| OdfError::InvalidModel)?;
-    let properties = ParagraphProperties {
+    let mut properties = ParagraphProperties {
         outline_level: draft.outline_level,
         alignment: draft.alignment,
         numbering: draft.numbering.as_ref().map(|numbering| NumberingRef {
@@ -10865,6 +12419,25 @@ fn build_paragraph(
         // paragraph's (automatic) style; the fields above are set explicitly on top.
         ..draft.paragraph_properties.clone()
     };
+    // Only a standalone image can use paragraph insets without shifting adjacent text.
+    if let [InlineDraft::Drawing(index)] = draft.inlines.as_slice()
+        && let Some(image) = drawings.get(*index)
+        && image.horizontal_margins != [0, 0]
+    {
+        // The trailing exclusion zone may extend past the line. Reserving
+        // both edges makes a wide image wrap onto a second, empty line.
+        let indent = properties.indentation.get_or_insert_with(Default::default);
+        let [left, right] = image.horizontal_margins;
+        let (slot, margin) = match properties.alignment {
+            Some(Alignment::End) => (&mut indent.end_twips, right),
+            Some(Alignment::Center) if right > left => (&mut indent.end_twips, right - left),
+            Some(Alignment::Center) => (&mut indent.start_twips, left - right),
+            _ => (&mut indent.start_twips, left),
+        };
+        if margin > 0 {
+            *slot = Some(slot.unwrap_or_default().saturating_add(margin).min(31_680));
+        }
+    }
     Ok(Paragraph {
         id,
         properties: properties.into(),
@@ -10960,7 +12533,7 @@ fn build_table(
                         blocks,
                     });
                 }
-                TableSlotDraft::Covered => {
+                TableSlotDraft::Covered(_) => {
                     let (anchor_row, anchor_column) = owners
                         .get(&(row_index, column_index))
                         .copied()
@@ -11005,7 +12578,9 @@ fn build_table(
             .collect(),
         grid_change: None,
         properties: TableProperties {
+            caption: draft.name.clone(),
             alignment: draft.alignment,
+            indent_twips: draft.indent_twips,
             width: draft.width,
             ..TableProperties::default()
         },
@@ -11120,7 +12695,7 @@ fn hash_inline_draft(hash: &mut u64, inline: &InlineDraft, bookmarks: &[Bookmark
             hash_bytes(hash, b"comment-reference");
             hash_bytes(hash, &index.to_le_bytes());
         }
-        InlineDraft::TextBox { body, extent } => {
+        InlineDraft::TextBox { body, extent, .. } => {
             hash_bytes(hash, b"text-box");
             hash_bytes(hash, body.as_bytes());
             if let Some((width, height)) = extent {
@@ -11282,12 +12857,10 @@ fn build_group_children(
                     geometry: shape.geometry,
                     preset: None,
                     adjustments: Vec::new(),
-                    // ODF has no `a:custGeom` counterpart resolved yet
-                    // (`draw:polyline`/`draw:polygon` is `109` FID-G-02).
-                    path: None,
+                    path: shape.path.clone(),
                     fill: shape.fill.clone(),
                     stroke: shape.stroke.map(|stroke| ShapeStroke {
-                        color: rgb_to_rgba(stroke.color),
+                        color: with_opacity(stroke.color, stroke.opacity),
                         width_emu: stroke.width_emu,
                         dash: stroke.dash,
                         // Arrowhead decorations are not resolved from ODF this
@@ -11298,7 +12871,7 @@ fn build_group_children(
                     flip_h: shape.flip_h,
                     flip_v: shape.flip_v,
                     rotation: None,
-                    shadow: None,
+                    shadow: shape.shadow,
                 }));
             }
             GroupChildDraft::Picture(picture) => {
@@ -11310,7 +12883,7 @@ fn build_group_children(
                     // ODF links a frame with `draw:a`, not `a:hlinkClick`;
                     // that is a separate row.
                     hyperlink: None,
-                    opacity: None,
+                    opacity: picture.opacity,
                     id: child_id,
                     media: media_id,
                     offset: PointEmu {
@@ -11323,9 +12896,9 @@ fn build_group_children(
                     },
                     descr: picture.descr.clone(),
                     crop: None,
-                    border: None,
-                    flip_h: false,
-                    flip_v: false,
+                    border: picture.border.map(picture_border),
+                    flip_h: picture.flip_h,
+                    flip_v: picture.flip_v,
                     rotation: None,
                 }));
             }
@@ -11475,15 +13048,15 @@ fn build_inlines(
                 InlineNode::Drawing(Box::new(Drawing {
                     // ODF links a frame with `draw:a`; see above.
                     hyperlink: None,
-                    opacity: None,
+                    opacity: draft.opacity,
                     id,
                     media,
                     extent,
                     descr: draft.descr.clone(),
-                    crop: None,
-                    border: None,
-                    flip_h: false,
-                    flip_v: false,
+                    crop: draft.crop,
+                    border: draft.border.map(picture_border),
+                    flip_h: draft.flip_h,
+                    flip_v: draft.flip_v,
                     rotation: None,
                 }))
             }
@@ -11497,7 +13070,7 @@ fn build_inlines(
                 InlineNode::AnchoredDrawing(Box::new(AnchoredDrawing {
                     // ODF links a frame with `draw:a`; see above.
                     hyperlink: None,
-                    opacity: None,
+                    opacity: draft.opacity,
                     id,
                     media,
                     extent: Extent {
@@ -11523,12 +13096,7 @@ fn build_inlines(
                             },
                         },
                         wrap: draft.wrap,
-                        // ODF carries the wrap side in `style:wrap`
-                        // (`left`/`right`/`biggest`), which
-                        // `resolve_graphic_wrap` already reports as
-                        // `odf.style.graphic-wrap-side`; mapping it onto
-                        // `wrap_text` belongs to the ODF lane.
-                        wrap_text: None,
+                        wrap_text: draft.wrap_side,
                         wrap_distances: WrapDistances {
                             top_emu: draft.wrap_top_emu,
                             bottom_emu: draft.wrap_bottom_emu,
@@ -11537,24 +13105,15 @@ fn build_inlines(
                         },
                         wrap_polygon: None,
                         behind_doc: draft.behind_doc,
-                        allow_overlap: true,
+                        allow_overlap: draft.allow_overlap,
                     },
                     descr: draft.descr.clone(),
                     relative_height: draft.relative_height,
-                    // Crop (`fo:clip`) and rotation (`draw:transform`) remain deferred;
-                    // the flip pair (`draw:mirror`) and a solid border (`fo:border`)
-                    // round-trip.
-                    crop: None,
-                    border: draft.border.map(|(color, width_emu)| ShapeStroke {
-                        color: rgb_to_rgba(color),
-                        width_emu,
-                        dash: None,
-                        head_end: None,
-                        tail_end: None,
-                    }),
+                    crop: draft.crop,
+                    border: draft.border.map(picture_border),
                     flip_h: draft.flip_h,
                     flip_v: draft.flip_v,
-                    rotation: None,
+                    rotation: draft.rotation,
                 }))
             }
             InlineDraft::Shape(index) => {
@@ -11580,16 +13139,11 @@ fn build_inlines(
                             position: VerticalPosition::Offset(draft.vertical_offset_emu),
                         },
                         wrap: draft.wrap,
-                        // ODF carries the wrap side in `style:wrap`
-                        // (`left`/`right`/`biggest`), which
-                        // `resolve_graphic_wrap` already reports as
-                        // `odf.style.graphic-wrap-side`; mapping it onto
-                        // `wrap_text` belongs to the ODF lane.
-                        wrap_text: None,
+                        wrap_text: draft.wrap_side,
                         wrap_distances: WrapDistances::default(),
                         wrap_polygon: None,
                         behind_doc: draft.behind_doc,
-                        allow_overlap: true,
+                        allow_overlap: draft.allow_overlap,
                     }),
                     relative_height: draft.relative_height,
                     extent,
@@ -11614,7 +13168,7 @@ fn build_inlines(
                         path: None,
                         fill: draft.fill.clone(),
                         stroke: draft.stroke.map(|stroke| ShapeStroke {
-                            color: rgb_to_rgba(stroke.color),
+                            color: with_opacity(stroke.color, stroke.opacity),
                             width_emu: stroke.width_emu,
                             dash: stroke.dash,
                             // Arrowhead decorations are not resolved from ODF this
@@ -11625,7 +13179,7 @@ fn build_inlines(
                         flip_h: draft.flip_h,
                         flip_v: draft.flip_v,
                         rotation: None,
-                        shadow: None,
+                        shadow: draft.shadow,
                     })],
                 }))
             }
@@ -11667,16 +13221,11 @@ fn build_inlines(
                             position: VerticalPosition::Offset(min_y),
                         },
                         wrap: draft.wrap,
-                        // ODF carries the wrap side in `style:wrap`
-                        // (`left`/`right`/`biggest`), which
-                        // `resolve_graphic_wrap` already reports as
-                        // `odf.style.graphic-wrap-side`; mapping it onto
-                        // `wrap_text` belongs to the ODF lane.
-                        wrap_text: None,
+                        wrap_text: draft.wrap_side,
                         wrap_distances: WrapDistances::default(),
                         wrap_polygon: None,
                         behind_doc: draft.behind_doc,
-                        allow_overlap: true,
+                        allow_overlap: draft.allow_overlap,
                     }),
                     relative_height: draft.relative_height,
                     extent,
@@ -11708,7 +13257,7 @@ fn build_inlines(
                     comment: *comment_ids.get(*index).ok_or(OdfError::InvalidModel)?,
                 })
             }
-            InlineDraft::TextBox { body, extent } => {
+            InlineDraft::TextBox { body, extent, appearance } => {
                 // A single flattened paragraph; an empty body still needs a
                 // non-empty blocks vec (the model rejects an empty text box).
                 let paragraph_id = ids.next_id().map_err(|_| OdfError::InvalidModel)?;
@@ -11731,15 +13280,18 @@ fn build_inlines(
                         width_emu,
                         height_emu,
                     }),
-                    fill: None,
-                    border: None,
-                    body_properties: Default::default(),
+                    fill: appearance.fill.clone(),
+                    border: appearance.border.map(picture_border),
+                    body_properties: appearance.properties.clone(),
                     blocks: vec![BlockNode::Paragraph(Paragraph {
                         id: paragraph_id,
-                        properties: ParagraphProperties::default().into(),
+                        properties: ParagraphProperties {
+                            alignment: appearance.alignment,
+                            ..ParagraphProperties::default()
+                        }.into(),
                         inlines,
                     })],
-                    shadow: None,
+                    shadow: appearance.shadow,
                 }))
             }
             InlineDraft::FormField(control) => {
@@ -11866,6 +13418,34 @@ fn read_version(
         }
     }
     OdfVersion::parse(version.as_deref().ok_or(OdfError::UnsupportedVersion)?)
+}
+
+fn read_face_attributes(
+    reader: &NsReader<&[u8]>,
+    element: &BytesStart<'_>,
+    attributes: &mut usize,
+    attribute_bytes: &mut usize,
+    limits: OdfImportLimits,
+    reporter: &mut Reporter,
+) -> Result<(), OdfError> {
+    for attr in element.attributes() {
+        let attr = attr.map_err(|_| OdfError::MalformedContent)?;
+        count_attribute(&attr, attributes, attribute_bytes, limits)?;
+        if is_namespace_declaration(&attr) { continue; }
+        let (namespace, local) = reader.resolver().resolve_attribute(attr.key);
+        let value = decode_attribute(&attr)?;
+        let supported = match (namespace_kind(&namespace), local.as_ref()) {
+            (NamespaceKind::Style, b"name") => !value.is_empty(),
+            (NamespaceKind::Svg, b"font-family") => font_names::first_family(&value).is_some(),
+            (NamespaceKind::Style, b"font-family-generic") => font_names::family_kind(&value).is_some(),
+            (NamespaceKind::Style, b"font-pitch") => font_names::font_pitch(&value).is_some(),
+            _ => false,
+        };
+        if !supported {
+            reporter.report(attribute_feature(reader, &attr), ModelOutcome::Degraded);
+        }
+    }
+    Ok(())
 }
 
 fn count_and_report_attributes(

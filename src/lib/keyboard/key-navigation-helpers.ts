@@ -3,6 +3,7 @@
 // Works with your createSelection() store: { selected:Set<string>, focusedId?:string, anchorId?:string }
 
 import type { Writable } from 'svelte/store';
+import { normalizePathId } from '$lib/shared/path-id';
 
 export interface SelectionState {
 	selected: Set<string>;
@@ -10,6 +11,48 @@ export interface SelectionState {
 	anchorId?: string;
 }
 export type SelectionStore = Writable<SelectionState>;
+
+export function focusFileTree(root: HTMLElement | null, preserveChildFocus = false): void {
+	if (!root?.getClientRects().length || root.closest('[inert]')) return;
+	const active = document.activeElement;
+	if (active?.closest('[data-quick-view]')) return;
+	if (preserveChildFocus && active !== root && root.contains(active)) return;
+	const tile = root.querySelector<HTMLElement>('[role="gridcell"].preview-active') ??
+		root.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]');
+	(tile ?? root).focus({ preventScroll: true });
+}
+
+export function revealPreviewRow(
+	path: string | null,
+	rows: readonly { item: { path: string } }[],
+	container: HTMLElement | null,
+	virtualList: { scrollToIndex(index: number, align: 'nearest'): void } | null,
+	setFocusedId: (path: string) => void,
+	startOffset = 0
+): (() => void) | undefined {
+	if (!path) return;
+	const id = normalizePathId(path);
+	const index = rows.findIndex((row) => normalizePathId(row.item.path) === id);
+	if (index < 0) return;
+	const rowPath = rows[index].item.path;
+	const frame = requestAnimationFrame(() => {
+		setFocusedId(rowPath);
+		if (virtualList) {
+			virtualList.scrollToIndex(index + startOffset, 'nearest');
+			return;
+		}
+		const row = container?.querySelector<HTMLElement>(`[data-node-path="${CSS.escape(rowPath)}"]`);
+		const table = row?.closest('table');
+		const scroller = table?.parentElement;
+		if (!row || !scroller || !table) return;
+		const bounds = row.getBoundingClientRect();
+		const viewport = scroller.getBoundingClientRect();
+		const visibleTop = viewport.top + scroller.clientTop + (table.tHead?.offsetHeight ?? 0);
+		const visibleBottom = viewport.top + scroller.clientTop + scroller.clientHeight;
+		scroller.scrollTop += Math.min(0, bounds.top - visibleTop) || Math.max(0, bounds.bottom - visibleBottom);
+	});
+	return () => cancelAnimationFrame(frame);
+}
 
 // —————————————————————————————————————————
 // Shared selection ops
@@ -54,6 +97,7 @@ export interface TreeNavOptions {
 	getFirstChildId: (id: string) => string | undefined;
 	// Optional behavior
 	onOpen?: (id: string) => void; // Enter
+	onVerticalFocus?: (id: string) => void;
 	isRenaming?: () => boolean; // when true, ignore nav keys
 	pageSize?: () => number; // default 10 for PageUp/Down
 	// Optional: hook Ctrl+A from here (else handle externally)
@@ -64,10 +108,10 @@ export function createTreeKeyHandler(opts: TreeNavOptions) {
 	const page = () => Math.max(1, Math.floor(opts.pageSize?.() ?? 10));
 
 	function currentFocus($s: SelectionState, vis: string[]): string | undefined {
-		// vis array contains normalized IDs, but focusedId might not be normalized
-		// Normalize focusedId for comparison
-		const normalizedFocusedId = $s.focusedId?.toLowerCase().replace(/\\/g, '/');
-		return normalizedFocusedId && vis.includes(normalizedFocusedId) ? normalizedFocusedId : vis[0];
+		const id = $s.focusedId;
+		if (id && vis.includes(id)) return id;
+		const normalizedId = id ? normalizePathId(id) : '';
+		return vis.includes(normalizedId) ? normalizedId : vis[0];
 	}
 
 	function moveFocus(delta: number) {
@@ -163,6 +207,7 @@ export function createTreeKeyHandler(opts: TreeNavOptions) {
 					// Shift+Arrow extends selection, Ctrl+Arrow moves focus without changing selection
 					if (shift) extendRangeSelection(opts.selection, vis, nextId);
 					else focusOnly(opts.selection, nextId); // Always just move focus, don't toggle checkbox
+					if (!shift && !ctrl && !e.altKey) opts.onVerticalFocus?.(nextId);
 				}
 				e.preventDefault();
 				break;

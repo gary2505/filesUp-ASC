@@ -12,12 +12,22 @@
     "onClose": "parent callback after Bits Dialog closes",
     "closeOnOutside": "Optional boolean, default true. Enables dismissal by clicking the backdrop with either mouse button.",
     "closeOnInsideContextMenu": "Optional boolean, default true. Set false to keep the dialog open and allow native context menus inside.",
-    "point": "Optional viewport x/y coordinates for context menus; takes precedence over anchorEl and clamps to viewport.",
-    "preventHorizontalScroll": "Optional boolean, default false. Hides horizontal overflow for narrow menus while retaining vertical scrolling."
+    "onContextMenu": "Optional callback for an unhandled right-click inside the dialog. Prevent the default to keep the dialog open and suppress the native menu.",
+    "point": "Optional viewport x/y coordinates with left, center or right alignment on x (left by default). Takes precedence over anchorEl and clamps to the viewport.",
+    "preventHorizontalScroll": "Optional boolean, default false. Hides horizontal overflow for narrow menus while retaining vertical scrolling.",
+    "fullscreenable": "Optional boolean, default false. Adds a Fullscreen/Restore IconBtn next to Close in visible headers; fullscreen spans viewport width and stops above the app status bar (runtime-measured height, 25px fallback).",
+    "fullscreen": "bindable boolean, default false; reset when the popup closes.",
+    "fullscreenLabel": "Optional string, default 'Fullscreen'.",
+    "restoreLabel": "Optional string, default 'Restore'.",
+    "trapFocus": "Optional boolean, default true; passthrough to Bits Dialog focus trap. Set false when focus must reach caller content portaled outside the dialog.",
+    "bodyScrollY": "Optional boolean, default true; vertical scrolling of the shared Scrollbar body.",
+    "preventBodyScroll": "Optional boolean, default true. Enables the Bits UI document scroll lock while the popup is open.",
+    "bodyClass": "Optional string appended to body classes; also enables the flex flex-auto flex-col body layout like resizable."
   },
   "outputs": {
-    "render": "Modal popup with a non-shrinking header and a shared Scrollbar body, close icon, and optional theme-default backgrounds.",
-    "close": "X, Esc, outside click, and right-click inside the popup or on its overlay close through bound Dialog open state. Right-button outside pointerdown defers to contextmenu to prevent reopening a menu underneath.",
+    "render": "Modal popup with a non-shrinking header and a shared Scrollbar body, close icon, optional Fullscreen/Restore toggle, and optional theme-default backgrounds.",
+    "close": "X, Esc, outside click, and right-click inside the popup or on its overlay close through bound Dialog open state. Right-button outside pointerdown defers to contextmenu to prevent reopening a menu underneath. Elements marked data-popup-portal-root are excluded from outside and context-menu dismissal.",
+    "instanceExports": "toggleFullscreen(), isFullscreen(), requestClose(reason?) via bind:this — for hideHeader callers that render their own header controls.",
     "focus": "initial focus prefers data-popup-initial-focus, then selected option, then first option, then first focusable. Inputs can opt into selecting their value at that point with data-popup-select-initial-value.",
     "drag": "header drag changes popup position and clamps to viewport",
     "viewport": "Default maximum height accounts for the top offset and bottom margin. Anchored/dragged positions are reclamped on window resize and panel size changes."

@@ -1,5 +1,6 @@
 // src/lib/core/bug/bugReporter.ts
 import { get } from 'svelte/store';
+import { invoke } from '@tauri-apps/api/core';
 import { getEntries } from '$lib/system/logging/log-srvice';
 import { getDevTail } from '$lib/system/logging/llog';
 import { operationsStore } from '$lib/system/operations/operation-manager';
@@ -49,7 +50,6 @@ onDiagnosticPolicyChange((policy) =>
 export async function prepareReportIdentity(): Promise<void> {
 	if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
 	try {
-		const { invoke } = await import('@tauri-apps/api/core');
 		backendReportId = await invoke<string>('create_debug_report_id');
 	} catch {
 		/* Portable identity remains available. */

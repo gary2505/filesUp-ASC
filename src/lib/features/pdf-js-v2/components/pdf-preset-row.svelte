@@ -12,6 +12,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { llog } from '$lib/system/logging/llog';
 	import PdfPresetTile from './pdf-preset-tile.svelte';
@@ -149,7 +150,7 @@ CRITICAL:
 	tabindex="0"
 	onkeydown={onKeydown}
 	role="toolbar"
-	aria-label="Shape presets"
+	aria-label={$uiText("ui.pdf_js_v2.shape_presets" /* Shape presets */, "Shape presets")}
 >
 	<!-- Tiles row -->
 	<div class="flex items-center gap-1 px-2 pt-1 pb-0.5 min-h-[40px]">
@@ -161,13 +162,13 @@ CRITICAL:
 		{:else if pageItems.length === 0}
 			<!-- Empty state -->
 			<div class="flex-1 flex items-center justify-center gap-2 py-1">
-				<span class="text-[11px] text-base-content/40">No presets</span>
+				<span class="text-[11px] text-base-content/40">{$uiText("ui.pdf_js_v2.no_presets" /* No presets */, "No presets")}</span>
 				<button
 					type="button"
 					class="btn btn-xs btn-ghost text-primary/70 h-6 min-h-6 px-2 text-[11px]"
 					onclick={() => { addDropOpen = true; }}
-					aria-label="Add preset"
-				>+ Add</button>
+					aria-label={$uiText("ui.pdf_js_v2.add_preset_2" /* Add preset */, "Add preset")}
+				>{$uiText("ui.common.add", "+ Add")}</button>
 			</div>
 		{:else}
 			<!-- Arrow left -->
@@ -177,7 +178,7 @@ CRITICAL:
 					class="btn btn-ghost btn-xs p-0 w-5 h-5 min-h-5 rounded-[3px] flex items-center justify-center shrink-0 disabled:opacity-20"
 					disabled={currentPage === 0}
 					onclick={() => store.setCarouselPage(activeTool, currentPage - 1)}
-					aria-label="Previous presets"
+					aria-label={$uiText("ui.pdf_js_v2.previous_presets" /* Previous presets */, "Previous presets")}
 				>
 					<svg class="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2L4 6L8 10"/></svg>
 				</button>
@@ -203,7 +204,7 @@ CRITICAL:
 					class="btn btn-ghost btn-xs p-0 w-5 h-5 min-h-5 rounded-[3px] flex items-center justify-center shrink-0 disabled:opacity-20"
 					disabled={currentPage >= totalPages - 1}
 					onclick={() => store.setCarouselPage(activeTool, currentPage + 1)}
-					aria-label="Next presets"
+					aria-label={$uiText("ui.pdf_js_v2.next_presets" /* Next presets */, "Next presets")}
 				>
 					<svg class="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 2L8 6L4 10"/></svg>
 				</button>
@@ -219,7 +220,7 @@ CRITICAL:
 					type="button"
 					class="w-[6px] h-[6px] rounded-full transition-colors {i === currentPage ? 'bg-primary/70' : 'bg-base-300'}"
 					onclick={() => store.setCarouselPage(activeTool, i)}
-					aria-label={`Page ${i + 1}`}
+					aria-label={$uiText("ui.copy.page" /* Page {value1} */, "Page {value1}", { value1: (i + 1) })}
 				></button>
 			{/each}
 		</div>
@@ -240,7 +241,7 @@ CRITICAL:
 				>{obj.label}</button>
 			{/each}
 			<hr class="my-1 border-base-300/60"/>
-			<button type="button" class="w-full text-left px-3 py-1.5 text-[12px] hover:bg-base-200 text-base-content/50" onclick={() => addDropOpen = false}>Cancel</button>
+			<button type="button" class="w-full text-left px-3 py-1.5 text-[12px] hover:bg-base-200 text-base-content/50" onclick={() => addDropOpen = false}>{$uiText("recent.cancel", "Cancel")}</button>
 		</div>
 	{/if}
 </div>

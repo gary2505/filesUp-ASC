@@ -15,6 +15,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "server modal" | "provider profile" | "local discovery badge"
 	// CRITICAL for next agent:
 	// 1) switchProvider() resets credentials to profile defaults + re-runs discovery
@@ -56,14 +57,14 @@ CRITICAL:
 
 	// 🔍 SEARCH: "server provider PROFILES" — single source of truth for field config
 	// CRITICAL for next agent: add new provider here, NOT in the template
-	const PROFILES: Record<ServerProviderId, ProviderProfile> = {
-		postgresql: { id: 'postgresql', title: 'PostgreSQL', icon: '🐘', defaultPort: 5432,  defaultUsername: 'postgres',  showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'database',    label: 'Database',    placeholder: 'postgres',     required: false } },
-		mariadb:    { id: 'mariadb',    title: 'MariaDB',    icon: '🛢️', defaultPort: 3306,  defaultUsername: 'root',      showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'database',    label: 'Database',    placeholder: 'mydb',         required: false } },
-		mongodb:    { id: 'mongodb',    title: 'MongoDB',    icon: '🍃', defaultPort: 27017, defaultUsername: '',           showUsername: true,  showDbIndex: false, passwordOptional: true,  thirdField: { key: 'database',    label: 'Database',    placeholder: 'admin',        required: false } },
+	const PROFILES: Record<ServerProviderId, ProviderProfile> = $derived({
+		postgresql: { id: 'postgresql', title: 'PostgreSQL', icon: '🐘', defaultPort: 5432,  defaultUsername: 'postgres',  showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'database',    label: $uiText("ui.copy.database" /* Database */, "Database"),    placeholder: 'postgres',     required: false } },
+		mariadb:    { id: 'mariadb',    title: 'MariaDB',    icon: '🛢️', defaultPort: 3306,  defaultUsername: 'root',      showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'database',    label: $uiText("ui.copy.database" /* Database */, "Database"),    placeholder: 'mydb',         required: false } },
+		mongodb:    { id: 'mongodb',    title: 'MongoDB',    icon: '🍃', defaultPort: 27017, defaultUsername: '',           showUsername: true,  showDbIndex: false, passwordOptional: true,  thirdField: { key: 'database',    label: $uiText("ui.copy.database" /* Database */, "Database"),    placeholder: 'admin',        required: false } },
 		redis:      { id: 'redis',      title: 'Redis',      icon: '🟥', defaultPort: 6379,  defaultUsername: '',           showUsername: false, showDbIndex: true,  passwordOptional: true,  thirdField: null },
-		oracle:     { id: 'oracle',     title: 'Oracle DB',  icon: '🟠', defaultPort: 1521,  defaultUsername: 'system',    showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'serviceName', label: 'Service name', placeholder: 'FREEPDB1',     required: false } },
-		cassandra:  { id: 'cassandra',  title: 'Cassandra',  icon: '🧱', defaultPort: 9042,  defaultUsername: 'cassandra', showUsername: true,  showDbIndex: false, passwordOptional: true,  thirdField: { key: 'keyspace',    label: 'Keyspace',    placeholder: 'my_keyspace',  required: false } },
-	};
+		oracle:     { id: 'oracle',     title: 'Oracle DB',  icon: '🟠', defaultPort: 1521,  defaultUsername: 'system',    showUsername: true,  showDbIndex: false, passwordOptional: false, thirdField: { key: 'serviceName', label: $uiText("ui.copy.service_name" /* Service name */, "Service name"), placeholder: 'FREEPDB1',     required: false } },
+		cassandra:  { id: 'cassandra',  title: 'Cassandra',  icon: '🧱', defaultPort: 9042,  defaultUsername: 'cassandra', showUsername: true,  showDbIndex: false, passwordOptional: true,  thirdField: { key: 'keyspace',    label: $uiText("ui.copy.keyspace" /* Keyspace */, "Keyspace"),    placeholder: 'my_keyspace',  required: false } },
+	});
 
 	const PROVIDER_LIST: ServerProviderId[] = ['postgresql', 'mariadb', 'mongodb', 'redis', 'oracle', 'cassandra'];
 
@@ -263,7 +264,7 @@ CRITICAL:
 	class="fixed inset-0 z-75 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Connect to {profile.title}"
+	aria-label={$uiText("ui.copy.connect_to" /* Connect to {value1} */, "Connect to {value1}", { value1: (profile.title) })}
 >
 	<div
 		class="absolute inset-0"
@@ -285,14 +286,14 @@ CRITICAL:
 				class:cursor-grabbing={dragActive}
 				class:cursor-move={!dragActive}
 				onpointerdown={onDialogHeaderPointerDown}
-				aria-label="Drag connect dialog"
+				aria-label={$uiText("ui.db1hub.drag_connect_dialog" /* Drag connect dialog */, "Drag connect dialog")}
 			>
 				<div class="flex items-center gap-2 mb-0.5">
 					<span class="text-lg" aria-hidden="true">{profile.icon}</span>
-					<h2 class="text-base font-semibold">Connect to {profile.title}</h2>
+					<h2 class="text-base font-semibold">{$uiText("ui.copy.connect_to" /* Connect to {value1} */, "Connect to {value1}", { value1: (profile.title) })}</h2>
 				</div>
 			</button>
-			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label="Close">✕</button>
+			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label={$uiText("gs.close" /* Close */, "Close")}>✕</button>
 		</div>
 
 		<!-- Provider switcher — switch between server providers without closing -->
@@ -317,14 +318,14 @@ CRITICAL:
 				class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'local' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 				onclick={() => switchMode('local')}
 			>
-				This computer
+				{$uiText("ui.db1hub.this_computer" /* This computer */, "This computer")}
 			</button>
 			<button
 				type="button"
 				class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'remote' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 				onclick={() => switchMode('remote')}
 			>
-				Remote server
+				{$uiText("ui.db1hub.remote_server" /* Remote server */, "Remote server")}
 			</button>
 		</div>
 
@@ -336,12 +337,12 @@ CRITICAL:
 					<div class="flex items-center gap-2 text-xs min-w-0">
 						{#if discovering}
 							<span class="loading loading-spinner loading-xs opacity-40 shrink-0"></span>
-							<span class="text-base-content/50">Checking localhost:{profile.defaultPort}…</span>
+							<span class="text-base-content/50">{$uiText("ui.copy.checking_localhost" /* Checking localhost:{value1}… */, "Checking localhost:{value1}…", { value1: (profile.defaultPort) })}</span>
 						{:else if localStatus?.found}
 							<span class="text-success font-medium shrink-0">✓</span>
-							<span class="text-success">Running on localhost:{localStatus.port}</span>
+							<span class="text-success">{$uiText("ui.copy.running_on_localhost" /* Running on localhost:{value1} */, "Running on localhost:{value1}", { value1: (localStatus.port) })}</span>
 						{:else}
-							<span class="text-base-content/35">Port {profile.defaultPort} not responding on localhost</span>
+							<span class="text-base-content/35">{$uiText("ui.copy.port_not_responding_on_localhost" /* Port {value1} not responding on localhost */, "Port {value1} not responding on localhost", { value1: (profile.defaultPort) })}</span>
 						{/if}
 					</div>
 					<button
@@ -349,7 +350,7 @@ CRITICAL:
 						class="btn btn-ghost btn-xs shrink-0 ml-2"
 						disabled={discovering}
 						onclick={() => discoverLocal()}
-						aria-label="Refresh local detection"
+						aria-label={$uiText("ui.db1hub.refresh_local_detection" /* Refresh local detection */, "Refresh local detection")}
 					>
 						{#if discovering}
 							<span class="loading loading-spinner loading-xs"></span>
@@ -361,13 +362,13 @@ CRITICAL:
 			{:else}
 				<!-- 🔍 SEARCH: "server address field" — only in remote mode -->
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Server address</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.server_address" /* Server address */, "Server address")}</span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="text"
 						bind:value={serverAddress}
 						oninput={markDirty}
-						placeholder="192.168.1.50 or db.company.com"
+						placeholder={$uiText("ui.db1hub.192_168_1_50_or_db_company_com" /* 192.168.1.50 or db.company.com */, "192.168.1.50 or db.company.com")}
 						autocomplete="off"
 					/>
 				</label>
@@ -378,7 +379,7 @@ CRITICAL:
 			<div class="space-y-3">
 				{#if profile.showUsername}
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Username</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.username", "Username")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="text"
@@ -392,8 +393,8 @@ CRITICAL:
 
 				<label class="form-control">
 					<span class="label-text text-xs mb-1">
-						Password
-						{#if profile.passwordOptional}<span class="opacity-40">(optional)</span>{/if}
+						{$uiText("ui.common.password", "Password")}
+						{#if profile.passwordOptional}<span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span>{/if}
 					</span>
 					<input
 						class="input input-sm input-bordered w-full"
@@ -407,7 +408,7 @@ CRITICAL:
 
 				{#if profile.showDbIndex}
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Database index</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_index" /* Database index */, "Database index")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="number"
@@ -423,7 +424,7 @@ CRITICAL:
 					<label class="form-control">
 						<span class="label-text text-xs mb-1">
 							{profile.thirdField.label}
-							{#if !profile.thirdField.required}<span class="opacity-40">(optional)</span>{/if}
+							{#if !profile.thirdField.required}<span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span>{/if}
 						</span>
 						<input
 							class="input input-sm input-bordered w-full"
@@ -438,7 +439,7 @@ CRITICAL:
 
 			<!-- Display name (optional) -->
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Display name <span class="opacity-40">(optional)</span></span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")} <span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span></span>
 				<input
 					class="input input-sm input-bordered w-full"
 					type="text"
@@ -456,14 +457,14 @@ CRITICAL:
 					class="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-base-200 transition-colors"
 					onclick={() => (advancedOpen = !advancedOpen)}
 				>
-					<span>Advanced options</span>
+					<span>{$uiText("ui.common.advanced_options", "Advanced options")}</span>
 					<span class="opacity-50 text-[10px]">{advancedOpen ? '▴' : '▾'}</span>
 				</button>
 				{#if advancedOpen}
 					<div class="px-3 pb-3 pt-3 border-t border-base-300 space-y-3" transition:slide={{ duration: 150 }}>
 						<div class="grid grid-cols-2 gap-3">
 							<label class="form-control">
-								<span class="label-text text-xs mb-1">Port</span>
+								<span class="label-text text-xs mb-1">{$uiText("ui.common.port", "Port")}</span>
 								<input
 									class="input input-sm input-bordered w-full"
 									type="number"
@@ -480,9 +481,9 @@ CRITICAL:
 									bind:value={advancedSsl}
 									onchange={markDirty}
 								>
-									<option value="auto">Auto</option>
-									<option value="disabled">Disabled</option>
-									<option value="required">Required</option>
+									<option value="auto">{$uiText("gs.menu.results.auto" /* Auto */, "Auto")}</option>
+									<option value="disabled">{$uiText("system.disabled", "Disabled")}</option>
+									<option value="required">{$uiText("ui.common.required", "Required")}</option>
 								</select>
 							</label>
 						</div>
@@ -495,9 +496,9 @@ CRITICAL:
 				<p class="text-error text-xs">{error}</p>
 			{:else if testStatus === 'fail'}
 				<p class="text-error text-xs">
-					✗ Could not connect. Check credentials.
+					{$uiText("ui.db1hub.could_not_connect_check_credentials" /* ✗ Could not connect. Check credentials. */, "✗ Could not connect. Check credentials.")}
 					{#if !advancedOpen}
-						<button type="button" class="underline ml-1 hover:no-underline" onclick={() => (advancedOpen = true)}>Advanced options</button>
+						<button type="button" class="underline ml-1 hover:no-underline" onclick={() => (advancedOpen = true)}>{$uiText("ui.common.advanced_options", "Advanced options")}</button>
 					{/if}
 				</p>
 			{/if}
@@ -511,23 +512,23 @@ CRITICAL:
 					disabled={isTestDisabled}
 				>
 					{#if testStatus === 'testing'}
-						<span class="loading loading-spinner loading-xs"></span> Testing…
+						<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 					{:else}
-						Test connection
+						{$uiText("ui.db1hub.test_connection_2" /* Test connection */, "Test connection")}
 					{/if}
 				</button>
 				{#if testStatus === 'ok'}<span class="text-success font-bold">✓</span>{/if}
 				</div>
 
 				<div class="flex gap-2">
-					<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+					<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 					<button
 						type="button"
 						class="btn btn-primary btn-sm"
 						disabled={isConnectDisabled}
 						onclick={submit}
 					>
-						{submitting ? 'Connecting…' : 'Connect'}
+						{submitting ? $uiText("ui.db1hub.connecting" /* Connecting… */, "Connecting…") : $uiText("ui.common.connect" /* Connect */, "Connect")}
 					</button>
 				</div>
 			</div>

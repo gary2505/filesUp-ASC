@@ -6,6 +6,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
          Live sample document + db.createCollection() command preview.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "CreateCollectionPanel" | "mongodb create collection tab" | "mongo new collection"
 	// CRITICAL for next agent:
 	// 1) Collection name is the ONLY required field — everything else is optional
@@ -95,13 +96,13 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 	// ── Templates ────────────────────────────────────────────────────────
 	// 🔍 SEARCH: "collection templates" — defines starter field sets per template
 
-	const TEMPLATES: Record<string, { label: string; fields: Partial<CollectionField>[] }> = {
+	const TEMPLATES: Record<string, { label: string; fields: Partial<CollectionField>[] }> = $derived({
 		flexible: {
-			label: 'Flexible collection',
+			label: $uiText("ui.copy.flexible_collection" /* Flexible collection */, "Flexible collection"),
 			fields: [],
 		},
 		customer: {
-			label: 'Customer records',
+			label: $uiText("ui.copy.customer_records" /* Customer records */, "Customer records"),
 			fields: [
 				{ name: 'name',      type: 'string', required: true,  sampleValue: 'Jane Doe' },
 				{ name: 'email',     type: 'string', required: false, sampleValue: 'jane@example.com' },
@@ -110,7 +111,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			],
 		},
 		eventlog: {
-			label: 'Event logs',
+			label: $uiText("ui.copy.event_logs" /* Event logs */, "Event logs"),
 			fields: [
 				{ name: 'type',      type: 'string', required: true,  sampleValue: 'user.login' },
 				{ name: 'message',   type: 'string', required: false, sampleValue: 'User logged in' },
@@ -120,7 +121,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			],
 		},
 		timeseries: {
-			label: 'Time series events',
+			label: $uiText("ui.copy.time_series_events" /* Time series events */, "Time series events"),
 			fields: [
 				{ name: 'timestamp', type: 'date',   required: true,  sampleValue: '2026-04-29T12:00:00Z' },
 				{ name: 'metadata',  type: 'object', required: false, sampleValue: '{}' },
@@ -128,7 +129,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			],
 		},
 		audit: {
-			label: 'Audit history',
+			label: $uiText("ui.copy.audit_history" /* Audit history */, "Audit history"),
 			fields: [
 				{ name: 'action',     type: 'string', required: true,  sampleValue: 'UPDATE' },
 				{ name: 'userId',     type: 'string', required: true,  sampleValue: 'user_123' },
@@ -139,10 +140,10 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			],
 		},
 		empty: {
-			label: 'Empty collection',
+			label: $uiText("ui.copy.empty_collection" /* Empty collection */, "Empty collection"),
 			fields: [],
 		},
-	};
+	});
 
 	const TEMPLATE_ORDER = ['flexible', 'customer', 'eventlog', 'timeseries', 'audit', 'empty'];
 
@@ -299,9 +300,9 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 
 	function validate(): string | null {
 		const name = collectionName.trim();
-		if (!name) return 'Collection name is required.';
-		if (!/^[a-zA-Z_][a-zA-Z0-9_.$-]*$/.test(name)) return 'Collection name contains invalid characters.';
-		if (name.startsWith('system.')) return 'Collection names starting with "system." are reserved.';
+		if (!name) return $uiText("ui.copy.collection_name_is_required" /* Collection name is required. */, "Collection name is required.");
+		if (!/^[a-zA-Z_][a-zA-Z0-9_.$-]*$/.test(name)) return $uiText("ui.copy.collection_name_contains_invalid_characters" /* Collection name contains invalid characters. */, "Collection name contains invalid characters.");
+		if (name.startsWith('system.')) return $uiText("ui.copy.collection_names_starting_with_system_are_reserved" /* Collection names starting with "system." are reserved. */, "Collection names starting with \"system.\" are reserved.");
 		return null;
 	}
 
@@ -336,19 +337,19 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 	const isDisabled = $derived(!!validate() || submitting);
 
 	// ── Field type options ────────────────────────────────────────────────
-	const FIELD_TYPES: { value: FieldType; label: string }[] = [
-		{ value: 'string',   label: 'string' },
-		{ value: 'number',   label: 'number' },
-		{ value: 'int',      label: 'int' },
-		{ value: 'long',     label: 'long' },
-		{ value: 'decimal',  label: 'decimal128' },
-		{ value: 'bool',     label: 'boolean' },
-		{ value: 'date',     label: 'date' },
-		{ value: 'object',   label: 'object' },
-		{ value: 'array',    label: 'array' },
-		{ value: 'objectId', label: 'objectId' },
-		{ value: 'mixed',    label: 'mixed' },
-	];
+	const FIELD_TYPES: { value: FieldType; label: string }[] = $derived([
+		{ value: 'string',   label: $uiText("ui.copy.string" /* string */, "string") },
+		{ value: 'number',   label: $uiText("ui.copy.number" /* number */, "number") },
+		{ value: 'int',      label: $uiText("ui.copy.int" /* int */, "int") },
+		{ value: 'long',     label: $uiText("ui.copy.long" /* long */, "long") },
+		{ value: 'decimal',  label: $uiText("ui.copy.decimal128" /* decimal128 */, "decimal128") },
+		{ value: 'bool',     label: $uiText("ui.copy.boolean" /* boolean */, "boolean") },
+		{ value: 'date',     label: $uiText("ui.db1hub.date" /* date */, "date") },
+		{ value: 'object',   label: $uiText("ui.copy.object" /* object */, "object") },
+		{ value: 'array',    label: $uiText("ui.copy.array" /* array */, "array") },
+		{ value: 'objectId', label: $uiText("ui.db1hub.objectid" /* objectId */, "objectId") },
+		{ value: 'mixed',    label: $uiText("ui.copy.mixed" /* mixed */, "mixed") },
+	]);
 </script>
 
 <!-- 🔍 SEARCH: "create collection panel root" -->
@@ -357,10 +358,10 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 	<!-- ── Header ──────────────────────────────────────────────────────── -->
 	<div class="flex items-center justify-between px-5 py-3 border-b border-base-300 shrink-0">
 		<div>
-			<h2 class="text-sm font-semibold">Create Collection</h2>
+			<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.create_collection" /* Create Collection */, "Create Collection")}</h2>
 			<p class="text-xs opacity-50 mt-0.5">{dbLabel}</p>
 		</div>
-		<span class="text-xs opacity-40">MongoDB</span>
+		<span class="text-xs opacity-40">{$uiText("ui.db1hub.mongodb" /* MongoDB */, "MongoDB")}</span>
 	</div>
 
 	<!-- ── Scrollable body ──────────────────────────────────────────────── -->
@@ -370,18 +371,18 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 		<div class="border border-base-300 rounded-lg p-4 space-y-3">
 			<div class="grid grid-cols-2 gap-3">
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Collection name <span class="text-error">*</span></span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.collection_name" /* Collection name */, "Collection name")} <span class="text-error">*</span></span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="text"
-						placeholder="customers"
+						placeholder={$uiText("ui.db1hub.customers" /* customers */, "customers")}
 						bind:value={collectionName}
 						oninput={() => { if (createError) createError = ''; }}
 					/>
 				</label>
 
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Template</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.common.template", "Template")}</span>
 					<select
 						class="select select-sm select-bordered w-full"
 						value={selectedTemplate}
@@ -398,7 +399,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 				<p class="text-error text-xs">{createError}</p>
 			{/if}
 
-			<p class="text-xs opacity-40">Fields are optional unless validation is enabled.</p>
+			<p class="text-xs opacity-40">{$uiText("ui.db1hub.fields_are_optional_unless_validation_is_enabled" /* Fields are optional unless validation is enabled. */, "Fields are optional unless validation is enabled.")}</p>
 		</div>
 
 		<!-- ── Fields / Shape + Field Details ─────────────────────────── -->
@@ -407,13 +408,13 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			<!-- Left: field grid -->
 			<div class="border border-base-300 rounded-lg overflow-hidden">
 				<div class="bg-base-200 px-3 py-2 flex items-center justify-between">
-					<span class="text-xs font-medium">Fields / Shape</span>
+					<span class="text-xs font-medium">{$uiText("ui.db1hub.fields_shape" /* Fields / Shape */, "Fields / Shape")}</span>
 					<button
 						type="button"
 						class="btn btn-ghost btn-xs text-xs"
 						onclick={addField}
 					>
-						+ Field
+						{$uiText("ui.db1hub.field_2" /* + Field */, "+ Field")}
 					</button>
 				</div>
 
@@ -422,9 +423,9 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 						<thead>
 							<tr class="bg-base-100">
 								<th class="text-xs font-medium w-6">#</th>
-								<th class="text-xs font-medium">Field</th>
-								<th class="text-xs font-medium">Type</th>
-								<th class="text-xs font-medium w-16">Required</th>
+								<th class="text-xs font-medium">{$uiText("ui.db1hub.field" /* Field */, "Field")}</th>
+								<th class="text-xs font-medium">{$uiText("sortGroup.type", "Type")}</th>
+								<th class="text-xs font-medium w-16">{$uiText("ui.common.required", "Required")}</th>
 								<th class="w-8"></th>
 							</tr>
 						</thead>
@@ -439,13 +440,13 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									<td class="opacity-40 text-xs">{i + 1}</td>
 									<td>
 										{#if field.name === '_id'}
-											<span class="font-mono text-xs opacity-60">_id</span>
+											<span class="font-mono text-xs opacity-60">{$uiText("ui.db1hub.id" /* _id */, "_id")}</span>
 										{:else}
 											<input
 												class="input input-xs input-ghost w-full font-mono"
 												class:input-bordered={selectedFieldIdx !== i}
 												type="text"
-												placeholder="fieldName"
+												placeholder={$uiText("ui.db1hub.fieldname" /* fieldName */, "fieldName")}
 												value={field.name}
 												oninput={(e) => patchField(i, 'name', e.currentTarget.value)}
 												onclick={(e) => e.stopPropagation()}
@@ -454,7 +455,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									</td>
 									<td>
 										{#if field.name === '_id'}
-											<span class="font-mono text-xs opacity-50">objectId</span>
+											<span class="font-mono text-xs opacity-50">{$uiText("ui.db1hub.objectid" /* objectId */, "objectId")}</span>
 										{:else}
 											<select
 												class="select select-xs select-ghost w-full font-mono"
@@ -471,7 +472,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									</td>
 									<td class="text-center">
 										{#if field.name === '_id'}
-											<span class="text-xs opacity-40">Auto</span>
+											<span class="text-xs opacity-40">{$uiText("gs.menu.results.auto" /* Auto */, "Auto")}</span>
 										{:else}
 											<input
 												type="checkbox"
@@ -488,7 +489,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 												type="button"
 												class="btn btn-ghost btn-xs opacity-30 hover:opacity-100 hover:text-error"
 												onclick={(e) => { e.stopPropagation(); removeField(i); }}
-												aria-label="Remove field"
+												aria-label={$uiText("ui.db1hub.remove_field" /* Remove field */, "Remove field")}
 											>✕</button>
 										{/if}
 									</td>
@@ -502,13 +503,13 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			<!-- Right: field details -->
 			<div class="border border-base-300 rounded-lg overflow-hidden">
 				<div class="bg-base-200 px-3 py-2">
-					<span class="text-xs font-medium">Field Details</span>
+					<span class="text-xs font-medium">{$uiText("ui.db1hub.field_details" /* Field Details */, "Field Details")}</span>
 				</div>
 
 				{#if hasSelection && selectedField && selectedFieldIdx !== null && selectedField.name !== '_id'}
 					<div class="p-3 space-y-3">
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Name</span>
+							<span class="label-text text-xs mb-1">{$uiText("sortGroup.name", "Name")}</span>
 							<input
 								class="input input-sm input-bordered w-full font-mono"
 								type="text"
@@ -518,7 +519,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 						</label>
 
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Type</span>
+							<span class="label-text text-xs mb-1">{$uiText("sortGroup.type", "Type")}</span>
 							<select
 								class="select select-sm select-bordered w-full"
 								value={selectedField.type}
@@ -538,7 +539,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									checked={selectedField.required}
 									onchange={(e) => patchField(selectedFieldIdx!, 'required', e.currentTarget.checked)}
 								/>
-								<span class="label-text text-xs">Required</span>
+								<span class="label-text text-xs">{$uiText("ui.common.required", "Required")}</span>
 							</label>
 							<label class="flex items-center gap-2 cursor-pointer">
 								<input
@@ -547,7 +548,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									checked={selectedField.uniqueIndex}
 									onchange={(e) => patchField(selectedFieldIdx!, 'uniqueIndex', e.currentTarget.checked)}
 								/>
-								<span class="label-text text-xs">Unique index</span>
+								<span class="label-text text-xs">{$uiText("ui.db1hub.unique_index" /* Unique index */, "Unique index")}</span>
 							</label>
 							<label class="flex items-center gap-2 cursor-pointer">
 								<input
@@ -556,14 +557,14 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									checked={selectedField.allowNull}
 									onchange={(e) => patchField(selectedFieldIdx!, 'allowNull', e.currentTarget.checked)}
 								/>
-								<span class="label-text text-xs">Allow null</span>
+								<span class="label-text text-xs">{$uiText("ui.db1hub.allow_null" /* Allow null */, "Allow null")}</span>
 							</label>
 						</div>
 
 						{#if selectedField.type === 'string'}
 							<div class="grid grid-cols-2 gap-2">
 								<label class="form-control">
-									<span class="label-text text-xs mb-1">Min length</span>
+									<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.min_length" /* Min length */, "Min length")}</span>
 									<input
 										class="input input-xs input-bordered w-full"
 										type="number"
@@ -574,7 +575,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 									/>
 								</label>
 								<label class="form-control">
-									<span class="label-text text-xs mb-1">Max length</span>
+									<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.max_length" /* Max length */, "Max length")}</span>
 									<input
 										class="input input-xs input-bordered w-full"
 										type="number"
@@ -586,7 +587,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 								</label>
 							</div>
 							<label class="form-control">
-								<span class="label-text text-xs mb-1">Pattern (regex)</span>
+								<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.pattern_regex" /* Pattern (regex) */, "Pattern (regex)")}</span>
 								<input
 									class="input input-xs input-bordered w-full font-mono"
 									type="text"
@@ -598,31 +599,31 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 						{/if}
 
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Description</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.description" /* Description */, "Description")}</span>
 							<input
 								class="input input-xs input-bordered w-full"
 								type="text"
 								value={selectedField.description}
 								oninput={(e) => patchField(selectedFieldIdx!, 'description', e.currentTarget.value)}
-								placeholder="Optional note"
+								placeholder={$uiText("ui.db1hub.optional_note" /* Optional note */, "Optional note")}
 							/>
 						</label>
 					</div>
 				{:else if hasSelection && selectedField?.name === '_id'}
-					<div class="p-3 text-xs opacity-50">_id is managed automatically by MongoDB.</div>
+					<div class="p-3 text-xs opacity-50">{$uiText("ui.db1hub.id_is_managed_automatically_by_mongodb" /* _id is managed automatically by MongoDB. */, "_id is managed automatically by MongoDB.")}</div>
 				{:else}
-					<div class="p-3 text-xs opacity-40">Select a field to edit its details.</div>
+					<div class="p-3 text-xs opacity-40">{$uiText("ui.db1hub.select_a_field_to_edit_its_details" /* Select a field to edit its details. */, "Select a field to edit its details.")}</div>
 				{/if}
 			</div>
 		</div>
 
 		<!-- ── Collection Options ──────────────────────────────────────── -->
 		<div class="border border-base-300 rounded-lg p-4 space-y-3">
-			<p class="text-xs font-medium">Collection Options</p>
+			<p class="text-xs font-medium">{$uiText("ui.db1hub.collection_options" /* Collection Options */, "Collection Options")}</p>
 
 			<!-- Type selector -->
 			<div class="flex flex-col gap-1.5">
-				<span class="text-xs opacity-60">Type</span>
+				<span class="text-xs opacity-60">{$uiText("sortGroup.type", "Type")}</span>
 				<div class="flex gap-4 text-sm">
 					{#each [['standard','Standard collection'],['timeseries','Time series collection'],['capped','Capped collection']] as [val, lbl]}
 						<label class="flex items-center gap-2 cursor-pointer">
@@ -645,24 +646,24 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 				<div class="border border-base-300 rounded-md p-3 space-y-3 bg-base-50">
 					<div class="grid grid-cols-2 gap-3">
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Time field <span class="text-error">*</span></span>
-							<input class="input input-sm input-bordered w-full" type="text" bind:value={tsTimeField} placeholder="timestamp" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.time_field" /* Time field */, "Time field")} <span class="text-error">*</span></span>
+							<input class="input input-sm input-bordered w-full" type="text" bind:value={tsTimeField} placeholder={$uiText("ui.db1hub.timestamp" /* timestamp */, "timestamp")} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Metadata field</span>
-							<input class="input input-sm input-bordered w-full" type="text" bind:value={tsMetaField} placeholder="metadata" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.metadata_field" /* Metadata field */, "Metadata field")}</span>
+							<input class="input input-sm input-bordered w-full" type="text" bind:value={tsMetaField} placeholder={$uiText("ui.db1hub.metadata" /* metadata */, "metadata")} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Granularity</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.granularity" /* Granularity */, "Granularity")}</span>
 							<select class="select select-sm select-bordered w-full" bind:value={tsGranularity}>
-								<option value="seconds">Seconds</option>
-								<option value="minutes">Minutes</option>
-								<option value="hours">Hours</option>
+								<option value="seconds">{$uiText("ui.db1hub.seconds" /* Seconds */, "Seconds")}</option>
+								<option value="minutes">{$uiText("ui.db1hub.minutes" /* Minutes */, "Minutes")}</option>
+								<option value="hours">{$uiText("gs.recent.customHours", "Hours")}</option>
 							</select>
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Expire after (sec)</span>
-							<input class="input input-sm input-bordered w-full" type="number" min="0" bind:value={tsExpireAfterSeconds} placeholder="optional" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.expire_after_sec" /* Expire after (sec) */, "Expire after (sec)")}</span>
+							<input class="input input-sm input-bordered w-full" type="number" min="0" bind:value={tsExpireAfterSeconds} placeholder={$uiText("ui.db1hub.optional" /* optional */, "optional")} />
 						</label>
 					</div>
 				</div>
@@ -673,12 +674,12 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 				<div class="border border-base-300 rounded-md p-3 space-y-3 bg-base-50">
 					<div class="grid grid-cols-2 gap-3">
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Max size (MB) <span class="text-error">*</span></span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.max_size_mb" /* Max size (MB) */, "Max size (MB)")} <span class="text-error">*</span></span>
 							<input class="input input-sm input-bordered w-full" type="number" min="1" bind:value={cappedSizeMb} placeholder="10" />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Max documents</span>
-							<input class="input input-sm input-bordered w-full" type="number" min="1" bind:value={cappedMaxDocs} placeholder="optional" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.max_documents" /* Max documents */, "Max documents")}</span>
+							<input class="input input-sm input-bordered w-full" type="number" min="1" bind:value={cappedMaxDocs} placeholder={$uiText("ui.db1hub.optional" /* optional */, "optional")} />
 						</label>
 					</div>
 				</div>
@@ -686,14 +687,14 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 
 			<!-- Validation -->
 			<div class="flex items-center gap-3">
-				<span class="text-xs opacity-60">Validation</span>
+				<span class="text-xs opacity-60">{$uiText("ui.db1hub.validation" /* Validation */, "Validation")}</span>
 				<select class="select select-sm select-bordered" bind:value={validationMode}>
-					<option value="off">Off</option>
-					<option value="warn">Warn only</option>
-					<option value="error">Block invalid documents</option>
+					<option value="off">{$uiText("diff.common.off", "Off")}</option>
+					<option value="warn">{$uiText("ui.db1hub.warn_only" /* Warn only */, "Warn only")}</option>
+					<option value="error">{$uiText("ui.db1hub.block_invalid_documents" /* Block invalid documents */, "Block invalid documents")}</option>
 				</select>
 				{#if validationMode !== 'off'}
-					<span class="text-xs opacity-50">Applies to fields with Required / pattern rules above</span>
+					<span class="text-xs opacity-50">{$uiText("ui.db1hub.applies_to_fields_with_required_pattern_rules_above" /* Applies to fields with Required / pattern rules above */, "Applies to fields with Required / pattern rules above")}</span>
 				{/if}
 			</div>
 		</div>
@@ -703,7 +704,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			<!-- Sample document -->
 			<div class="border border-base-300 rounded-lg overflow-hidden">
 				<div class="bg-base-200 px-3 py-2">
-					<span class="text-xs font-medium">Sample Document</span>
+					<span class="text-xs font-medium">{$uiText("ui.db1hub.sample_document" /* Sample Document */, "Sample Document")}</span>
 				</div>
 				<pre class="p-3 text-xs font-mono bg-base-100 overflow-x-auto text-base-content whitespace-pre-wrap">{sampleDocument}</pre>
 			</div>
@@ -711,7 +712,7 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 			<!-- Command preview -->
 			<div class="border border-base-300 rounded-lg overflow-hidden">
 				<div class="bg-base-200 px-3 py-2">
-					<span class="text-xs font-medium">Command Preview</span>
+					<span class="text-xs font-medium">{$uiText("ui.db1hub.command_preview" /* Command Preview */, "Command Preview")}</span>
 				</div>
 				<pre class="p-3 text-xs font-mono bg-base-100 overflow-x-auto text-base-content whitespace-pre-wrap">{commandPreview}</pre>
 			</div>
@@ -722,10 +723,10 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 	<!-- ── Footer ──────────────────────────────────────────────────────── -->
 	<div class="shrink-0 border-t border-base-300 px-5 py-3 flex items-center justify-between">
 		<p class="text-xs opacity-40">
-			Only collection name is required. All other options are optional.
+			{$uiText("ui.db1hub.only_collection_name_is_required_all_other_options_are" /* Only collection name is required. All other options are optional. */, "Only collection name is required. All other options are optional.")}
 		</p>
 		<div class="flex gap-2">
-			<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+			<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 			<button
 				type="button"
 				class="btn btn-primary btn-sm"
@@ -733,9 +734,9 @@ PURPOSE: MongoDB "Create Collection" P2 workspace tab.
 				onclick={submit}
 			>
 				{#if submitting}
-					<span class="loading loading-spinner loading-xs"></span> Creating…
+					<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.db1hub.creating" /* Creating… */, "Creating…")}
 				{:else}
-					Create Collection
+					{$uiText("ui.db1hub.create_collection" /* Create Collection */, "Create Collection")}
 				{/if}
 			</button>
 		</div>

@@ -6,6 +6,7 @@ PURPOSE: Persistent workspace rulers (top horizontal + left vertical) showing im
 TRIGGER: Visible when drawingController.rulersVisible === true.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import type { DrawingController } from './drawing-controller.svelte';
 
@@ -531,7 +532,7 @@ TRIGGER: Visible when drawingController.rulersVisible === true.
 		class="w-full h-full flex items-center justify-center cursor-pointer hover:bg-info/20 transition-colors border-none p-0"
 		style="background:{bgColors().bg};"
 		onclick={(e) => { e.stopPropagation(); controller.requestOpenRulesPopup(); }}
-		title="Ruler settings"
+		title={$uiText("preview.toolbar.rulerSettings", "Ruler settings")}
 	>
 		<span class="text-[11px] leading-none opacity-60 hover:opacity-100">⚙</span>
 	</button>

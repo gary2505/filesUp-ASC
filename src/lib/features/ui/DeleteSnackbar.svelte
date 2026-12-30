@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	/**
 	 * DeleteSnackbar.svelte
 	 *
@@ -146,8 +147,8 @@
 
 			const errorMsg =
 				error instanceof Error && error.message === 'TIMEOUT'
-					? 'Undo timed out. Restore the items from the Recycle Bin.'
-					: 'Undo unavailable. Restore the items from the Recycle Bin.';
+					? $uiText("ui.copy.undo_timed_out_restore_the_items_from_the_recycle_bin" /* Undo timed out. Restore the items from the Recycle Bin. */, "Undo timed out. Restore the items from the Recycle Bin.")
+					: $uiText("ui.copy.undo_unavailable_restore_the_items_from_the_recycle_bin" /* Undo unavailable. Restore the items from the Recycle Bin. */, "Undo unavailable. Restore the items from the Recycle Bin.");
 
 			deleteSnackbar.error(errorMsg);
 		}
@@ -160,56 +161,36 @@
 	}
 
 	function getPrimaryLabel(): string {
-		const label = isTooLarge ? 'Delete Permanently' : isOperating ? 'Cancel' : 'Close';
+		const label = isTooLarge ? $uiText("ui.foldertree.delete_permanently" /* Delete Permanently */, "Delete Permanently") : isOperating ? $uiText("common.cancel" /* Cancel */, "Cancel") : $uiText("common.close" /* Close */, "Close");
 
 		return label;
-	}
-
-	function getTitle(): string {
-		if (isTooLarge) return 'ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â File too large for Recycle Bin';
-
-		if (snackbarState.phase === 'preparing') {
-			return 'Preparing to move items to TrashÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦';
-		}
-
-		if (snackbarState.phase === 'deleting') {
-			return 'Deleting items to TrashÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦';
-		}
-
-		if (snackbarState.phase === 'completed') {
-			const count = snackbarState.totalItems;
-			const size = formatSize(snackbarState.sizeBytes || 0);
-			return `ÃƒÂ°Ã…Â¸Ã¢â‚¬â€Ã¢â‚¬ËœÃƒÂ¯Ã‚Â¸Ã‚Â Moved ${count} item${count === 1 ? '' : 's'} (${size}) to Trash`;
-		}
-
-		return 'Deleting to Recycle Bin';
 	}
 
 	function getStatusMessage(): string {
 		let message = '';
 
 		if (isTooLarge) {
-			message = 'Must be deleted permanently.';
+			message = $uiText("ui.copy.must_be_deleted_permanently" /* Must be deleted permanently. */, "Must be deleted permanently.");
 		} else if (snackbarState.phase === 'preparing') {
-			message = 'Preparing items…';
+			message = $uiText("ui.copy.preparing_items" /* Preparing items… */, "Preparing items…");
 		} else if (snackbarState.phase === 'deleting') {
-			message = 'Deleting items…';
+			message = $uiText("ui.copy.deleting_items" /* Deleting items… */, "Deleting items…");
 		} else if (snackbarState.phase === 'completed') {
 			const count = snackbarState.totalItems;
 			if (snackbarState.permanentDelete) {
-				message = count === 1 ? '✖️ Deleted forever' : `✖️ Deleted ${count} items forever`;
+				message = count === 1 ? $uiText("ui.copy.deleted_forever" /* ✖️ Deleted forever */, "✖️ Deleted forever") : $uiText("ui.copy.deleted_items_forever" /* ✖️ Deleted {value1} items forever */, "✖️ Deleted {value1} items forever", { value1: (count) });
 			} else {
 				// Show filename for single file, count for multiple
 				if (count === 1 && snackbarState.firstFileName) {
-					message = `🗑️ "${snackbarState.firstFileName}" moved to Trash`;
+					message = $uiText("ui.copy.moved_to_trash_2" /* 🗑️ "{value1}" moved to Trash */, "🗑️ \"{value1}\" moved to Trash", { value1: (snackbarState.firstFileName) });
 				} else {
-					message = count === 1 ? '🗑️ Moved to Trash' : `🗑️ ${count} items moved to Trash`;
+					message = count === 1 ? $uiText("ui.copy.moved_to_trash" /* 🗑️ Moved to Trash */, "🗑️ Moved to Trash") : $uiText("ui.copy.items_moved_to_trash" /* 🗑️ {value1} items moved to Trash */, "🗑️ {value1} items moved to Trash", { value1: (count) });
 				}
 			}
 		} else if (snackbarState.phase === 'cancelled') {
-			message = 'Delete cancelled';
+			message = $uiText("ui.copy.delete_cancelled" /* Delete cancelled */, "Delete cancelled");
 		} else if (snackbarState.phase === 'error') {
-			message = '❌ Delete failed';
+			message = $uiText("ui.copy.delete_failed" /* ❌ Delete failed */, "❌ Delete failed");
 		}
 
 		return message;
@@ -221,7 +202,7 @@
 		}
 		const size = formatSize(snackbarState.sizeBytes || 0);
 		if (currentNumber > 0) {
-			return `Found ${currentNumber.toLocaleString()} items (${size})`;
+			return $uiText("ui.copy.found_items" /* Found {value1} items ({value2}) */, "Found {value1} items ({value2})", { value1: (currentNumber.toLocaleString()), value2: (size) });
 		}
 		return '';
 	}
@@ -262,8 +243,7 @@
 						</div>
 						{#if isCompleted && snackbarState.partialFailureCount && snackbarState.partialFailureCount > 0}
 							<div class="text-xs opacity-80 mt-1 text-warning">
-								ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â {snackbarState.partialFailureCount} file{snackbarState.partialFailureCount === 1 ? '' : 's'} couldn't
-								be deleted
+								{snackbarState.partialFailureCount === 1 ? $uiText("ui.copy.file_couldn_t_be_deleted" /* ⚠️ {value1} file couldn’t be deleted */, "⚠️ {value1} file couldn’t be deleted", { value1: (snackbarState.partialFailureCount) }) : $uiText("ui.copy.files_couldn_t_be_deleted" /* ⚠️ {value1} files couldn’t be deleted */, "⚠️ {value1} files couldn’t be deleted", { value1: (snackbarState.partialFailureCount) })}
 							</div>
 						{/if}
 					</div>
@@ -271,7 +251,7 @@
 					<!-- Action Button: Tier 1 always shows in completed snackbarState -->
 					{#if snackbarState.canUndo}
 						<button type="button" class="btn btn-sm btn-primary" onclick={handleUndoClick}>
-							Undo
+							{$uiText("recent.undo", "Undo")}
 						</button>
 					{:else}
 						<button
@@ -279,7 +259,7 @@
 							class="btn btn-sm btn-ghost"
 							onclick={() => deleteSnackbar.hide()}
 						>
-							Close
+							{$uiText("gs.close" /* Close */, "Close")}
 						</button>
 					{/if}
 				</div>
@@ -293,7 +273,7 @@
 							bind:checked={dontShowAgain}
 							onchange={handleDontShowAgainChange}
 						/>
-						<span>Don't show this again</span>
+						<span>{$uiText("ui.ui.don_t_show_this_again" /* Don't show this again */, "Don't show this again")}</span>
 					</label>
 				{/if}
 			</div>
@@ -311,7 +291,7 @@
 				<!-- Title Bar -->
 				<div class="bg-base-300 px-4 py-2 border-b border-base-content/10">
 					<h3 class="font-semibold text-sm">
-						{isCompleted ? 'Complete' : isCancelled ? 'Cancellation' : dynamicTitle}
+						{isCompleted ? $uiText("ui.copy.complete" /* Complete */, "Complete") : isCancelled ? $uiText("ui.copy.cancellation" /* Cancellation */, "Cancellation") : dynamicTitle}
 					</h3>
 				</div>
 
@@ -356,25 +336,23 @@
 									<!-- Success message -->
 									<div class="font-semibold text-base leading-relaxed">
 										{#if snackbarState.permanentDelete}
-											Permanently deleted {snackbarState.totalItems.toLocaleString()} file{snackbarState.totalItems ===
+											{$uiText("ui.copy.permanently_deleted_file" /* Permanently deleted {value1} file{value2} ({value3}) */, "Permanently deleted {value1} file{value2} ({value3})", { value1: (snackbarState.totalItems.toLocaleString()), value2: (snackbarState.totalItems ===
 											1
 												? ''
-												: 's'} ({formatSize(snackbarState.sizeBytes || 0)})
+												: 's'), value3: (formatSize(snackbarState.sizeBytes || 0)) })}
 										{:else}
-											Moved {snackbarState.totalItems.toLocaleString()} file{snackbarState.totalItems === 1
+											{$uiText("ui.copy.moved_file_to_trash" /* Moved {value1} file{value2} ({value3}) to Trash */, "Moved {value1} file{value2} ({value3}) to Trash", { value1: (snackbarState.totalItems.toLocaleString()), value2: (snackbarState.totalItems === 1
 												? ''
-												: 's'} ({formatSize(snackbarState.sizeBytes || 0)}) to Trash
+												: 's'), value3: (formatSize(snackbarState.sizeBytes || 0)) })}
 											{#if snackbarState.sourcePathPreview}
 												<div class="text-sm opacity-70 mt-1">
-													from {snackbarState.sourcePathPreview.split('\\').pop()}
+													{$uiText("ui.copy.from" /* from {value1} */, "from {value1}", { value1: (snackbarState.sourcePathPreview.split('\\').pop()) })}
 												</div>
 											{/if}
 										{/if}
 										{#if snackbarState.partialFailureCount && snackbarState.partialFailureCount > 0}
 											<div class="text-sm opacity-80 mt-2 text-warning">
-												ÃƒÂ¢Ã…Â¡Ã‚Â ÃƒÂ¯Ã‚Â¸Ã‚Â {snackbarState.partialFailureCount} file{snackbarState.partialFailureCount === 1
-													? ''
-													: 's'} couldn't be deleted (locked or in use)
+												{snackbarState.partialFailureCount === 1 ? $uiText("ui.copy.file_couldn_t_be_deleted_locked_or_in_use" /* ⚠️ {value1} file couldn’t be deleted (locked or in use) */, "⚠️ {value1} file couldn’t be deleted (locked or in use)", { value1: (snackbarState.partialFailureCount) }) : $uiText("ui.copy.files_couldn_t_be_deleted_locked_or_in_use" /* ⚠️ {value1} files couldn’t be deleted (locked or in use) */, "⚠️ {value1} files couldn’t be deleted (locked or in use)", { value1: (snackbarState.partialFailureCount) })}
 											</div>
 										{/if}
 									</div>
@@ -394,11 +372,10 @@
 									<div class="font-semibold text-base leading-relaxed">
 										{#if snackbarState.totalItems === 1}
 											<!-- Variant A: Single item - show name -->
-											{snackbarState.firstFileName || 'Item'} was successfully restored from the Recycle Bin
+											{snackbarState.firstFileName || $uiText("ui.bookmarks.item" /* Item */, "Item")} was successfully restored from the Recycle Bin
 										{:else}
 											<!-- Variant B: Multiple items - show count -->
-											{snackbarState.totalItems.toLocaleString()} items were successfully restored from the Recycle
-											Bin
+											{$uiText("ui.copy.items_were_successfully_restored_from_the_recycle_bin" /* {value1} items were successfully restored from the Recycle Bin */, "{value1} items were successfully restored from the Recycle Bin", { value1: (snackbarState.totalItems.toLocaleString()) })}
 										{/if}
 									</div>
 								</div>
@@ -417,18 +394,17 @@
 										<div class="font-semibold text-base leading-relaxed">
 											Deletion cancelled for {snackbarState.sourcePathPreview
 												? snackbarState.sourcePathPreview.split('\\').pop()
-												: 'selected items'}
+												: $uiText("ui.copy.selected_items" /* selected items */, "selected items")}
 											<div class="text-sm opacity-70 mt-2">
 												{#if snackbarState.currentItemsTarget === 0}
 													<!-- All items were moved before cancel could stop it -->
-													All {snackbarState.totalItems.toLocaleString()} files were moved to Trash
+													{$uiText("ui.copy.all_files_were_moved_to_trash" /* All {value1} files were moved to Trash */, "All {value1} files were moved to Trash", { value1: (snackbarState.totalItems.toLocaleString()) })}
 												{:else if snackbarState.currentItemsTarget < snackbarState.totalItems}
 													<!-- Partial deletion: Show accurate count from backend -->
-													{(snackbarState.totalItems - snackbarState.currentItemsTarget).toLocaleString()} of {snackbarState.totalItems.toLocaleString()}
-													files moved to Trash
+													{$uiText("ui.copy.of_files_moved_to_trash" /* {value1} of {value2} files moved to Trash */, "{value1} of {value2} files moved to Trash", { value1: ((snackbarState.totalItems - snackbarState.currentItemsTarget).toLocaleString()), value2: (snackbarState.totalItems.toLocaleString()) })}
 												{:else}
 													<!-- Cancelled before any deletion -->
-													No files were moved to Trash
+													{$uiText("ui.ui.no_files_were_moved_to_trash" /* No files were moved to Trash */, "No files were moved to Trash")}
 												{/if}
 											</div>
 										</div>
@@ -441,7 +417,7 @@
 								</div>
 								<div class="text-xs opacity-60 truncate max-w-[10rem] text-right font-mono">
 									{#if snackbarState.sourcePathPreview}
-										from {snackbarState.sourcePathPreview}
+										{$uiText("ui.copy.from" /* from {value1} */, "from {value1}", { value1: (snackbarState.sourcePathPreview) })}
 									{/if}
 								</div>
 
@@ -461,17 +437,17 @@
 							{#if snackbarState.phase === 'preparing'}
 								{#if !cancelInProgressLocal}
 									<button type="button" class="btn btn-sm btn-ghost" onclick={handlePrimaryClick}>
-										Cancel
+										{$uiText("recent.cancel", "Cancel")}
 									</button>
 								{:else}
 									<button type="button" class="btn btn-sm btn-disabled" disabled>
 										<span class="loading loading-spinner loading-xs mr-1"></span>
-										Cancelling...
+										{$uiText("ui.ui.cancelling" /* Cancelling... */, "Cancelling...")}
 									</button>
 								{/if}
 							{:else if snackbarState.phase === 'deleting'}
 								<!-- ÃƒÂ¢Ã…â€œÃ¢â‚¬Â¦ No button during deleting (Windows Shell can't be interrupted) -->
-								<div class="text-xs opacity-50 italic">Cannot cancel during deletion</div>
+								<div class="text-xs opacity-50 italic">{$uiText("ui.ui.cannot_cancel_during_deletion" /* Cannot cancel during deletion */, "Cannot cancel during deletion")}</div>
 
 								<!-- 2ÃƒÂ¯Ã‚Â¸Ã‚ÂÃƒÂ¢Ã†â€™Ã‚Â£ Cancelled: Show [Cancel] [Undo] -->
 							{:else if isCancelled}
@@ -481,13 +457,13 @@
 									class="btn btn-sm btn-ghost"
 									onclick={() => deleteSnackbar.hide()}
 								>
-									Cancel
+									{$uiText("recent.cancel", "Cancel")}
 								</button>
 
 								<!-- Show Undo if items were deleted -->
 								{#if snackbarState.canUndo}
 									<button type="button" class="btn btn-sm btn-primary" onclick={handleUndoClick}>
-										Undo
+										{$uiText("recent.undo", "Undo")}
 									</button>
 								{/if}
 
@@ -495,7 +471,7 @@
 							{:else if isCompleted}
 								{#if snackbarState.canUndo}
 									<button type="button" class="btn btn-sm btn-primary" onclick={handleUndoClick}>
-										Undo
+										{$uiText("recent.undo", "Undo")}
 									</button>
 								{/if}
 
@@ -506,7 +482,7 @@
 									class="btn btn-sm btn-ghost"
 									onclick={() => deleteSnackbar.hide()}
 								>
-									Close
+									{$uiText("gs.close" /* Close */, "Close")}
 								</button>
 
 								<!-- 5ÃƒÂ¯Ã‚Â¸Ã‚ÂÃƒÂ¢Ã†â€™Ã‚Â£ Other states (error, too_large): Show primary action -->

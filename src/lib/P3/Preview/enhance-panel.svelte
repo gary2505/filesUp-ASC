@@ -13,6 +13,7 @@
   ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { enhancePanelStore, closeEnhancePanel } from './enhance-panel.store';
@@ -34,15 +35,15 @@
 
 	type SliderKey = 'enhance' | 'light' | 'contrast' | 'warmth' | 'vibrance' | 'clarity' | 'dynamicRange';
 	interface SliderDef { key: SliderKey; label: string; tip: string; min: number; max: number; }
-	const SLIDERS: SliderDef[] = [
-		{ key: 'enhance',      label: 'Enhance',              tip: 'Apply automatic enhancement.',                min:   0, max: 100 },
-		{ key: 'light',        label: 'Light',                tip: 'Make the photo brighter or darker.',          min: -50, max:  50 },
-		{ key: 'contrast',     label: 'Contrast',             tip: 'Increase or reduce contrast.',                min: -50, max:  50 },
-		{ key: 'warmth',       label: 'Cool ↔ Warm',           tip: 'Adjust color temperature.',                   min: -50, max:  50 },
-		{ key: 'vibrance',     label: 'Vibrance',             tip: 'Boost muted colors without oversaturating.',  min: -50, max:  50 },
-		{ key: 'clarity',      label: 'Clarity',              tip: 'Enhance midtone contrast and texture.',       min: -50, max:  50 },
-		{ key: 'dynamicRange', label: 'Dynamic Range',        tip: 'Recover details in shadows and highlights.',  min: -50, max:  50 },
-	];
+	const SLIDERS: SliderDef[] = $derived([
+		{ key: 'enhance',      label: $uiText("ui.copy.enhance" /* Enhance */, "Enhance"),              tip: 'Apply automatic enhancement.',                min:   0, max: 100 },
+		{ key: 'light',        label: $uiText("ui.settings.field.theme.option.light" /* Light */, "Light"),                tip: 'Make the photo brighter or darker.',          min: -50, max:  50 },
+		{ key: 'contrast',     label: $uiText("ui.copy.contrast" /* Contrast */, "Contrast"),             tip: 'Increase or reduce contrast.',                min: -50, max:  50 },
+		{ key: 'warmth',       label: $uiText("ui.copy.cool_warm" /* Cool ↔ Warm */, "Cool ↔ Warm"),           tip: 'Adjust color temperature.',                   min: -50, max:  50 },
+		{ key: 'vibrance',     label: $uiText("ui.copy.vibrance" /* Vibrance */, "Vibrance"),             tip: 'Boost muted colors without oversaturating.',  min: -50, max:  50 },
+		{ key: 'clarity',      label: $uiText("ui.copy.clarity" /* Clarity */, "Clarity"),              tip: 'Enhance midtone contrast and texture.',       min: -50, max:  50 },
+		{ key: 'dynamicRange', label: $uiText("ui.copy.dynamic_range" /* Dynamic Range */, "Dynamic Range"),        tip: 'Recover details in shadows and highlights.',  min: -50, max:  50 },
+	]);
 
 	// 🔍 SEARCH: "enhance looks" — 7 built-in Filter/Look presets
 	interface LookDef { name: string; params: SlotParams; }
@@ -250,15 +251,15 @@
 
 {#if visible}
 	<!-- Full-screen overlay -->
-	<div class="fixed inset-0 z-[200] bg-black flex flex-col" role="dialog" aria-label="Enhance image">
+	<div class="fixed inset-0 z-[200] bg-black flex flex-col" role="dialog" aria-label={$uiText("ui.p3.enhance_image" /* Enhance image */, "Enhance image")}>
 
 		<!-- ─── Header bar ──────────────────────────────────────────── -->
 		<div class="flex items-center justify-between px-4 py-2 bg-base-300 border-b border-base-100 shrink-0">
 			<div class="flex items-center gap-2">
-				<span class="text-sm font-semibold">✨ Enhance</span>
-				<span class="text-xs text-base-content/50">{imageUrl ? '— editing preview only, not saved' : ''}</span>
+				<span class="text-sm font-semibold">{$uiText("ui.p3.enhance" /* ✨ Enhance */, "✨ Enhance")}</span>
+				<span class="text-xs text-base-content/50">{imageUrl ? $uiText("ui.copy.editing_preview_only_not_saved" /* — editing preview only, not saved */, "— editing preview only, not saved") : ''}</span>
 			</div>
-			<button onclick={closeEnhancePanel} class="btn btn-xs btn-circle btn-ghost" aria-label="Close enhance panel">✕</button>
+			<button onclick={closeEnhancePanel} class="btn btn-xs btn-circle btn-ghost" aria-label={$uiText("ui.p3.close_enhance_panel" /* Close enhance panel */, "Close enhance panel")}>✕</button>
 		</div>
 
 		<!-- ─── Main area ───────────────────────────────────────────── -->
@@ -273,11 +274,11 @@
 					<div class="pointer-events-none absolute top-1 bottom-1 left-1/2 -translate-x-1/2 w-px bg-base-content/35 z-20"></div>
 					<!-- Original -->
 					<div class="relative min-h-0 bg-base-300 rounded overflow-hidden border-2 border-base-300 flex flex-col">
-						<div class="absolute top-1 left-1 z-10 text-[10px] bg-info text-white px-1.5 py-0.5 rounded pointer-events-none">Original</div>
+						<div class="absolute top-1 left-1 z-10 text-[10px] bg-info text-white px-1.5 py-0.5 rounded pointer-events-none">{$uiText("ui.common.original", "Original")}</div>
 						{#if imageUrl}
 							<img
 								src={imageUrl}
-								alt="Original"
+								alt={$uiText("ui.common.original", "Original")}
 								class="w-full h-full object-contain select-none"
 								draggable={false}
 								style={`transform:${baseTransformCss};transform-origin:center;`}
@@ -287,10 +288,10 @@
 					<!-- Focused slot -->
 					<div class="relative min-h-0 bg-base-300 rounded overflow-hidden border-2 border-primary flex flex-col">
 						<div class="absolute top-1 left-1 z-10 text-[10px] bg-primary text-white px-1.5 py-0.5 rounded pointer-events-none flex items-center gap-1">
-							Enhanced {focusedSlot} <span class="text-primary-content">●</span>
+							{$uiText("ui.copy.enhanced" /* Enhanced {value1} */, "Enhanced {value1}", { value1: (focusedSlot) })} <span class="text-primary-content">●</span>
 						</div>
 						{#if imageUrl}
-							<img src={imageUrl} alt="Enhanced {focusedSlot}" class="w-full h-full object-contain select-none" draggable={false}
+							<img src={imageUrl} alt={$uiText("ui.copy.enhanced" /* Enhanced {value1} */, "Enhanced {value1}", { value1: (focusedSlot) })} class="w-full h-full object-contain select-none" draggable={false}
 								style="filter: {getFilter(slots[focusedSlot].values, slots[focusedSlot].bw)}; transform: {baseTransformCss}; transform-origin: center;" />
 						{/if}
 					</div>
@@ -304,9 +305,9 @@
 
 					<!-- Original (top-left) -->
 					<div class="relative min-h-0 bg-base-300 rounded overflow-hidden border-2 border-base-300 flex flex-col">
-						<div class="absolute top-1 left-1 z-10 text-[10px] bg-info text-white px-1.5 py-0.5 rounded pointer-events-none">Original</div>
+						<div class="absolute top-1 left-1 z-10 text-[10px] bg-info text-white px-1.5 py-0.5 rounded pointer-events-none">{$uiText("ui.common.original", "Original")}</div>
 						{#if imageUrl}
-							<img src={imageUrl} alt="Original" class="w-full h-full object-contain select-none" draggable={false}
+							<img src={imageUrl} alt={$uiText("ui.common.original", "Original")} class="w-full h-full object-contain select-none" draggable={false}
 								style={`transform:${baseTransformCss};transform-origin:center;`} />
 						{/if}
 					</div>
@@ -319,10 +320,10 @@
 					onclick={() => (focusedSlot = 'A')}
 				>
 					<div class="absolute top-1 left-1 z-10 text-[10px] {focusedSlot === 'A' ? 'bg-primary' : 'bg-black/60'} text-white px-1.5 py-0.5 rounded pointer-events-none flex items-center gap-1">
-						Enhanced A {#if focusedSlot === 'A'}<span class="text-primary-content">●</span>{/if}
+						{$uiText("ui.p3.enhanced_a" /* Enhanced A */, "Enhanced A")} {#if focusedSlot === 'A'}<span class="text-primary-content">●</span>{/if}
 					</div>
 					{#if imageUrl}
-						<img src={imageUrl} alt="Enhanced A" class="w-full h-full object-contain select-none" draggable={false}
+						<img src={imageUrl} alt={$uiText("ui.p3.enhanced_a" /* Enhanced A */, "Enhanced A")} class="w-full h-full object-contain select-none" draggable={false}
 					style="filter: {getFilter(slots.A.values, slots.A.bw)}; transform: {baseTransformCss}; transform-origin: center;" />
 					{/if}
 				</div>
@@ -335,10 +336,10 @@
 					onclick={() => (focusedSlot = 'B')}
 				>
 					<div class="absolute top-1 left-1 z-10 text-[10px] {focusedSlot === 'B' ? 'bg-primary' : 'bg-black/60'} text-white px-1.5 py-0.5 rounded pointer-events-none flex items-center gap-1">
-						Enhanced B {#if focusedSlot === 'B'}<span class="text-primary-content">●</span>{/if}
+						{$uiText("ui.p3.enhanced_b" /* Enhanced B */, "Enhanced B")} {#if focusedSlot === 'B'}<span class="text-primary-content">●</span>{/if}
 					</div>
 					{#if imageUrl}
-						<img src={imageUrl} alt="Enhanced B" class="w-full h-full object-contain select-none" draggable={false}
+						<img src={imageUrl} alt={$uiText("ui.p3.enhanced_b" /* Enhanced B */, "Enhanced B")} class="w-full h-full object-contain select-none" draggable={false}
 					style="filter: {getFilter(slots.B.values, slots.B.bw)}; transform: {baseTransformCss}; transform-origin: center;" />
 					{/if}
 				</div>
@@ -351,10 +352,10 @@
 					onclick={() => (focusedSlot = 'C')}
 				>
 					<div class="absolute top-1 left-1 z-10 text-[10px] {focusedSlot === 'C' ? 'bg-primary' : 'bg-black/60'} text-white px-1.5 py-0.5 rounded pointer-events-none flex items-center gap-1">
-						Enhanced C {#if focusedSlot === 'C'}<span class="text-primary-content">●</span>{/if}
+						{$uiText("ui.p3.enhanced_c" /* Enhanced C */, "Enhanced C")} {#if focusedSlot === 'C'}<span class="text-primary-content">●</span>{/if}
 					</div>
 					{#if imageUrl}
-						<img src={imageUrl} alt="Enhanced C" class="w-full h-full object-contain select-none" draggable={false}
+						<img src={imageUrl} alt={$uiText("ui.p3.enhanced_c" /* Enhanced C */, "Enhanced C")} class="w-full h-full object-contain select-none" draggable={false}
 					style="filter: {getFilter(slots.C.values, slots.C.bw)}; transform: {baseTransformCss}; transform-origin: center;" />
 					{/if}
 				</div><!-- /Enhanced C -->
@@ -368,28 +369,28 @@
 				<div class="text-xs text-base-content/70 leading-relaxed">
 					<div class="flex items-center justify-between gap-1 mb-0.5">
 						<p class="font-semibold text-base-content">
-							{#if viewMode === '2'}Compare Original with {focusedSlot}.{:else}Compare Original with A/B/C.{/if}
+							{#if viewMode === '2'}{$uiText("ui.copy.compare_original_with" /* Compare Original with {value1}. */, "Compare Original with {value1}.", { value1: (focusedSlot) })}{:else}{$uiText("ui.p3.compare_original_with_a_b_c" /* Compare Original with A/B/C. */, "Compare Original with A/B/C.")}{/if}
 						</p>
 						<!-- 2 | 4 view toggle — same style as Fit | 100% -->
 						<div class="join shrink-0">
 							<button
 								onclick={() => (viewMode = '2')}
 								class="join-item btn btn-xs {viewMode === '2' ? 'btn-primary' : 'btn-ghost border border-base-300'}"
-								title="Show 2 images: Original vs focused slot"
+								title={$uiText("ui.p3.show_2_images_original_vs_focused_slot" /* Show 2 images: Original vs focused slot */, "Show 2 images: Original vs focused slot")}
 							>2</button>
 							<button
 								onclick={() => (viewMode = '4')}
 								class="join-item btn btn-xs {viewMode === '4' ? 'btn-primary' : 'btn-ghost border border-base-300'}"
-								title="Show 4 images: Original + A/B/C"
+								title={$uiText("ui.p3.show_4_images_original_a_b_c" /* Show 4 images: Original + A/B/C */, "Show 4 images: Original + A/B/C")}
 							>4</button>
 						</div>
 					</div>
 				{#if viewMode === '4'}
-					<p class="text-base-content/50"><kbd class="kbd kbd-xs">Ctrl+Tab</kbd>: switch slots.</p>
+					<p class="text-base-content/50"><kbd class="kbd kbd-xs">Ctrl+Tab</kbd>{$uiText("ui.p3.switch_slots" /* : switch slots. */, ": switch slots.")}</p>
 				{/if}
 				<!-- Slot selector tabs -->
 				{#if viewMode === '4'}
-				<div class="flex gap-1" role="group" aria-label="Enhanced slot selection">
+				<div class="flex gap-1" role="group" aria-label={$uiText("ui.p3.enhanced_slot_selection" /* Enhanced slot selection */, "Enhanced slot selection")}>
 					{#each SLOT_KEYS as slot}
 						<button
 							onclick={() => (focusedSlot = slot)}
@@ -405,7 +406,7 @@
 					<button
 						onclick={() => cycleLook(-1)}
 						class="btn btn-xs btn-square btn-ghost text-info"
-						aria-label="Previous look"
+						aria-label={$uiText("ui.p3.previous_look" /* Previous look */, "Previous look")}
 					>&#9664;</button>
 					<select
 						value={slots[focusedSlot].selectedLook}
@@ -419,7 +420,7 @@
 					<button
 						onclick={() => cycleLook(1)}
 						class="btn btn-xs btn-square btn-ghost text-info"
-						aria-label="Next look"
+						aria-label={$uiText("ui.p3.next_look" /* Next look */, "Next look")}
 					>&#9654;</button>
 				</div>
 
@@ -430,8 +431,8 @@
 					<button
 						onclick={() => (showMore = !showMore)}
 						class="btn btn-xs btn-ghost border border-base-300 w-full text-info {showMore ? 'bg-info/10' : ''}"
-						title="Browse more looks and filters."
-					>More…</button>
+						title={$uiText("ui.p3.browse_more_looks_and_filters" /* Browse more looks and filters. */, "Browse more looks and filters.")}
+					>{$uiText("ui.p3.more_4" /* More… */, "More…")}</button>
 					{#each SLIDERS as s}
 						{@const val      = slots[focusedSlot].values[s.key]}
 						{@const thumbPct = (val - s.min) / (s.max - s.min) * 100}
@@ -491,7 +492,7 @@
 							<!-- Modified indicator dot — visible only when this slider differs from Look default -->
 							<span
 								class="w-1.5 h-1.5 rounded-full shrink-0 transition-opacity {isModified ? 'bg-info opacity-100' : 'opacity-0'}"
-								title={isModified ? 'modified' : ''}
+								title={isModified ? $uiText("ui.copy.modified" /* modified */, "modified") : ''}
 							></span>
 							</div><!-- /slider+dot row -->
 						</div>
@@ -501,23 +502,23 @@
 				<!-- ─── Quick Tune Map (2D pad) ──────────────────────── -->
 				<!-- 🔍 SEARCH: "quick tune map" — 2D drag pad for fast warmth+contrast tuning -->
 				<div class="flex flex-col gap-1">
-					<span class="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">Quick Tune Map</span>
+					<span class="text-[10px] font-semibold uppercase tracking-wide text-base-content/50">{$uiText("ui.p3.quick_tune_map" /* Quick Tune Map */, "Quick Tune Map")}</span>
 
 					<!-- Axis labels (X) -->
 					<div class="flex justify-between text-[9px] text-base-content/40 px-0.5">
-						<span>← Cool</span><span>Warm →</span>
+						<span>{$uiText("ui.p3.cool" /* ← Cool */, "← Cool")}</span><span>{$uiText("ui.p3.warm" /* Warm → */, "Warm →")}</span>
 					</div>
 
 					<!-- Map pad -->
 					<div class="relative pl-5">
 						<!-- Y label -->
 						<div class="absolute left-0 top-0 h-full flex flex-col justify-between text-[9px] text-base-content/40 pointer-events-none pb-px">
-							<span>Soft</span><span>Punchy</span>
+							<span>{$uiText("ui.p3.soft" /* Soft */, "Soft")}</span><span>{$uiText("ui.p3.punchy" /* Punchy */, "Punchy")}</span>
 						</div>
 						<div
 							bind:this={mapEl}
 							role="slider"
-							aria-label="Quick Tune Map — X: Warmth, Y: Contrast"
+							aria-label={$uiText("ui.p3.quick_tune_map_x_warmth_y_contrast" /* Quick Tune Map — X: Warmth, Y: Contrast */, "Quick Tune Map — X: Warmth, Y: Contrast")}
 							aria-valuenow={0}
 							tabindex="0"
 							class="relative w-full aspect-[5/4] rounded border border-base-300 cursor-crosshair select-none"
@@ -544,17 +545,17 @@
 						disabled={saveStatus === 'saving'}
 						class="btn btn-xs btn-primary w-full disabled:opacity-60"
 					>
-						{#if saveStatus === 'saving'}Saving…{:else}💾 Save Enhanced {focusedSlot}{/if}
+						{#if saveStatus === 'saving'}{$uiText("ui.p3.saving" /* Saving… */, "Saving…")}{:else}{$uiText("ui.copy.save_enhanced" /* 💾 Save Enhanced {value1} */, "💾 Save Enhanced {value1}", { value1: (focusedSlot) })}{/if}
 					</button>
 					{#if saveStatus.startsWith('ok:')}
 						<p class="text-[10px] text-success text-center truncate" title={saveStatus.slice(3)}>
-							✓ Saved: {saveStatus.slice(3)}
+							{$uiText("ui.copy.saved_3" /* ✓ Saved: {value1} */, "✓ Saved: {value1}", { value1: (saveStatus.slice(3)) })}
 						</p>
 					{:else if saveStatus === 'error'}
-						<p class="text-[10px] text-error text-center">✕ Save failed</p>
+						<p class="text-[10px] text-error text-center">{$uiText("ui.p3.save_failed" /* ✕ Save failed */, "✕ Save failed")}</p>
 					{/if}
 					<button onclick={resetFocusedSlot} class="btn btn-xs btn-ghost border border-base-300 w-full">
-						Reset slot {focusedSlot}
+						{$uiText("ui.copy.reset_slot" /* Reset slot {value1} */, "Reset slot {value1}", { value1: (focusedSlot) })}
 					</button>
 				</div>
 

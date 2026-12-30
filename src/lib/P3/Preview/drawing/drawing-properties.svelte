@@ -12,6 +12,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 
 	interface Props {
@@ -35,16 +36,16 @@ CRITICAL:
 					class="join-item input input-sm w-10 p-1"
 					value={controller.strokeColor}
 					oninput={(e) => controller.setStrokeColor((e.target as HTMLInputElement).value)}
-					title="Stroke color"
+					title={$uiText("ui.common.stroke_color", "Stroke color")}
 				/>
 				<input
 					type="color"
 					class="join-item input input-sm w-10 p-1"
 					value={controller.fillColor}
 					oninput={(e) => controller.setFillColor((e.target as HTMLInputElement).value)}
-					title="Fill color"
+					title={$uiText("ui.common.fill_color", "Fill color")}
 				/>
-				<button class="join-item btn btn-sm btn-ghost" onclick={() => controller.swapColors()} title="Swap colors (X)">⇄</button>
+				<button class="join-item btn btn-sm btn-ghost" onclick={() => controller.swapColors()} title={$uiText("ui.p3.swap_colors_x" /* Swap colors (X) */, "Swap colors (X)")}>⇄</button>
 			</div>
 
 			<div class="join">
@@ -52,16 +53,16 @@ CRITICAL:
 					<button
 						class={`join-item btn btn-sm ${controller.strokeWidth === w ? 'btn-primary' : 'btn-ghost'}`}
 						onclick={() => controller.setWidth(w)}
-						title={`${(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size' : 'Width'} ${w}px`}
+						title={$uiText("ui.copy.px" /* {value1} {value2}px */, "{value1} {value2}px", { value1: ((controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size' : 'Width'), value2: (w) })}
 					>{w}</button>
 				{/each}
 			</div>
 		</div>
 
 		<div class="flex items-center gap-2 flex-wrap">
-			<span class="text-xs opacity-70">{(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size' : 'Width'}</span>
+			<span class="text-xs opacity-70">{(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? $uiText("ui.settings.field.sortBy.option.size" /* Size */, "Size") : $uiText("ui.copy.width" /* Width */, "Width")}</span>
 			<input type="range" class="range range-xs w-28" min="1" max="64" value={controller.strokeWidth} oninput={(e) => controller.setWidth(Number((e.target as HTMLInputElement).value))} />
-			<span class="text-xs opacity-70">Opacity</span>
+			<span class="text-xs opacity-70">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 			<input type="range" class="range range-xs w-28" min="0.05" max="1" step="0.05" value={controller.opacity} oninput={(e) => controller.setOpacity(Number((e.target as HTMLInputElement).value))} />
 			<span class="badge badge-ghost">{Math.round(controller.opacity * 100)}%</span>
 		</div>
@@ -81,7 +82,7 @@ CRITICAL:
 			<div class="flex items-center gap-2">
 				<label class="label cursor-pointer gap-2 py-0">
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillEnabled} onchange={(e) => controller.setFillEnabled((e.target as HTMLInputElement).checked)} />
-					<span class="label-text text-xs">Fill</span>
+					<span class="label-text text-xs">{$uiText("ui.common.fill", "Fill")}</span>
 				</label>
 			</div>
 		{/if}
@@ -90,14 +91,14 @@ CRITICAL:
 			<div class="flex items-center gap-2">
 				<label class="label cursor-pointer gap-2 py-0">
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.arrowHead} onchange={(e) => (controller.arrowHead = (e.target as HTMLInputElement).checked)} />
-					<span class="label-text text-xs">Arrowhead</span>
+					<span class="label-text text-xs">{$uiText("ui.p3.arrowhead" /* Arrowhead */, "Arrowhead")}</span>
 				</label>
 			</div>
 		{/if}
 
 		{#if controller.activeTool === 'text'}
 			<div class="flex items-center gap-2">
-				<span class="text-xs opacity-70">Font</span>
+				<span class="text-xs opacity-70">{$uiText("ui.p3.font" /* Font */, "Font")}</span>
 				<div class="join">
 					{#each fontPresets as fs}
 						<button class={`join-item btn btn-sm ${controller.fontSize === fs ? 'btn-primary' : 'btn-ghost'}`} onclick={() => controller.setFontSize(fs)}>{fs}</button>

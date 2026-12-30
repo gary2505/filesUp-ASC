@@ -3,6 +3,8 @@ FILE: src/lib/db1hub/workspace/WorkspaceTriggersPanel.svelte
 PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_schema.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace triggers panel"
 	import { safeInvoke } from '../system/ipc';
 	import type { BackendSchemaTrigger, BackendSchemaObject, BackendSchemaColumn } from '../types/db1hub.types';
@@ -56,9 +58,9 @@ PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_sc
 			const obj = schema.find((o) => o.name === name);
 			triggers = obj?.triggers ?? [];
 			columns  = obj?.columns  ?? [];
-			if (!obj) error = `Table "${name}" not found in schema.`;
+			if (!obj) error = uiMessage("ui.copy.table_not_found_in_schema" /* Table "{value1}" not found in schema. */, "Table \"{value1}\" not found in schema.", { value1: (name) });
 		} else {
-			error = 'Failed to load schema.';
+			error = uiMessage("ui.copy.failed_to_load_schema" /* Failed to load schema. */, "Failed to load schema.");
 		}
 		loading = false;
 	}
@@ -70,14 +72,14 @@ PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_sc
 			<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
 		</svg>
 		<span class="text-sm font-medium">{objectName}</span>
-		<span class="text-xs opacity-40">Triggers</span>
+		<span class="text-xs opacity-40">{$uiText("ui.db1hub.triggers" /* Triggers */, "Triggers")}</span>
 		<span class="ml-auto badge badge-ghost badge-xs">{triggers.length}</span>
-		<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title="Refresh" aria-label="Refresh triggers">⟳</button>
+		<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title={$uiText("system.refresh", "Refresh")} aria-label={$uiText("ui.db1hub.refresh_triggers" /* Refresh triggers */, "Refresh triggers")}>⟳</button>
 	</div>
 
 	{#if loading}
 		<div class="flex items-center gap-2 p-4 text-xs opacity-50">
-			<span class="loading loading-spinner loading-xs"></span><span>Loading…</span>
+			<span class="loading loading-spinner loading-xs"></span><span>{$uiText("diff.status.loading", "Loading…")}</span>
 		</div>
 	{:else if error}
 		<p class="p-4 text-xs text-error">{error}</p>
@@ -87,9 +89,9 @@ PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_sc
 				<thead class="bg-base-200 sticky top-0 z-10">
 					<tr>
 						<th class="w-7 text-center">#</th>
-						<th>Name</th>
-						<th class="w-20">Timing</th>
-						<th class="w-20">Event</th>
+						<th>{$uiText("sortGroup.name", "Name")}</th>
+						<th class="w-20">{$uiText("ui.db1hub.timing" /* Timing */, "Timing")}</th>
+						<th class="w-20">{$uiText("ui.db1hub.event" /* Event */, "Event")}</th>
 						<th class="w-8"></th>
 					</tr>
 				</thead>
@@ -105,8 +107,8 @@ PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_sc
 									class="btn btn-ghost btn-xs px-1 opacity-0 group-hover/trgrow:opacity-50 hover:opacity-100 hover:text-error transition-opacity"
 									class:loading={deleting === tr.name}
 									onclick={() => deleteTrigger(tr.name)}
-									title="Drop trigger"
-									aria-label="Drop trigger {tr.name}"
+									title={$uiText("ui.db1hub.drop_trigger_2" /* Drop trigger */, "Drop trigger")}
+									aria-label={$uiText("ui.copy.drop_trigger" /* Drop trigger {value1} */, "Drop trigger {value1}", { value1: (tr.name) })}
 									disabled={deleting !== null}
 								>✕</button>
 							</td>
@@ -118,8 +120,8 @@ PURPOSE: P2 tab — Triggers view for a table. Shows trigger metadata from db_sc
 						onclick={() => (showCreate = true)}
 						role="button"
 					>
-						<td class="text-center select-none font-bold text-base text-primary" title="Add trigger">+</td>
-						<td colspan="4" class="text-xs italic opacity-50 pl-1">Add trigger</td>
+						<td class="text-center select-none font-bold text-base text-primary" title={$uiText("ui.db1hub.add_trigger" /* Add trigger */, "Add trigger")}>+</td>
+						<td colspan="4" class="text-xs italic opacity-50 pl-1">{$uiText("ui.db1hub.add_trigger" /* Add trigger */, "Add trigger")}</td>
 					</tr>
 				</tbody>
 			</table>

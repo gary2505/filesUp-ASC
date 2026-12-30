@@ -10,7 +10,9 @@ CRITICAL:
   5) Drag-and-drop reorders pageOrder (visual only; PDF file is NOT modified).
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { onMount, onDestroy, untrack } from 'svelte';
+import { invoke } from '@tauri-apps/api/core';
 import { llog } from '$lib/system/logging/llog';
 import PdfV2Canvas from './pdf-v2-canvas.svelte';
 import PdfV2ThumbContextMenu from './pdf-v2-thumb-context-menu.svelte';
@@ -30,6 +32,7 @@ const GHOST_ESTIMATED_HEIGHT = Math.round(THUMB_ESTIMATED_HEIGHT * 0.75);
 interface Props {
 pdf: PDFDocumentProxy;
 numPages: number;
+initialPageOrder?: number[];
 currentPage: number;
 onSelectPage: (page: number) => void;
 // 🔍 SEARCH: "pdf-v2 thumb defer" - pages currently full-rendering; skip thumb until full render finishes
@@ -37,6 +40,7 @@ onSelectPage: (page: number) => void;
 fullRenderPages?: Set<number>;
 // 🔍 SEARCH: "pdf-v2 thumb page order change" - fired when user reorders, deletes, or pastes pages
 onPageOrderChange?: (order: number[]) => void;
+readOnly?: boolean;
 // 🔍 SEARCH: "pdf-v2 thumb open save copy" - called when user picks Save copy from context menu
 onOpenSaveCopy?: () => void;
 // 🔍 SEARCH: "pdf-v2 thumb file path" - needed for split modal; passed from workspace
@@ -45,7 +49,7 @@ filePath?: string;
 onReload?: () => Promise<void>;
 }
 
-let { pdf, numPages, currentPage, onSelectPage, fullRenderPages = new Set(), onPageOrderChange, onOpenSaveCopy, filePath = '', onReload }: Props = $props();
+let { pdf, numPages, initialPageOrder, currentPage, onSelectPage, fullRenderPages = new Set(), onPageOrderChange, onOpenSaveCopy, filePath = '', onReload, readOnly = false }: Props = $props();
 
 // 🔍 SEARCH: "pdf-v2 thumb split modal state" - split modal open/closed + which page was right-clicked
 let splitModalOpen = $state(false);
@@ -54,7 +58,7 @@ let splitPage = $state(1);
 let propertiesModalOpen = $state(false);
 
 // 🔍 SEARCH: "pdf-v2 thumb page order" - visual-only in-memory display order; PDF file is NOT modified
-let pageOrder = $state<number[]>(Array.from({ length: untrack(() => numPages) }, (_, i) => i + 1));
+let pageOrder = $state<number[]>(untrack(() => initialPageOrder ?? Array.from({ length: numPages }, (_, i) => i + 1)));
 let _prevNumPages = untrack(() => numPages);
 
 // 🔍 SEARCH: "pdf-v2 thumb selection" - checkboxes; tracks selected pages for batch operations
@@ -83,7 +87,6 @@ async function handleInsertFile() {
 	if (!filePath || isInsertingFile) return;
 	isInsertingFile = true;
 	try {
-		const { invoke } = await import('@tauri-apps/api/core');
 		const picked = await invoke<string | null>('pick_insert_file_path', { suggestedPath: filePath });
 		if (!picked) return;
 
@@ -201,10 +204,7 @@ async function printThumbnailPages(pages: number[]): Promise<void> {
 	const sortedPages = [...pages].filter((page) => page > 0).sort((a, b) => a - b);
 	if (sortedPages.length === 0) return;
 	try {
-		const [{ invoke }, { tempDir }] = await Promise.all([
-			import('@tauri-apps/api/core'),
-			import('@tauri-apps/api/path')
-		]);
+		const { tempDir } = await import('@tauri-apps/api/path');
 		const tempRoot = await tempDir();
 		const sep = /[\\/]$/.test(tempRoot) ? '' : (tempRoot.includes('\\') ? '\\' : '/');
 		const sourceName = filePath.split(/[\\/]/).pop()?.replace(/\.pdf$/i, '') ?? 'document';
@@ -460,6 +460,7 @@ return pageOrder.length;
 }
 
 function handlePointerDown(e: PointerEvent, page: number) {
+if (readOnly) return;
 // Do not start drag when clicking the checkbox wrapper
 if ((e.target as HTMLElement).closest('[data-cb]')) return;
 // 🔍 SEARCH: "pdf-v2 drag pointer" - dragging stays false until movement threshold; simple clicks never trigger drag state
@@ -537,7 +538,7 @@ ghostImages = [];
 	<button
 		class="btn btn-ghost btn-xs flex-1 justify-start gap-1.5 text-xs font-normal"
 		onclick={handleSelectAll}
-		title={allSelected ? 'Deselect all pages' : 'Select all pages'}
+		title={allSelected ? $uiText("ui.copy.deselect_all_pages" /* Deselect all pages */, "Deselect all pages") : $uiText("ui.copy.select_all_pages" /* Select all pages */, "Select all pages")}
 	>
 		<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
 			{#if allSelected}
@@ -550,14 +551,14 @@ ghostImages = [];
 				<rect x="2" y="2" width="12" height="12" rx="2"/>
 			{/if}
 		</svg>
-		{selectedPages.size > 0 ? `${selectedPages.size} / ${pageOrder.length}` : 'Select all'}
+		{selectedPages.size > 0 ? `${selectedPages.size} / ${pageOrder.length}` : $uiText("ui.copy.select_all" /* Select all */, "Select all")}
 	</button>
 	<button
 		class="btn btn-ghost btn-xs px-1.5"
 		onclick={handleInsertFile}
 		disabled={isInsertingFile || !filePath}
-		title="Insert document after selected page"
-		aria-label="Insert document after selected page"
+		title={$uiText("ui.pdf_js_v2.insert_document_after_selected_page" /* Insert document after selected page */, "Insert document after selected page")}
+		aria-label={$uiText("ui.pdf_js_v2.insert_document_after_selected_page" /* Insert document after selected page */, "Insert document after selected page")}
 	>
 		{#if isInsertingFile}
 			<span class="loading loading-spinner loading-xs"></span>
@@ -573,11 +574,12 @@ ghostImages = [];
 <div
 bind:this={containerEl}
 role="region"
-aria-label="Page thumbnails"
+aria-label={$uiText("ui.pdf_js_v2.page_thumbnails" /* Page thumbnails */, "Page thumbnails")}
 class="thumb-scroll flex flex-col items-stretch gap-2 overflow-y-auto overflow-x-hidden py-2 pl-3 pr-1 flex-1 min-h-0 {panelFocused ? (scrollbarHovered ? 'thumb-scrollbar-normal' : 'thumb-focused') : ''}"
 onpointermove={handlePanelPointerMove}
 onpointerleave={handlePanelPointerLeave}
 oncontextmenu={(e) => {
+	if (readOnly) return;
 	// Fires only for right-clicks on the empty rail (thumb items call stopPropagation)
 	const clip = getPdfPageClipboard();
 	if (!clip.pages.length) return;
@@ -606,11 +608,11 @@ data-page={page}
 	class="group shrink-0 self-start flex flex-row items-start gap-2 cursor-grab rounded-sm focus:outline-none"
 role="button"
 tabindex="0"
-aria-label="Page {page}"
+aria-label={$uiText("ui.copy.page" /* Page {value1} */, "Page {value1}", { value1: (page) })}
 onpointerdown={(e) => handlePointerDown(e, page)}
 onkeydown={(e) => handleItemKeydown(e, page, idx)}
 ondragstart={(e) => e.preventDefault()}
-oncontextmenu={(e) => handleThumbContextMenu(e, page)}
+oncontextmenu={(e) => { if (!readOnly) handleThumbContextMenu(e, page); }}
 >
 <!-- 🔍 SEARCH: "pdf-v2 thumb checkbox" - page selection for batch operations -->
 <div
@@ -625,7 +627,7 @@ oncontextmenu={(e) => handleThumbContextMenu(e, page)}
 		class="checkbox checkbox-xs rounded-none cursor-default pointer-events-none block"
 		checked={selectedPages.has(page)}
 		tabindex="-1"
-		aria-label="Select page {page}"
+		aria-label={$uiText("ui.copy.select_page" /* Select page {value1} */, "Select page {value1}", { value1: (page) })}
 	/>
 </div>
 						<!-- 🔍 SEARCH: "pdf-v2 thumb card" | "pdf-v2 selected page border" | "pdf-v2 hover focus border" - page border logic must stay on page-only card, never on checkbox row -->
@@ -687,7 +689,7 @@ class="fixed pointer-events-none z-[500] opacity-75 border-2 border-cyan-400 rou
 style="left:{ghostX - GHOST_WIDTH / 2}px; top:{ghostY - GHOST_ESTIMATED_HEIGHT / 2}px; width:{GHOST_WIDTH}px;"
 >
 {#if ghostImages[0]}
-<img src={ghostImages[0]} class="rounded w-full" alt="page {dragPages[0]}" />
+<img src={ghostImages[0]} class="rounded w-full" alt={$uiText("ui.copy.page_3" /* page {value1} */, "page {value1}", { value1: (dragPages[0]) })} />
 {:else}
 <div
 class="bg-base-100 flex items-center justify-center text-xs rounded"

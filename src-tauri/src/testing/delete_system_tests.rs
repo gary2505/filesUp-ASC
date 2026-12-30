@@ -3,7 +3,7 @@
 
 use std::fs;
 use std::path::PathBuf;
-use crate::debug::debug_bundle;
+use crate::debug_bundle;
 
 /// Test 1: Direct permanent delete (isSmartDeleting=false)
 /// Verifies single-threaded Win32 delete works correctly

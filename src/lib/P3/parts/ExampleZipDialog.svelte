@@ -1,5 +1,7 @@
 <!-- ExampleZipDialog.svelte -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import ZipProgressPanel from './ZipProgressPanel.svelte';
 	import { onMount } from 'svelte';
 
@@ -36,7 +38,7 @@
 
 	function handleError(detail: { message?: string | null }) {
 		console.error('[ZIP Dialog] Error:', detail?.message);
-		alert(`ZIP Error: ${detail?.message || 'Unknown error'}`);
+		alert(uiMessage("ui.copy.zip_error" /* ZIP Error: {value1} */, "ZIP Error: {value1}", { value1: (detail?.message || 'Unknown error') }));
 		open = false;
 		onerror?.(detail);
 	}
@@ -58,12 +60,12 @@
 			/>
 			<div class="modal-action">
 				<form method="dialog">
-					<button class="btn">Close</button>
+					<button class="btn">{$uiText("gs.close" /* Close */, "Close")}</button>
 				</form>
 			</div>
 		</div>
 		<form method="dialog" class="modal-backdrop">
-			<button>close</button>
+			<button>{$uiText("ui.p3.close" /* close */, "close")}</button>
 		</form>
 	</dialog>
 {/if}

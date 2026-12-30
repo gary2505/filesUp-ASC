@@ -1,5 +1,6 @@
 <!-- P3 Custom View Control - Independent from P2 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { p3Actions, p3ViewMode, p3IconSize, p3State } from '../stores/p3.store';
 	import type { ViewMode, IconSize } from '$lib/P3/store/view.store';
 	import { onMount, onDestroy } from 'svelte';
@@ -342,35 +343,35 @@
 	});
 
 	// View options configuration
-	const viewOptions = [
+	const viewOptions = $derived([
 		{
 			id: 'gallery' as const,
-			label: 'Gallery',
-			description: 'Clean thumbnails without labels'
+			label: $uiText("ui.components.gallery" /* Gallery */, "Gallery"),
+			description: $uiText("ui.copy.clean_thumbnails_without_labels" /* Clean thumbnails without labels */, "Clean thumbnails without labels")
 		},
 		{
 			id: 'grid' as const,
-			label: 'Grid',
-			description: 'Thumbnail grid with labels'
+			label: $uiText("ui.copy.grid" /* Grid */, "Grid"),
+			description: $uiText("ui.copy.thumbnail_grid_with_labels" /* Thumbnail grid with labels */, "Thumbnail grid with labels")
 		},
 		{
 			id: 'list' as const,
-			label: 'List',
-			description: 'Compact list with icons'
+			label: $uiText("ui.components.list" /* List */, "List"),
+			description: $uiText("ui.copy.compact_list_with_icons" /* Compact list with icons */, "Compact list with icons")
 		},
 		{
 			id: 'details' as const,
-			label: 'Dets',
-			description: 'Detailed information columns'
+			label: $uiText("ui.copy.dets" /* Dets */, "Dets"),
+			description: $uiText("ui.copy.detailed_information_columns" /* Detailed information columns */, "Detailed information columns")
 		}
-	];
+	]);
 
-	const sizeOptions: { value: IconSize; label: string }[] = [
-		{ value: 'xlarge', label: 'XL - Extra-large' },
-		{ value: 'large', label: 'L - Large' },
-		{ value: 'medium', label: 'M - Medium' },
-		{ value: 'small', label: 'S - Small' }
-	];
+	const sizeOptions: { value: IconSize; label: string }[] = $derived([
+		{ value: 'xlarge', label: $uiText("ui.foldertree.xl_extra_large" /* XL - Extra-large */, "XL - Extra-large") },
+		{ value: 'large', label: $uiText("ui.foldertree.l_large" /* L - Large */, "L - Large") },
+		{ value: 'medium', label: $uiText("ui.foldertree.m_medium" /* M - Medium */, "M - Medium") },
+		{ value: 'small', label: $uiText("ui.foldertree.s_small" /* S - Small */, "S - Small") }
+	]);
 
 	// Helper functions
 	function getButtonViewName(viewMode: string): string {
@@ -512,7 +513,7 @@
 		data-open={showPopup}
 		disabled={disabled || switching}
 		onclick={() => (showPopup ? closePopup() : openPopup())}
-		title="View and size options"
+		title={$uiText("ui.common.view_size_options", "View and size options")}
 		aria-expanded={showPopup}
 		aria-controls="p3-vc-menu"
 		aria-haspopup="dialog"
@@ -531,7 +532,7 @@
 			id="p3-vc-menu"
 			class="view-popup"
 			role="menu"
-			aria-label="View options"
+			aria-label={$uiText("ui.common.view_options", "View options")}
 			tabindex="-1"
 		onclick={(e) => e.stopPropagation()}
 			onkeydown={handlePopupKeydown}
@@ -583,13 +584,13 @@
 			{/each}
 
 			<div class="size-row">
-				<span class="size-label">Size</span>
+				<span class="size-label">{$uiText("sortGroup.size", "Size")}</span>
 				<select
 					class="select select-xs size-select"
 					disabled={switching}
 					value={selectedSize}
 					onchange={(e) => selectSize((e.target as HTMLSelectElement).value as IconSize)}
-					aria-label="Size"
+					aria-label={$uiText("sortGroup.size", "Size")}
 				>
 					{#each sizeOptions as option}
 						<option value={option.value}>{option.label}</option>

@@ -4,6 +4,7 @@ PURPOSE: Step 1 — Direction selector (export/import/transfer/backup/restore)
          Shows only directions supported by the driver capabilities.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { ImportExportState, ImportExportDirection, Db1DriverCapabilities } from '../import-export.types';
 
 	interface Props {
@@ -14,11 +15,11 @@ PURPOSE: Step 1 — Direction selector (export/import/transfer/backup/restore)
 	let { state, caps, patch }: Props = $props();
 
 	const directionMeta = $derived<Record<ImportExportDirection, { label: string; desc: string; icon: string }>>(({
-		export:   { label: 'Export data',              icon: '↑', desc: `Export ${caps.objectTermPlural} to a file` },
-		import:   { label: 'Import data',              icon: '↓', desc: `Import a file into ${caps.databaseTermSingular}` },
-		transfer: { label: 'Transfer to connection',   icon: '⇄', desc: `Copy ${caps.objectTermSingular} to another connection` },
-		backup:   { label: 'Backup / export database', icon: '💾', desc: `Full ${caps.databaseTermSingular} backup (native dump)` },
-		restore:  { label: 'Restore / import dump',    icon: '♻', desc: `Restore from a native dump file` },
+		export:   { label: $uiText("ui.copy.export_data" /* Export data */, "Export data"),              icon: '↑', desc: $uiText("ui.copy.export_to_a_file" /* Export {value1} to a file */, "Export {value1} to a file", { value1: (caps.objectTermPlural) }) },
+		import:   { label: $uiText("ui.copy.import_data" /* Import data */, "Import data"),              icon: '↓', desc: $uiText("ui.copy.import_a_file_into" /* Import a file into {value1} */, "Import a file into {value1}", { value1: (caps.databaseTermSingular) }) },
+		transfer: { label: $uiText("ui.copy.transfer_to_connection" /* Transfer to connection */, "Transfer to connection"),   icon: '⇄', desc: $uiText("ui.copy.copy_to_another_connection" /* Copy {value1} to another connection */, "Copy {value1} to another connection", { value1: (caps.objectTermSingular) }) },
+		backup:   { label: $uiText("ui.copy.backup_export_database" /* Backup / export database */, "Backup / export database"), icon: '💾', desc: $uiText("ui.copy.full_backup_native_dump" /* Full {value1} backup (native dump) */, "Full {value1} backup (native dump)", { value1: (caps.databaseTermSingular) }) },
+		restore:  { label: $uiText("ui.copy.restore_import_dump" /* Restore / import dump */, "Restore / import dump"),    icon: '♻', desc: $uiText("ui.copy.restore_from_a_native_dump_file" /* Restore from a native dump file */, "Restore from a native dump file") },
 	}));
 
 	function select(d: ImportExportDirection) {
@@ -27,7 +28,7 @@ PURPOSE: Step 1 — Direction selector (export/import/transfer/backup/restore)
 </script>
 
 <div class="space-y-3 max-w-lg">
-	<p class="text-sm font-medium">What do you want to do?</p>
+	<p class="text-sm font-medium">{$uiText("ui.db1hub.what_do_you_want_to_do" /* What do you want to do? */, "What do you want to do?")}</p>
 
 	<div class="flex flex-col gap-2">
 		{#each caps.supportedDirections as dir}

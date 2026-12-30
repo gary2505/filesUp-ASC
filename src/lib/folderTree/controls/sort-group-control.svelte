@@ -1,5 +1,6 @@
 <!-- Sort-Group Control (Portal + Roving Tabindex) -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import type { Writable } from 'svelte/store';
 	import {
@@ -328,7 +329,7 @@
 				type="button"
 				class="btn btn-ghost btn-sm"
 				onclick={toggleDirection}
-				title="Toggle sort direction ({$store.direction === 'asc' ? 'ascending' : 'descending'})"
+				title={$uiText("ui.copy.toggle_sort_direction" /* Toggle sort direction ({value1}) */, "Toggle sort direction ({value1})", { value1: ($store.direction === 'asc' ? 'ascending' : 'descending') })}
 			>
 				<svg class="w-5 h-5 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					{#if $store.direction === 'asc'}
@@ -360,10 +361,10 @@
 				tabindex="-1"
 				onkeydown={(e) => { e.stopPropagation(); handlePopupKeydown(e); }}
 				onfocusin={() => positionPopup()}
-				aria-label="Sort and Group menu"
+				aria-label={$uiText("ui.foldertree.sort_and_group_menu" /* Sort and Group menu */, "Sort and Group menu")}
 			>
 				<div class="tab-section">
-					<div class="tabs" role="tablist" aria-label="Mode">
+					<div class="tabs" role="tablist" aria-label={$uiText("ui.common.mode", "Mode")}>
 						<button
 							class="tab-option"
 							class:active={viewingMode === 'sort'}
@@ -391,8 +392,8 @@
 						type="button"
 						class="dir-toggle"
 						onclick={toggleDirection}
-						title="Toggle direction (Asc/Desc)"
-						aria-label="Toggle direction"
+						title={$uiText("ui.foldertree.toggle_direction_asc_desc" /* Toggle direction (Asc/Desc) */, "Toggle direction (Asc/Desc)")}
+						aria-label={$uiText("ui.foldertree.toggle_direction" /* Toggle direction */, "Toggle direction")}
 					>
 						<svg class="w-4 h-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							{#if $store.direction === 'asc'}
@@ -414,7 +415,7 @@
 					</button>
 				</div>
 
-				<div class="option-section" role="listbox" aria-label="Options">
+				<div class="option-section" role="listbox" aria-label={$uiText("ui.foldertree.options" /* Options */, "Options")}>
 					{#each availableOptions as option, i}
 						<div class="option-container">
 							<button
@@ -458,8 +459,8 @@
 									return { ...s, groupShowFolders: newShowFolders };
 								});
 							}}
-							aria-label="Toggle show folders"
-							title="Select to show folders. At least one filter must be selected."
+							aria-label={$uiText("ui.foldertree.toggle_show_folders" /* Toggle show folders */, "Toggle show folders")}
+							title={$uiText("ui.foldertree.select_to_show_folders_at_least_one_filter_must_be_sel" /* Select to show folders. At least one filter must be selected. */, "Select to show folders. At least one filter must be selected.")}
 						>
 							<span class="filter-icon">{$store.groupShowFolders ? '✅' : '⬜'}</span>
 							<span class="filter-label">{$_('sortGroup.folders')}</span>
@@ -478,8 +479,8 @@
 									return { ...s, groupShowFiles: newShowFiles };
 								});
 							}}
-							aria-label="Toggle show files"
-							title="Select to show files. At least one filter must be selected."
+							aria-label={$uiText("ui.foldertree.toggle_show_files" /* Toggle show files */, "Toggle show files")}
+							title={$uiText("ui.foldertree.select_to_show_files_at_least_one_filter_must_be_selec" /* Select to show files. At least one filter must be selected. */, "Select to show files. At least one filter must be selected.")}
 						>
 							<span class="filter-icon">{$store.groupShowFiles ? '✅' : '⬜'}</span>
 							<span class="filter-label">{$_('sortGroup.files')}</span>
@@ -495,7 +496,7 @@
 								}));
 								console.log('🌳 +Tree checkbox toggled:', !$store.groupRecursive);
 							}}
-							aria-label="Toggle recursive folder scanning"
+							aria-label={$uiText("ui.foldertree.toggle_recursive_folder_scanning" /* Toggle recursive folder scanning */, "Toggle recursive folder scanning")}
 							title={$_('sortGroup.treeTooltip')}
 						>
 							<span class="filter-icon">{$store.groupRecursive ? '✅' : '⬜'}</span>

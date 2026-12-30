@@ -3,11 +3,14 @@ FILE: src/lib/db1hub/shell/TopBar.svelte
 PURPOSE: Global top bar — connection switcher, role selector, command bar, env badge.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import BookmarksBar from '../bookmarks/bookmarks-bar.svelte';
-	import type { Role, ConnectionProfile } from '../types/db1hub.types';
+	import type { Role } from '../types/db1hub.types';
 	import AddConnectionModal from '../connection-hub/AddConnectionModal.svelte';
 	import { removeConnection, ensureConnectionOpen, setActiveConnection } from '../connection-hub/connection-hub.service';
-	import { connections } from '../stores/connection.store';
+	import { activeConnection, connections } from '../stores/connection.store';
+	import { activeRole, setRole } from '../stores/role.store';
+	import { db1hubSettings } from '../stores/settings.store';
 	import { invalidateForDb } from '../stores/workspace.store';
 	import {
 		activeTabs,
@@ -20,20 +23,14 @@ PURPOSE: Global top bar — connection switcher, role selector, command bar, env
 		openTableContext
 	} from '../stores/workspace.store';
 
-	interface Props {
-		role?: Role;
-		connection?: ConnectionProfile | null;
-		onRoleChange?: (r: Role) => void;
-	}
-
-	let { role = 'developer', connection = null, onRoleChange }: Props = $props();
+	let connection = $derived($activeConnection);
 	let showConnectModal = $state(false);
 
-	const roles: { value: Role; label: string }[] = [
-		{ value: 'expert',    label: '🔬 Expert' },
-		{ value: 'admin',     label: '🛠 Admin' },
-		{ value: 'developer', label: '👨‍💻 Developer' },
-	];
+	const roles: { value: Role; label: string }[] = $derived([
+		{ value: 'expert',    label: $uiText("ui.copy.expert" /* 🔬 Expert */, "🔬 Expert") },
+		{ value: 'admin',     label: $uiText("ui.copy.admin" /* 🛠 Admin */, "🛠 Admin") },
+		{ value: 'developer', label: $uiText("ui.copy.developer" /* 👨‍💻 Developer */, "👨‍💻 Developer") },
+	]);
 
 	// 🔍 SEARCH: "topbar disconnect" — removes active connection + clears P2 tabs
 	function handleDisconnect() {
@@ -125,13 +122,13 @@ PURPOSE: Global top bar — connection switcher, role selector, command bar, env
 	}
 </script>
 
-<header class="dbhub-topbar flex items-center gap-3 px-3 h-10 bg-base-300 border-b border-base-300 shrink-0 text-sm">
+<header class="dbhub-topbar flex items-center gap-3 px-3 h-10 bg-base-300 border-b border-base-300 shrink-0 text-sm" class:dbhub-compact={$db1hubSettings.compactMode}>
 	<!-- Role Selector — first in row -->
 	<select
 		class="select select-xs bg-base-200 border-base-300"
-		value={role}
-		onchange={(e) => onRoleChange?.(e.currentTarget.value as Role)}
-		aria-label="Role selector"
+		value={$activeRole}
+		onchange={(e) => setRole(e.currentTarget.value as Role)}
+		aria-label={$uiText("ui.db1hub.role_selector" /* Role selector */, "Role selector")}
 	>
 		{#each roles as r}
 			<option value={r.value}>{r.label}</option>
@@ -144,8 +141,8 @@ PURPOSE: Global top bar — connection switcher, role selector, command bar, env
 		<button
 			type="button"
 			class="btn btn-ghost btn-xs px-1 min-h-0 h-7 bg-base-200/50 hover:bg-warning/20"
-			title="Disconnect from {connection.label}"
-			aria-label="Disconnect"
+			title={$uiText("ui.copy.disconnect_from" /* Disconnect from {value1} */, "Disconnect from {value1}", { value1: (connection.label) })}
+			aria-label={$uiText("ui.db1hub.disconnect" /* Disconnect */, "Disconnect")}
 			onclick={handleDisconnect}
 		>
 			<!-- 🔍 SEARCH: "topbar plug icon connected" — light body + yellow bolt -->
@@ -165,8 +162,8 @@ PURPOSE: Global top bar — connection switcher, role selector, command bar, env
 		<button
 			type="button"
 			class="btn btn-ghost btn-xs px-1 min-h-0 h-7 bg-base-200/50 hover:bg-base-300/70"
-			title="Connect"
-			aria-label="Open connect dialog"
+			title={$uiText("ui.common.connect", "Connect")}
+			aria-label={$uiText("ui.db1hub.open_connect_dialog" /* Open connect dialog */, "Open connect dialog")}
 			onclick={() => (showConnectModal = true)}
 		>
 			<!-- 🔍 SEARCH: "topbar plug icon disconnected" — light body + white bolt -->
@@ -198,9 +195,9 @@ PURPOSE: Global top bar — connection switcher, role selector, command bar, env
 	<div class="shrink-0">
 		<input
 			type="text"
-			placeholder="⌘ Command... (Ctrl+K)"
+			placeholder={$uiText("ui.db1hub.command_ctrl_k" /* ⌘ Command... (Ctrl+K) */, "⌘ Command... (Ctrl+K)")}
 			class="input input-xs w-full max-w-[12rem] bg-base-200 border-base-300"
-			aria-label="Universal command bar"
+			aria-label={$uiText("ui.db1hub.universal_command_bar" /* Universal command bar */, "Universal command bar")}
 		/>
 	</div>
 

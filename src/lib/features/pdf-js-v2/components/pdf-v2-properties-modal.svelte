@@ -5,6 +5,9 @@ PURPOSE: Draggable PDF Properties dialog — shows file info + PDF metadata from
 USED BY: pdf-v2-thumbnails.svelte
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { llog } from '$lib/system/logging/llog';
 import type { PDFDocumentProxy } from '../services/pdf-v2-loader';
@@ -164,7 +167,7 @@ async function loadProperties() {
 		};
 		llog('PRO', 'PROPS_OK', filePath, `pages=${info.page_count} size=${info.file_size_bytes}`);
 	} catch (e: any) {
-		loadError = e?.message ?? 'Could not load properties';
+		loadError = appNativeMessage(e?.message) || uiMessage("ui.copy.could_not_load_properties" /* Could not load properties */, "Could not load properties");
 		llog('PRO', 'PROPS_ERR', filePath, loadError ?? '');
 	}
 }
@@ -217,12 +220,12 @@ function handleClose() { onclose?.(); }
 			class="px-4 pt-3 pb-2 font-semibold text-base border-b border-base-300 flex items-center justify-between cursor-move select-none"
 			onpointerdown={handleDragDown}
 		>
-			<span>Properties</span>
+			<span>{$uiText("gs.ctx.properties", "Properties")}</span>
 			<button
 				class="btn btn-ghost btn-xs btn-circle -mr-1"
 				onclick={handleClose}
 				onpointerdown={(e) => e.stopPropagation()}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -244,11 +247,11 @@ function handleClose() { onclose?.(); }
 					<table class="w-full text-sm">
 						<tbody>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium w-[40%]">File name</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium w-[40%]">{$uiText("ui.pdf_js_v2.file_name" /* File name */, "File name")}</td>
 								<td class="py-1.5 break-all text-base-content">{data.fileName}</td>
 							</tr>
 							<tr>
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">File size</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.file_size" /* File size */, "File size")}</td>
 								<td class="py-1.5 text-base-content">{data.fileSizeFormatted}</td>
 							</tr>
 						</tbody>
@@ -257,51 +260,51 @@ function handleClose() { onclose?.(); }
 
 				<!-- PDF Metadata section -->
 				<section class="flex flex-col gap-1.5">
-					<h3 class="text-[10px] font-semibold uppercase tracking-wider text-base-content/40">Document</h3>
+					<h3 class="text-[10px] font-semibold uppercase tracking-wider text-base-content/40">{$uiText("ui.pdf_js_v2.document" /* Document */, "Document")}</h3>
 					<table class="w-full text-sm">
 						<tbody>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium w-[40%]">Title</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium w-[40%]">{$uiText("ui.pdf_js_v2.title" /* Title */, "Title")}</td>
 								<td class="py-1.5 break-all text-base-content">{data.title}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Author</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.author" /* Author */, "Author")}</td>
 								<td class="py-1.5 text-base-content">{data.author}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Subject</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.subject" /* Subject */, "Subject")}</td>
 								<td class="py-1.5 text-base-content">{data.subject}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Keywords</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.keywords" /* Keywords */, "Keywords")}</td>
 								<td class="py-1.5 break-all text-base-content">{data.keywords}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Creation Date</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.creation_date" /* Creation Date */, "Creation Date")}</td>
 								<td class="py-1.5 text-base-content">{data.creationDate}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Modification Date</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.modification_date" /* Modification Date */, "Modification Date")}</td>
 								<td class="py-1.5 text-base-content">{data.modDate}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Creator</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.creator" /* Creator */, "Creator")}</td>
 								<td class="py-1.5 text-base-content">{data.creator}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">PDF Producer</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.pdf_producer" /* PDF Producer */, "PDF Producer")}</td>
 								<td class="py-1.5 text-base-content">{data.producer}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">PDF Version</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.pdf_version" /* PDF Version */, "PDF Version")}</td>
 								<td class="py-1.5 text-base-content">{data.pdfVersion}</td>
 							</tr>
 							<tr class="border-b border-base-200">
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Page Count</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.page_count" /* Page Count */, "Page Count")}</td>
 								<td class="py-1.5 text-base-content">{data.pageCount}</td>
 							</tr>
 							<tr>
-								<td class="py-1.5 pr-3 text-base-content/55 font-medium">Page Size</td>
+								<td class="py-1.5 pr-3 text-base-content/55 font-medium">{$uiText("ui.pdf_js_v2.page_size" /* Page Size */, "Page Size")}</td>
 								<td class="py-1.5 text-base-content">{data.pageSize}</td>
 							</tr>
 						</tbody>
@@ -312,7 +315,7 @@ function handleClose() { onclose?.(); }
 
 		<!-- Footer -->
 		<div class="flex justify-end px-4 pb-4 pt-2 border-t border-base-300">
-			<button class="btn btn-sm btn-primary" onclick={handleClose}>Close</button>
+			<button class="btn btn-sm btn-primary" onclick={handleClose}>{$uiText("gs.close" /* Close */, "Close")}</button>
 		</div>
 	</div>
 </div>

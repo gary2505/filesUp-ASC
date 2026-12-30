@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { FileRef, Classified } from '$lib/shared/core-types';
 	// TODO: Fix Tauri v2 convertFileSrc import
 	// import { convertFileSrc } from '@tauri-apps/api/core';
@@ -32,11 +33,11 @@
 	{#if videoError}
 		<div class="text-center">
 			<div class="text-6xl mb-4">🎬</div>
-			<p class="text-lg font-semibold">Unable to load video</p>
+			<p class="text-lg font-semibold">{$uiText("ui.p3.unable_to_load_video" /* Unable to load video */, "Unable to load video")}</p>
 			<p class="text-sm text-base-content/70 mt-2">
-				File: {file.name}
+				{$uiText("ui.copy.file_2" /* File: {value1} */, "File: {value1}", { value1: (file.name) })}
 			</p>
-			<button class="btn btn-primary mt-4" onclick={() => onclose?.()} > Close </button>
+			<button class="btn btn-primary mt-4" onclick={() => onclose?.()} > {$uiText("gs.close" /* Close */, "Close")} </button>
 		</div>
 	{:else}
 		<div class="relative max-w-full max-h-full">
@@ -57,7 +58,7 @@
 				onerror={handleVideoError}
 			>
 				<track kind="captions" />
-				Your browser does not support the video tag.
+				{$uiText("ui.p3.your_browser_does_not_support_the_video_tag" /* Your browser does not support the video tag. */, "Your browser does not support the video tag.")}
 			</video>
 		</div>
 	{/if}

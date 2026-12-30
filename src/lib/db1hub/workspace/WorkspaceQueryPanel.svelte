@@ -6,6 +6,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
          Stacked view available via toggle.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "WorkspaceQueryPanel"
 	// CRITICAL for next agent:
 	// 1) Does NOT use query-lab.store or query-tabs.store — fully self-contained
@@ -1068,7 +1069,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 			spellcheck="false"
 			autocomplete="off"
 			autocapitalize="off"
-			aria-label="SQL editor"
+			aria-label={$uiText("ui.db1hub.sql_editor" /* SQL editor */, "SQL editor")}
 		></textarea>
 		<!-- 🔍 SEARCH: "sql stmt copy buttons overlay" | "sql stmt delete button" — per-statement copy+delete icons -->
 		<!-- CRITICAL for next agent:
@@ -1082,7 +1083,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 					<div class="absolute right-1 flex items-center gap-0.5 pointer-events-auto" style="top: {stmtPos.top - sqlScrollTop}px; line-height: 20px;">
 						<button
 							class="btn btn-ghost btn-xs px-1 opacity-40 hover:opacity-100 font-mono"
-							title={sqlStmtCopied === i ? 'Copied!' : 'Copy statement'}
+							title={sqlStmtCopied === i ? $uiText("ui.db1hub.copied" /* Copied! */, "Copied!") : $uiText("ui.copy.copy_statement" /* Copy statement */, "Copy statement")}
 							onclick={() => {
 								navigator.clipboard.writeText(stmtPos.stmt).catch(() => {});
 								sqlStmtCopied = i;
@@ -1091,7 +1092,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 						>{sqlStmtCopied === i ? '✓' : '⎘'}</button>
 						<button
 							class="btn btn-ghost btn-xs px-1 opacity-30 hover:opacity-100 hover:text-error"
-							title="Delete statement"
+							title={$uiText("ui.db1hub.delete_statement" /* Delete statement */, "Delete statement")}
 							onclick={() => {
 								const blocks = sql.split(/\n\n+/);
 								blocks.splice(i, 1);
@@ -1110,8 +1111,8 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 		onpointerdown={onVDividerDown}
 		role="separator"
 		aria-orientation="horizontal"
-		aria-label="Resize editor/results"
-		title="Drag to resize"
+		aria-label={$uiText("ui.db1hub.resize_editor_results" /* Resize editor/results */, "Resize editor/results")}
+		title={$uiText("ui.common.drag_to_resize", "Drag to resize")}
 	>
 		<div class="w-8 h-0.5 rounded-full bg-base-content/20"></div>
 	</div>
@@ -1122,7 +1123,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 		{#if runs.length === 0 && !running}
 			<!-- Empty state -->
 			<div class="flex-1 flex items-center justify-center text-xs text-base-content/30 italic select-none">
-				Run a query to see results here
+				{$uiText("ui.db1hub.run_a_query_to_see_results_here" /* Run a query to see results here */, "Run a query to see results here")}
 			</div>
 		{:else}
 			<!-- Run group tabs -->
@@ -1133,16 +1134,16 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 						<button
 							class="btn btn-xs gap-1 rounded-full px-2.5 {activeRunId === run.id ? 'btn-primary' : 'btn-ghost opacity-50 hover:opacity-100'}"
 							onclick={() => { activeRunId = run.id; activeResultId = run.results[0]?.id ?? 'messages'; }}
-							title="Run #{run.runNum} at {fmt(run.ranAt)}"
+							title={$uiText("ui.copy.run_at" /* Run #{value1} at {value2} */, "Run #{value1} at {value2}", { value1: (run.runNum), value2: (fmt(run.ranAt)) })}
 						>
 							{#if run.pinned}<span class="text-warning">📌</span>{/if}
-							Run #{run.runNum} <span class="opacity-60 text-[10px]">{fmt(run.ranAt)}</span>
+							{$uiText("ui.copy.run" /* Run #{value1} */, "Run #{value1}", { value1: (run.runNum) })} <span class="opacity-60 text-[10px]">{fmt(run.ranAt)}</span>
 						</button>
 						<button
 							class="btn btn-xs btn-ghost opacity-0 group-hover:opacity-100 hover:opacity-100 px-1 -ml-1"
 							onclick={() => closeRun(run.id)}
-							title="Close run"
-							aria-label="Close"
+							title={$uiText("ui.db1hub.close_run" /* Close run */, "Close run")}
+							aria-label={$uiText("gs.close" /* Close */, "Close")}
 						>×</button>
 					</div>
 				{/each}
@@ -1151,13 +1152,13 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 				<button
 					class="btn btn-xs btn-ghost opacity-50 hover:opacity-100 shrink-0"
 					onclick={() => (viewMode = viewMode === 'tabs' ? 'stacked' : 'tabs')}
-					title="Toggle Tabs / Stacked view"
-				>{viewMode === 'tabs' ? '⊟ Stacked' : '⊞ Tabs'}</button>
+					title={$uiText("ui.db1hub.toggle_tabs_stacked_view" /* Toggle Tabs / Stacked view */, "Toggle Tabs / Stacked view")}
+				>{viewMode === 'tabs' ? $uiText("ui.copy.stacked" /* ⊟ Stacked */, "⊟ Stacked") : $uiText("ui.copy.tabs" /* ⊞ Tabs */, "⊞ Tabs")}</button>
 				<button
 					class="btn btn-xs btn-ghost opacity-40 hover:opacity-80 text-error shrink-0"
 					onclick={clearRuns}
-					title="Clear all unpinned results"
-				>Clear</button>
+					title={$uiText("ui.db1hub.clear_all_unpinned_results" /* Clear all unpinned results */, "Clear all unpinned results")}
+				>{$uiText("ui.common.clear", "Clear")}</button>
 			</div>
 
 			{#if activeRun}
@@ -1181,17 +1182,17 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 						<button
 							class="btn btn-xs rounded-full px-2.5 shrink-0 {activeResultId === 'messages' ? 'btn-secondary' : 'btn-ghost opacity-60 hover:opacity-100'}"
 							onclick={() => (activeResultId = 'messages')}
-						>Messages</button>
+						>{$uiText("ui.db1hub.messages" /* Messages */, "Messages")}</button>
 						<button
 							class="btn btn-xs rounded-full px-2.5 shrink-0 {activeResultId === 'history' ? 'btn-secondary' : 'btn-ghost opacity-60 hover:opacity-100'}"
 							onclick={() => (activeResultId = 'history')}
-						>History</button>
+						>{$uiText("converter.historyAction", "History")}</button>
 						<div class="flex-1"></div>
 						<!-- Pin toggle for active run -->
 						<button
 							class="btn btn-xs btn-ghost opacity-40 hover:opacity-80 shrink-0"
 							onclick={() => togglePin(activeRun.id)}
-							title={activeRun.pinned ? 'Unpin run' : 'Pin run (survives Clear)'}
+							title={activeRun.pinned ? $uiText("ui.copy.unpin_run" /* Unpin run */, "Unpin run") : $uiText("ui.copy.pin_run_survives_clear" /* Pin run (survives Clear) */, "Pin run (survives Clear)")}
 						>{activeRun.pinned ? '📌' : '📍'}</button>
 					</div>
 
@@ -1207,35 +1208,35 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 									</div>
 								{/each}
 								{#if activeRun.messages.length === 0}
-									<span class="opacity-30 italic">No messages.</span>
+									<span class="opacity-30 italic">{$uiText("ui.db1hub.no_messages" /* No messages. */, "No messages.")}</span>
 								{/if}
 							</div>
 						{:else if activeResultId === 'history'}
 							<!-- History panel -->
 							<div class="flex-1 overflow-auto p-2">
 								<div class="flex items-center gap-2 mb-2 px-1">
-									<span class="text-xs opacity-50">Last {history.length} queries</span>
-									<button class="btn btn-xs btn-ghost opacity-40 ml-auto" onclick={() => { history = []; saveHistory([]); }}>Clear</button>
+									<span class="text-xs opacity-50">{$uiText("ui.copy.last_queries" /* Last {value1} queries */, "Last {value1} queries", { value1: (history.length) })}</span>
+									<button class="btn btn-xs btn-ghost opacity-40 ml-auto" onclick={() => { history = []; saveHistory([]); }}>{$uiText("ui.common.clear", "Clear")}</button>
 								</div>
 								{#each history as entry}
 									<button
 										class="w-full text-left px-2 py-1.5 rounded hover:bg-base-200 font-mono text-xs mb-0.5 block"
 										onclick={() => { sql = entry.sql; textareaEl?.focus(); }}
-										title="Click to load"
+										title={$uiText("ui.db1hub.click_to_load" /* Click to load */, "Click to load")}
 									>
 										<div class="flex items-center gap-2 mb-0.5">
 											<span class="opacity-40 text-[10px] shrink-0">{fmt(entry.ranAt)}</span>
 											{#if entry.error}
 												<span class="badge badge-error badge-xs">ERR</span>
 											{:else}
-												<span class="opacity-40 text-[10px]">{entry.rowCount} rows</span>
+												<span class="opacity-40 text-[10px]">{$uiText("ui.copy.rows" /* {value1} rows */, "{value1} rows", { value1: (entry.rowCount) })}</span>
 											{/if}
 										</div>
 										<div class="truncate opacity-70">{entry.sql}</div>
 									</button>
 								{/each}
 								{#if history.length === 0}
-									<p class="text-xs opacity-30 italic p-2">No history yet.</p>
+									<p class="text-xs opacity-30 italic p-2">{$uiText("ui.db1hub.no_history_yet" /* No history yet. */, "No history yet.")}</p>
 								{/if}
 							</div>
 						{:else if activeResult}
@@ -1249,12 +1250,12 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 								<!-- DML affected-rows result -->
 								<div class="flex-1 flex flex-col items-center justify-center gap-2 text-sm opacity-60">
 									<span class="text-2xl font-bold text-success">{activeResult.affected}</span>
-									<span>row{activeResult.affected !== 1 ? 's' : ''} affected</span>
+									<span>{$uiText("ui.copy.row_affected" /* row{value1} affected */, "row{value1} affected", { value1: (activeResult.affected !== 1 ? 's' : '') })}</span>
 									<span class="text-xs opacity-40">{activeResult.durationMs}ms</span>
 								</div>
 							{:else if activeResult.rows.length === 0}
 								<div class="flex-1 flex items-center justify-center text-xs opacity-40 italic">
-									Query returned 0 rows
+									{$uiText("ui.db1hub.query_returned_0_rows" /* Query returned 0 rows */, "Query returned 0 rows")}
 								</div>
 							{:else}
 								<!-- SELECT grid -->
@@ -1266,7 +1267,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 													<th
 														class="bg-base-300 text-base-content/70 font-mono text-xs whitespace-nowrap cursor-pointer select-none hover:bg-base-content/10"
 														onclick={() => toggleSort(col)}
-														title="Sort by {col}"
+														title={$uiText("ui.copy.sort_by" /* Sort by {value1} */, "Sort by {value1}", { value1: (col) })}
 													>
 														{col}
 														{#if sortCol === col}
@@ -1295,13 +1296,13 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 								</div>
 								<!-- Grid footer -->
 								<div class="flex items-center gap-3 px-3 py-1 border-t border-base-300 bg-base-200 text-xs opacity-60 shrink-0">
-									<span>{activeResult.rowCount} row{activeResult.rowCount !== 1 ? 's' : ''}</span>
+									<span>{$uiText("ui.copy.row" /* {value1} row{value2} */, "{value1} row{value2}", { value1: (activeResult.rowCount), value2: (activeResult.rowCount !== 1 ? 's' : '') })}</span>
 									<span>·</span>
 									<span>{activeResult.durationMs}ms</span>
-									{#if pgTotalPages > 1}<span>·</span><span>{pgTotalRows} total</span>{/if}
+									{#if pgTotalPages > 1}<span>·</span><span>{$uiText("ui.copy.total" /* {value1} total */, "{value1} total", { value1: (pgTotalRows) })}</span>{/if}
 									<div class="flex-1"></div>
-									<button class="btn btn-ghost btn-xs" onclick={() => copyCSV(activeResult!)} title="Copy as CSV">CSV</button>
-									<button class="btn btn-ghost btn-xs" onclick={() => copyJSON(activeResult!)} title="Copy as JSON">JSON</button>
+									<button class="btn btn-ghost btn-xs" onclick={() => copyCSV(activeResult!)} title={$uiText("ui.db1hub.copy_as_csv" /* Copy as CSV */, "Copy as CSV")}>CSV</button>
+									<button class="btn btn-ghost btn-xs" onclick={() => copyJSON(activeResult!)} title={$uiText("ui.db1hub.copy_as_json" /* Copy as JSON */, "Copy as JSON")}>JSON</button>
 								</div>
 								<!-- 🔍 SEARCH: "pagination bar" — shown when pgTotalPages > 1 (table > 200 rows) -->
 								{#if pgTotalPages > 1}
@@ -1330,11 +1331,11 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 								<div class="flex items-center gap-2 px-3 py-1.5 bg-base-200 border-b border-base-300 text-xs">
 									<span class="font-semibold">{rs.label}</span>
 									{#if rs.error}
-										<span class="badge badge-error badge-xs">ERROR</span>
+										<span class="badge badge-error badge-xs">{$uiText("ui.db1hub.error_2" /* ERROR */, "ERROR")}</span>
 									{:else if rs.affected !== null}
-										<span class="badge badge-info badge-xs">{rs.affected} affected</span>
+										<span class="badge badge-info badge-xs">{$uiText("ui.copy.affected" /* {value1} affected */, "{value1} affected", { value1: (rs.affected) })}</span>
 									{:else}
-										<span class="opacity-50">{rs.rowCount} rows · {rs.durationMs}ms</span>
+										<span class="opacity-50">{$uiText("ui.copy.rows_ms" /* {value1} rows · {value2}ms */, "{value1} rows · {value2}ms", { value1: (rs.rowCount), value2: (rs.durationMs) })}</span>
 									{/if}
 									<div class="flex-1"></div>
 									{#if !rs.error && rs.affected === null}
@@ -1347,10 +1348,10 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 									<div class="p-3 font-mono text-xs text-error">{rs.error}</div>
 								{:else if rs.affected !== null}
 									<div class="p-4 text-center text-sm opacity-60">
-										<span class="text-xl font-bold text-success">{rs.affected}</span> row{rs.affected !== 1 ? 's' : ''} affected
+										<span class="text-xl font-bold text-success">{rs.affected}</span> {$uiText("ui.copy.row_affected" /* row{value1} affected */, "row{value1} affected", { value1: (rs.affected !== 1 ? 's' : '') })}
 									</div>
 								{:else if rs.rows.length === 0}
-									<div class="p-3 text-xs opacity-40 italic">0 rows returned</div>
+									<div class="p-3 text-xs opacity-40 italic">{$uiText("ui.db1hub.0_rows_returned" /* 0 rows returned */, "0 rows returned")}</div>
 								{:else}
 									<div class="overflow-auto max-h-64">
 										<table class="table table-xs w-full">
@@ -1378,7 +1379,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 						<!-- Stacked messages -->
 						{#if activeRun.messages.length > 0}
 							<div class="border border-base-300 rounded-lg overflow-hidden">
-								<div class="px-3 py-1.5 bg-base-200 border-b border-base-300 text-xs font-semibold">Messages</div>
+								<div class="px-3 py-1.5 bg-base-200 border-b border-base-300 text-xs font-semibold">{$uiText("ui.db1hub.messages" /* Messages */, "Messages")}</div>
 								<div class="p-3 space-y-1 font-mono text-xs">
 									{#each activeRun.messages as msg, i}
 										<div class="flex gap-2">
@@ -1403,8 +1404,8 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 		onpointerdown={onHDividerDown}
 		role="separator"
 		aria-orientation="vertical"
-		aria-label="Resize panels"
-		title="Drag to resize"
+		aria-label={$uiText("ui.db1hub.resize_panels" /* Resize panels */, "Resize panels")}
+		title={$uiText("ui.common.drag_to_resize", "Drag to resize")}
 	>
 		<div class="h-8 w-0.5 rounded-full bg-base-content/20"></div>
 	</div>
@@ -1441,9 +1442,9 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 			<!-- 🔍 SEARCH: "inline toggle btn" — switches col list between multi-line and single-line -->
 			<button
 				class="btn btn-xs btn-ghost px-1.5 font-mono opacity-60 hover:opacity-100 {sqlInline ? 'btn-active' : ''}"
-				title={sqlInline ? 'Switch to multi-line columns' : 'Switch to single-line columns'}
+				title={sqlInline ? $uiText("ui.copy.switch_to_multi_line_columns" /* Switch to multi-line columns */, "Switch to multi-line columns") : $uiText("ui.copy.switch_to_single_line_columns" /* Switch to single-line columns */, "Switch to single-line columns")}
 				onclick={() => { sqlInline = !sqlInline; pushRightSelect(); }}
-				aria-label="Toggle inline columns"
+				aria-label={$uiText("ui.db1hub.toggle_inline_columns" /* Toggle inline columns */, "Toggle inline columns")}
 			>⇔</button>
 		</div>
 		<!-- Row2: table dropdown only (no separate text input below) -->
@@ -1475,7 +1476,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 						pushRightSelect(true);
 					}}
 				>
-					<option value="">— table —</option>
+					<option value="">{$uiText("ui.db1hub.table_3" /* — table — */, "— table —")}</option>
 					{#each knownTables as tbl}
 						<option value={tbl}>{tbl}</option>
 					{/each}
@@ -1484,7 +1485,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 				<input
 					class="input input-xs input-bordered w-full font-mono"
 					type="text"
-					placeholder="table name…"
+					placeholder={$uiText("ui.db1hub.table_name_2" /* table name… */, "table name…")}
 					bind:value={rightTableName}
 					oninput={() => pushRightSelect()}
 				/>
@@ -1516,7 +1517,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 					</label>
 				{/each}
 			{:else}
-				<p class="text-xs opacity-30 italic px-2 pt-4 text-center">Run a SELECT<br/>to see columns</p>
+				<p class="text-xs opacity-30 italic px-2 pt-4 text-center">{$uiText("ui.db1hub.run_a_select" /* Run a SELECT */, "Run a SELECT")}<br/>{$uiText("ui.db1hub.to_see_columns" /* to see columns */, "to see columns")}</p>
 			{/if}
 			<!-- 🔍 SEARCH: "joins section" — FK-heuristic join candidates shown below column list -->
 			<!-- CRITICAL for next agent:
@@ -1525,7 +1526,7 @@ PURPOSE: Inline query editor + multi-result panel for the "Queries" workspace co
 			     3) pushRightSelect appends JOIN clause when checked=true -->
 			{#if joinCandidates.length > 0}
 				<div class="border-t border-base-300 mt-1">
-					<div class="px-2 py-1 text-xs font-medium opacity-50">Joins</div>
+					<div class="px-2 py-1 text-xs font-medium opacity-50">{$uiText("ui.db1hub.joins" /* Joins */, "Joins")}</div>
 					{#each joinCandidates as cand}
 						{@const sel = joinSelections.get(cand.table) ?? { checked: false, type: 'LEFT JOIN' }}
 						<div class="flex flex-col px-2 py-0.5 gap-1">

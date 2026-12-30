@@ -9,6 +9,7 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 	✕ click → onClose (p2Mode back to FILES, FolderTreePanel restored at previous path)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { getDrives } from '$lib/shared/fs.wrapped';
@@ -18,6 +19,7 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 	import { currentTheme } from '$lib/features/settings/settings-store';
 	// Glowing green hard-drive illustration (theme-aware: light bg → white backdrop)
 	import DriverIcon from '$lib/P2/DriverIcon.svelte';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
 
 	const log = createDebugLogger('ThisPCView');
 	const SCOPE = 'ui' as const;
@@ -106,23 +108,9 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 	<div class="flex items-center justify-between px-4 py-3 border-b border-base-300">
 		<div class="flex items-center gap-2 min-w-0">
 			<DriverIcon width={24} height={24} idSuffix="hdr" class="thispc-header-icon" />
-			<h3 class="text-lg font-semibold truncate">This PC</h3>
+			<h3 class="text-lg font-semibold truncate">{$uiText("ui.p2.this_pc" /* This PC */, "This PC")}</h3>
 		</div>
-		<button
-			type="button"
-			class="btn btn-ghost btn-sm btn-circle thispc-close-btn shrink-0"
-			onclick={onClose}
-			aria-label="Close This PC and return to previous folder"
-			title="Close (back to previous folder)"
-		>
-			<svg class="w-4 h-4 thispc-close-icon" viewBox="0 0 20 20" fill="currentColor">
-				<path
-					fill-rule="evenodd"
-					d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-					clip-rule="evenodd"
-				/>
-			</svg>
-		</button>
+		<PanelCloseButton onclick={onClose} />
 	</div>
 
 	<!-- Drive rows: driver.svg icon + inline indicator-neo-green.svg capacity capsule -->
@@ -132,7 +120,7 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 				<div class="loading loading-spinner loading-md text-primary"></div>
 			</div>
 		{:else if drives.length === 0}
-			<div class="p-4 text-center text-base-content/50 text-sm">No drive detected</div>
+			<div class="p-4 text-center text-base-content/50 text-sm">{$uiText("ui.common.drive_not_detected", "No drive detected")}</div>
 		{:else}
 			<div class="drive-rows">
 				{#each drives as d, i (d.path)}
@@ -148,7 +136,7 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 								if (window.getSelection()?.toString()) return;
 								onOpenDrive(d.path, displayName(d));
 							}}
-							title="Open {displayName(d)}"
+							title={$uiText("ui.copy.open_3" /* Open {value1} */, "Open {value1}", { value1: (displayName(d)) })}
 						>
 						<DriverIcon width={40} height={39} idSuffix={i} class="drive-card-img" />
 						<div class="drive-card-body">
@@ -156,9 +144,9 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 								<span class="drive-card-name">{displayName(d)}</span>
 								<span class="drive-card-space">
 									{#if d.total_bytes}
-										{formatBytes(d.free_bytes ?? 0)} free of {formatBytes(d.total_bytes)}
+										{$uiText("ui.copy.free_of" /* {value1} free of {value2} */, "{value1} free of {value2}", { value1: (formatBytes(d.free_bytes ?? 0)), value2: (formatBytes(d.total_bytes)) })}
 									{:else}
-										Space unavailable
+										{$uiText("ui.p2.space_unavailable" /* Space unavailable */, "Space unavailable")}
 									{/if}
 								</span>
 							</div>
@@ -169,7 +157,7 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 								class="drive-card-indicator"
 								viewBox="0 0 418 63"
 								role="img"
-								aria-label="Drive capacity: {Math.round(pct)}% used"
+								aria-label={$uiText("ui.copy.drive_capacity_used" /* Drive capacity: {value1}% used */, "Drive capacity: {value1}% used", { value1: (Math.round(pct)) })}
 							>
 								<defs>
 									<linearGradient id="neog-bg-{i}" x1="0" y1="0" x2="0" y2="1">
@@ -248,40 +236,6 @@ EVENT FLOW: mount → getDrives (fs.wrapped) → get_disk_free_space per drive �
 	/* Class lands on DriverIcon's root svg via the class prop — needs :global to survive pruning */
 	:global(.thispc-header-icon) {
 		border-radius: 6px;
-	}
-
-	/* ✕ close: no grey ghost bg on hover — turns green with a spin animation instead */
-	.thispc-close-btn,
-	.thispc-close-btn:hover,
-	.thispc-close-btn:focus-visible {
-		background: transparent;
-		border-color: transparent;
-		color: hsl(var(--bc) / 0.7);
-		transition: color 0.2s ease;
-	}
-
-	.thispc-close-btn:hover {
-		color: hsl(var(--su));
-	}
-
-	.thispc-close-icon {
-		display: block;
-	}
-
-	.thispc-close-btn:hover .thispc-close-icon {
-		animation: thispc-close-spin 0.4s ease;
-	}
-
-	@keyframes thispc-close-spin {
-		from {
-			transform: rotate(0deg) scale(1);
-		}
-		50% {
-			transform: rotate(180deg) scale(1.3);
-		}
-		to {
-			transform: rotate(360deg) scale(1);
-		}
 	}
 
 	/* Full-width drive rows (icon | name+indicator | free-space), like the mockup */

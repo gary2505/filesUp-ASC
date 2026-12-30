@@ -14,6 +14,8 @@ mod master_page;
 mod metadata;
 mod package;
 mod page_style;
+// Section-boundary timeline is dead until the package pass wires it in.
+#[allow(dead_code)]
 mod section_timeline;
 
 #[cfg(test)]

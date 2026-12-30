@@ -11,7 +11,7 @@
 
 export type Bridge = {
 	invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-	source: 'core-import' | 'window-core' | 'window-legacy' | 'internals';
+	source: 'window-core' | 'window-legacy' | 'internals';
 };
 
 let readyPromise: Promise<Bridge> | null = null;
@@ -23,18 +23,6 @@ async function domReady() {
 			document.addEventListener('DOMContentLoaded', () => res(), { once: true })
 		);
 	}
-}
-
-async function tryCoreImport(): Promise<Bridge | null> {
-	try {
-		// Prefer official v2 entry
-		const core = await import(/* @vite-ignore */ '@tauri-apps/api/core');
-		if (typeof core?.invoke === 'function') {
-			console.debug('[tauriReady] ✅ core-import OK');
-			return { invoke: core.invoke, source: 'core-import' };
-		}
-	} catch (_) {}
-	return null;
 }
 
 function tryWindow(): Bridge | null {
@@ -67,12 +55,8 @@ export function waitTauriReady(deadlineMs = 6000): Promise<Bridge> {
 		let delay = 25;
 
 		while (Date.now() - start < deadlineMs) {
-			// Prefer window (instant) before import (costly) to minimize churn after HMR
 			const win = tryWindow();
 			if (win) return win;
-
-			const imp = await tryCoreImport();
-			if (imp) return imp;
 
 			await new Promise((r) => setTimeout(r, delay));
 			delay = Math.min(200, Math.floor(delay * 1.6));

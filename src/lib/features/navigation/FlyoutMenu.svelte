@@ -3,6 +3,7 @@
   Dropdown menu for breadcrumb chevron buttons showing subfolders
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 
 	// Props
@@ -152,11 +153,11 @@
 </script>
 
 {#if open}
-	<div bind:this={menuEl} role="menu" aria-label="Subfolders" class="flyout-menu">
+	<div bind:this={menuEl} role="menu" aria-label={$uiText("gs.mode.subfolders" /* Subfolders */, "Subfolders")} class="flyout-menu">
 		{#if items.length === 0}
 			<div class="empty-state">
 				<span class="empty-icon">📁</span>
-				<span class="empty-text">No subfolders</span>
+				<span class="empty-text">{$uiText("ui.navigation.no_subfolders" /* No subfolders */, "No subfolders")}</span>
 			</div>
 		{:else}
 			{#each items as item, idx}

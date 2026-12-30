@@ -12,6 +12,8 @@ CRITICAL:
 - Database field stores file path for current DB1Hub profile shape
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "sqlite connection modal" | "connect sqlite database" - dedicated SQLite connect flow
 	// CRITICAL for next agent:
 	// 1) Keep title text exactly: "Connect to SQLite Database"
@@ -92,15 +94,15 @@ CRITICAL:
 	function validateInput(): boolean {
 		const path = normalizePath(databaseFile);
 		if (!path) {
-			error = 'Database file is required.';
+			error = uiMessage("ui.copy.database_file_is_required" /* Database file is required. */, "Database file is required.");
 			return false;
 		}
 		if (!isSqliteFile(path)) {
-			error = 'File must end with .db, .sqlite, or .sqlite3';
+			error = uiMessage("ui.copy.file_must_end_with_db_sqlite_or_sqlite3" /* File must end with .db, .sqlite, or .sqlite3 */, "File must end with .db, .sqlite, or .sqlite3");
 			return false;
 		}
 		if (needsPassword && !password.trim()) {
-			error = 'Password is required for selected database type.';
+			error = uiMessage("ui.copy.password_is_required_for_selected_database_type" /* Password is required for selected database type. */, "Password is required for selected database type.");
 			return false;
 		}
 		return true;
@@ -185,7 +187,7 @@ CRITICAL:
 			onClose();
 			return;
 		}
-		if (confirm('Discard unsaved SQLite connection changes?')) {
+		if (confirm(uiMessage("ui.copy.discard_unsaved_sqlite_connection_changes" /* Discard unsaved SQLite connection changes? */, "Discard unsaved SQLite connection changes?"))) {
 			onClose();
 		}
 	}
@@ -195,7 +197,7 @@ CRITICAL:
 	class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Connect to SQLite Database"
+	aria-label={$uiText("ui.db1hub.connect_to_sqlite_database" /* Connect to SQLite Database */, "Connect to SQLite Database")}
 >
 	<div
 		class="absolute inset-0"
@@ -206,21 +208,21 @@ CRITICAL:
 	></div>
 
 	<div class="relative bg-base-100 rounded-xl shadow-2xl w-[520px] max-w-[95vw] p-6">
-		<h2 class="text-base font-semibold mb-4">Connect to SQLite Database</h2>
+		<h2 class="text-base font-semibold mb-4">{$uiText("ui.db1hub.connect_to_sqlite_database" /* Connect to SQLite Database */, "Connect to SQLite Database")}</h2>
 
 		<form onsubmit={(e) => { e.preventDefault(); connect(); }} class="flex flex-col gap-3">
 			<!-- 🔍 SEARCH: "sqlite dialog order" | "database type first" - keep DB type selector as first row -->
 
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Database type</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_type_2" /* Database type */, "Database type")}</span>
 				<select
 					class="select select-sm select-bordered w-full"
 					bind:value={dbType}
 					onchange={markDirty}
 				>
-					<option value="sqlite3">SQLite 3 (default)</option>
-					<option value="sqlcipher">SQLCipher (encrypted)</option>
-					<option value="wxsqlite3">wxSQLite3 (custom encryption)</option>
+					<option value="sqlite3">{$uiText("ui.db1hub.sqlite_3_default" /* SQLite 3 (default) */, "SQLite 3 (default)")}</option>
+					<option value="sqlcipher">{$uiText("ui.db1hub.sqlcipher_encrypted" /* SQLCipher (encrypted) */, "SQLCipher (encrypted)")}</option>
+					<option value="wxsqlite3">{$uiText("ui.db1hub.wxsqlite3_custom_encryption" /* wxSQLite3 (custom encryption) */, "wxSQLite3 (custom encryption)")}</option>
 				</select>
 				{#if dbTypeTooltip}
 					<p class="text-xs text-base-content/60 mt-1" title={dbTypeTooltip.title}>
@@ -230,19 +232,19 @@ CRITICAL:
 			</label>
 
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Mode</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.common.mode", "Mode")}</span>
 				<select
 					class="select select-sm select-bordered w-full"
 					bind:value={mode}
 					onchange={markDirty}
 				>
-					<option value="open">Open existing file</option>
-					<option value="create">Create new database</option>
+					<option value="open">{$uiText("ui.db1hub.open_existing_file" /* Open existing file */, "Open existing file")}</option>
+					<option value="create">{$uiText("ui.db1hub.create_new_database" /* Create new database */, "Create new database")}</option>
 				</select>
 			</label>
 
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Database file</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_file" /* Database file */, "Database file")}</span>
 				<div class="flex gap-2">
 					<input
 						class="input input-sm input-bordered w-full"
@@ -256,17 +258,17 @@ CRITICAL:
 						class="btn btn-outline btn-sm"
 						onclick={browseDatabaseFile}
 					>
-						Browse
+						{$uiText("ui.db1hub.browse" /* Browse */, "Browse")}
 					</button>
 				</div>
 			</label>
 
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Display Name (optional)</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.display_name_optional" /* Display Name (optional) */, "Display Name (optional)")}</span>
 				<input
 					class="input input-sm input-bordered w-full"
 					type="text"
-					placeholder="Display name in sidebar"
+					placeholder={$uiText("ui.db1hub.display_name_in_sidebar" /* Display name in sidebar */, "Display name in sidebar")}
 					bind:value={connectionName}
 					oninput={markDirty}
 				/>
@@ -274,11 +276,11 @@ CRITICAL:
 
 			{#if needsPassword}
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Password</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.common.password", "Password")}</span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="password"
-						placeholder="Hidden unless needed"
+						placeholder={$uiText("ui.db1hub.hidden_unless_needed" /* Hidden unless needed */, "Hidden unless needed")}
 						bind:value={password}
 						oninput={markDirty}
 					/>
@@ -287,7 +289,7 @@ CRITICAL:
 
 			<div class="collapse collapse-arrow border border-base-300 bg-base-100">
 				<input type="checkbox" bind:checked={showAdvanced} onchange={markDirty} />
-				<div class="collapse-title text-sm font-medium">Advanced options</div>
+				<div class="collapse-title text-sm font-medium">{$uiText("ui.common.advanced_options", "Advanced options")}</div>
 				<div class="collapse-content text-sm">
 					<label class="label cursor-pointer justify-start gap-2 py-1">
 						<input
@@ -297,7 +299,7 @@ CRITICAL:
 							disabled={mode === 'create'}
 							onchange={markDirty}
 						/>
-						<span class="label-text text-xs">Open as read-only</span>
+						<span class="label-text text-xs">{$uiText("ui.db1hub.open_as_read_only" /* Open as read-only */, "Open as read-only")}</span>
 					</label>
 
 					<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -307,7 +309,7 @@ CRITICAL:
 							bind:checked={rememberConnection}
 							onchange={markDirty}
 						/>
-						<span class="label-text text-xs">Remember connection (save in workspace)</span>
+						<span class="label-text text-xs">{$uiText("ui.db1hub.remember_connection_save_in_workspace" /* Remember connection (save in workspace) */, "Remember connection (save in workspace)")}</span>
 					</label>
 				</div>
 			</div>
@@ -317,7 +319,7 @@ CRITICAL:
 			{/if}
 
 			{#if testStatus === 'fail'}
-				<p class="text-error text-xs">✗ Connection failed</p>
+				<p class="text-error text-xs">{$uiText("ui.db1hub.connection_failed_2" /* ✗ Connection failed */, "✗ Connection failed")}</p>
 			{/if}
 
 			<!-- 🔍 SEARCH: "sqlite dialog footer split" | "test connection left" - keep 50/50 actions row -->
@@ -330,16 +332,16 @@ CRITICAL:
 						disabled={testStatus === 'testing'}
 					>
 						{#if testStatus === 'testing'}
-							<span class="loading loading-spinner loading-xs"></span> Testing…
+							<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 						{:else}
-							Test Connection
+							{$uiText("ui.db1hub.test_connection" /* Test Connection */, "Test Connection")}
 						{/if}
 					</button>
 					{#if testStatus === 'ok'}<span class="text-success font-bold">✓</span>{/if}
 				</div>
 				<div class="flex justify-end gap-2">
-					<button type="submit" class="btn btn-primary btn-sm">Connect</button>
-					<button type="button" class="btn btn-ghost btn-sm" onclick={closeWithGuard}>Cancel</button>
+					<button type="submit" class="btn btn-primary btn-sm">{$uiText("ui.common.connect", "Connect")}</button>
+					<button type="button" class="btn btn-ghost btn-sm" onclick={closeWithGuard}>{$uiText("recent.cancel", "Cancel")}</button>
 				</div>
 			</div>
 		</form>

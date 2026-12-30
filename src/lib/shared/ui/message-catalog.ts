@@ -258,6 +258,113 @@ const M: Record<string, MsgDef> = {
 		severity: 'info',
 		i18nKey: 'warnings.compare.same_folder_copy'
 	},
+	'compare.selection.multiple': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.compare.multiple_items'
+	},
+	'compare.selection.mixed': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.compare.mixed_items'
+	},
+	'compare.selection.unavailable': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.compare.unavailable_items'
+	},
+
+	// 🔍 FILE COMPARE (compare-v1) — why two files cannot be compared, or a change cannot be saved
+	'diff.error.too_large': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.too_large'
+	},
+	'diff.error.document_too_large': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.document_too_large'
+	},
+	'diff.error.no_text': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.no_text'
+	},
+	'diff.error.binary': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.binary'
+	},
+	'diff.error.unsupported_encoding': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.unsupported_encoding'
+	},
+	'diff.error.missing': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.missing'
+	},
+	'diff.error.unreadable': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.unreadable'
+	},
+	'diff.error.same_file': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.same_file'
+	},
+	'diff.error.extension': {
+		channel: 'snackbar',
+		severity: 'warning',
+		i18nKey: 'errors.diff.extension'
+	},
+	'diff.error.kind': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.kind'
+	},
+	'diff.error.timeout': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.timeout'
+	},
+	'diff.error.internal': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.internal'
+	},
+	'diff.error.selection': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.selection'
+	},
+	'diff.error.multiple_left': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.multiple_left'
+	},
+	'diff.error.multiple_right': {
+		channel: 'snackbar',
+		severity: 'error',
+		i18nKey: 'errors.diff.multiple_right'
+	},
+	'diff.error.changed_on_disk': {
+		channel: 'snackbar',
+		severity: 'warning',
+		i18nKey: 'warnings.diff.changed_on_disk'
+	},
+	'diff.error.encoding': {
+		channel: 'snackbar',
+		severity: 'warning',
+		i18nKey: 'warnings.diff.encoding'
+	},
+	'diff.error.draft': {
+		channel: 'snackbar',
+		severity: 'warning',
+		i18nKey: 'warnings.diff.draft'
+	},
 	'preview.editor_failed': {
 		channel: 'snackbar',
 		severity: 'error',

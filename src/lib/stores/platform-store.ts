@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { invoke } from '@tauri-apps/api/core';
 import { isTauriContext } from '$lib/shared/platform';
 
 // Types for OS information (matching Rust backend)
@@ -69,7 +70,6 @@ export async function initializeOSInfo(): Promise<void> {
 	}
 
 	try {
-		const { invoke } = await import('@tauri-apps/api/core');
 
 		const osInfo = await invoke<OSInfo>('get_os_info');
 

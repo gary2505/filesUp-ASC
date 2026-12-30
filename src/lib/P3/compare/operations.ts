@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * FILE: src/lib/P3/compare/operations.ts
@@ -105,14 +106,14 @@ function computeTier(itemCount: number): 1 | 2 | 3 {
  */
 export async function copyToRight(items: CompareItem[], rightBasePath: string): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on left
 	const leftItems = items.filter((i) => i.leftPath);
 	if (leftItems.length === 0) {
-		toast.warn('No left-side items to copy');
+		toast.warn(uiMessage("ui.copy.no_left_side_items_to_copy" /* No left-side items to copy */, "No left-side items to copy"));
 		return false;
 	}
 
@@ -123,7 +124,7 @@ export async function copyToRight(items: CompareItem[], rightBasePath: string): 
 	}
 
 	if (!acquireOperationLock('compare-copy-right')) {
-		toast.warn('Another operation is in progress');
+		toast.warn(uiMessage("ui.copy.another_operation_is_in_progress" /* Another operation is in progress */, "Another operation is in progress"));
 		return false;
 	}
 
@@ -157,7 +158,7 @@ export async function copyToRight(items: CompareItem[], rightBasePath: string): 
 		await waitPromise;
 
 		markCompleted();
-		toast.success(`Copied ${sourcePaths.length} item(s) to ${targetFolder}`);
+		toast.success(uiMessage("ui.copy.copied_item_s_to" /* Copied {value1} item(s) to {value2} */, "Copied {value1} item(s) to {value2}", { value1: (sourcePaths.length), value2: (targetFolder) }));
 
 		return true;
 	} catch (err) {
@@ -175,14 +176,14 @@ export async function copyToRight(items: CompareItem[], rightBasePath: string): 
  */
 export async function copyToLeft(items: CompareItem[], leftBasePath: string): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on right
 	const rightItems = items.filter((i) => i.rightPath);
 	if (rightItems.length === 0) {
-		toast.warn('No right-side items to copy');
+		toast.warn(uiMessage("ui.copy.no_right_side_items_to_copy" /* No right-side items to copy */, "No right-side items to copy"));
 		return false;
 	}
 
@@ -193,7 +194,7 @@ export async function copyToLeft(items: CompareItem[], leftBasePath: string): Pr
 	}
 
 	if (!acquireOperationLock('compare-copy-left')) {
-		toast.warn('Another operation is in progress');
+		toast.warn(uiMessage("ui.copy.another_operation_is_in_progress" /* Another operation is in progress */, "Another operation is in progress"));
 		return false;
 	}
 
@@ -227,7 +228,7 @@ export async function copyToLeft(items: CompareItem[], leftBasePath: string): Pr
 		await waitPromise;
 
 		markCompleted();
-		toast.success(`Copied ${sourcePaths.length} item(s) to ${targetFolder}`);
+		toast.success(uiMessage("ui.copy.copied_item_s_to" /* Copied {value1} item(s) to {value2} */, "Copied {value1} item(s) to {value2}", { value1: (sourcePaths.length), value2: (targetFolder) }));
 
 		return true;
 	} catch (err) {
@@ -249,14 +250,14 @@ export async function copyToLeft(items: CompareItem[], leftBasePath: string): Pr
  */
 export async function moveToRight(items: CompareItem[], rightBasePath: string): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on left
 	const leftItems = items.filter((i) => i.leftPath);
 	if (leftItems.length === 0) {
-		toast.warn('No left-side items to move');
+		toast.warn(uiMessage("ui.copy.no_left_side_items_to_move" /* No left-side items to move */, "No left-side items to move"));
 		return false;
 	}
 
@@ -267,7 +268,7 @@ export async function moveToRight(items: CompareItem[], rightBasePath: string): 
 	}
 
 	if (!acquireOperationLock('compare-move-right')) {
-		toast.warn('Another operation is in progress');
+		toast.warn(uiMessage("ui.copy.another_operation_is_in_progress" /* Another operation is in progress */, "Another operation is in progress"));
 		return false;
 	}
 
@@ -301,7 +302,7 @@ export async function moveToRight(items: CompareItem[], rightBasePath: string): 
 		await waitPromise;
 
 		markCompleted();
-		toast.success(`Moved ${sourcePaths.length} item(s) to ${targetFolder}`);
+		toast.success(uiMessage("ui.copy.moved_item_s_to" /* Moved {value1} item(s) to {value2} */, "Moved {value1} item(s) to {value2}", { value1: (sourcePaths.length), value2: (targetFolder) }));
 
 		return true;
 	} catch (err) {
@@ -319,14 +320,14 @@ export async function moveToRight(items: CompareItem[], rightBasePath: string): 
  */
 export async function moveToLeft(items: CompareItem[], leftBasePath: string): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on right
 	const rightItems = items.filter((i) => i.rightPath);
 	if (rightItems.length === 0) {
-		toast.warn('No right-side items to move');
+		toast.warn(uiMessage("ui.copy.no_right_side_items_to_move" /* No right-side items to move */, "No right-side items to move"));
 		return false;
 	}
 
@@ -337,7 +338,7 @@ export async function moveToLeft(items: CompareItem[], leftBasePath: string): Pr
 	}
 
 	if (!acquireOperationLock('compare-move-left')) {
-		toast.warn('Another operation is in progress');
+		toast.warn(uiMessage("ui.copy.another_operation_is_in_progress" /* Another operation is in progress */, "Another operation is in progress"));
 		return false;
 	}
 
@@ -371,7 +372,7 @@ export async function moveToLeft(items: CompareItem[], leftBasePath: string): Pr
 		await waitPromise;
 
 		markCompleted();
-		toast.success(`Moved ${sourcePaths.length} item(s) to ${targetFolder}`);
+		toast.success(uiMessage("ui.copy.moved_item_s_to" /* Moved {value1} item(s) to {value2} */, "Moved {value1} item(s) to {value2}", { value1: (sourcePaths.length), value2: (targetFolder) }));
 
 		return true;
 	} catch (err) {
@@ -393,14 +394,14 @@ export async function moveToLeft(items: CompareItem[], leftBasePath: string): Pr
  */
 export async function deleteLeft(items: CompareItem[]): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on left
 	const leftItems = items.filter((i) => i.leftPath);
 	if (leftItems.length === 0) {
-		toast.warn('No left-side items to delete');
+		toast.warn(uiMessage("ui.copy.no_left_side_items_to_delete" /* No left-side items to delete */, "No left-side items to delete"));
 		return false;
 	}
 
@@ -419,12 +420,12 @@ export async function deleteLeft(items: CompareItem[]): Promise<boolean> {
 		});
 
 		if (outcome.outcome === 'deleted') {
-			toast.success(`Deleted ${paths.length} item(s) from left folder`);
+			toast.success(uiMessage("ui.copy.deleted_item_s_from_left_folder" /* Deleted {value1} item(s) from left folder */, "Deleted {value1} item(s) from left folder", { value1: (paths.length) }));
 			return true;
 		}
 
 		if (outcome.outcome === 'cancelled') {
-			toast.info('Delete cancelled');
+			toast.info(uiMessage("ui.copy.delete_cancelled" /* Delete cancelled */, "Delete cancelled"));
 		}
 
 		return false;
@@ -440,14 +441,14 @@ export async function deleteLeft(items: CompareItem[]): Promise<boolean> {
  */
 export async function deleteRight(items: CompareItem[]): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items selected');
+		toast.warn(uiMessage("ui.copy.no_items_selected" /* No items selected */, "No items selected"));
 		return false;
 	}
 
 	// Filter items that exist on right
 	const rightItems = items.filter((i) => i.rightPath);
 	if (rightItems.length === 0) {
-		toast.warn('No right-side items to delete');
+		toast.warn(uiMessage("ui.copy.no_right_side_items_to_delete" /* No right-side items to delete */, "No right-side items to delete"));
 		return false;
 	}
 
@@ -466,12 +467,12 @@ export async function deleteRight(items: CompareItem[]): Promise<boolean> {
 		});
 
 		if (outcome.outcome === 'deleted') {
-			toast.success(`Deleted ${paths.length} item(s) from right folder`);
+			toast.success(uiMessage("ui.copy.deleted_item_s_from_right_folder" /* Deleted {value1} item(s) from right folder */, "Deleted {value1} item(s) from right folder", { value1: (paths.length) }));
 			return true;
 		}
 
 		if (outcome.outcome === 'cancelled') {
-			toast.info('Delete cancelled');
+			toast.info(uiMessage("ui.copy.delete_cancelled" /* Delete cancelled */, "Delete cancelled"));
 		}
 
 		return false;
@@ -497,7 +498,7 @@ export async function syncToRight(
 	rightBasePath: string
 ): Promise<boolean> {
 	if (items.length === 0) {
-		toast.warn('No items to sync');
+		toast.warn(uiMessage("ui.copy.no_items_to_sync" /* No items to sync */, "No items to sync"));
 		return false;
 	}
 
@@ -508,7 +509,7 @@ export async function syncToRight(
 	}
 
 	if (!acquireOperationLock('compare-sync')) {
-		toast.warn('Another operation is in progress');
+		toast.warn(uiMessage("ui.copy.another_operation_is_in_progress" /* Another operation is in progress */, "Another operation is in progress"));
 		return false;
 	}
 
@@ -563,7 +564,7 @@ export async function syncToRight(
 		}
 
 		const totalOps = toCopy.length + toDelete.length;
-		toast.success(`Sync complete: ${toCopy.length} copied, ${toDelete.length} deleted`);
+		toast.success(uiMessage("ui.copy.sync_complete_copied_deleted" /* Sync complete: {value1} copied, {value2} deleted */, "Sync complete: {value1} copied, {value2} deleted", { value1: (toCopy.length), value2: (toDelete.length) }));
 
 		return true;
 	} catch (err) {

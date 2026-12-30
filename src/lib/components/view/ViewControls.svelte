@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import ViewModeSwitcher from './ViewModeSwitcher.svelte';
 	import IconSizeSwitcher from './IconSizeSwitcher.svelte';
 		import type { ViewMode, IconSize } from '$lib/P2/store/view.store';
@@ -21,7 +22,7 @@
 <div class="flex flex-col items-start gap-2">
 	<!-- View Type Row -->
 	<div class="flex items-center gap-2">
-		<span class="text-sm font-medium text-base-content/70 min-w-16">View:</span>
+		<span class="text-sm font-medium text-base-content/70 min-w-16">{$uiText("ui.components.view" /* View: */, "View:")}</span>
 		<ViewModeSwitcher
 			{disabled}
 			mode={viewMode}
@@ -31,7 +32,7 @@
 
 	<!-- Size Row -->
 	<div class="flex items-center gap-2">
-		<span class="text-sm font-medium text-base-content/70 min-w-16">Size:</span>
+		<span class="text-sm font-medium text-base-content/70 min-w-16">{$uiText("ui.components.size" /* Size: */, "Size:")}</span>
 		<IconSizeSwitcher
 			{disabled}
 			size={iconSize}

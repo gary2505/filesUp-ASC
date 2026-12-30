@@ -7,6 +7,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
          SQL preview: always shows final CREATE VIEW DDL.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "create view panel" | "new view designer" | "view builder"
 	// CRITICAL for next agent:
 	// 1) viewSql is $derived from builderState — never set it directly in Builder mode
@@ -262,7 +263,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 		<svg class="w-4 h-4 text-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
 			<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
 		</svg>
-		<span class="font-semibold text-base-content">Create View</span>
+		<span class="font-semibold text-base-content">{$uiText("ui.db1hub.create_view" /* Create View */, "Create View")}</span>
 		<span class="ml-auto text-xs text-base-content/50 capitalize">{driver} · {dbLabel}</span>
 	</div>
 
@@ -270,34 +271,34 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 		<!-- ── Identity row: View name · Schema · From table · Temporary ────────── -->
 		<div class="px-4 py-3 border-b border-base-300 flex flex-wrap items-end gap-3">
 			<div class="flex flex-col gap-1 flex-1 min-w-36">
-				<label class="text-xs text-base-content/60 font-medium" for="cv-name">View name</label>
+				<label class="text-xs text-base-content/60 font-medium" for="cv-name">{$uiText("ui.db1hub.view_name" /* View name */, "View name")}</label>
 				<input
 					id="cv-name"
 					class="input input-bordered input-sm w-full bg-base-100"
 					type="text"
-					placeholder="e.g. active_customers"
+					placeholder={$uiText("ui.db1hub.e_g_active_customers" /* e.g. active_customers */, "e.g. active_customers")}
 					bind:value={viewName}
 					autocomplete="off"
 				/>
 			</div>
 			<div class="flex flex-col gap-1 w-24">
-				<label class="text-xs text-base-content/60 font-medium" for="cv-schema">Schema</label>
+				<label class="text-xs text-base-content/60 font-medium" for="cv-schema">{$uiText("ui.common.schema", "Schema")}</label>
 				<select id="cv-schema" class="select select-bordered select-sm w-full bg-base-100" bind:value={schema}>
-					<option value="main">main</option>
-					<option value="temp">temp</option>
+					<option value="main">{$uiText("ui.db1hub.main" /* main */, "main")}</option>
+					<option value="temp">{$uiText("ui.db1hub.temp" /* temp */, "temp")}</option>
 				</select>
 			</div>
 			<div class="flex flex-col gap-1 w-44">
-				<span class="text-xs text-base-content/60 font-medium">From (base table)</span>
+				<span class="text-xs text-base-content/60 font-medium">{$uiText("ui.db1hub.from_base_table" /* From (base table) */, "From (base table)")}</span>
 				{#if schemaLoading}
-					<span class="text-xs text-base-content/50 h-8 flex items-center">Loading…</span>
+					<span class="text-xs text-base-content/50 h-8 flex items-center">{$uiText("diff.status.loading", "Loading…")}</span>
 				{:else}
 					<select
 						class="select select-bordered select-sm bg-base-100 w-full"
 						bind:value={fromTable}
 						onchange={() => { selectedCols = new Set(); colOrder = []; filters = []; sorts = []; joins = []; manualSqlEdit = false; }}
 					>
-						<option value="">— choose —</option>
+						<option value="">{$uiText("ui.db1hub.choose" /* — choose — */, "— choose —")}</option>
 						{#each tables as t}
 							<option value={t.name}>{t.name}</option>
 						{/each}
@@ -306,7 +307,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 			</div>
 			<label class="flex items-center gap-2 cursor-pointer text-xs pb-1.5">
 				<input type="checkbox" class="checkbox checkbox-xs" bind:checked={temporary} />
-				Temporary
+				{$uiText("ui.db1hub.temporary" /* Temporary */, "Temporary")}
 			</label>
 		</div>
 
@@ -315,7 +316,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 			<button
 				class="px-4 py-2 text-xs font-medium border-b-2 transition-colors {mode === 'builder' ? 'border-primary text-primary' : 'border-transparent text-base-content/60 hover:text-base-content'}"
 				onclick={() => { mode = 'builder'; }}
-			>Builder</button>
+			>{$uiText("ui.db1hub.builder" /* Builder */, "Builder")}</button>
 			<button
 				class="px-4 py-2 text-xs font-medium border-b-2 transition-colors {mode === 'sql' ? 'border-primary text-primary' : 'border-transparent text-base-content/60 hover:text-base-content'}"
 				onclick={() => { mode = 'sql'; }}
@@ -328,16 +329,16 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 
 				<!-- From table -->
 				<div class="flex flex-col gap-1">
-					<span class="text-xs font-medium text-base-content/60">From (base table)</span>
+					<span class="text-xs font-medium text-base-content/60">{$uiText("ui.db1hub.from_base_table" /* From (base table) */, "From (base table)")}</span>
 					{#if schemaLoading}
-						<span class="text-xs text-base-content/50">Loading tables…</span>
+						<span class="text-xs text-base-content/50">{$uiText("ui.db1hub.loading_tables" /* Loading tables… */, "Loading tables…")}</span>
 					{:else}
 						<select
 							class="select select-bordered select-sm bg-base-100 w-48"
 							bind:value={fromTable}
 							onchange={() => { selectedCols = new Set(); colOrder = []; filters = []; sorts = []; joins = []; manualSqlEdit = false; }}
 						>
-							<option value="">— choose table —</option>
+							<option value="">{$uiText("ui.db1hub.choose_table" /* — choose table — */, "— choose table —")}</option>
 							{#each tables as t}
 								<option value={t.name}>{t.name}</option>
 							{/each}
@@ -348,7 +349,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 				{#if fromTable}
 					<!-- Columns -->
 					<div class="flex flex-col gap-1">
-						<span class="text-xs font-medium text-base-content/60">Columns</span>
+						<span class="text-xs font-medium text-base-content/60">{$uiText("ui.common.columns", "Columns")}</span>
 						<div class="grid grid-cols-2 gap-x-6 gap-y-0.5 max-h-48 overflow-y-auto border border-base-300 rounded p-2 bg-base-200">
 							{#each fromCols as col}
 								<label class="flex items-center gap-2 cursor-pointer text-xs py-0.5 hover:text-primary">
@@ -359,7 +360,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 						</div>
 						{#if colOrder.length > 0}
 							<div class="text-xs text-base-content/50 mt-1">
-								Selected order: {colOrder.join(', ')}
+								{$uiText("ui.copy.selected_order" /* Selected order: {value1} */, "Selected order: {value1}", { value1: (colOrder.join(', ')) })}
 							</div>
 						{/if}
 					</div>
@@ -367,8 +368,8 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 					<!-- Filters -->
 					<div class="flex flex-col gap-1">
 						<div class="flex items-center gap-2">
-							<span class="text-xs font-medium text-base-content/60">Filters (WHERE)</span>
-							<button class="btn btn-xs btn-ghost text-primary" onclick={addFilter}>+ Add</button>
+							<span class="text-xs font-medium text-base-content/60">{$uiText("ui.db1hub.filters_where" /* Filters (WHERE) */, "Filters (WHERE)")}</span>
+							<button class="btn btn-xs btn-ghost text-primary" onclick={addFilter}>{$uiText("ui.common.add", "+ Add")}</button>
 						</div>
 						{#each filters as f (f.id)}
 							<div class="flex items-center gap-2">
@@ -379,7 +380,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 									{#each FILTER_OPS as op}<option value={op}>{op}</option>{/each}
 								</select>
 								{#if f.op !== 'IS NULL' && f.op !== 'IS NOT NULL'}
-									<input class="input input-bordered input-xs bg-base-100 w-28" type="text" placeholder="value" bind:value={f.value} />
+									<input class="input input-bordered input-xs bg-base-100 w-28" type="text" placeholder={$uiText("ui.db1hub.value_2" /* value */, "value")} bind:value={f.value} />
 								{/if}
 								<button class="btn btn-xs btn-ghost text-error" onclick={() => removeFilter(f.id)}>✕</button>
 							</div>
@@ -389,8 +390,8 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 					<!-- Sort -->
 					<div class="flex flex-col gap-1">
 						<div class="flex items-center gap-2">
-							<span class="text-xs font-medium text-base-content/60">Sort (ORDER BY)</span>
-							<button class="btn btn-xs btn-ghost text-primary" onclick={addSort}>+ Add</button>
+							<span class="text-xs font-medium text-base-content/60">{$uiText("ui.db1hub.sort_order_by" /* Sort (ORDER BY) */, "Sort (ORDER BY)")}</span>
+							<button class="btn btn-xs btn-ghost text-primary" onclick={addSort}>{$uiText("ui.common.add", "+ Add")}</button>
 						</div>
 						{#each sorts as s (s.id)}
 							<div class="flex items-center gap-2">
@@ -409,12 +410,12 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 					<!-- Joins -->
 					<div class="flex flex-col gap-1">
 						{#if !showJoins}
-							<button class="btn btn-xs btn-ghost text-base-content/60 self-start" onclick={() => (showJoins = true)}>+ Join another table</button>
+							<button class="btn btn-xs btn-ghost text-base-content/60 self-start" onclick={() => (showJoins = true)}>{$uiText("ui.db1hub.join_another_table" /* + Join another table */, "+ Join another table")}</button>
 						{:else}
 							<div class="flex items-center gap-2">
-								<span class="text-xs font-medium text-base-content/60">Joins</span>
-								<button class="btn btn-xs btn-ghost text-primary" onclick={addJoin}>+ Add</button>
-								<button class="btn btn-xs btn-ghost text-base-content/40" onclick={() => { showJoins = false; joins = []; }}>Hide</button>
+								<span class="text-xs font-medium text-base-content/60">{$uiText("ui.db1hub.joins" /* Joins */, "Joins")}</span>
+								<button class="btn btn-xs btn-ghost text-primary" onclick={addJoin}>{$uiText("ui.common.add", "+ Add")}</button>
+								<button class="btn btn-xs btn-ghost text-base-content/40" onclick={() => { showJoins = false; joins = []; }}>{$uiText("ui.db1hub.hide" /* Hide */, "Hide")}</button>
 							</div>
 							{#each joins as j (j.id)}
 								<div class="flex items-center gap-2 flex-wrap">
@@ -445,15 +446,15 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 			<div class="p-4 flex flex-col gap-2">
 				{#if manualSqlEdit}
 					<div class="text-xs text-warning bg-warning/10 border border-warning/30 rounded px-3 py-1.5">
-						SQL was manually edited. Builder may not be able to sync this query.
+						{$uiText("ui.db1hub.sql_was_manually_edited_builder_may_not_be_able_to_syn" /* SQL was manually edited. Builder may not be able to sync this query. */, "SQL was manually edited. Builder may not be able to sync this query.")}
 					</div>
 				{/if}
-				<label class="text-xs font-medium text-base-content/60" for="cv-sqlbody">SELECT body (will be wrapped in CREATE VIEW … AS)</label>
+				<label class="text-xs font-medium text-base-content/60" for="cv-sqlbody">{$uiText("ui.db1hub.select_body_will_be_wrapped_in_create_view_as" /* SELECT body (will be wrapped in CREATE VIEW … AS) */, "SELECT body (will be wrapped in CREATE VIEW … AS)")}</label>
 				<textarea
 					id="cv-sqlbody"
 					class="textarea textarea-bordered bg-base-100 font-mono text-xs w-full resize-none"
 					rows="10"
-					placeholder="SELECT id, name, email&#10;FROM customers&#10;WHERE active = 1"
+					placeholder={$uiText("ui.db1hub.select_id_name_email_from_customers_where_active_1" /* SELECT id, name, email FROM customers WHERE active = 1 */, "SELECT id, name, email FROM customers WHERE active = 1")}
 					bind:value={sqlBody}
 					oninput={() => (manualSqlEdit = true)}
 				></textarea>
@@ -464,13 +465,13 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 		<!-- ── Result preview ────────────────────────────────────────── -->
 		<div class="border-t border-base-300 px-4 py-3 flex flex-col gap-2">
 			<div class="flex items-center gap-2">
-				<span class="text-xs font-medium text-base-content/60">Result Preview · first 100 rows</span>
+				<span class="text-xs font-medium text-base-content/60">{$uiText("ui.db1hub.result_preview_first_100_rows" /* Result Preview · first 100 rows */, "Result Preview · first 100 rows")}</span>
 				<button
 					class="btn btn-xs btn-outline"
 					disabled={!sqlBody.trim() || previewLoading}
 					onclick={runPreview}
 				>
-					{previewLoading ? 'Running…' : 'Preview Results'}
+					{previewLoading ? $uiText("ui.db1hub.running" /* Running… */, "Running…") : $uiText("ui.copy.preview_results" /* Preview Results */, "Preview Results")}
 				</button>
 			</div>
 			{#if previewError}
@@ -497,7 +498,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 
 		<!-- ── SQL preview ───────────────────────────────────────────── -->
 		<div class="border-t border-base-300 px-4 py-3 flex flex-col gap-1">
-			<span class="text-xs font-medium text-base-content/60">SQL Preview</span>
+			<span class="text-xs font-medium text-base-content/60">{$uiText("ui.common.sql_preview", "SQL Preview")}</span>
 			<pre class="bg-base-200 rounded border border-base-300 p-3 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-32">{ddlPreview}</pre>
 		</div>
 	</div>
@@ -507,9 +508,9 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 		{#if createError}
 			<span class="text-xs text-error flex-1">{createError}</span>
 		{:else}
-			<span class="flex-1 text-xs text-base-content/40">Ctrl+Enter to create</span>
+			<span class="flex-1 text-xs text-base-content/40">{$uiText("ui.db1hub.ctrl_enter_to_create" /* Ctrl+Enter to create */, "Ctrl+Enter to create")}</span>
 		{/if}
-		<button class="btn btn-sm btn-ghost" onclick={onClose} disabled={creating}>Cancel</button>
+		<button class="btn btn-sm btn-ghost" onclick={onClose} disabled={creating}>{$uiText("recent.cancel", "Cancel")}</button>
 		<button
 			class="btn btn-sm btn-primary"
 			disabled={creating || !viewName.trim() || !sqlBody.trim()}
@@ -518,7 +519,7 @@ PURPOSE: Create View designer — P2 tab, not a modal.
 			{#if creating}
 				<span class="loading loading-spinner loading-xs"></span>
 			{/if}
-			Create View
+			{$uiText("ui.db1hub.create_view" /* Create View */, "Create View")}
 		</button>
 	</div>
 </div>

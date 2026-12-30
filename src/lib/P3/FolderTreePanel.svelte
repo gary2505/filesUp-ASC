@@ -1,4 +1,4 @@
-﻿<!--
+<!--
 -------------------------------------------------------------------------------
 lib/P3/FolderTree.svelte
 -------------------------------------------------------------------------------
@@ -45,6 +45,9 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 -------------------------------------------------------------------------------
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import type { TreeNode, FileItem } from '$lib/shared/core-types';
 	import { llog } from '$lib/system/logging/llog';
@@ -61,9 +64,10 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	import { suspendThumbLoads, clearThumbnailQueue } from '$lib/folderTree/thumbnail/use-thumbnail';
 
 	// Stores
-	import { sortGroupStore } from '$lib/P3/store/sortGroup.store';
+	import { applySortGroupSelection, sortGroupStore, type SortGroupState } from '$lib/P3/store/sortGroup.store';
 	import { viewState } from '$lib/P3/store/view.store';
 	import { folderViewStore } from '$lib/P3/store/folderView.store';
+	import { activeTabId } from '$lib/features/tabs/active-tab-store';
 	import { createSelection, activePanelSelectionCount } from '$lib/P3/store/selection.store';
 	import { panelStateActions } from '$lib/features/sidepanel/side-panel-store';
 	import {
@@ -118,6 +122,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	// File Operations
 	import * as fileOps from '$lib/P3/parts/fileOperations';
 	import {
+		createFileOnDisk,
+		createFolderOnDisk,
 		createNewFolderInstant,
 		createNewFileInstant,
 		type DirEntry,
@@ -158,17 +164,24 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	} from '$lib/P3/services/history.service';
 
 	// P3 Integration
-	import { p3Actions } from '$lib/P3/Preview/stores/p3.store';
+	import { p3Actions, p3PreviewImagePath } from '$lib/P3/Preview/stores/p3.store';
 	import { kindOf } from '$lib/P3/Preview/filetypes';
 
 	// Keyboard
 	import { makeTreeNavOptionsN } from '$lib/keyboard/panels-nav-glue.normalized';
-	import { createTreeKeyHandler } from '$lib/keyboard/key-navigation-helpers';
+	import { createTreeKeyHandler, focusFileTree, revealPreviewRow } from '$lib/keyboard/key-navigation-helpers';
 
 	// Utils
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { toast } from '$lib/shared/toast';
 	import { notifyHint } from '$lib/shared/ui/notify';
+	import {
+		acceptDragOver,
+		announceDropFolders,
+		getDragPaths,
+		hasDragPaths,
+		validDropSources
+	} from '$lib/folderTree/parts/drag-drop';
 	import { sessionActions, sessionState } from '$lib/system/operations/session-restore';
 	import { isRestoringSession } from '$lib/system/operations/restoration-context';
 
@@ -176,7 +189,19 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	const SCOPE = 'ui' as const;
 
 	// Props
-	let { panelId = 'P3', folderPath = '', folderName = '', navigationKey = 0, onnavigate, onpreview }: { panelId?: PanelId; folderPath?: string; folderName?: string; navigationKey?: number; onnavigate?: (path: string) => void; onpreview?: (path: string) => void } = $props();
+	let {
+		panelId = 'P3', folderPath = '', folderName = '', navigationKey = 0,
+		keyboardEnabled = true, onnavigate, onpreview, onfilefocus
+	}: {
+		panelId?: PanelId;
+		folderPath?: string;
+		folderName?: string;
+		navigationKey?: number;
+		keyboardEnabled?: boolean;
+		onnavigate?: (path: string) => void;
+		onpreview?: (path: string) => void;
+		onfilefocus?: (path: string) => void;
+	} = $props();
 
 	// Local state
 	let loading = $state(false);
@@ -219,25 +244,14 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	let contextMenuTarget: ContextTarget | null = $state(null);
 	let contextMenuVisible = $state(false);
 
-	// ?? SEARCH: "auto focus panel" - Focus panel when it becomes active for keyboard events
-	// Guard to prevent duplicate focus/logging when activePanel store updates multiple times
-	let lastFocusedPanel: string | null = null;
 	$effect(() => {
-		if (
-			$activePanel.currentPanelFocus === panelId &&
-			panelRoot &&
-			typeof window !== 'undefined' &&
-			lastFocusedPanel !== panelId
-		) {
-			lastFocusedPanel = panelId;
-
-			requestAnimationFrame(() => {
-				panelRoot?.focus({ preventScroll: true });
-			});
-		} else if ($activePanel.currentPanelFocus !== panelId && lastFocusedPanel === panelId) {
-			// Clear the guard when focus moves away from this panel
-			lastFocusedPanel = null;
-		}
+		const root = panelRoot;
+		const tabId = $activeTabId;
+		if (!keyboardEnabled || $currentPanelFocus !== panelId || !root) return;
+		const frame = requestAnimationFrame(() => {
+			if (get(activeTabId) === tabId) focusFileTree(root, true);
+		});
+		return () => cancelAnimationFrame(frame);
 	});
 	let contextMenuX = $state(0);
 	let contextMenuY = $state(0);
@@ -301,8 +315,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	let accessDeniedPath = '';
 	let accessDeniedMessage = $state('');
 
-	let treeContainer: HTMLElement | null = null;
-	let panelRoot: HTMLElement | null = null;
+	let treeContainer = $state<HTMLElement | null>(null);
+	let panelRoot = $state<HTMLElement | null>(null);
 
 	// Sync scroll: register/unregister when compare mode toggles
 	$effect(() => {
@@ -567,6 +581,14 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	let renderKey = $state(''); // Force VirtualListHost to detect sequence changes
 	let listRefreshToken = 0;
 	let gridRefreshToken = $state(0);
+	// 🔍 SEARCH: "watcher patch hold" - watcher item-level refresh patches rows in place.
+	// CRITICAL for next agent: renderKey change destroys VirtualListHost and resets
+	// scrollTop; gridRefreshToken remounts the grid. Watcher refreshes must do neither —
+	// tree.version alone re-derives list + grid. The hold applies only while the panel
+	// still shows the patched folder; navigation during the window falls through and
+	// remounts, which is correct for a folder switch.
+	let patchHoldUntil = 0;
+	let patchHoldPath = '';
 
 	let lastListRefreshTokenApplied = -1;
 	let lastDeletedCount = 0;
@@ -607,7 +629,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			deletedCount: deletedCount !== lastDeletedCount,
 			groupFilterCount: groupFilterCount !== lastGroupFilterCount
 		};
-		const needsRebuild = changes.visibleKey || changes.refreshToken || changes.deletedCount || changes.groupFilterCount;
+		const needsRebuild = changes.visibleKey || changes.nodesVersion || changes.refreshToken || changes.deletedCount || changes.groupFilterCount;
 		
 		if (!needsRebuild) {
 			return;
@@ -631,7 +653,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		lastGroupFilterCount = groupFilterCount;
 
 		// Memoization: check if inputs are identical to last build
-		const newMemoKey = `${currentPath}::${visibleGroupFiltered.length}::${nodesVersion}::${deletedCount}::${groupFilterCount}`;
+		const newMemoKey = `${currentPath}::${visibleKey}::${nodesVersion}::${deletedCount}::${groupFilterCount}`;
 		if (newMemoKey === memoKey && memoResult) {
 			log.debug(SCOPE, 'flatlist.memo-hit', 'Reused memoized flat list', {
 				currentPath,
@@ -647,7 +669,14 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			memoResult = flatVisibleNodes;
 		}
 
-		renderKey = `${nodesVersion}-${visibleGroupFiltered.length}-${refreshToken}-${deletedCount}-${groupFilterCount}`;
+		// 🔍 SEARCH: "watcher patch hold" - an external-change item refresh patches rows
+		// WITHOUT recreating the virtual list (renderKey change destroys VLH and resets
+		// scrollTop). Folder-switch/sort remounts fall through: currentPath differs.
+		if (performance.now() < patchHoldUntil && currentPath === patchHoldPath) {
+			console.log('[P3] ⏭️ renderKey held for watcher patch:', currentPath);
+		} else {
+			renderKey = `${nodesVersion}-${visibleGroupFiltered.length}-${refreshToken}-${deletedCount}-${groupFilterCount}`;
+		}
 	}
 
 	// ─── Compare Mode: Build flatVisibleNodes from unified rows ───
@@ -1214,7 +1243,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		};
 
 		const handleDeleteKeyFallback = (event: KeyboardEvent) => {
-			if (event.key !== 'Delete') return;
+			if (event.key !== 'Delete' || panelRoot?.closest('[inert]')) return;
 
 			const target = event.target as HTMLElement | null;
 			const panelContainsFocus =
@@ -1492,13 +1521,55 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			console.log('[P3] ?? shouldRefreshCurrent:', shouldRefreshCurrent, { normalizedCurrentPath, isGridView: $viewState.mode === 'grid' || $viewState.mode === 'gallery' });
 
 			if (shouldRefreshCurrent) {
-				console.log('[P3] ⚡ Refreshing current folder via event:', currentPath);
-				/* LLOG-T:P3DBL:start */
-				llog('P3', 'REFRESH-FOLDERS-NAV', currentPath, `T:P3DBL source=${source} reason=${(customEvent.detail as any)?.reason ?? '?'}`);
-				/* LLOG-T:P3DBL:end */
-				await navigateTo(currentPath, currentFolderName, true, 'refresh-folders-event', true);
-				// Force grid items rebuild after navigation completes
-				gridRefreshToken += 1;
+				// 🔍 SEARCH: "watcher item-level refresh" - external (Explorer) changes update items in place.
+				// CRITICAL for next agent: source 'watcher' must NOT navigateTo() — that is the old
+				// whole-screen reload loop. refreshChildrenForPath re-lists only this folder's children
+				// through the tree store (stable UIDs by path), so rows appear/disappear while scroll,
+				// selection, view mode and the loading state stay untouched. Other sources keep the
+				// full navigateTo refresh.
+				if (source === 'watcher') {
+					console.log('[P3] ⚡ Watcher item-level refresh:', currentPath);
+					/* LLOG-T:P3DBL:start */
+					llog('P3', 'REFRESH-FOLDERS-NAV', currentPath, `T:P3DBL source=watcher item-level`);
+					/* LLOG-T:P3DBL:end */
+					// Patch mode: hold renderKey/grid remounts for the refresh+resort below
+					// so rows patch in place (scroll preserved). See "watcher patch hold".
+					patchHoldUntil = performance.now() + 800;
+					patchHoldPath = currentPath;
+					const refreshPath = currentPath;
+					await cmd.refreshChildrenForPath(refreshPath);
+					// Stale guard: the user may have navigated away while the re-list was in
+					// flight — don't re-sort/prune for a folder this panel no longer shows.
+					if (currentPath !== refreshPath) return;
+					// Re-apply the panel's current sort/group: refreshChildrenForPath returns
+					// backend default order (folders-first, natural name) and would silently
+					// reorder rows otherwise. Mirrors handleSortChange's options.
+					const sortSettings = get(sortGroupStore);
+					await cmd.resortAllExpanded({
+						sortKey: sortSettings.sortKey,
+						direction: sortSettings.direction,
+						groupKey: sortSettings.groupKey || 'none',
+						mode: sortSettings.mode || 'sort',
+						foldersFirst: true,
+						caseInsensitive: true,
+						groupShowFolders: sortSettings.groupShowFolders,
+						groupShowFiles: sortSettings.groupShowFiles
+					});
+					// No token/sortVersion bumps: tree.version alone re-derives list+grid,
+					// and the tokens feed {#key} remounts that would reset scroll.
+					// Prune selections whose files were removed externally (node gone from tree)
+					for (const selPath of Array.from($selection.selected as Set<string>)) {
+						if (!getNodeFromCache(selPath)) selection.remove(selPath);
+					}
+				} else {
+					console.log('[P3] ⚡ Refreshing current folder via event:', currentPath);
+					/* LLOG-T:P3DBL:start */
+					llog('P3', 'REFRESH-FOLDERS-NAV', currentPath, `T:P3DBL source=${source} reason=${(customEvent.detail as any)?.reason ?? '?'}`);
+					/* LLOG-T:P3DBL:end */
+					await navigateTo(currentPath, currentFolderName, true, 'refresh-folders-event', true);
+					// Force grid items rebuild after navigation completes
+					gridRefreshToken += 1;
+				}
 			} else if (!($viewState.mode === 'grid' || $viewState.mode === 'gallery')) {
 				// Only refresh tree nodes in list/details view (grid has no expanded nodes)
 				for (const folder of folders) {
@@ -1717,7 +1788,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				return node?.item?.is_directory;
 			});
 			if (!folderPaths.length) {
-				toast.info('No folders selected');
+				toast.info(uiMessage("ui.copy.no_folders_selected" /* No folders selected */, "No folders selected"));
 				return;
 			}
 			for (const fp of folderPaths) {
@@ -1799,6 +1870,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	// Global Ctrl+V handler - works even when panel doesn't have focus
 	// This fixes the issue where Ctrl+V doesn't work after navigating to a folder without clicking
 	function handleGlobalPaste(event: KeyboardEvent) {
+		if (panelRoot?.closest('[inert]')) return;
 		// Only handle Ctrl+V
 		const ctrlPressed = event.ctrlKey || event.metaKey;
 		if (!ctrlPressed || event.key.toLowerCase() !== 'v') return;
@@ -1822,6 +1894,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 	// ?? SEARCH: "global keyboard P3" - handles Ctrl+A and ESC when DOM focus is outside panel but P3 is visually active
 	function handleGlobalKeyboard(event: KeyboardEvent) {
+		if (panelRoot?.closest('[inert]')) return;
 		// Skip if typing in an input field
 		if (isEditableTarget(event.target)) return;
 
@@ -1861,10 +1934,44 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		}
 	}
 
+	// 🔍 SEARCH: "space open full screen preview" - Space on the selected file row (blue
+	// border = selection focusedId) opens that file's preview directly in FULL SCREEN mode,
+	// like the toolbar's Full Screen icon; Space taps back out, Esc stays the layered exit.
+	// CRITICAL for next agent:
+	// 1) Capture phase on panelRoot beats every row/tile Space handler (tree-node-view,
+	//    thumb-tile, NameCellWithThumb select-on-Space) so the key never double-acts.
+	// 2) Only previewable FILES are intercepted; folders and unknown kinds fall through
+	//    to the old behavior (treeKeyHandler openActiveItem).
+	// 3) do-not-break rule: buttons, checkboxes, inputs and role=button rows (Recent
+	//    items) keep their own Space activation; Ctrl+Space selection toggle stays untouched.
+	function handleSpaceFullPreviewCapture(event: KeyboardEvent) {
+		if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+		if (!keyboardEnabled || !panelRoot || event.defaultPrevented) return;
+		if (get(currentPanelFocus) !== 'P3' || compareModeOn) return;
+		const t = event.target as HTMLElement | null;
+		if (!t || !panelRoot.contains(t)) return;
+		if (isRenamingFlag || t.closest?.('input, textarea, select, button, [role="button"], [role="checkbox"], a[href], label, [contenteditable="true"]')) return;
+		const sel = get(selection);
+		const focusedPath = sel.focusedId ?? (sel.selected.size === 1 ? [...sel.selected][0] ?? null : null);
+		if (!focusedPath) return;
+		const node = findNodeByPath(focusedPath);
+		if (!node || node.item.is_directory) return;
+		if (kindOf(node.item.path) === 'unknown') return;
+		// Consume repeats too: the first press already opened full screen.
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat) return;
+		p3Actions.requestPreviewFullMode();
+		openFileInPreferredViewer(node.item.path);
+		// openPdfV2 never bumps previewFocusTick — request it so the next Space press
+		// toggles full screen with DOM focus inside the preview.
+		if (kindOf(node.item.path) === 'pdf') p3Actions.requestPreviewFocus();
+	}
+
 	function handlePanelKeyDown(event: KeyboardEvent) {
 		// console.log('[P3] ?? handlePanelKeyDown:', event.key, { ctrl: event.ctrlKey, shift: event.shiftKey, alt: event.altKey });
 
-		if (!panelRoot) {
+		if (!keyboardEnabled || !panelRoot || event.defaultPrevented) {
 			// console.log('[P3] ?? No panelRoot, ignoring key');
 			return;
 		}
@@ -1896,6 +2003,14 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			return;
 		}
 
+		// Ctrl+Shift+C copy path — must run BEFORE onClipboardShortcut: its Ctrl+C check ignores Shift and would preventDefault a normal file copy instead
+		const ctrlOrMetaKey = event.ctrlKey || event.metaKey;
+		if (ctrlOrMetaKey && event.shiftKey && (event.key === 'c' || event.key === 'C')) {
+			event.preventDefault();
+			copyAsPath();
+			return;
+		}
+
 		onClipboardShortcut(event);
 		if (event.defaultPrevented) return;
 		if (isRenamingFlag || isEditableTarget(event.target)) return;
@@ -1905,26 +2020,14 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		// Ctrl+Z: Undo
 		if (ctrlOrMeta && event.key === 'z') {
 			event.preventDefault();
-			import('$lib/P3/services/history.service').then(async ({ undoLatest, historyState }) => {
-				const state = get(historyState);
-				if (state.canUndo) {
-					await undoLatest();
-				} else {
-				}
-			});
+			if (get(p3HistoryState).canUndo) void p3UndoLatest();
 			return;
 		}
 
 		// Ctrl+Y: Redo
 		if (ctrlOrMeta && event.key === 'y') {
 			event.preventDefault();
-			import('$lib/P3/services/history.service').then(async ({ redoLatest, historyState }) => {
-				const state = get(historyState);
-				if (state.canRedo) {
-					await redoLatest();
-				} else {
-				}
-			});
+			if (get(p3HistoryState).canRedo) void p3RedoLatest();
 			return;
 		}
 
@@ -1992,8 +2095,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		if ($viewState.mode === 'grid' || $viewState.mode === 'gallery') {
 			const isArrowKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
 			if (isArrowKey) {
-				console.log('[P3] ?? Grid view - letting ThumbGrid handle arrow key:', event.key);
-				// Don't call treeKeyHandler, let event bubble to ThumbGrid
+				if (event.target === panelRoot) focusTree();
 				return;
 			}
 		}
@@ -2005,7 +2107,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 	function focusTree(event?: MouseEvent) {
 		if (event && event.button !== 0) return;
-		panelRoot?.focus({ preventScroll: true });
+		focusFileTree(panelRoot);
 	}
 
 	// 🔍 SEARCH: "p3 pdf preferred viewer" - default tree/keyboard/grid open routes PDFs to viewer v2 while explicit menu actions can still open legacy v1.
@@ -2017,14 +2119,21 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			p3Actions.openPdfV2(path);
 			return;
 		}
+		if (fileKind === 'image') selection.setFocusedId(path);
 		p3Actions.openPreview(path, 'P3');
 	}
 
 	// Keyboard navigation
+	function handleVerticalFocus(id: string) {
+		const item = getNodeFromCache(id)?.item;
+		if (item && 'kind' in item && item.kind === 'file') onfilefocus?.(item.path);
+	}
+
 	// ?? SEARCH: "keyboard navigation onOpen" - P3 Enter key handler for folders and files
 	const baseTreeNavOptions = makeTreeNavOptionsN({
 		selection,
 		getRoots: () => flatVisibleNodes,
+		onVerticalFocus: handleVerticalFocus,
 		onOpen: (normalizedId: string) => {
 			// normalizedId is lowercase with forward slashes, need to find by comparison
 			const node = flatVisibleNodes.find((n) => {
@@ -2074,6 +2183,15 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 	// ?? SEARCH: "keyboard scroll into view" - Auto-scroll to selected item on keyboard navigation
 	let lastFocusedPath: string | undefined = undefined;
+	$effect(() => {
+		if (compareModeOn) return;
+		const list = $viewState.mode === 'list' ? virtualListRef : null;
+		return revealPreviewRow($p3PreviewImagePath, flatVisibleNodes, treeContainer, list, (path) => {
+			lastFocusedPath = path;
+			if (get(selection).focusedId !== path) selection.setFocusedId(path);
+		});
+	});
+
 	$effect(() => {
 		if (
 			$selection.focusedId &&
@@ -2376,7 +2494,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	// Navigation
 	let lastNavPath: string | null = null;
 	let lastNavSource: string | null = null;
-	let isNavigating = false; // ?? FIX: Block reactive sort during navigation
+	let lastNavTabId = '';
+	let isNavigating = $state(false); // ?? FIX: Block reactive sort during navigation
 
 	async function navigateTo(
 		path: string,
@@ -2385,8 +2504,10 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		source: string = 'unknown',
 		forceRefresh: boolean = false
 	) {
+		const tabId = get(activeTabId);
+		const sameTab = tabId === lastNavTabId;
 		// De-duplicate guard: prevent double navigation to same path (unless forceRefresh)
-		if (path === lastNavPath && !forceRefresh) {
+		if (sameTab && path === lastNavPath && !forceRefresh) {
 			log.debug(SCOPE, 'navigate.skip-dup', 'Duplicate navigation prevented', {
 				path,
 				source,
@@ -2395,8 +2516,16 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			return;
 		}
 
+		if (!path) {
+			//       console.log('[P3] ? navigateTo aborted: empty path');
+			log.warn(SCOPE, 'navigate.error', 'navigateTo called with empty path');
+			return;
+		}
+
 		lastNavPath = path;
 		lastNavSource = source;
+		lastNavTabId = tabId;
+		scheduler.cancel('resort');
 		// Keep lastSyncedFolderPath in sync so the $effect doesn't re-trigger
 		// when onpathChanged round-trips through the parent and updates folderPath prop
 		lastSyncedFolderPath = path;
@@ -2418,14 +2547,10 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		renamePath = null;
 		renameInFlight = false;
 
-		if (!path) {
-			//       console.log('[P3] ? navigateTo aborted: empty path');
-			log.warn(SCOPE, 'navigate.error', 'navigateTo called with empty path');
-			return;
-		}
+
 
 		// Save current view state
-		if (currentPath && currentPath !== path) {
+		if (sameTab && currentPath && currentPath !== path) {
 			const currentViewState = get(viewState);
 			const currentSortGroup = get(sortGroupStore);
 			folderViewStore.setPreferences(currentPath, {
@@ -2436,7 +2561,9 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				groupKey: currentSortGroup.groupKey,
 				direction: currentSortGroup.direction
 			});
+		}
 
+		if (currentPath && (currentPath !== path || !sameTab)) {
 			// Clear grouping filters when navigating to a different folder
 			clearAllFilters();
 			filterIsOnlyFiles = false; // Also reset isOnlyFiles state
@@ -2481,7 +2608,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				// ? PERF: Fire quietUI synchronously � don't await rAF (~173ms saved).
 				// Navigation already manages thumbnails via suspendThumbLoads.
 				quietUI.start();
-				await cmd.initRoot(path);
+				await cmd.initRoot(path, undefined, signal);
 
 				// ? Flush Svelte reactives so $order ? visible ? visibleGroupFiltered propagates
 				await tick();
@@ -2497,15 +2624,13 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				// during navigation since we control thumb/sort guards explicitly.
 				quietUI.end();
 
-				if (myRequestId === requestId) {
+				if (!signal.aborted && myRequestId === requestId && tabId === get(activeTabId)) {
 					const t1 = performance.now();
 
 					// Only push to history if this is a NEW navigation (not back/forward)
 					if (!skipHistory) {
 						navHistory.push(panelId, path);
 					}
-					loading = false;
-
 					// Apply current sort after navigation
 					const currentSortSettings = get(sortGroupStore);
 					lastMode = currentSortSettings.mode;
@@ -2516,16 +2641,12 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					const t2 = performance.now();
 					// ? PERF: Skip redundant sort when backend already returned items in correct order
 					// Rust backend returns items pre-sorted: folders-first + natural name order (natord::compare_ignore_case)
-					const isDefaultSort = currentSortSettings.sortKey === 'name' 
-						&& currentSortSettings.direction === 'asc' 
-						&& currentSortSettings.mode === 'sort';
-					if (isDefaultSort) {
-						//llog('P3-Sort', 'NAV_SORT_SKIP', `key=${currentSortSettings.sortKey} (backend pre-sorted)`);
-					} else {
-						handleSortChange(currentSortSettings);
+					if (lastMode !== 'sort' || lastSortKey !== 'name' || lastSortDirection !== 'asc') {
+						await handleSortChange(currentSortSettings);
 					}
+					if (signal.aborted || myRequestId !== requestId || tabId !== get(activeTabId)) return;
+					loading = false;
 					const t3 = performance.now();
-					isNavigating = false; // ?? FIX: Re-enable reactive sort after nav complete
 
 					// ? Performance monitoring: Single consolidated log per navigation
 					const totalTime = t3 - t0;
@@ -2546,20 +2667,21 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				}
 			});
 		} catch (err: any) {
-			// ? Resume thumbnail loads on error too
-			suspendThumbLoads(false);
-			isNavigating = false; // ?? FIX: Re-enable reactive sort on error too
-
 			if (myRequestId === requestId) {
 				const errorMessage = err.message?.toLowerCase() || err.toString().toLowerCase();
 
 				if (errorMessage.includes('access is denied') || errorMessage.includes('os error 5')) {
 					showAccessDeniedPopup(path, name);
 				} else {
-					error = err.message || 'Failed to load folder';
+					error = appNativeMessage(err.message) || uiMessage("ui.copy.failed_to_load_folder" /* Failed to load folder */, "Failed to load folder");
 					notifications = [...notifications, { type: 'error', message: error }];
 				}
+			}
+		} finally {
+			if (myRequestId === requestId) {
 				loading = false;
+				suspendThumbLoads(false);
+				isNavigating = false;
 			}
 		}
 	}
@@ -2793,68 +2915,23 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	let lastMode = '';
 	let sortVersion = 0; // Force VirtualList refresh on sort
 
-	// ?? FIX: Sort deduplication (700ms) to prevent duplicate reactive sorts
-	let lastClickTime = 0;
-	let lastClickTarget = '';
-	let lastShowFiles = $sortGroupStore?.groupShowFiles;
-	let lastShowFolders = $sortGroupStore?.groupShowFolders;
-
-	// Reactive sort changes (only when sort settings actually change)
 	$effect(() => {
-		if ($sortGroupStore && typeof window !== 'undefined' && $tree.root) {
-			// ?? FIX: Block reactive sort during navigation
-			if (isNavigating) {
-				//llog('P3-Sort', 'REACTIVE_SORT_BLOCKED', `isNavigating=true, skipping reactive sort`);
-			} else {
-				const currentSort = `${$sortGroupStore.mode}:${$sortGroupStore.sortKey}:${$sortGroupStore.direction}:${$sortGroupStore.groupKey || 'none'}`;
-				const lastSort = `${lastMode}:${lastSortKey}:${lastSortDirection}:${lastGroupKey}`;
+		if (isNavigating || $activeTabId !== lastNavTabId || !$tree.root) return;
 
-				// Check showFiles/showFolders changes (filter toggles, not sort)
-				const showFilesChanged = $sortGroupStore.groupShowFiles !== lastShowFiles;
-				const showFoldersChanged = $sortGroupStore.groupShowFolders !== lastShowFolders;
-				lastShowFiles = $sortGroupStore.groupShowFiles;
-				lastShowFolders = $sortGroupStore.groupShowFolders;
+		const settings = $sortGroupStore;
+		const groupKey = settings.groupKey || 'none';
+		if (settings.mode === lastMode && settings.sortKey === lastSortKey &&
+			settings.direction === lastSortDirection && groupKey === lastGroupKey
+		) return;
 
-				if (showFilesChanged || showFoldersChanged) {
-					// Filter toggle � skip sort, just let visible list update
-					//llog('P3-Sort', 'FILTER_TOGGLE', `showFiles=${$sortGroupStore.groupShowFiles} showFolders=${$sortGroupStore.groupShowFolders}`);
-				} else if (currentSort !== lastSort) {
-					// ?? FIX: 700ms deduplication
-					const now = Date.now();
-					const target = `${$sortGroupStore.sortKey}:${$sortGroupStore.direction}`;
-					if (now - lastClickTime < 700 && target === lastClickTarget) {
-						//llog('P3-Sort', 'DEBOUNCE_SKIP', `duplicate click within 700ms`);
-					} else {
-						lastClickTime = now;
-						lastClickTarget = target;
-						lastMode = $sortGroupStore.mode;
-						lastSortKey = $sortGroupStore.sortKey;
-						lastSortDirection = $sortGroupStore.direction;
-						lastGroupKey = $sortGroupStore.groupKey || 'none';
-						handleSortChange($sortGroupStore);
-					}
-				}
-			}
-		}
+		lastMode = settings.mode;
+		lastSortKey = settings.sortKey;
+		lastSortDirection = settings.direction;
+		lastGroupKey = groupKey;
+		handleSortChange(settings);
 	});
 
-	let isResortingFlag = false;
-
-	async function handleSortChange(sortSettings: any) {
-		if (isResortingFlag) {
-			return;
-		}
-		isResortingFlag = true;
-
-		// ? Update sortGroupStore to sync with SortControl UI
-		sortGroupStore.update((s) => ({
-			...s,
-			sortKey: sortSettings.sortKey || s.sortKey,
-			direction: sortSettings.direction || s.direction,
-			groupKey: sortSettings.groupKey || s.groupKey,
-			mode: sortSettings.mode || s.mode
-		}));
-
+	async function handleSortChange(sortSettings: SortGroupState) {
 		// ? Suspend thumbnail loads during sort to prevent freeze
 		suspendThumbLoads(true);
 
@@ -2868,6 +2945,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			try {
 				sorting = true; // Disable scroll anchoring
 				await quietUI.start();
+				if (signal.aborted) return;
 
 				// 1) Apply sort to data (fast: ~1ms) - bumps tree.version, triggers visible rebuild
 				await cmd.resortAllExpanded({
@@ -2876,8 +2954,10 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					groupKey: sortSettings.groupKey || 'none',
 					mode: sortSettings.mode || 'sort',
 					foldersFirst: true,
-					caseInsensitive: true
-				});
+					caseInsensitive: true,
+					groupShowFolders: sortSettings.groupShowFolders,
+					groupShowFiles: sortSettings.groupShowFiles
+				}, signal);
 				sortVersion++; // Force Svelte reactivity
 
 				// 2) Let Svelte flush DOM bindings
@@ -2942,7 +3022,6 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 			} catch (err) {
 				console.error('[P3] Sort change failed:', err);
 			} finally {
-				isResortingFlag = false; // ? FIX: Clear guard
 				sorting = false; // Re-enable scroll anchoring
 				await quietUI.end();
 				// ? Resume thumbnail loads after sort completes
@@ -3242,7 +3321,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 		if (!targetPath) {
 			console.warn('[P3] ?? No target path found, showing warning');
-			toast.warn('Select an item to view properties');
+			toast.warn(uiMessage("ui.copy.select_an_item_to_view_properties" /* Select an item to view properties */, "Select an item to view properties"));
 			return;
 		}
 
@@ -3457,20 +3536,67 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 		}
 	}
 
+	// Helper: Copy selected path(s) as text (Ctrl+Shift+C; mirrors the P2 helper)
+	function copyAsPath() {
+		const selectedPaths = Array.from($selection.selected);
+		const selectedPath = selectedPaths[0] ?? '';
+		const node = selectedPath ? getNodeFromCache(selectedPath) : null;
+		const target: ContextTarget | null = selectedPath
+			? {
+					path: selectedPath,
+					isFolder: !!node?.item?.is_directory,
+					isFile: node ? !node.item?.is_directory : undefined
+				}
+			: currentPath
+				? { path: currentPath, isFolder: true }
+				: null;
+		if (target) {
+			const ctx: ActionContext = {
+				currentPath,
+				folderPath,
+				contextHit,
+				panelId,
+				getSelection: () => $selection.selected,
+				getClipboardStore: () => $clipboardStore,
+				getViewState: () => $viewState,
+				getNodeFromCache,
+				getFlatVisibleNodes: () => flatVisibleNodes,
+				clipboardActions,
+				executeDeleteCommand,
+				navigateTo,
+				beginInlineRename,
+				showPropertiesDialog,
+				setViewState: (state) => viewState.set(state),
+				focusTree,
+				openZipDialog: (jobId, sources, destPath) => {
+					zipJobId = jobId as `${string}-${string}-${string}-${string}-${string}`;
+					zipSources = sources;
+					zipDestPath = destPath;
+					zipDialogOpen = true;
+				},
+				buildDirEntriesFor,
+				finalizeNewItemCreation
+			};
+			void executeContextMenuAction('copy-as-path', target, ctx);
+		}
+	}
+
 	function handlePanelDragOver(e: DragEvent) {
-		e.preventDefault();
-		e.dataTransfer!.dropEffect = e.ctrlKey ? 'copy' : 'move';
+		// Only FilesUP item drags over a folder view; folder rows/tiles accept the drop into their own folder
+		if (currentPath && hasDragPaths(e)) acceptDragOver(e);
 	}
 
 	async function handlePanelDrop(e: DragEvent) {
+		// A folder row/tile already took the drop into its own folder
+		if (e.defaultPrevented) return;
+		const sourcePaths = getDragPaths(e);
+		const operation = e.ctrlKey ? 'copy' : 'move';
+		// Drop into current folder
+		const sources =
+			sourcePaths && currentPath ? validDropSources(sourcePaths, currentPath, operation) : [];
+		if (!sources.length) return;
 		e.preventDefault();
-		const pathsJson = e.dataTransfer?.getData('application/x-filesup-paths');
-		if (pathsJson) {
-			const sourcePaths = JSON.parse(pathsJson);
-			const targetPath = currentPath; // Drop into current folder
-
-			await handleDropItems(sourcePaths, targetPath, e.ctrlKey ? 'copy' : 'move');
-		}
+		await handleDropItems(sources, currentPath, operation);
 	}
 
 	async function handleGridDragStart(
@@ -3569,14 +3695,13 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 		try {
 			if (operation === 'move') {
-				const { movePaths } = await import('./parts/fileOperations');
-				await movePaths(validSources, targetPath);
+				await fileOps.movePaths(validSources, targetPath);
 			} else {
-				const { copyPaths } = await import('./parts/fileOperations');
-				await copyPaths(validSources, targetPath);
+				await fileOps.copyPaths(validSources, targetPath);
 			}
-			// Refresh panel after operation
-			hardRefresh();
+			// Every view of the changed folders reloads through the refresh event: this panel
+			// (the target is its folder or inside it) and the panel the items came from
+			announceDropFolders({ sourcePaths: validSources, targetPath, operation }, 'P3');
 		} catch (error: any) {
 			log.error(SCOPE, 'drop-items.failed', 'Failed to drop items', { error });
 			notifyHint({ channel: 'snackbar', severity: 'error', messageKey: 'dragdrop.failed' });
@@ -3586,11 +3711,13 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 
 <div
 	class="folder-tree-panel"
+	data-folder-tree="P3"
 	bind:this={panelRoot}
 	role="tree"
-	aria-label="Folder tree"
+	aria-label={$uiText("ui.common.folder_tree", "Folder tree")}
 	tabindex="0"
 	onkeydown={handlePanelKeyDown}
+	onkeydowncapture={handleSpaceFullPreviewCapture}
 	onmousedown={focusTree}
 	ondragover={handlePanelDragOver}
 	ondrop={handlePanelDrop}
@@ -3686,7 +3813,6 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					return;
 				}
 				suppressWatcherRefresh([parentFolder], 5000);
-				const { createFolderOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFolderOnDisk(parentFolder, detail.name);
 				const result = handleCreationResult(creation, 'folder');
 				if (!result) return;
@@ -3700,7 +3826,6 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					return;
 				}
 				suppressWatcherRefresh([parentFolder], 5000);
-				const { createFileOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFileOnDisk(parentFolder, detail.name);
 				const result = handleCreationResult(creation, 'file');
 				if (!result) return;
@@ -3720,7 +3845,6 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					zip: 'NewArchive.zip'
 				};
 				const fileName = templateNames[detail.template] || 'Newfile.txt';
-				const { createFileOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFileOnDisk(parentFolder, fileName);
 				const result = handleCreationResult(creation, 'file');
 				if (!result) return;
@@ -3734,7 +3858,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 	<div
 		class="folder-tree-panel__tree"
 		role="region"
-		aria-label="File list"
+		aria-label={$uiText("ui.common.file_list", "File list")}
 		oncontextmenu={handleEmptySpaceContextMenu}
 		onclick={handleEmptySpaceClick}
 		onkeydown={(e) => {
@@ -3847,7 +3971,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 							handleRightClick(detail, detail.node);
 						}}
 						onsortChange={(detail) => {
-							handleSortChange(detail);
+							applySortGroupSelection(sortGroupStore, detail);
 						}}
 						onfiltersChanged={(detail: any) => {
 							console.log('?? [P3] Group filters changed:', detail);
@@ -3953,6 +4077,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 													selection.toggle(path, true);
 												}
 											}}
+											previewPath={$p3PreviewImagePath}
+											onverticalfocus={handleVerticalFocus}
 											onkeyselect={(detail: any) => {
 												console.log('[P3 Grid Grouped] ?? keyselect event:', detail.path);
 												const kItem = group.items.find((i: any) => i.path === detail.path);
@@ -4034,6 +4160,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 										selection.toggle(path, true);
 									}
 								}}
+								previewPath={$p3PreviewImagePath}
+								onverticalfocus={handleVerticalFocus}
 								onkeyselect={(detail: any) => {
 									console.log('[P3 Grid] ?? keyselect event:', detail.path);
 									const kItem = gridItems.find((i: any) => i.path === detail.path);
@@ -4086,8 +4214,8 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 				})}{/if}
 			<div class="flex items-center justify-center h-32 text-base-content/60">
 				<div class="text-center">
-					<div class="text-sm">This folder is empty or filtered out by view settings</div>
-					<div class="text-xs mt-2 opacity-70">Try adjusting filters or grouping options</div>
+					<div class="text-sm">{$uiText("ui.common.empty_folder_filters", "This folder is empty or filtered out by view settings")}</div>
+					<div class="text-xs mt-2 opacity-70">{$uiText("ui.common.adjust_filters", "Try adjusting filters or grouping options")}</div>
 				</div>
 			</div>
 		{/if}
@@ -4213,7 +4341,7 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 					d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
 				/>
 			</svg>
-			Undo {$lastAction.label}
+			{$uiText("ui.copy.undo" /* Undo {value1} */, "Undo {value1}", { value1: ($lastAction.label) })}
 		</button>
 	</div>
 {/if}
@@ -4221,10 +4349,10 @@ REPORT: Main P3 file browser panel orchestrating navigation, selection, file ops
 {#if showAccessDeniedModal}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Access Denied</h3>
+			<h3 class="font-bold text-lg">{$uiText("ui.common.access_denied", "Access Denied")}</h3>
 			<p class="py-4">{accessDeniedMessage}</p>
 			<div class="modal-action">
-				<button class="btn" onclick={closeAccessDeniedModal}>OK</button>
+				<button class="btn" onclick={closeAccessDeniedModal}>{$uiText("ui.common.ok", "OK")}</button>
 			</div>
 		</div>
 	</div>

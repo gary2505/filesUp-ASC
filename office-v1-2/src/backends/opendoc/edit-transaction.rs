@@ -1,4 +1,4 @@
-use super::OpenDocBackend;
+use super::{OpenDocBackend, smart_font::Pending};
 use crate::backend_port::BackendChange;
 use crate::*;
 use casual_doc_edit::{FormatDelta, Operation, Pos, Range};
@@ -69,6 +69,7 @@ impl OpenDocBackend {
         &mut self,
         selection: &Selection,
         text: &str,
+        pending: &mut Option<Pending>,
     ) -> OfficeResult<(Vec<Operation>, Pos)> {
         let (start, end) = self.ordered_selection(selection)?;
         let paragraphs: Vec<_> = self
@@ -85,6 +86,15 @@ impl OpenDocBackend {
             .position(|(id, _, _)| *id == end.node)
             .ok_or_else(|| invalid("Unknown selection"))?;
         let mut operations = Vec::new();
+        let mut style = self.smart_style(start, end);
+        if text.starts_with(['\r', '\n']) {
+            style = self.continuation(start, style);
+        }
+        if let Some(op) = self.smart_splice(start, end, text, &style)? {
+            let caret = Pos::new(start.node, start.offset + text.len() as u32);
+            *pending = Some(Pending { caret, style });
+            return Ok((vec![op], caret));
+        }
         if start.node == end.node {
             if start.offset < end.offset {
                 operations.push(Operation::DeleteText {
@@ -151,6 +161,7 @@ impl OpenDocBackend {
                 caret.offset += piece.len() as u32;
             }
         }
+        *pending = Some(Pending { caret, style });
         Ok((operations, caret))
     }
 
@@ -167,6 +178,7 @@ impl OpenDocBackend {
         }
         let mut origin = Origin::Edit;
         let mut landing = None;
+        let mut pending = None;
         let mut coalesce = Coalesce::New;
         let typing = match command {
             EditCommand::EditSelection {
@@ -197,6 +209,9 @@ impl OpenDocBackend {
             _ => None,
         };
         let operations = match command {
+            EditCommand::PastePages { .. } | EditCommand::DeletePages { .. } => {
+                return Err(invalid("Page rendering is not enabled"));
+            }
             EditCommand::EditSelection {
                 selection,
                 text,
@@ -209,6 +224,7 @@ impl OpenDocBackend {
                     } else {
                         text
                     },
+                    &mut pending,
                 )?;
                 if *kind == EditKind::LineBreak {
                     let id = self
@@ -229,14 +245,57 @@ impl OpenDocBackend {
                 landing = Some(caret);
                 operations
             }
+            EditCommand::PasteFormatted { selection, text, formats } => {
+                let (mut operations, caret) = self.selection_operations(selection, text, &mut pending)?;
+                pending = None;
+                let mut offset = 0;
+                let mut formatting = Vec::new();
+                for operation in &operations {
+                    let insertion = match operation {
+                        Operation::InsertText { at, text: piece } => Some((*at, piece.len())),
+                        Operation::SetInlines { .. } => Some((self.ordered_selection(selection)?.0, text.len())),
+                        _ => None,
+                    };
+                    if let Some((at, len)) = insertion {
+                        let end = offset + len;
+                        for format in formats {
+                            let start = format.start.max(offset);
+                            let stop = format.end.min(end);
+                            if start >= stop {
+                                continue;
+                            }
+                            if !text.is_char_boundary(start) || !text.is_char_boundary(stop) {
+                                return Err(invalid("Invalid formatting boundary"));
+                            }
+                            formatting.push(Operation::FormatText {
+                                range: Range {
+                                    start: Pos { offset: at.offset + (start - offset) as u32, ..at },
+                                    end: Pos { offset: at.offset + (stop - offset) as u32, ..at },
+                                },
+                                delta: FormatDelta {
+                                    bold: Some(format.bold),
+                                    size_half_points: format.size_half_points,
+                                    ..Default::default()
+                                },
+                            });
+                        }
+                        offset = end;
+                    } else if matches!(operation, Operation::SplitParagraph { .. }) {
+                        offset += 1;
+                    }
+                }
+                operations.extend(formatting);
+                landing = Some(caret);
+                operations
+            }
             EditCommand::InsertText { at, text } => {
                 if text.is_empty() {
                     return Err(invalid("Insert text cannot be empty"));
                 }
-                vec![Operation::InsertText {
-                    at: self.position(at)?,
-                    text: text.clone(),
-                }]
+                let selection = Selection { anchor: at.clone(), focus: at.clone() };
+                let (operations, caret) = self.selection_operations(&selection, text, &mut pending)?;
+                landing = Some(caret);
+                operations
             }
             EditCommand::DeleteRange { range } => {
                 let (operations, caret) = self.selection_operations(
@@ -245,6 +304,7 @@ impl OpenDocBackend {
                         focus: range.end.clone(),
                     },
                     "",
+                    &mut pending,
                 )?;
                 landing = Some(caret);
                 operations
@@ -256,6 +316,7 @@ impl OpenDocBackend {
                         focus: range.end.clone(),
                     },
                     text,
+                    &mut pending,
                 )?;
                 landing = Some(caret);
                 operations
@@ -267,10 +328,13 @@ impl OpenDocBackend {
                     ));
                 }
                 let at = self.position(at)?;
+                let style = self.continuation(at, self.smart_style(at, at));
                 let new_id = self
                     .allocator
                     .next_id()
                     .map_err(|e| OfficeError::limit(e.to_string()))?;
+                pending = Some(Pending { caret: Pos::new(new_id, 0), style });
+                landing = Some(Pos::new(new_id, 0));
                 vec![Operation::SplitParagraph {
                     at,
                     new_id,
@@ -282,14 +346,27 @@ impl OpenDocBackend {
                 second: self.native_id(second)?,
                 properties: None,
             }],
-            EditCommand::SetInlineFormat { range, format } => vec![Operation::FormatText {
-                range: self.range(range)?,
-                delta: FormatDelta {
+            EditCommand::SetInlineFormat { range, format } => {
+                let range = self.range(range)?;
+                let delta = FormatDelta {
                     bold: format.bold,
                     italic: format.italic,
                     ..Default::default()
-                },
-            }],
+                };
+                if range.start == range.end {
+                    let mut style = self.smart_style(range.start, range.end);
+                    delta.apply_to(style.make_mut());
+                    self.smart_font.pending = Some(Pending { caret: range.start, style });
+                    self.last_edit = None;
+                    let focus = self.public_position(range.start);
+                    return Ok(BackendChange {
+                        changed_nodes: Vec::new(),
+                        selection: Some(Selection { anchor: focus.clone(), focus }),
+                    });
+                } else {
+                    vec![Operation::FormatText { range, delta }]
+                }
+            }
             EditCommand::Undo => {
                 let group = self
                     .history
@@ -372,7 +449,7 @@ impl OpenDocBackend {
         .coalescing(coalesce);
         changed.sort();
         changed.dedup();
-        let source_before: Vec<_> = if self.format == OfficeFormat::Docx {
+        let source_before: Vec<_> = if self.source.is_some() {
             changed
                 .iter()
                 .filter_map(|id| {
@@ -385,12 +462,15 @@ impl OpenDocBackend {
         } else {
             Vec::new()
         };
-        let mapping = self
+        let commit = self
             .history
             .apply(&mut self.artifact.document, transaction)
-            .map_err(|e| invalid(e.to_string()))?
-            .position_map()
-            .clone();
+            .map_err(|e| invalid(e.to_string()))?;
+        let mapping = commit.position_map().clone();
+        self.smart_font.commit(origin, commit.group(), pending, self.options.max_history_groups);
+        if matches!(origin, Origin::Undo { .. } | Origin::Redo { .. }) {
+            landing = self.smart_font.pending.as_ref().map(|p| p.caret);
+        }
         for (index, id, before) in source_before {
             if let Some(paragraph) =
                 casual_doc_edit::find_paragraph(self.artifact.document.body(), id)
@@ -398,7 +478,7 @@ impl OpenDocBackend {
                 if let Some(source) = self
                     .source_paragraphs
                     .get_mut(index)
-                    .and_then(|s| s.docx.as_mut())
+                    .and_then(|s| s.mapping.as_mut())
                 {
                     let edits: Vec<_> = source_edits
                         .iter()
@@ -406,6 +486,7 @@ impl OpenDocBackend {
                         .map(|(_, range, text)| (range.clone(), text.clone()))
                         .collect();
                     source.update(&before, &node_plain_text(&paragraph.inlines), &edits);
+                    source.align_styles(&paragraph.inlines);
                 }
             }
         }

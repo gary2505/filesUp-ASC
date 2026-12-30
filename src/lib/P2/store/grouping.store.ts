@@ -18,7 +18,9 @@
 
 import { writable, derived, get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
+import { getCached } from '$lib/folderTree/properties/folder-stats-cache';
 import { createDebugLogger } from '$lib/system/logging/unified-logger';
+import { tree } from './tree.store';
 
 const log = createDebugLogger('GroupingStore');
 const SCOPE = 'store' as const;
@@ -107,8 +109,6 @@ export async function fetchGroupBuckets(
 			// ✅ For size column, pass folder sizes from cache
 			let folderSizes: Record<string, number> | undefined;
 			if (column === 'size') {
-				const { getCached } = await import('$lib/folderTree/properties/folder-stats-cache');
-				const { tree } = await import('$lib/P2/store/tree.store');
 				const treeState = tree.get();
 				folderSizes = {};
 				for (const item of treeState.rootItems || []) {

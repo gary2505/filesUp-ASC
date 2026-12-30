@@ -10,6 +10,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use uuid::Uuid;
 
+#[path = "pdf-text-annotation.rs"]
+mod text_annotation;
+pub use text_annotation::PdfTextInput;
+
 #[derive(Debug, Serialize)]
 pub struct PdfInfoResult {
     pub path: String,
@@ -23,6 +27,13 @@ pub struct PdfInfoResult {
 pub struct PdfMutationResult {
     pub output_path: String,
     pub page_count: usize,
+}
+
+#[derive(Serialize)]
+pub struct PdfAnnotationResult {
+    #[serde(flatten)]
+    result: PdfMutationResult,
+    pub substitutions: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -127,6 +138,13 @@ fn load_pdf(path: &Path) -> Result<Document, String> {
     Document::load(path).map_err(|error| format!("pdf_load_failed: {}", error))
 }
 
+fn load_pdf_snapshot(path: &Path) -> Result<(Document, String), String> {
+    let bytes = fs::read(path).map_err(|error| error.to_string())?;
+    let revision = blake3::hash(&bytes).to_hex().to_string();
+    let doc = Document::load_mem(&bytes).map_err(|error| format!("pdf_load_failed: {}", error))?;
+    Ok((doc, revision))
+}
+
 fn collect_page_numbers(doc: &Document) -> Vec<u32> {
     doc.get_pages().keys().copied().collect()
 }
@@ -159,7 +177,29 @@ fn optimize_document(doc: &mut Document) {
     doc.compress();
 }
 
+fn pdf_revision(path: &Path) -> Result<String, String> {
+    let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut digest = blake3::Hasher::new();
+    std::io::copy(&mut file, &mut digest).map_err(|e| e.to_string())?;
+    Ok(digest.finalize().to_hex().to_string())
+}
+
+#[tauri::command]
+pub async fn pdf_access(path: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = Path::new(&path);
+        if filesup_office::document_lock::check(path).is_err() {
+            return Ok(None);
+        }
+        pdf_revision(path).map(Some)
+    }).await.map_err(|e| e.to_string())?
+}
+
 fn save_pdf(doc: &mut Document, path: &Path) -> Result<(), String> {
+    save_pdf_checked(doc, path, None)
+}
+
+fn save_pdf_checked(doc: &mut Document, path: &Path, revision: Option<&str>) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
             fs::create_dir_all(parent)
@@ -168,8 +208,16 @@ fn save_pdf(doc: &mut Document, path: &Path) -> Result<(), String> {
     }
 
     optimize_document(doc);
-    doc.save(path)
-        .map_err(|error| format!("pdf_save_failed: {}", error))?;
+    super::document_drafts::atomic_document_write(path, |file| {
+        doc.save_to(file).map_err(|error| format!("pdf_save_failed: {}", error))
+    }, || {
+        if let Some(expected) = revision {
+            if pdf_revision(path)? != expected {
+                return Err("The document changed on disk. Reload it before saving.".into());
+            }
+        }
+        Ok(())
+    }, revision.is_none())?;
 
     let metadata = fs::metadata(path)
         .map_err(|error| format!("pdf_metadata_failed: {}", error))?;
@@ -514,10 +562,14 @@ fn resolve_dictionary<'a>(doc: &'a Document, object: &'a Object) -> Option<&'a D
     resolve_object(doc, object)?.as_dict().ok()
 }
 
-fn resolve_page_box_for_object(doc: &Document, page_object_id: ObjectId) -> Result<[f32; 4], String> {
+pub(crate) fn resolve_page_box_for_object(doc: &Document, page_object_id: ObjectId) -> Result<[f32; 4], String> {
     let mut current_object_id = page_object_id;
+    let mut seen = BTreeSet::new();
 
     loop {
+        if !seen.insert(current_object_id) {
+            return Err("pdf_page_tree_cycle".into());
+        }
         let page_object = doc
             .get_object(current_object_id)
             .map_err(|error| format!("pdf_page_lookup_failed: {}", error))?;
@@ -915,36 +967,35 @@ fn build_pdf_from_raster_pages(pages: Vec<PdfRasterPageInput>) -> Result<Vec<u8>
         let image = image::load_from_memory(&image_bytes)
             .map_err(|error| format!("pdf_redaction_image_decode_failed: {}", error))?
             .to_rgb8();
-        let width = image.width();
-        let height = image.height();
-        let effective_dpi = page.dpi.max(1.0);
-        let page_w_mm = Mm((width as f32 / effective_dpi) * 25.4);
-        let page_h_mm = Mm((height as f32 / effective_dpi) * 25.4);
-
-        let raw_img = RawImage {
-            pixels: RawImageData::U8(image.into_raw()),
-            width: width as usize,
-            height: height as usize,
-            data_format: RawImageFormat::RGB8,
-            tag: Vec::new(),
-        };
-        let img_id = doc.add_image(&raw_img);
-        pdf_pages.push(PrintPdfPage::new(
-            page_w_mm,
-            page_h_mm,
-            vec![Op::UseXobject {
-                id: img_id,
-                transform: XObjectTransform {
-                    dpi: Some(effective_dpi),
-                    ..Default::default()
-                },
-            }],
-        ));
+        pdf_pages.push(add_rgb_image_page(&mut doc, image, page.dpi.max(1.0)));
     }
 
     doc.with_pages(pdf_pages);
     let mut warnings = Vec::new();
     Ok(doc.save(&PdfSaveOptions::default(), &mut warnings))
+}
+
+pub(crate) fn add_rgb_image_page(
+    doc: &mut PrintPdfDocument,
+    image: image::RgbImage,
+    dpi: f32,
+) -> PrintPdfPage {
+    let (width, height) = image.dimensions();
+    let raw = RawImage {
+        pixels: RawImageData::U8(image.into_raw()),
+        width: width as usize,
+        height: height as usize,
+        data_format: RawImageFormat::RGB8,
+        tag: Vec::new(),
+    };
+    PrintPdfPage::new(
+        Mm((width as f32 / dpi) * 25.4),
+        Mm((height as f32 / dpi) * 25.4),
+        vec![Op::UseXobject {
+            id: doc.add_image(&raw),
+            transform: XObjectTransform { dpi: Some(dpi), ..Default::default() },
+        }],
+    )
 }
 
 // 🔍 SEARCH: "pdf protected copy" - backend password-protection/export path for saving a derived locked PDF copy from the current document.
@@ -1010,16 +1061,9 @@ fn build_pdf_protection_state<'a>(
 }
 
 fn save_encrypted_pdf(doc: &mut Document, path: &Path) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("pdf_create_parent_failed: {}", error))?;
-        }
-    }
-
-    doc.save(path)
-        .map_err(|error| format!("pdf_save_failed: {}", error))?;
-
+    super::document_drafts::atomic_document_write(path, |file| {
+        doc.save_to(file).map_err(|error| error.to_string())
+    }, || Ok(()), true)?; 
     let metadata = fs::metadata(path)
         .map_err(|error| format!("pdf_metadata_failed: {}", error))?;
     if metadata.len() == 0 {
@@ -2454,7 +2498,7 @@ pub fn pdf_get_info(path: String) -> Result<PdfInfoResult, String> {
 #[tauri::command]
 pub fn pdf_delete_pages(path: String, page_numbers: Vec<u32>) -> Result<PdfMutationResult, String> {
     let source_path = PathBuf::from(&path);
-    let mut doc = load_pdf(&source_path)?;
+    let (mut doc, snapshot) = load_pdf_snapshot(&source_path)?;
     let normalized_pages = normalize_requested_pages(&doc, &page_numbers)?;
     let existing_pages = collect_page_numbers(&doc);
 
@@ -2463,7 +2507,7 @@ pub fn pdf_delete_pages(path: String, page_numbers: Vec<u32>) -> Result<PdfMutat
     }
 
     doc.delete_pages(&normalized_pages);
-    save_pdf(&mut doc, &source_path)?;
+    save_pdf_checked(&mut doc, &source_path, Some(&snapshot))?;
 
     Ok(PdfMutationResult {
         output_path: path,
@@ -2501,14 +2545,14 @@ pub fn pdf_extract_pages(
 }
 
 #[tauri::command]
-pub fn pdf_reorder_pages(path: String, order: Vec<u32>) -> Result<PdfMutationResult, String> {
+pub fn pdf_reorder_pages(path: String, order: Vec<u32>, revision: Option<String>) -> Result<PdfMutationResult, String> {
     let source_path = PathBuf::from(&path);
-    let source_doc = load_pdf(&source_path)?;
+    let (source_doc, snapshot) = load_pdf_snapshot(&source_path)?;
     // 🔍 SEARCH: "pdf reorder with dupes" - allow copy+paste (duplicate page numbers); all originals must still appear
     let validated_order = ensure_page_order_with_dupes(&source_doc, &order)?;
     let mut reordered_doc = build_document_allowing_dupes(&source_doc, &validated_order)?;
 
-    save_pdf(&mut reordered_doc, &source_path)?;
+    save_pdf_checked(&mut reordered_doc, &source_path, revision.as_deref().or(Some(&snapshot)))?;
 
     Ok(PdfMutationResult {
         output_path: path,
@@ -2523,9 +2567,9 @@ pub fn pdf_rotate_pages(
     degrees: i32,
 ) -> Result<PdfMutationResult, String> {
     let source_path = PathBuf::from(&path);
-    let mut doc = load_pdf(&source_path)?;
+    let (mut doc, snapshot) = load_pdf_snapshot(&source_path)?;
     rotate_pages(&mut doc, &page_numbers, degrees)?;
-    save_pdf(&mut doc, &source_path)?;
+    save_pdf_checked(&mut doc, &source_path, Some(&snapshot))?;
 
     Ok(PdfMutationResult {
         output_path: path,
@@ -2594,7 +2638,7 @@ pub fn pdf_merge(source_paths: Vec<String>, dest_path: String) -> Result<PdfMuta
 #[tauri::command]
 pub fn pdf_add_blank_page(path: String, position: u32) -> Result<PdfMutationResult, String> {
     let source_path = PathBuf::from(&path);
-    let source_doc = load_pdf(&source_path)?;
+    let (source_doc, snapshot) = load_pdf_snapshot(&source_path)?;
 
     // Determine MediaBox from first page or use Letter
     let media_box: Vec<Object> = {
@@ -2618,7 +2662,31 @@ pub fn pdf_add_blank_page(path: String, position: u32) -> Result<PdfMutationResu
         mb
     };
 
-    // Build a minimal single-blank-page document
+    let blank_doc = blank_pdf(media_box);
+
+    // Merge: source pages around the insertion point + blank page
+    let source_pages = collect_page_numbers(&source_doc);
+    let insert_at = if position == 0 { source_pages.len() } else { (position as usize).min(source_pages.len()) };
+
+    let mut docs: Vec<Document> = Vec::with_capacity(source_pages.len() + 1);
+    for &p in source_pages.iter().take(insert_at) {
+        docs.push(single_page_document(&source_doc, p)?);
+    }
+    docs.push(blank_doc);
+    for &p in source_pages.iter().skip(insert_at) {
+        docs.push(single_page_document(&source_doc, p)?);
+    }
+
+    let mut merged = merge_documents(docs)?;
+    save_pdf_checked(&mut merged, &source_path, Some(&snapshot))?;
+
+    Ok(PdfMutationResult {
+        output_path: path,
+        page_count: merged.get_pages().len(),
+    })
+}
+
+pub(super) fn blank_pdf(media_box: Vec<Object>) -> Document {
     let mut blank_doc = Document::with_version("1.5");
     let pages_id = blank_doc.new_object_id();
     let page_id = blank_doc.new_object_id();
@@ -2646,26 +2714,7 @@ pub fn pdf_add_blank_page(path: String, position: u32) -> Result<PdfMutationResu
     blank_doc.trailer.set("Root", Object::Reference(catalog_id));
     blank_doc.max_id = blank_doc.objects.len() as u32 + 1;
 
-    // Merge: source pages around the insertion point + blank page
-    let source_pages = collect_page_numbers(&source_doc);
-    let insert_at = if position == 0 { source_pages.len() } else { (position as usize).min(source_pages.len()) };
-
-    let mut docs: Vec<Document> = Vec::with_capacity(source_pages.len() + 1);
-    for &p in source_pages.iter().take(insert_at) {
-        docs.push(single_page_document(&source_doc, p)?);
-    }
-    docs.push(blank_doc);
-    for &p in source_pages.iter().skip(insert_at) {
-        docs.push(single_page_document(&source_doc, p)?);
-    }
-
-    let mut merged = merge_documents(docs)?;
-    save_pdf(&mut merged, &source_path)?;
-
-    Ok(PdfMutationResult {
-        output_path: path,
-        page_count: merged.get_pages().len(),
-    })
+    blank_doc
 }
 
 #[tauri::command]
@@ -2675,7 +2724,7 @@ pub fn pdf_insert_pages(
     position: u32,
     dest_path: Option<String>,
 ) -> Result<PdfMutationResult, String> {
-    let target_doc = load_pdf(Path::new(&target_path))?;
+    let (target_doc, snapshot) = load_pdf_snapshot(Path::new(&target_path))?;
     let source_doc = load_pdf(Path::new(&source_path))?;
     let target_pages = collect_page_numbers(&target_doc);
     let source_pages = collect_page_numbers(&source_doc);
@@ -2697,7 +2746,9 @@ pub fn pdf_insert_pages(
     let final_output_path = dest_path
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(target_path.clone());
-    save_pdf(&mut inserted_doc, Path::new(&final_output_path))?;
+    let output = Path::new(&final_output_path);
+    let expected = (output == Path::new(&target_path)).then_some(snapshot.as_str());
+    save_pdf_checked(&mut inserted_doc, output, expected)?;
 
     Ok(PdfMutationResult {
         output_path: final_output_path,
@@ -2775,7 +2826,7 @@ pub fn pdf_insert_file_after_page(
         return Err(format!("Unsupported file type: .{ext}. Supported: pdf, png, jpg, jpeg, webp, bmp, tif, tiff"));
     };
 
-    let target_doc = load_pdf(&src)?;
+    let (target_doc, snapshot) = load_pdf_snapshot(&src)?;
     let target_pages = collect_page_numbers(&target_doc);
     let insert_pages = collect_page_numbers(&insert_doc);
 
@@ -2798,7 +2849,7 @@ pub fn pdf_insert_file_after_page(
     }
 
     let mut merged = merge_documents(docs)?;
-    save_pdf(&mut merged, &src)?;
+    save_pdf_checked(&mut merged, &src, Some(&snapshot))?;
 
     Ok(PdfMutationResult {
         output_path: source_path,
@@ -2844,7 +2895,11 @@ pub fn pdf_save_copy(path: String, dest_path: Option<String>) -> Result<PdfMutat
         }
     }
 
-    fs::copy(&source_path, &output_path)
+    super::document_drafts::atomic_document_write(&output_path, |file| {
+        let mut input = fs::File::open(&source_path).map_err(|error| error.to_string())?;
+        std::io::copy(&mut input, file).map_err(|error| error.to_string())?;
+        Ok(())
+    }, || Ok(()), true)
         .map_err(|error| format!("pdf_copy_failed: {}", error))?;
 
     Ok(PdfMutationResult {
@@ -2952,7 +3007,7 @@ pub fn pdf_save_redacted_copy(
     }
 
     let pdf_bytes = build_pdf_from_raster_pages(pages)?;
-    fs::write(&output_path, &pdf_bytes)
+    super::document_drafts::create_document_bytes(&output_path, &pdf_bytes)
         .map_err(|error| format!("pdf_save_failed: {}", error))?;
 
     let metadata = fs::metadata(&output_path)
@@ -2996,18 +3051,37 @@ pub fn pdf_export_highlights(
     path: String,
     annotations: Vec<PdfHighlightAnnotationInput>,
     dest_path: Option<String>,
-) -> Result<PdfMutationResult, String> {
+    revision: Option<String>,
+    text_annotations: Option<Vec<PdfTextInput>>,
+    order: Option<Vec<u32>>,
+) -> Result<PdfAnnotationResult, String> {
     let source_path = PathBuf::from(&path);
-    let mut doc = load_pdf(&source_path)?;
+    let (mut doc, snapshot) = load_pdf_snapshot(&source_path)?;
     let output_path = derive_annotated_pdf_path(&source_path, dest_path);
+    if let Some(order) = order {
+        let validated = ensure_page_order_with_dupes(&doc, &order)?;
+        if validated != collect_page_numbers(&doc) {
+            doc = build_document_allowing_dupes(&doc, &validated)?;
+        }
+    }
+    let text = text_annotations.unwrap_or_default();
+    if annotations.is_empty() && text.is_empty() {
+        return Err("pdf_annotations_empty".into());
+    }
+    if !annotations.is_empty() {
+        export_pdf_highlights(&mut doc, annotations)?;
+    }
+    let substitutions = text_annotation::export(&mut doc, &text)?;
     let page_count = doc.get_pages().len();
+    let expected = (output_path == source_path).then_some(revision.as_deref().unwrap_or(&snapshot));
+    save_pdf_checked(&mut doc, &output_path, expected)?;
 
-    export_pdf_highlights(&mut doc, annotations)?;
-    save_pdf(&mut doc, &output_path)?;
-
-    Ok(PdfMutationResult {
-        output_path: output_path.to_string_lossy().to_string(),
-        page_count,
+    Ok(PdfAnnotationResult {
+        result: PdfMutationResult {
+            output_path: output_path.to_string_lossy().to_string(),
+            page_count,
+        },
+        substitutions,
     })
 }
 
@@ -3137,7 +3211,7 @@ pub fn pdf_save_docx(pages: Vec<String>, dest_path: String) -> Result<String, St
     zip.write_all(doc_rels.as_bytes()).map_err(|e| format!("pdf_docx_zip: {}", e))?;
 
     let cursor = zip.finish().map_err(|e| format!("pdf_docx_zip_finish: {}", e))?;
-    fs::write(&output_path, cursor.into_inner())
+    super::document_drafts::create_document_bytes(&output_path, &cursor.into_inner())
         .map_err(|e| format!("pdf_docx_write_failed: {}", e))?;
 
     Ok(dest_path)
@@ -3234,7 +3308,7 @@ pub fn pdf_save_odt(pages: Vec<String>, dest_path: String) -> Result<String, Str
     zip.write_all(styles_xml.as_bytes()).map_err(|e| format!("pdf_odt_zip: {}", e))?;
 
     let cursor = zip.finish().map_err(|e| format!("pdf_odt_zip_finish: {}", e))?;
-    fs::write(&output_path, cursor.into_inner())
+    super::document_drafts::create_document_bytes(&output_path, &cursor.into_inner())
         .map_err(|e| format!("pdf_odt_write_failed: {}", e))?;
 
     Ok(dest_path)

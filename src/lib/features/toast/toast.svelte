@@ -21,6 +21,7 @@
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { toastStore, removeToast, type ToastMessage } from '$lib/features/toast/toast-store';
 	import { fly, fade } from 'svelte/transition';
@@ -107,7 +108,7 @@
 			<button
 				class="btn btn-xs btn-ghost"
 				onclick={() => removeToast(toast.id)}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>
 				✕
 			</button>

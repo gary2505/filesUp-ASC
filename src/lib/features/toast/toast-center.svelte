@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick } from 'svelte';
 	import ToastDeleteConfirm from '$lib/features/toast/toast-delete-confirm.svelte';
 	import {
@@ -259,7 +260,7 @@
 							<header class="flex justify-between items-center">
 								<div>
 									<p class="text-sm font-semibold capitalize">
-										{current.payload.phase || 'Working'}
+										{current.payload.phase || $uiText("ui.copy.working" /* Working */, "Working")}
 									</p>
 									{#if current.payload.message}
 										<p class="text-xs opacity-70 mt-1">{current.payload.message}</p>
@@ -318,7 +319,7 @@
 									<div class="toast-media">
 										<img
 											src={current.payload.media.url}
-											alt={current.payload.media.alt ?? 'Preview'}
+											alt={current.payload.media.alt ?? $uiText("ui.copy.preview" /* Preview */, "Preview")}
 										/>
 									</div>
 								{/if}
@@ -328,7 +329,7 @@
 										<p
 											class="font-medium cursor-move select-none flex-1"
 											onmousedown={handleDragStart}
-											title="Drag to move"
+											title={$uiText("ui.common.drag_to_move", "Drag to move")}
 										>
 											{current.payload.message}
 										</p>
@@ -336,7 +337,7 @@
 											<button
 												class="btn btn-ghost btn-xs btn-circle shrink-0"
 												onclick={dismissCurrentMessageToast}
-												aria-label="Close"
+												aria-label={$uiText("gs.close" /* Close */, "Close")}
 											>
 												<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 											</button>

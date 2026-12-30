@@ -6,6 +6,7 @@
   USED BY: P3-preview.svelte
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { PdfZoomController } from './use-pdf-zoom.svelte.ts';
 	import { PDF_ZOOM_DROPDOWN }      from './use-pdf-zoom.svelte.ts';
 	import { p3Actions }              from '$lib/P3/Preview/stores/p3.store';
@@ -68,8 +69,8 @@
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-1.5"
 				onclick={() => p3Actions.previewSibling(-1)}
-				title="Previous file (←)"
-				aria-label="Previous file"
+				title={$uiText("ui.p3.previous_file" /* Previous file (←) */, "Previous file (←)")}
+				aria-label={$uiText("ui.common.previous_file", "Previous file")}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="15 18 9 12 15 6"/>
@@ -78,8 +79,8 @@
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-1.5"
 				onclick={() => p3Actions.previewSibling(1)}
-				title="Next file (→)"
-				aria-label="Next file"
+				title={$uiText("ui.p3.next_file" /* Next file (→) */, "Next file (→)")}
+				aria-label={$uiText("ui.common.next_file", "Next file")}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="9 18 15 12 9 6"/>
@@ -98,7 +99,7 @@
 				class="btn btn-xs btn-ghost rounded-sm px-2 border-r border-base-300 disabled:opacity-40"
 				onclick={() => pdfZoom.stepZoom(-1, path)}
 				disabled={pdfZoom.preset.pct !== undefined && pdfZoom.preset.pct <= 50}
-				title="Zoom out"
+				title={$uiText("ui.p3.zoom_out" /* Zoom out */, "Zoom out")}
 			>−</button>
 
 			<!-- Zoom label + dropdown -->
@@ -107,8 +108,8 @@
 					bind:this={zoomBtnEl}
 					class="btn btn-xs btn-ghost rounded-none px-2 min-w-[96px] justify-between gap-1 border-r border-base-300"
 					onclick={(e) => { e.stopPropagation(); showZoomMenu = !showZoomMenu; }}
-					title="Zoom presets"
-					aria-label="Zoom presets"
+					title={$uiText("ui.common.zoom_presets", "Zoom presets")}
+					aria-label={$uiText("ui.common.zoom_presets", "Zoom presets")}
 				>
 					<span class="tabular-nums">{pdfZoom.label}</span>
 					<svg class="w-3 h-3 opacity-60 shrink-0" viewBox="0 0 12 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
@@ -138,7 +139,7 @@
 				class="btn btn-xs btn-ghost rounded-sm px-2 disabled:opacity-40"
 				onclick={() => pdfZoom.stepZoom(1, path)}
 				disabled={pdfZoom.preset.pct !== undefined && pdfZoom.preset.pct >= 400}
-				title="Zoom in"
+				title={$uiText("ui.p3.zoom_in" /* Zoom in */, "Zoom in")}
 			>+</button>
 		</div>
 
@@ -146,10 +147,10 @@
 		<div class="flex-1 min-w-2"></div>
 
 		<!-- ─── Action buttons ─────────────────────────────────────── -->
-		<button class="btn btn-xs" onclick={onOpenNewWindow}  title="Open in new MDI window">📱</button>
-		<button class="btn btn-xs" onclick={onOpenExternally} title="Open with default app">🔗</button>
-		<button class="btn btn-xs" onclick={onReveal}         title="Show in file manager">📁</button>
-		<button class="btn btn-xs" onclick={onReload}         title="Reload">🔄</button>
-		<button class="btn btn-xs btn-circle btn-ghost" onclick={onClose} title="Close preview" aria-label="Close preview">✕</button>
+		<button class="btn btn-xs" onclick={onOpenNewWindow}  title={$uiText("ui.p3.open_in_new_mdi_window" /* Open in new MDI window */, "Open in new MDI window")}>📱</button>
+		<button class="btn btn-xs" onclick={onOpenExternally} title={$uiText("preview.toolbar.openDefaultApp", "Open with default app")}>🔗</button>
+		<button class="btn btn-xs" onclick={onReveal}         title={$uiText("preview.toolbar.revealTitle", "Show in file manager")}>📁</button>
+		<button class="btn btn-xs" onclick={onReload}         title={$uiText("preview.toolbar.reload", "Reload")}>🔄</button>
+		<button class="btn btn-xs btn-circle btn-ghost" onclick={onClose} title={$uiText("preview.toolbar.closePreview", "Close preview")} aria-label={$uiText("preview.toolbar.closePreview", "Close preview")}>✕</button>
 	</div>
 </div>

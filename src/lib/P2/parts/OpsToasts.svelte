@@ -6,6 +6,7 @@
   Note: Copy/paste/move operations are filtered out (handled by PasteSnackbar)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, onMount } from 'svelte';
 	import { listen, type Event } from '@tauri-apps/api/event';
 	import { cancelOperation, type ProgressEvent } from '$lib/features/clipboard/clipboard';
@@ -82,7 +83,7 @@
 			<div class="flex flex-col gap-2 w-full">
 				<div class="flex items-center justify-between">
 					<span class="font-medium capitalize">{p.phase}</span>
-					<button class="btn btn-ghost btn-xs" onclick={() => cancel(p.opId)}> Cancel </button>
+					<button class="btn btn-ghost btn-xs" onclick={() => cancel(p.opId)}> {$uiText("recent.cancel", "Cancel")} </button>
 				</div>
 
 				<progress class="progress progress-primary w-full" value={progressPercent(p)} max="100"

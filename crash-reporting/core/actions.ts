@@ -34,7 +34,8 @@ export function buildMailDraft(
 /** Hosts inject clipboard/download/navigation so the core has no browser or Tauri dependency. */
 export function createReportActions(
 	host: ReportActionHost,
-	isCurrent: (snapshot: ReportSnapshot) => boolean = () => true
+	isCurrent: (snapshot: ReportSnapshot) => boolean = () => true,
+	translate: (key: string, fallback: string) => string = (_key, fallback) => fallback
 ) {
 	const run = async (
 		snapshot: ReportSnapshot,
@@ -42,31 +43,31 @@ export function createReportActions(
 		success: string
 	): Promise<ActionResult> => {
 		if (!snapshot.reviewed || !isCurrent(snapshot) || snapshot.report.category === 'disabled')
-			return { ok: false, message: 'Review the current permitted report before continuing.' };
+			return { ok: false, message: translate("ui.recovery.report.review_the_current_permitted_report_before_continuing" /* Review the current permitted report before continuing. */, "Review the current permitted report before continuing.") };
 		try {
 			await action();
 			return { ok: true, message: success };
 		} catch {
 			return {
 				ok: false,
-				message: 'Action failed. Keep this report open and try copy or download.'
+				message: translate("ui.recovery.report.action_failed_keep_this_report_open_and_try_copy_or" /* Action failed. Keep this report open and try copy or download. */, "Action failed. Keep this report open and try copy or download.")
 			};
 		}
 	};
 	return {
 		copy: (snapshot: ReportSnapshot) =>
-			run(snapshot, () => host.copy(snapshot.json), 'Reviewed report copied.'),
+			run(snapshot, () => host.copy(snapshot.json), translate("ui.recovery.report.reviewed_report_copied" /* Reviewed report copied. */, "Reviewed report copied.")),
 		download: (snapshot: ReportSnapshot) =>
 			run(
 				snapshot,
 				() => host.download(`${snapshot.reportId}.json`, snapshot.json),
-				'Reviewed report download requested.'
+				translate("ui.recovery.report.reviewed_report_download_requested" /* Reviewed report download requested. */, "Reviewed report download requested.")
 			),
 		openDraft: (snapshot: ReportSnapshot, recipient: string) =>
 			run(
 				snapshot,
 				() => host.openDraft(buildMailDraft(snapshot, recipient)),
-				'Email draft requested. Opening or delivery cannot be confirmed; copy or download is still available.'
+				translate("ui.recovery.report.email_draft_requested_opening_or_delivery_cannot_be_confirmed_copy" /* Email draft requested. Opening or delivery cannot be confirmed; copy or download is still available. */, "Email draft requested. Opening or delivery cannot be confirmed; copy or download is still available.")
 			)
 	};
 }

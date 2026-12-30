@@ -4,6 +4,8 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
          SQLite keeps create/edit parity; MSSQL reuses the same UI with SQL Server-specific options.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "CreateIndexPanel"
 	// CRITICAL for next agent:
 	// 1) This is ONE shared index panel for SQLite + MSSQL; keep the base UX aligned across both drivers.
@@ -342,7 +344,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 			]);
 			const keyRows = keyResult?.rows ?? [];
 			if (!keyRows.length) {
-				errorMsg = `Failed to load index definition for ${initialIndexName}.`;
+				errorMsg = uiMessage("ui.copy.failed_to_load_index_definition_for" /* Failed to load index definition for {value1}. */, "Failed to load index definition for {value1}.", { value1: (initialIndexName) });
 				loadingIndex = false;
 				return;
 			}
@@ -386,7 +388,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 		const rawSql = String(ddlResult?.rows?.[0]?.sql ?? '').trim();
 
 		if (!listRow || xinfoRows.length === 0) {
-			errorMsg = `Failed to load index definition for ${initialIndexName}.`;
+			errorMsg = uiMessage("ui.copy.failed_to_load_index_definition_for" /* Failed to load index definition for {value1}. */, "Failed to load index definition for {value1}.", { value1: (initialIndexName) });
 			loadingIndex = false;
 			return;
 		}
@@ -434,8 +436,8 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 			onClose();
 		} else {
 			errorMsg = mode === 'edit'
-				? 'Failed to save index changes — check SQL preview for errors.'
-				: 'Failed to create index — check SQL preview for errors.';
+				? uiMessage("ui.copy.failed_to_save_index_changes_check_sql_preview_for_errors" /* Failed to save index changes — check SQL preview for errors. */, "Failed to save index changes — check SQL preview for errors.")
+				: uiMessage("ui.copy.failed_to_create_index_check_sql_preview_for_errors" /* Failed to create index — check SQL preview for errors. */, "Failed to create index — check SQL preview for errors.");
 		}
 	}
 
@@ -477,7 +479,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 		tabindex="-1"
 		role="dialog"
 		aria-modal="true"
-		aria-label={mode === 'edit' ? 'Edit Index' : 'Create Index'}
+		aria-label={mode === 'edit' ? $uiText("ui.copy.edit_index" /* Edit Index */, "Edit Index") : $uiText("ui.copy.create_index" /* Create Index */, "Create Index")}
 	>
 		<!-- ── Header ───────────────────────────────────────────────── -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -489,16 +491,16 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 			onpointerup={dragEnd}
 		>
 			<div class="flex items-center gap-2 min-w-0 flex-1 mr-2">
-				<span class="text-xs opacity-50 shrink-0">Table: <span class="font-mono">{tableName}</span></span>
+				<span class="text-xs opacity-50 shrink-0">{$uiText("ui.db1hub.table" /* Table: */, "Table:")} <span class="font-mono">{tableName}</span></span>
 				<span class="text-xs opacity-40 shrink-0">·</span>
 				<span class="text-xs opacity-50 shrink-0">{driverLabel}</span>
 				<span class="text-xs opacity-40 shrink-0">·</span>
-				<span class="text-xs font-medium shrink-0">Index name</span>
+				<span class="text-xs font-medium shrink-0">{$uiText("ui.db1hub.index_name" /* Index name */, "Index name")}</span>
 				<input
 					id="idx-name"
 					class="input input-xs input-bordered font-mono text-xs min-w-0 flex-1 max-w-[16rem]"
 					type="text"
-					placeholder="idx_table_column"
+					placeholder={$uiText("ui.db1hub.idx_table_column" /* idx_table_column */, "idx_table_column")}
 					bind:value={indexName}
 					disabled={loadingIndex}
 					onpointerdown={stopPointerEvent}
@@ -513,7 +515,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 					>↩</button>
 				{/if}
 			</div>
-			<button class="btn btn-ghost btn-xs px-1 shrink-0" type="button" onpointerdown={stopPointerEvent} onclick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close">
+			<button class="btn btn-ghost btn-xs px-1 shrink-0" type="button" onpointerdown={stopPointerEvent} onclick={(e) => { e.stopPropagation(); onClose(); }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 			</button>
 		</div>
@@ -523,26 +525,26 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 			{#if loadingIndex}
 				<div class="flex items-center gap-2 text-xs opacity-60">
 					<span class="loading loading-spinner loading-xs"></span>
-					<span>Loading index definition…</span>
+					<span>{$uiText("ui.db1hub.loading_index_definition" /* Loading index definition… */, "Loading index definition…")}</span>
 				</div>
 			{/if}
 
 			<!-- 🔍 SEARCH: "index type + structure inline" — Type (left) + MSSQL Structure (right) side by side -->
 			<div class="flex gap-6">
 				<div class="space-y-1.5 flex-1">
-					<div class="text-xs font-medium">Type</div>
+					<div class="text-xs font-medium">{$uiText("sortGroup.type", "Type")}</div>
 					<label class="flex items-center gap-2 text-xs cursor-pointer">
 						<input type="radio" class="radio radio-xs" name="idx-type" value={false} checked={!isUnique} onchange={() => (isUnique = false)} disabled={loadingIndex} />
-						Normal index
+						{$uiText("ui.db1hub.normal_index" /* Normal index */, "Normal index")}
 					</label>
 					<label class="flex items-center gap-2 text-xs cursor-pointer">
 						<input type="radio" class="radio radio-xs" name="idx-type" value={true} checked={isUnique} onchange={() => (isUnique = true)} disabled={loadingIndex} />
-						Unique index
+						{$uiText("ui.db1hub.unique_index" /* Unique index */, "Unique index")}
 					</label>
 				</div>
 				{#if isMssql}
 					<div class="space-y-1.5 flex-1">
-						<div class="text-xs font-medium">Structure</div>
+						<div class="text-xs font-medium">{$uiText("ui.db1hub.structure" /* Structure */, "Structure")}</div>
 						{#each MSSQL_INDEX_TYPES as indexType}
 							<label class="flex items-center gap-2 text-xs cursor-pointer">
 								<input
@@ -554,7 +556,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 									onchange={() => (mssqlIndexType = indexType)}
 									disabled={loadingIndex}
 								/>
-								{indexType === 'CLUSTERED' ? 'Clustered index' : 'Nonclustered index'}
+								{indexType === 'CLUSTERED' ? $uiText("ui.copy.clustered_index" /* Clustered index */, "Clustered index") : $uiText("ui.copy.nonclustered_index" /* Nonclustered index */, "Nonclustered index")}
 							</label>
 						{/each}
 					</div>
@@ -563,19 +565,19 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 
 			<!-- ── Columns builder ────────────────────────────────────── -->
 			<div class="space-y-1.5">
-				<div class="text-xs font-medium">Key columns</div>
+				<div class="text-xs font-medium">{$uiText("ui.db1hub.key_columns" /* Key columns */, "Key columns")}</div>
 				{#if dupColWarn}
-					<div class="alert alert-warning py-1 text-xs">Duplicate column selected — each column can only appear once per index.</div>
+					<div class="alert alert-warning py-1 text-xs">{$uiText("ui.db1hub.duplicate_column_selected_each_column_can_only_appear" /* Duplicate column selected — each column can only appear once per index. */, "Duplicate column selected — each column can only appear once per index.")}</div>
 				{/if}
 				<div class="border border-base-300 rounded-lg overflow-hidden text-xs">
 					<table class="w-full">
 						<thead>
 							<tr class="bg-base-200 text-base-content/60">
 								<th class="py-1.5 px-2 text-left font-medium w-6">#</th>
-								<th class="py-1.5 px-2 text-left font-medium">Column</th>
-								<th class="py-1.5 px-2 text-left font-medium w-24">Sort</th>
+								<th class="py-1.5 px-2 text-left font-medium">{$uiText("ui.common.column", "Column")}</th>
+								<th class="py-1.5 px-2 text-left font-medium w-24">{$uiText("sortGroup.sort", "Sort")}</th>
 								{#if isSqlite}
-									<th class="py-1.5 px-2 text-left font-medium w-28">Collation</th>
+									<th class="py-1.5 px-2 text-left font-medium w-28">{$uiText("ui.db1hub.collation" /* Collation */, "Collation")}</th>
 								{/if}
 								<th class="w-8"></th>
 							</tr>
@@ -591,7 +593,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 											disabled={loadingIndex}
 											onchange={(e) => updateColRow(row.id, { column: (e.currentTarget as HTMLSelectElement).value })}
 										>
-											<option value="">— pick column —</option>
+											<option value="">{$uiText("ui.db1hub.pick_column" /* — pick column — */, "— pick column —")}</option>
 											{#each columns as col}
 												<option value={col}>{col}</option>
 											{/each}
@@ -630,7 +632,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 											onpointerdown={stopPointerEvent}
 											onclick={() => removeColRow(row.id)}
 											disabled={colRows.length === 1 || loadingIndex}
-											aria-label="Remove column"
+											aria-label={$uiText("ui.db1hub.remove_column" /* Remove column */, "Remove column")}
 										>×</button>
 									</td>
 								</tr>
@@ -642,14 +644,14 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 						type="button"
 						onclick={addColRow}
 						disabled={loadingIndex}
-					>+ Add column</button>
+					>{$uiText("ui.db1hub.add_column" /* + Add column */, "+ Add column")}</button>
 				</div>
 			</div>
 
 			{#if isMssql}
 				<!-- ── Included columns ───────────────────────────────────── -->
 				<div class="space-y-1.5">
-					<div class="text-xs font-medium">Included columns</div>
+					<div class="text-xs font-medium">{$uiText("ui.db1hub.included_columns" /* Included columns */, "Included columns")}</div>
 					<div class="border border-base-300 rounded-lg p-3 text-xs">
 						{#if availableIncludeColumns.length > 0}
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -667,10 +669,10 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 								{/each}
 							</div>
 						{:else}
-							<div class="opacity-40 italic">All table columns are already used as key columns.</div>
+							<div class="opacity-40 italic">{$uiText("ui.db1hub.all_table_columns_are_already_used_as_key_columns" /* All table columns are already used as key columns. */, "All table columns are already used as key columns.")}</div>
 						{/if}
 					</div>
-					<p class="text-[11px] opacity-50">Included columns stay out of the key order but are stored with the index for covering reads.</p>
+					<p class="text-[11px] opacity-50">{$uiText("ui.db1hub.included_columns_stay_out_of_the_key_order_but_are_sto" /* Included columns stay out of the key order but are stored with the index for covering reads. */, "Included columns stay out of the key order but are stored with the index for covering reads.")}</p>
 				</div>
 			{/if}
 
@@ -679,7 +681,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 			<div class="space-y-1.5">
 				<label class="flex items-center gap-2 text-xs cursor-pointer">
 					<input type="checkbox" class="checkbox checkbox-xs" bind:checked={partialOn} disabled={loadingIndex} />
-					{isMssql ? 'Filtered index (WHERE)' : 'Partial index (WHERE)'}
+					{isMssql ? $uiText("ui.copy.filtered_index_where" /* Filtered index (WHERE) */, "Filtered index (WHERE)") : $uiText("ui.copy.partial_index_where" /* Partial index (WHERE) */, "Partial index (WHERE)")}
 				</label>
 				{#if partialOn && isMssql}
 					<!-- MSSQL: template-driven filtered index UI -->
@@ -688,14 +690,14 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 						<div class="flex gap-3">
 							<!-- Left: Filter column -->
 							<div class="flex-1 space-y-1 min-w-0">
-								<div class="text-[11px] font-medium opacity-70">Filter column</div>
+								<div class="text-[11px] font-medium opacity-70">{$uiText("ui.db1hub.filter_column" /* Filter column */, "Filter column")}</div>
 								<select
 									class="select select-xs select-bordered w-full font-mono text-xs"
 									bind:value={filterColumnName}
 									disabled={loadingIndex}
 									onchange={() => { selectedTemplateId = ''; whereManuallyEdited = !!whereExpr.trim(); }}
 								>
-									<option value="">— choose —</option>
+									<option value="">{$uiText("ui.db1hub.choose" /* — choose — */, "— choose —")}</option>
 									{#each columns as col}
 										<option value={col}>{col}</option>
 									{/each}
@@ -703,7 +705,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 							</div>
 							<!-- Right: Template -->
 							<div class="flex-1 space-y-1 min-w-0">
-								<div class="text-[11px] font-medium opacity-70">Template</div>
+								<div class="text-[11px] font-medium opacity-70">{$uiText("ui.common.template", "Template")}</div>
 								<select
 									class="select select-xs select-bordered w-full text-xs"
 									value={selectedTemplateId}
@@ -714,7 +716,7 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 										applySelectedTemplate(val);
 									}}
 								>
-									<option value="">— pick a template —</option>
+									<option value="">{$uiText("ui.db1hub.pick_a_template" /* — pick a template — */, "— pick a template —")}</option>
 									{#each groupedTemplates as group}
 										<optgroup label={group.label}>
 											{#each group.items as tpl (tpl.id)}
@@ -730,39 +732,39 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 						{/if}
 						<!-- WHERE input -->
 						<div class="space-y-1">
-							<div class="text-[11px] font-medium opacity-70">WHERE condition</div>
+							<div class="text-[11px] font-medium opacity-70">{$uiText("ui.db1hub.where_condition" /* WHERE condition */, "WHERE condition")}</div>
 							<input
 								class="input input-sm input-bordered w-full font-mono text-xs"
 								type="text"
-								placeholder="e.g. [IsDeleted] = 0"
+								placeholder={$uiText("ui.db1hub.e_g_isdeleted_0" /* e.g. [IsDeleted] = 0 */, "e.g. [IsDeleted] = 0")}
 								bind:value={whereExpr}
 								disabled={loadingIndex}
 								oninput={onWhereManualEdit}
-								aria-label="WHERE condition"
+								aria-label={$uiText("ui.db1hub.where_condition" /* WHERE condition */, "WHERE condition")}
 							/>
 							{#if whereManuallyEdited && selectedTemplateId}
-								<p class="text-[11px] opacity-40">Manually edited — pick another template to reset.</p>
+								<p class="text-[11px] opacity-40">{$uiText("ui.db1hub.manually_edited_pick_another_template_to_reset" /* Manually edited — pick another template to reset. */, "Manually edited — pick another template to reset.")}</p>
 							{/if}
 							{#if whereValidationError}
 								<p class="text-xs text-error">{whereValidationError}</p>
 							{:else if !whereExpr.trim()}
-								<p class="text-xs text-warning">Enter a WHERE condition or pick a template above.</p>
+								<p class="text-xs text-warning">{$uiText("ui.db1hub.enter_a_where_condition_or_pick_a_template_above" /* Enter a WHERE condition or pick a template above. */, "Enter a WHERE condition or pick a template above.")}</p>
 							{/if}
 						</div>
-						<p class="text-[11px] opacity-40">A filtered index stores only rows matching this condition. Use for common subsets like active rows, not-deleted rows, or non-null values.</p>
+						<p class="text-[11px] opacity-40">{$uiText("ui.db1hub.a_filtered_index_stores_only_rows_matching_this_condit" /* A filtered index stores only rows matching this condition. Use for common subsets like active rows, not-deleted rows, or non-null values. */, "A filtered index stores only rows matching this condition. Use for common subsets like active rows, not-deleted rows, or non-null values.")}</p>
 					</div>
 				{:else if partialOn}
 					<!-- SQLite / other: plain WHERE input -->
 					<input
 						class="input input-sm input-bordered w-full font-mono text-xs"
 						type="text"
-						placeholder="e.g. active = 1"
+						placeholder={$uiText("ui.db1hub.e_g_active_1" /* e.g. active = 1 */, "e.g. active = 1")}
 						bind:value={whereExpr}
 						disabled={loadingIndex}
-						aria-label="WHERE condition"
+						aria-label={$uiText("ui.db1hub.where_condition" /* WHERE condition */, "WHERE condition")}
 					/>
 					{#if !whereExpr.trim()}
-						<p class="text-xs text-warning">Enter a WHERE condition for the partial index.</p>
+						<p class="text-xs text-warning">{$uiText("ui.db1hub.enter_a_where_condition_for_the_partial_index" /* Enter a WHERE condition for the partial index. */, "Enter a WHERE condition for the partial index.")}</p>
 					{/if}
 				{/if}
 			</div>
@@ -776,12 +778,12 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 						onclick={() => (showAdvanced = !showAdvanced)}
 					>
 						<span class="font-mono text-[11px]">{showAdvanced ? '▾' : '▸'}</span>
-						<span>SQL Server advanced options</span>
+						<span>{$uiText("ui.db1hub.sql_server_advanced_options" /* SQL Server advanced options */, "SQL Server advanced options")}</span>
 					</button>
 					{#if showAdvanced}
 						<div class="border border-base-300 rounded-lg p-3 space-y-3 text-xs">
 							<div class="space-y-1.5">
-								<label class="text-xs font-medium" for="idx-fill-factor">Fill factor</label>
+								<label class="text-xs font-medium" for="idx-fill-factor">{$uiText("ui.db1hub.fill_factor" /* Fill factor */, "Fill factor")}</label>
 								<input
 									id="idx-fill-factor"
 									class="input input-sm input-bordered w-full max-w-[10rem] font-mono text-xs"
@@ -793,29 +795,29 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 									disabled={loadingIndex}
 								/>
 								{#if fillFactorInvalid}
-									<p class="text-warning">Fill factor must be a whole number from 1 to 100.</p>
+									<p class="text-warning">{$uiText("ui.db1hub.fill_factor_must_be_a_whole_number_from_1_to_100" /* Fill factor must be a whole number from 1 to 100. */, "Fill factor must be a whole number from 1 to 100.")}</p>
 								{/if}
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 								<label class="flex items-center gap-2 cursor-pointer">
 									<input type="checkbox" class="checkbox checkbox-xs" bind:checked={padIndex} disabled={loadingIndex} />
-									PAD_INDEX = ON
+									{$uiText("ui.db1hub.pad_index_on" /* PAD_INDEX = ON */, "PAD_INDEX = ON")}
 								</label>
 								<label class="flex items-center gap-2 cursor-pointer">
 									<input type="checkbox" class="checkbox checkbox-xs" bind:checked={sortInTempdb} disabled={loadingIndex} />
-									SORT_IN_TEMPDB = ON
+									{$uiText("ui.db1hub.sort_in_tempdb_on" /* SORT_IN_TEMPDB = ON */, "SORT_IN_TEMPDB = ON")}
 								</label>
 								<label class="flex items-center gap-2 cursor-pointer">
 									<input type="checkbox" class="checkbox checkbox-xs" bind:checked={statisticsNoRecompute} disabled={loadingIndex} />
-									STATISTICS_NORECOMPUTE = ON
+									{$uiText("ui.db1hub.statistics_norecompute_on" /* STATISTICS_NORECOMPUTE = ON */, "STATISTICS_NORECOMPUTE = ON")}
 								</label>
 								<label class="flex items-center gap-2 cursor-pointer opacity-90">
 									<input type="checkbox" class="checkbox checkbox-xs" bind:checked={ignoreDupKey} disabled={loadingIndex || !isUnique} />
-									IGNORE_DUP_KEY = ON
+									{$uiText("ui.db1hub.ignore_dup_key_on" /* IGNORE_DUP_KEY = ON */, "IGNORE_DUP_KEY = ON")}
 								</label>
 							</div>
 							{#if !isUnique}
-								<p class="text-[11px] opacity-50">IGNORE_DUP_KEY becomes available for unique indexes.</p>
+								<p class="text-[11px] opacity-50">{$uiText("ui.db1hub.ignore_dup_key_becomes_available_for_unique_indexes" /* IGNORE_DUP_KEY becomes available for unique indexes. */, "IGNORE_DUP_KEY becomes available for unique indexes.")}</p>
 							{/if}
 						</div>
 					{/if}
@@ -824,11 +826,11 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 
 			<!-- ── SQL Preview ────────────────────────────────────────── -->
 			<div class="space-y-1.5">
-				<div class="text-xs font-medium">SQL Preview</div>
+				<div class="text-xs font-medium">{$uiText("ui.common.sql_preview", "SQL Preview")}</div>
 				{#if previewSQL}
 					<pre class="bg-base-200 rounded-lg p-3 font-mono text-xs whitespace-pre-wrap text-base-content/80 leading-relaxed">{previewSQL}</pre>
 				{:else}
-					<div class="bg-base-200 rounded-lg p-3 text-xs opacity-30 italic">Pick a column to see SQL…</div>
+					<div class="bg-base-200 rounded-lg p-3 text-xs opacity-30 italic">{$uiText("ui.db1hub.pick_a_column_to_see_sql" /* Pick a column to see SQL… */, "Pick a column to see SQL…")}</div>
 				{/if}
 			</div>
 
@@ -839,18 +841,18 @@ PURPOSE: Shared drawer/modal for creating indexes in SQLite + MSSQL.
 
 		<!-- ── Footer ──────────────────────────────────────────────────── -->
 		<div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-base-300 shrink-0 bg-base-200">
-			<button class="btn btn-ghost btn-sm" type="button" onclick={onClose}>Cancel</button>
+			<button class="btn btn-ghost btn-sm" type="button" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 			<button
 				class="btn btn-primary btn-sm gap-1"
 				type="button"
 				onclick={saveIndex}
 				disabled={!canCreate || saving || loadingIndex}
-				title={canCreate ? (mode === 'edit' ? 'Save Index' : 'Create Index') : 'Fill in name and at least one column'}
+				title={canCreate ? (mode === 'edit' ? $uiText("ui.copy.save_index" /* Save Index */, "Save Index") : $uiText("ui.copy.create_index" /* Create Index */, "Create Index")) : $uiText("ui.copy.fill_in_name_and_at_least_one_column" /* Fill in name and at least one column */, "Fill in name and at least one column")}
 			>
 				{#if saving}
-					<span class="loading loading-spinner loading-xs"></span> {mode === 'edit' ? 'Saving…' : 'Creating…'}
+					<span class="loading loading-spinner loading-xs"></span> {mode === 'edit' ? $uiText("ui.p3.saving" /* Saving… */, "Saving…") : $uiText("ui.db1hub.creating" /* Creating… */, "Creating…")}
 				{:else}
-					{mode === 'edit' ? 'Save Index' : 'Create Index'}
+					{mode === 'edit' ? $uiText("ui.copy.save_index" /* Save Index */, "Save Index") : $uiText("ui.copy.create_index" /* Create Index */, "Create Index")}
 				{/if}
 			</button>
 		</div>

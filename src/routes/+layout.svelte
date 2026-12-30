@@ -4,6 +4,7 @@
 	import { _, isLoading } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { disableInputAssist } from '$lib/system/ux-controller/disable-input-assist';
+	import { initializeUiScale } from '$lib/features/settings/ui-scale.svelte';
 
 	// 🔍 SEARCH: "layout epoch" - track when Svelte layout component loads
 	const LAYOUT_EPOCH = Date.now();
@@ -19,13 +20,10 @@
 	import { llog } from '$lib/system/logging/llog';
 
 	let { children = undefined }: { children?: any } = $props();
+	$effect(() => initializeUiScale());
 
 	log.debug(SCOPE, 'init', 'Layout component initialized');
 	console.log(`[+layout.svelte] Script complete (${Date.now() - LAYOUT_EPOCH}ms)`);
-
-	// ⚡ PERF: Pre-warm PDF.js worker so it's ready before first PDF open
-	import { prewarmPdfWorker } from '$lib/features/pdf-workspace/services/pdf-renderer';
-	void prewarmPdfWorker();
 
 	// ⚡ PERF: Start i18n load async, don't block render
 	Promise.resolve().then(() => {

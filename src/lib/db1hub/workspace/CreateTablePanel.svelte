@@ -5,6 +5,7 @@ PURPOSE: Modal — Create New Table designer.
          Executes real CREATE TABLE via db_query on submit, then triggers tree refresh.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "create table panel" | "table designer" | "new table modal"
 	// CRITICAL for next agent:
 	// 1) ddl is fully $derived — never set it directly
@@ -431,7 +432,7 @@ PURPOSE: Modal — Create New Table designer.
 		if (driver === 'mssql') {
 			for (const c of columns) {
 				if (!c.name.trim()) continue;
-				const sizeErr = validateMssqlSize(c.type, c.size, c.scale);
+				const sizeErr = validateMssqlSize(c.type, c.size, c.scale, $uiText);
 				if (sizeErr) { errs.push(`"${c.name.trim()}": ${sizeErr}`); break; }
 			}
 			if (selectedFkMismatchInfo) errs.push(selectedFkMismatchInfo.message);
@@ -855,7 +856,7 @@ PURPOSE: Modal — Create New Table designer.
 <div class="flex flex-col h-full overflow-hidden bg-base-100">
 	<div class="flex flex-wrap items-end gap-3 px-5 py-2.5 border-b border-base-300 shrink-0">
 		<div class="flex flex-col gap-0.5 min-w-[5rem]">
-			<label class="text-xs opacity-60 font-medium" for="ct-schema">Schema</label>
+			<label class="text-xs opacity-60 font-medium" for="ct-schema">{$uiText("ui.common.schema", "Schema")}</label>
 			{#if hasMultipleSchemas}
 				<select id="ct-schema" class="select select-sm select-bordered font-mono" bind:value={schema}>
 					{#each schemaNames as schemaName}<option value={schemaName}>{schemaName}</option>{/each}
@@ -865,7 +866,7 @@ PURPOSE: Modal — Create New Table designer.
 			{/if}
 		</div>
 		<div class="flex flex-col gap-0.5 {driver === 'mssql' ? 'min-w-[16rem] flex-1' : 'min-w-[10rem]'}">
-			<label class="text-xs opacity-60 font-medium" for="ct-name">Table name</label>
+			<label class="text-xs opacity-60 font-medium" for="ct-name">{$uiText("ui.db1hub.table_name" /* Table name */, "Table name")}</label>
 			<input id="ct-name" type="text" class="input input-sm input-bordered font-mono w-full" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" bind:value={tableName} />
 		</div>
 		{#if advancedOptionKeys.has('withoutRowid')}
@@ -883,9 +884,9 @@ PURPOSE: Modal — Create New Table designer.
 		<div class="flex items-center gap-1 ml-auto self-end">
 			<button class="btn btn-primary btn-sm" onclick={() => void createTable()} disabled={errors.length > 0 || creating}>
 				{#if creating}<span class="loading loading-spinner loading-xs mr-1"></span>{/if}
-				Create table
+				{$uiText("ui.db1hub.create_table" /* Create table */, "Create table")}
 			</button>
-			<button class="btn btn-ghost btn-sm px-2" onclick={onClose} title="Cancel" aria-label="Cancel">
+			<button class="btn btn-ghost btn-sm px-2" onclick={onClose} title={$uiText("recent.cancel", "Cancel")} aria-label={$uiText("recent.cancel", "Cancel")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 			</button>
 		</div>
@@ -893,7 +894,7 @@ PURPOSE: Modal — Create New Table designer.
 
 	{#if nameNeedsQuoting}
 		<div class="flex items-center gap-4 px-5 py-1.5 border-b border-base-300 bg-base-200/40 shrink-0">
-			<span class="text-xs opacity-60">Identifier will be quoted in SQL preview.</span>
+			<span class="text-xs opacity-60">{$uiText("ui.db1hub.identifier_will_be_quoted_in_sql_preview" /* Identifier will be quoted in SQL preview. */, "Identifier will be quoted in SQL preview.")}</span>
 		</div>
 	{/if}
 
@@ -930,14 +931,14 @@ PURPOSE: Modal — Create New Table designer.
 				onclick={() => (showSqlPreview = !showSqlPreview)}
 			>
 				<svg class="w-3 h-3 opacity-50 transition-transform {showSqlPreview ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-				<span class="font-medium">SQL Preview</span>
-				<span class="ml-auto opacity-40 font-normal">read-only</span>
+				<span class="font-medium">{$uiText("ui.common.sql_preview", "SQL Preview")}</span>
+				<span class="ml-auto opacity-40 font-normal">{$uiText("ui.db1hub.read_only" /* read-only */, "read-only")}</span>
 			</button>
 			<button
 				class="btn btn-ghost btn-xs mr-2"
 				onclick={(e) => { e.stopPropagation(); void copySqlPreview(); }}
-				title={sqlPreviewCopied ? 'Copied' : 'Copy SQL preview'}
-				aria-label={sqlPreviewCopied ? 'SQL preview copied' : 'Copy SQL preview'}
+				title={sqlPreviewCopied ? $uiText("ui.copy.copied" /* Copied */, "Copied") : $uiText("ui.copy.copy_sql_preview" /* Copy SQL preview */, "Copy SQL preview")}
+				aria-label={sqlPreviewCopied ? $uiText("ui.copy.sql_preview_copied" /* SQL preview copied */, "SQL preview copied") : $uiText("ui.copy.copy_sql_preview" /* Copy SQL preview */, "Copy SQL preview")}
 			>
 				{#if sqlPreviewCopied}
 					<svg class="w-3.5 h-3.5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
@@ -983,7 +984,7 @@ PURPOSE: Modal — Create New Table designer.
 			role="dialog"
 			tabindex="-1"
 			aria-modal="true"
-			aria-label="Table created successfully"
+			aria-label={$uiText("ui.db1hub.table_created_successfully" /* Table created successfully */, "Table created successfully")}
 		>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div
@@ -992,25 +993,25 @@ PURPOSE: Modal — Create New Table designer.
 				onpointermove={nextStepDragMove}
 				onpointerup={nextStepDragEnd}
 			>
-				<h2 class="text-sm font-semibold leading-5">Table “{createdTableInfo.tableName}” created successfully</h2>
-				<button class="btn btn-ghost btn-xs px-1 shrink-0" type="button" onclick={() => applyNextStepChoice('create-another')} aria-label="Close">
+				<h2 class="text-sm font-semibold leading-5">{$uiText("ui.copy.table_created_successfully" /* Table “{value1}” created successfully */, "Table “{value1}” created successfully", { value1: (createdTableInfo.tableName) })}</h2>
+				<button class="btn btn-ghost btn-xs px-1 shrink-0" type="button" onclick={() => applyNextStepChoice('create-another')} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 				</button>
 			</div>
 
 			<div class="px-5 py-4 space-y-4">
-				<p class="text-sm text-base-content/80">What would you like to do next?</p>
+				<p class="text-sm text-base-content/80">{$uiText("ui.db1hub.what_would_you_like_to_do_next" /* What would you like to do next? */, "What would you like to do next?")}</p>
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('create-another')}>Create another table</button>
-					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('data')}>Add data</button>
-					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('indexes')}>Create index</button>
-					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('query')}>Open queries</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('create-another')}>{$uiText("ui.db1hub.create_another_table" /* Create another table */, "Create another table")}</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('data')}>{$uiText("ui.db1hub.add_data" /* Add data */, "Add data")}</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('indexes')}>{$uiText("ui.db1hub.create_index_2" /* Create index */, "Create index")}</button>
+					<button class="btn btn-outline btn-sm justify-start" type="button" onclick={() => applyNextStepChoice('query')}>{$uiText("ui.db1hub.open_queries" /* Open queries */, "Open queries")}</button>
 				</div>
 
 				<label class="flex items-start gap-2 text-xs cursor-pointer select-none">
 					<input type="checkbox" class="checkbox checkbox-xs mt-0.5" bind:checked={rememberNextStepChoice} />
-					<span>Remember my choice and don’t show this again.</span>
+					<span>{$uiText("ui.db1hub.remember_my_choice_and_don_t_show_this_again" /* Remember my choice and don’t show this again. */, "Remember my choice and don’t show this again.")}</span>
 				</label>
 			</div>
 		</div>

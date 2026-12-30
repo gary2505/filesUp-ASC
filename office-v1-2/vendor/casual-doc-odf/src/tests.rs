@@ -635,7 +635,7 @@ fn even_page_header_maps_to_even_kind() {
 }
 
 #[test]
-fn unsupported_header_content_is_reported_not_dropped_silently() {
+fn first_page_header_and_unresolved_span_are_independent() {
     let styles = styles_with_master(
         r#"<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p><text:span text:style-name="Bold">Title</text:span></text:p></style:header><style:header-first><text:p>First</text:p></style:header-first></style:master-page></office:master-styles>"#,
     );
@@ -646,7 +646,7 @@ fn unsupported_header_content_is_reported_not_dropped_silently() {
         .unwrap();
     imported.document.validate().unwrap();
 
-    // The span text survives, and the first-page region is an explicit finding.
+    // The span text survives alongside a distinct first-page header.
     // The region now goes through the body's pipeline (HF-210), so a span whose
     // style the package defines is formatted (see
     // `a_header_imports_formatting_tables_links_and_pictures_through_the_body_pipeline`);
@@ -667,13 +667,12 @@ fn unsupported_header_content_is_reported_not_dropped_silently() {
     assert_eq!(run.text, "Title");
     assert!(run.properties.bold.is_none());
 
-    assert!(
-        imported
-            .report
-            .entries
-            .iter()
-            .any(|entry| entry.feature == "odf.master-page.first-page-region")
-    );
+    let defs = imported.document.definitions();
+    assert_eq!(defs.sections[0].title_page, Some(true));
+    let first = defs.sections[0].headers.iter().find(|r| r.kind == casual_doc_model::v1::HeaderFooterKind::First).unwrap();
+    let BlockNode::Paragraph(p) = &defs.headers.get(&first.reference).unwrap().blocks[0] else { panic!() };
+    assert_eq!(casual_doc_model::v1::node_plain_text(&p.inlines), "First");
+    assert!(imported.report.entries.iter().any(|e| e.feature == "odf.style.unresolved"));
 }
 
 #[test]
@@ -2310,7 +2309,7 @@ fn floating_anchor_graphic_style_inheritance_and_bad_margin_report() {
 }
 
 #[test]
-fn floating_anchor_negative_offset_is_clamped_with_a_finding() {
+fn floating_anchor_preserves_signed_offsets() {
     let content = br#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" office:version="1.4"><office:body><office:text><text:p><draw:frame text:anchor-type="page" svg:x="-2cm" svg:y="3cm" svg:width="4cm" svg:height="2cm"><draw:image xlink:href="Pictures/pic.dat"/></draw:frame></text:p></office:text></office:body></office:document-content>"#.to_vec();
     let bytes = image_package(
         content,
@@ -2325,7 +2324,7 @@ fn floating_anchor_negative_offset_is_clamped_with_a_finding() {
     let mut package = OdtPackage::open(&bytes, OdfPackageLimits::default()).unwrap();
     let imported = package.import_document(OdfImportLimits::default()).unwrap();
     assert!(
-        imported
+        !imported
             .report
             .entries
             .iter()
@@ -2337,10 +2336,10 @@ fn floating_anchor_negative_offset_is_clamped_with_a_finding() {
     let InlineNode::AnchoredDrawing(anchored) = &paragraph.inlines[0] else {
         panic!("anchored drawing")
     };
-    // The negative x is clamped to 0; the valid y survives.
+    // Both coordinates are signed EMU offsets.
     assert_eq!(
         anchored.anchor.horizontal.position,
-        HorizontalPosition::Offset(0)
+        HorizontalPosition::Offset(-720_000)
     );
     assert_eq!(
         anchored.anchor.vertical.position,
@@ -3208,7 +3207,7 @@ fn standalone_shape_linear_gradient_round_trips() {
         panic!("one shape child")
     };
     // Two endpoint stops (0..100000) and a linear angle: ODF `draw:angle="300"`
-    // (1/10 degree) maps to the model's 60000ths (300 * 6000 = 1_800_000).
+    // turns 30 degrees from vertical, or 60 degrees clockwise from horizontal.
     let Some(Fill::Gradient { stops, kind }) = &shape.fill else {
         panic!("gradient fill")
     };
@@ -3235,7 +3234,7 @@ fn standalone_shape_linear_gradient_round_trips() {
             },
         ]
     );
-    assert_eq!(*kind, GradientKind::Linear { angle: 1_800_000 });
+    assert_eq!(*kind, GradientKind::Linear { angle: 3_600_000 });
 
     // The preserving writer re-emits the gradient fill on the graphic style and the
     // `<draw:gradient>` definition into styles.xml (`office:styles`).
@@ -3251,7 +3250,7 @@ fn standalone_shape_linear_gradient_round_trips() {
     assert!(styles_out.contains(r#"draw:style="linear""#));
     assert!(styles_out.contains(r##"draw:start-color="#ff0000""##));
     assert!(styles_out.contains(r##"draw:end-color="#0000ff""##));
-    assert!(styles_out.contains(r#"draw:angle="300""#));
+    assert!(styles_out.contains(r#"draw:angle="30deg""#));
     assert!(
         styles_out.contains(r#"xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0""#)
     );
@@ -3553,31 +3552,19 @@ fn set_shape_dash(document: &mut casual_doc_model::v1::Document, dash: Option<Da
 /// `draw:style="radial"`, a byte-exact fixed point.
 #[test]
 fn standalone_shape_radial_gradient_round_trips() {
-    let content = br##"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4"><office:automatic-styles><style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G2"/></style:style><draw:gradient draw:name="G2" draw:style="radial" draw:start-color="#112233" draw:end-color="#aabbcc" draw:angle="0"/></office:automatic-styles><office:body><office:text><text:p><draw:rect draw:style-name="gr1" text:anchor-type="page" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm"/></text:p></office:text></office:body></office:document-content>"##.to_vec();
-    let manifest = format!(
-        r#"<m:manifest xmlns:m="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" m:version="1.4"><m:file-entry m:full-path="/" m:media-type="{ODT_MIME}" m:version="1.4"/><m:file-entry m:full-path="content.xml" m:media-type="text/xml"/></m:manifest>"#
-    )
-    .into_bytes();
-    let bytes = package(&[
-        Entry {
-            name: MIMETYPE_PART,
-            bytes: ODT_MIME.as_bytes().to_vec(),
-            compression: CompressionMethod::Stored,
-            local_extra: false,
-        },
-        Entry {
-            name: MANIFEST_PART,
-            bytes: manifest,
-            compression: CompressionMethod::Deflated,
-            local_extra: false,
-        },
-        Entry {
-            name: CONTENT_PART,
-            bytes: content,
-            compression: CompressionMethod::Deflated,
-            local_extra: false,
-        },
-    ]);
+    let content = br##"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.4"><office:automatic-styles><style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="gradient" draw:fill-gradient-name="G2"/></style:style><draw:gradient draw:name="G2" draw:style="radial" draw:cx="50%" draw:cy="50%" draw:start-color="#112233" draw:end-color="#aabbcc" draw:angle="0"/></office:automatic-styles><office:body><office:text><text:p><draw:rect draw:style-name="gr1" text:anchor-type="page" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm"/></text:p></office:text></office:body></office:document-content>"##.to_vec();
+    let corner = String::from_utf8(content.clone()).unwrap().replace(r#" draw:cx="50%" draw:cy="50%""#, "");
+    let corner_bytes = image_package(corner.into_bytes(), "", &[]);
+    let mut pkg = OdtPackage::open(&corner_bytes, OdfPackageLimits::default()).unwrap();
+    let limits = OdfImportLimits::default();
+    let corner_doc = pkg.import_document(limits).unwrap();
+    let parts = pkg.retained_media_parts(&corner_doc.document, limits).unwrap();
+    assert!(!corner_doc.report.entries.iter().any(|e| e.feature == "odf.draw.image-missing-part"));
+    let png = &parts.parts.values().next().expect("corner raster").bytes;
+    assert!(png.starts_with(b"\x89PNG"));
+    assert!(corner_doc.report.entries.iter().any(|e| e.feature == "odf.draw.gradient-rasterized"));
+
+    let bytes = image_package(content, "", &[]);
     let imported = OdtPackage::open(&bytes, OdfPackageLimits::default())
         .unwrap()
         .import_document(OdfImportLimits::default())
@@ -4361,4 +4348,36 @@ fn floating_anchor_vertical_inside_align_is_reported() {
             .iter()
             .any(|entry| entry.feature == "odt.export.anchor_vertical_align")
     );
+}
+
+#[test]
+fn first_page_bands_and_column_geometry_survive_export() {
+    let styles = styles_with_master(r#"<office:master-styles>
+        <style:master-page style:name="Default" style:page-layout-name="pm1">
+          <style:header><text:p>Running</text:p></style:header><style:header-first/>
+          <style:footer><text:p>Footer</text:p></style:footer>
+        </style:master-page></office:master-styles>"#);
+    let styles = String::from_utf8(styles).unwrap().replace(
+        r#"style:print-orientation="portrait"/></style:page-layout>"#,
+        r#"style:print-orientation="portrait"><style:columns fo:column-count="2" fo:column-gap="8pt">
+            <style:column-sep style:width="0.5pt" style:style="solid"/></style:columns></style:page-layout-properties>
+            <style:header-style><style:header-footer-properties fo:min-height="14pt"/></style:header-style>
+            <style:footer-style><style:header-footer-properties fo:min-height="16pt"/></style:footer-style></style:page-layout>"#);
+    let bytes = package_with_styles(styles.into_bytes());
+    let import = |bytes: &[u8]| OdtPackage::open(bytes, OdfPackageLimits::default()).unwrap()
+        .import_document(OdfImportLimits::default()).unwrap().document;
+    let doc = import(&bytes);
+    let saved = crate::write_odt(&doc, OdfExportLimits::default()).unwrap();
+    let reopened = import(&saved.bytes);
+    for model in [&doc, &reopened] {
+        let section = &model.definitions().sections[0];
+        assert_eq!(section.title_page, Some(true));
+        assert_eq!(section.footers.len(), 2);
+        assert_eq!(section.columns.count, 2);
+        assert_eq!(section.columns.space_twips, Some(160));
+        assert_eq!(section.columns.separator, Some(true));
+        let m = &section.page_margins;
+        assert_eq!(m.top_twips - m.header_twips.unwrap(), 280);
+        assert_eq!(m.bottom_twips - m.footer_twips.unwrap(), 320);
+    }
 }

@@ -13,6 +13,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 	import type { DocumentLayer, LockMode } from './document-model';
 	import type { DrawingItem } from './drawing-model';
@@ -452,17 +453,17 @@ CRITICAL:
 	function closeCtxMenu(): void { ctxMenuItemId = null; }
 
 	// ── Lock mode helpers ────────────────────────────────────────────
-	const LOCK_MODES: { id: LockMode; label: string; tip: string }[] = [
-		{ id: false, label: 'Unlocked', tip: 'Layer is fully editable.' },
-		{ id: 'full', label: 'Full lock', tip: 'Locked. This layer\'s contents and properties can\'t be edited.' },
-		{ id: 'transparent-pixels', label: 'Transparent pixels', tip: 'Transparent pixels locked. Edits apply only to existing opaque pixels.' },
-		{ id: 'image-pixels', label: 'Image pixels', tip: 'Image pixels locked. Painting tools can\'t change this layer.' },
-		{ id: 'position', label: 'Position', tip: 'Position locked. This layer can\'t be moved on the canvas.' },
-		{ id: 'group-inherited', label: 'Inherited from group', tip: 'Locked by parent group.' },
-		{ id: 'background', label: 'Background layer', tip: 'Background layer. Opacity and stacking position are restricted until converted to a normal layer.' },
-	];
+	const LOCK_MODES: { id: LockMode; label: string; tip: string }[] = $derived([
+		{ id: false, label: $uiText("ui.copy.unlocked" /* Unlocked */, "Unlocked"), tip: 'Layer is fully editable.' },
+		{ id: 'full', label: $uiText("ui.copy.full_lock" /* Full lock */, "Full lock"), tip: 'Locked. This layer\'s contents and properties can\'t be edited.' },
+		{ id: 'transparent-pixels', label: $uiText("ui.copy.transparent_pixels" /* Transparent pixels */, "Transparent pixels"), tip: 'Transparent pixels locked. Edits apply only to existing opaque pixels.' },
+		{ id: 'image-pixels', label: $uiText("ui.copy.image_pixels" /* Image pixels */, "Image pixels"), tip: 'Image pixels locked. Painting tools can\'t change this layer.' },
+		{ id: 'position', label: $uiText("ui.copy.position" /* Position */, "Position"), tip: 'Position locked. This layer can\'t be moved on the canvas.' },
+		{ id: 'group-inherited', label: $uiText("ui.copy.inherited_from_group" /* Inherited from group */, "Inherited from group"), tip: 'Locked by parent group.' },
+		{ id: 'background', label: $uiText("ui.copy.background_layer" /* Background layer */, "Background layer"), tip: 'Background layer. Opacity and stacking position are restricted until converted to a normal layer.' },
+	]);
 	/** Modes shown in ext menu — excludes Unlocked (use main icon click to unlock). */
-	const LOCK_MENU_MODES = LOCK_MODES.filter(m => m.id !== false && m.id !== 'background' && m.id !== 'group-inherited');
+	const LOCK_MENU_MODES = $derived(LOCK_MODES.filter(m => m.id !== false && m.id !== 'background' && m.id !== 'group-inherited'));
 
 	/** Tiny badge character for lock modes beyond 'full'. */
 	function lockBadge(mode: LockMode): string {
@@ -536,7 +537,7 @@ CRITICAL:
 	onpointermove={onPanelPointerMove}
 	onpointerup={onPanelPointerUp}
 	role="complementary"
-	aria-label="Objects panel"
+	aria-label={$uiText("ui.p3.objects_panel" /* Objects panel */, "Objects panel")}
 	tabindex="-1"
 >
 	<!-- Header: drag grip + title + collapse -->
@@ -557,23 +558,23 @@ CRITICAL:
 					type="button"
 					class="tab-btn fu-tab-btn fu-tab-btn-inactive"
 					onclick={() => onOpenStyleTab?.()}
-					aria-label="Style tab"
+					aria-label={$uiText("ui.p3.style_tab" /* Style tab */, "Style tab")}
 				>
-					Style
+					{$uiText("ui.common.style", "Style")}
 				</button>
 				<button
 					type="button"
 					class="tab-btn fu-tab-btn fu-tab-btn-active"
 					disabled
-					aria-label="Structure tab"
+					aria-label={$uiText("ui.p3.structure_tab" /* Structure tab */, "Structure tab")}
 				>
-					{isMultiLayer ? 'Layers' : 'Structure'}
+					{isMultiLayer ? $uiText("ui.copy.layers" /* Layers */, "Layers") : $uiText("ui.db1hub.structure" /* Structure */, "Structure")}
 				</button>
 			</div>
 		</div>
 		<button
 			class="btn btn-ghost btn-xs w-5 h-5 min-h-5 p-0 opacity-50 hover:opacity-100"
-			title={collapsed ? 'Expand panel' : 'Collapse panel'}
+			title={collapsed ? $uiText("ui.copy.expand_panel" /* Expand panel */, "Expand panel") : $uiText("ui.copy.collapse_panel" /* Collapse panel */, "Collapse panel")}
 			onclick={() => (collapsed = !collapsed)}
 		>
 			<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -603,7 +604,7 @@ CRITICAL:
 					<div class={`group flex items-center gap-0.5 px-1 py-0.5 rounded text-[11px] bg-base-200 border-l-2 border-base-content/30 transition-colors focus-within:bg-base-300 ${layerHasSelectedObject(layer.id) ? 'ring-1 ring-base-content/20' : ''}`}>
 						<button class="w-3 h-3 p-0 opacity-50 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
 							onclick={() => toggleLayerExpand(layer.id)}
-							title={expandedLayers.has(layer.id) ? 'Collapse' : 'Expand'}>
+							title={expandedLayers.has(layer.id) ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}>
 							<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 								stroke-width="3" stroke-linecap="round" aria-hidden="true">
 								{#if expandedLayers.has(layer.id)}<polyline points="6 9 12 15 18 9" />{:else}<polyline points="9 6 15 12 9 18" />{/if}
@@ -611,7 +612,7 @@ CRITICAL:
 						</button>
 						<!-- Visibility -->
 						<button class="w-4 h-4 p-0 opacity-40 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
-							title={layer.visible ? 'Hide layer' : 'Show layer'}
+							title={layer.visible ? $uiText("ui.copy.hide_layer" /* Hide layer */, "Hide layer") : $uiText("ui.copy.show_layer" /* Show layer */, "Show layer")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleLayerVisibility(layer.id); }}>
 							{#if layer.visible}
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -623,7 +624,7 @@ CRITICAL:
 						<!-- Delete layer -->
 						{#if controller.layers.length > 1}
 							<button class="w-6 h-6 p-1 shrink-0 opacity-40 hover:!opacity-100 hover:!text-error bg-transparent border-none cursor-pointer"
-								title="Delete"
+								title={$uiText("common.delete", "Delete")}
 								onclick={(e) => { e.stopPropagation(); controller.removeLayer(layer.id); }}>
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1.5 14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
 							</button>
@@ -631,7 +632,7 @@ CRITICAL:
 						<!-- Lock (end of row) -->
 						<div class="relative grid shrink-0">
 						<button class="w-5 h-5 p-0 bg-transparent border-none cursor-pointer relative lock-icon-btn"
-							title={layer.locked ? lockTip(layer.locked) : 'Unlocked — click to lock'}
+							title={layer.locked ? lockTip(layer.locked) : $uiText("ui.copy.unlocked_click_to_lock" /* Unlocked — click to lock */, "Unlocked — click to lock")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleLayerLock(layer.id); }}>
 							{#if layer.locked}
 								<svg class="w-3.5 h-3.5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -644,7 +645,7 @@ CRITICAL:
 							</button>
 							<!-- tiny triangle to open lock submenu -->
 							<div
-								role="button" tabindex="-1" aria-label="Lock options"
+								role="button" tabindex="-1" aria-label={$uiText("ui.p3.lock_options" /* Lock options */, "Lock options")}
 								class="absolute -right-0.5 bottom-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 								onclick={(e) => toggleLockMenu(layer.id, e)}
 								onkeydown={(e) => { if (e.key === 'Enter') { lockMenuLayerId = lockMenuLayerId === layer.id ? null : layer.id; } }}
@@ -659,8 +660,8 @@ CRITICAL:
 									onpointermove={lmPointerMove} onpointerup={lmPointerUp}>
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={lmGripDown}>
-										<span class="text-[10px] font-medium opacity-60">Lock Mode</span>
-										<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuLayerId = null; }} aria-label="Close">
+										<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.lock_mode" /* Lock Mode */, "Lock Mode")}</span>
+										<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuLayerId = null; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 											<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 										</button>
 									</div>
@@ -682,7 +683,7 @@ CRITICAL:
 				{/if}
 				{#if expandedLayers.has(layer.id)}
 					{#if items.length === 0}
-						<div class="text-[10px] opacity-40 text-center py-3">No objects yet</div>
+						<div class="text-[10px] opacity-40 text-center py-3">{$uiText("ui.p3.no_objects_yet" /* No objects yet */, "No objects yet")}</div>
 					{:else}
 						{#each items as item, i (item.id)}
 							{@const realIdx = items.length - 1 - i}
@@ -702,7 +703,7 @@ CRITICAL:
 								</button>
 								<label class="relative w-3 h-3 shrink-0 rounded-full border border-base-content/30"
 									style={`background:${getItemColor(item)};`}
-									title={!supportsItemColor(item) ? 'Color is not editable for this object type' : (layer.locked ? 'Layer is locked' : 'Change object color')}>
+									title={!supportsItemColor(item) ? $uiText("ui.copy.color_is_not_editable_for_this_object_type" /* Color is not editable for this object type */, "Color is not editable for this object type") : (layer.locked ? $uiText("ui.copy.layer_is_locked" /* Layer is locked */, "Layer is locked") : $uiText("ui.copy.change_object_color" /* Change object color */, "Change object color"))}>
 									<input
 										type="color"
 										class="absolute inset-0 opacity-0 cursor-pointer"
@@ -716,7 +717,7 @@ CRITICAL:
 									/>
 								</label>
 								<button class="w-6 h-6 p-0.5 shrink-0 opacity-40 hover:!opacity-100 hover:!text-error bg-transparent border-none cursor-pointer text-[11px] font-semibold leading-none"
-									title="Delete"
+									title={$uiText("common.delete", "Delete")}
 									disabled={!!layer.locked}
 									onpointerdown={(e) => e.stopPropagation()}
 									onclick={(e) => { e.stopPropagation(); controller.selectedItemIds = [item.id]; controller.deleteSelected(); }}>
@@ -751,15 +752,15 @@ CRITICAL:
 						<!-- Drag grip -->
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<!-- svelte-ignore a11y_interactive_supports_focus -->
-						<span role="button" aria-label="Drag to reorder layer" class="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-30 cursor-grab active:cursor-grabbing select-none text-[10px] flex items-center justify-center"
+						<span role="button" aria-label={$uiText("ui.p3.drag_to_reorder_layer" /* Drag to reorder layer */, "Drag to reorder layer")} class="w-3 h-3 shrink-0 opacity-0 group-hover:opacity-30 cursor-grab active:cursor-grabbing select-none text-[10px] flex items-center justify-center"
 							onpointerdown={(e) => onLayerGripDown(e, layer.id)}
 							onpointermove={onLayerDragMove}
 							onpointerup={onLayerDragUp}
-							title="Drag to reorder">⠿</span>
+							title={$uiText("ui.p3.drag_to_reorder" /* Drag to reorder */, "Drag to reorder")}>⠿</span>
 						<!-- Expand/collapse -->
 						<button class="w-3 h-3 p-0 opacity-50 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
 							onclick={(e) => { e.stopPropagation(); toggleLayerExpand(layer.id); }}
-							title={isExpanded ? 'Collapse' : 'Expand'}>
+							title={isExpanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}>
 							<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 								stroke-width="3" stroke-linecap="round" aria-hidden="true">
 								{#if isExpanded}<polyline points="6 9 12 15 18 9" />{:else}<polyline points="9 6 15 12 9 18" />{/if}
@@ -767,7 +768,7 @@ CRITICAL:
 						</button>
 						<!-- Visibility -->
 						<button class="w-4 h-4 p-0 opacity-40 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
-							title={layer.visible ? 'Hide layer' : 'Show layer'}
+							title={layer.visible ? $uiText("ui.copy.hide_layer" /* Hide layer */, "Hide layer") : $uiText("ui.copy.show_layer" /* Show layer */, "Show layer")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleLayerVisibility(layer.id); }}>
 							{#if layer.visible}
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -799,7 +800,7 @@ CRITICAL:
 						<!-- Delete layer -->
 						{#if controller.layers.length > 1}
 							<button class="w-6 h-6 p-1 shrink-0 opacity-40 hover:!opacity-100 hover:!text-error bg-transparent border-none cursor-pointer"
-								title="Delete"
+								title={$uiText("common.delete", "Delete")}
 								onclick={(e) => { e.stopPropagation(); controller.removeLayer(layer.id); }}>
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1.5 14a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
 							</button>
@@ -807,7 +808,7 @@ CRITICAL:
 						<!-- Lock (end of row) -->
 						<div class="relative grid shrink-0">
 						<button class="w-5 h-5 p-0 bg-transparent border-none cursor-pointer relative lock-icon-btn"
-							title={layer.locked ? lockTip(layer.locked) : 'Unlocked — click to lock'}
+							title={layer.locked ? lockTip(layer.locked) : $uiText("ui.copy.unlocked_click_to_lock" /* Unlocked — click to lock */, "Unlocked — click to lock")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleLayerLock(layer.id); }}>
 							{#if layer.locked}
 								<svg class="w-3.5 h-3.5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -820,7 +821,7 @@ CRITICAL:
 							</button>
 							<!-- tiny triangle to open lock mode submenu -->
 							<div
-								role="button" tabindex="-1" aria-label="Lock options"
+								role="button" tabindex="-1" aria-label={$uiText("ui.p3.lock_options" /* Lock options */, "Lock options")}
 								class="absolute -right-0.5 bottom-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 								onclick={(e) => toggleLockMenu(layer.id, e)}
 								onkeydown={(e) => { if (e.key === 'Enter') { lockMenuLayerId = lockMenuLayerId === layer.id ? null : layer.id; } }}
@@ -835,8 +836,8 @@ CRITICAL:
 									onpointermove={lmPointerMove} onpointerup={lmPointerUp}>
 									<!-- svelte-ignore a11y_no_static_element_interactions -->
 									<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={lmGripDown}>
-										<span class="text-[10px] font-medium opacity-60">Lock Mode</span>
-										<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuLayerId = null; }} aria-label="Close">
+										<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.lock_mode" /* Lock Mode */, "Lock Mode")}</span>
+										<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuLayerId = null; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 											<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 										</button>
 									</div>
@@ -859,7 +860,7 @@ CRITICAL:
 					{#if isExpanded}
 						{@const layerItems = [...layer.items].reverse()}
 						{#if layerItems.length === 0}
-							<div class="text-[9px] opacity-30 text-center py-1 pl-5">Empty</div>
+							<div class="text-[9px] opacity-30 text-center py-1 pl-5">{$uiText("groups.size.empty", "Empty")}</div>
 						{:else}
 							{#each layerItems as item, i (item.id)}
 								{@const realIdx = layerItems.length - 1 - i}
@@ -879,7 +880,7 @@ CRITICAL:
 									</button>
 									<label class="relative w-3 h-3 shrink-0 rounded-full border border-base-content/30"
 										style={`background:${getItemColor(item)};`}
-										title={!supportsItemColor(item) ? 'Color is not editable for this object type' : (layer.locked ? 'Layer is locked' : 'Change object color')}>
+										title={!supportsItemColor(item) ? $uiText("ui.copy.color_is_not_editable_for_this_object_type" /* Color is not editable for this object type */, "Color is not editable for this object type") : (layer.locked ? $uiText("ui.copy.layer_is_locked" /* Layer is locked */, "Layer is locked") : $uiText("ui.copy.change_object_color" /* Change object color */, "Change object color"))}>
 										<input
 											type="color"
 											class="absolute inset-0 opacity-0 cursor-pointer"
@@ -894,7 +895,7 @@ CRITICAL:
 									</label>
 									{#if !layer.locked}
 										<button class="w-6 h-6 p-0.5 shrink-0 opacity-40 hover:!opacity-100 hover:!text-error bg-transparent border-none cursor-pointer text-[11px] font-semibold leading-none"
-											title="Delete"
+											title={$uiText("common.delete", "Delete")}
 											onpointerdown={(e) => e.stopPropagation()}
 											onclick={(e) => { e.stopPropagation(); controller.selectedItemIds = [item.id]; controller.deleteSelected(); }}>
 											✕
@@ -913,7 +914,7 @@ CRITICAL:
 					<!-- Chevron -->
 					<button class="w-3 h-3 p-0 opacity-50 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
 						onclick={() => { baseImageExpanded = !baseImageExpanded; }}
-						title={baseImageExpanded ? 'Collapse' : 'Expand'}>
+						title={baseImageExpanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}>
 						<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 							stroke-width="3" stroke-linecap="round" aria-hidden="true">
 							{#if baseImageExpanded}<polyline points="6 9 12 15 18 9" />{:else}<polyline points="9 6 15 12 9 18" />{/if}
@@ -921,7 +922,7 @@ CRITICAL:
 					</button>
 					<!-- Visibility -->
 					<button class="w-4 h-4 p-0 opacity-40 hover:opacity-100 shrink-0 bg-transparent border-none cursor-pointer"
-						title={baseImageVisible ? 'Hide base image' : 'Show base image'}
+						title={baseImageVisible ? $uiText("ui.copy.hide_base_image" /* Hide base image */, "Hide base image") : $uiText("ui.copy.show_base_image" /* Show base image */, "Show base image")}
 						onclick={() => { baseImageVisible = !baseImageVisible; }}>
 						{#if baseImageVisible}
 							<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></svg>
@@ -930,11 +931,11 @@ CRITICAL:
 						{/if}
 					</button>
 					<!-- Name -->
-					<span class="truncate flex-1 font-medium italic" class:opacity-40={!baseImageVisible}>Base Image</span>
+					<span class="truncate flex-1 font-medium italic" class:opacity-40={!baseImageVisible}>{$uiText("ui.p3.base_image" /* Base Image */, "Base Image")}</span>
 					<!-- Lock (end of row) -->
 					<div class="relative grid shrink-0">
 						<button class="w-5 h-5 p-0 bg-transparent border-none cursor-pointer relative lock-icon-btn"
-						title={baseImageLocked ? lockTip(baseImageLocked) : 'Unlocked'}
+						title={baseImageLocked ? lockTip(baseImageLocked) : $uiText("ui.copy.unlocked" /* Unlocked */, "Unlocked")}
 						onclick={() => { baseImageLocked = baseImageLocked ? false : 'full'; }}>
 						{#if baseImageLocked}
 							<svg class="w-3.5 h-3.5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>
@@ -947,7 +948,7 @@ CRITICAL:
 						</button>
 						<!-- tiny triangle to open lock submenu -->
 						<div
-							role="button" tabindex="-1" aria-label="Lock options"
+							role="button" tabindex="-1" aria-label={$uiText("ui.p3.lock_options" /* Lock options */, "Lock options")}
 							class="absolute -right-0.5 bottom-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 							onclick={(e) => { e.stopPropagation(); if (lockMenuBaseImage) { lockMenuBaseImage = false; return; } lockMenuBaseImage = true; positionLmNear(e); }}
 							onkeydown={(e) => { if (e.key === 'Enter') { lockMenuBaseImage = !lockMenuBaseImage; } }}
@@ -961,8 +962,8 @@ CRITICAL:
 								onpointermove={lmPointerMove} onpointerup={lmPointerUp}>
 								<!-- svelte-ignore a11y_no_static_element_interactions -->
 								<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={lmGripDown}>
-									<span class="text-[10px] font-medium opacity-60">Lock Mode</span>
-									<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuBaseImage = false; }} aria-label="Close">
+									<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.lock_mode" /* Lock Mode */, "Lock Mode")}</span>
+									<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lockMenuBaseImage = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 										<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 									</button>
 								</div>
@@ -989,16 +990,16 @@ CRITICAL:
 			<button
 				class="btn btn-ghost btn-xs text-[10px] h-5 min-h-5 px-1.5 flex-1"
 				onclick={handleAddLayer}
-				title="Add new layer (Ctrl+Shift+N)"
+				title={$uiText("ui.p3.add_new_layer_ctrl_shift_n" /* Add new layer (Ctrl+Shift+N) */, "Add new layer (Ctrl+Shift+N)")}
 			>
-				+ Layer
+				{$uiText("ui.p3.layer" /* + Layer */, "+ Layer")}
 			</button>
 			{#if isMultiLayer}
 				<button
 					class="more-menu-toggle btn btn-ghost btn-xs text-[10px] h-5 min-h-5 px-1.5 opacity-60"
 					onclick={(e) => openMoreMenu(controller.activeLayerId, e)}
-					title="More layer actions"
-				>⋮ More</button>
+					title={$uiText("ui.p3.more_layer_actions" /* More layer actions */, "More layer actions")}
+				>{$uiText("ui.p3.more_3" /* ⋮ More */, "⋮ More")}</button>
 			{/if}
 		</div>
 	{/if}
@@ -1018,34 +1019,34 @@ CRITICAL:
 				onpointerdown={onMoreGripDown}
 			>
 				<span class="text-[10px] opacity-40">⠿</span>
-				<span class="text-[9px] opacity-40 font-medium">More</span>
+				<span class="text-[9px] opacity-40 font-medium">{$uiText("ui.p3.more_2" /* More */, "More")}</span>
 			</div>
 			<div class="py-1">
 				<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left"
 					onclick={() => { const id = moreMenuLayerId!; moreMenuLayerId = null; const l = controller.layers.find(x => x.id === id); if (l) startRename(id, l.name); }}>
-					Rename
+					{$uiText("ui.common.rename", "Rename")}
 				</button>
 				<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left"
 					onclick={() => { const id = moreMenuLayerId!; moreMenuLayerId = null; controller.duplicateLayer(id); }}>
-					Duplicate
+					{$uiText("ui.common.duplicate", "Duplicate")}
 				</button>
 				<div class="my-0.5 border-t border-base-300/50"></div>
 				<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left"
 					onclick={() => { moreMenuLayerId = null; controller.mergeActiveLayerDown(); }}
-					title="Merge active layer down (Ctrl+E)">
-					Merge Down
+					title={$uiText("ui.p3.merge_active_layer_down_ctrl_e" /* Merge active layer down (Ctrl+E) */, "Merge active layer down (Ctrl+E)")}>
+					{$uiText("ui.p3.merge_down" /* Merge Down */, "Merge Down")}
 				</button>
 				<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left"
 					onclick={() => { moreMenuLayerId = null; controller.flattenAllLayers(); }}
-					title="Flatten all layers (Ctrl+Shift+E)">
-					Flatten All
+					title={$uiText("ui.p3.flatten_all_layers_ctrl_shift_e" /* Flatten all layers (Ctrl+Shift+E) */, "Flatten all layers (Ctrl+Shift+E)")}>
+					{$uiText("ui.p3.flatten_all" /* Flatten All */, "Flatten All")}
 				</button>
 				<div class="my-0.5 border-t border-base-300/50"></div>
 				<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left text-error"
 					onclick={() => { const id = moreMenuLayerId!; moreMenuLayerId = null; controller.removeLayer(id); }}
 					disabled={controller.layers.length <= 1}
-					title="Delete active layer (Ctrl+Shift+Backspace)">
-					Delete
+					title={$uiText("ui.p3.delete_active_layer_ctrl_shift_backspace" /* Delete active layer (Ctrl+Shift+Backspace) */, "Delete active layer (Ctrl+Shift+Backspace)")}>
+					{$uiText("common.delete", "Delete")}
 				</button>
 			</div>
 		</div>
@@ -1065,25 +1066,25 @@ CRITICAL:
 					{ctxAlone || ctxAtFront ? 'opacity-35 cursor-not-allowed' : 'hover:bg-base-200'}"
 				disabled={ctxAlone || ctxAtFront}
 				onclick={() => { closeCtxMenu(); controller.bringForward(); }}>
-				Bring Forward
+				{$uiText("ui.p3.bring_forward" /* Bring Forward */, "Bring Forward")}
 			</button>
 			<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] text-left
 					{ctxAlone || ctxAtBack ? 'opacity-35 cursor-not-allowed' : 'hover:bg-base-200'}"
 				disabled={ctxAlone || ctxAtBack}
 				onclick={() => { closeCtxMenu(); controller.sendBackward(); }}>
-				Send Backward
+				{$uiText("ui.p3.send_backward" /* Send Backward */, "Send Backward")}
 			</button>
 			<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] text-left
 					{ctxAlone || ctxAtFront ? 'opacity-35 cursor-not-allowed' : 'hover:bg-base-200'}"
 				disabled={ctxAlone || ctxAtFront}
 				onclick={() => { closeCtxMenu(); controller.bringToFront(); }}>
-				Bring to Front
+				{$uiText("ui.p3.bring_to_front" /* Bring to Front */, "Bring to Front")}
 			</button>
 			<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] text-left
 					{ctxAlone || ctxAtBack ? 'opacity-35 cursor-not-allowed' : 'hover:bg-base-200'}"
 				disabled={ctxAlone || ctxAtBack}
 				onclick={() => { closeCtxMenu(); controller.sendToBack(); }}>
-				Send to Back
+				{$uiText("ui.p3.send_to_back" /* Send to Back */, "Send to Back")}
 			</button>
 			{#if isMultiLayer}
 				<div class="my-0.5 border-t border-base-300/50"></div>
@@ -1095,7 +1096,7 @@ CRITICAL:
 					}}>
 					<button class="flex items-center justify-between w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left">
 						{#if ctxSubFlip}<span class="opacity-50">◂</span>{/if}
-						Move to Layer
+						{$uiText("ui.p3.move_to_layer" /* Move to Layer */, "Move to Layer")}
 						{#if !ctxSubFlip}<span class="opacity-50">▸</span>{/if}
 					</button>
 					<div class="hidden group-hover/move:block absolute {ctxSubFlip ? 'right-full' : 'left-full'} top-0 bg-base-100 border border-base-300 rounded shadow-lg py-1 min-w-[120px]">
@@ -1113,7 +1114,7 @@ CRITICAL:
 			<div class="my-0.5 border-t border-base-300/50"></div>
 			<button class="flex items-center gap-1.5 w-full px-2 py-1 text-[10px] hover:bg-base-200 text-left text-error"
 				onclick={() => { closeCtxMenu(); controller.deleteSelected(); }}>
-				Delete
+				{$uiText("common.delete", "Delete")}
 			</button>
 		</div>
 	{/if}

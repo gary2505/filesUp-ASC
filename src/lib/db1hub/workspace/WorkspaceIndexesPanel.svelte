@@ -3,6 +3,8 @@ FILE: src/lib/db1hub/workspace/WorkspaceIndexesPanel.svelte
 PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schema.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace indexes panel"
 	import { safeInvoke } from '../system/ipc';
 	import type { BackendSchemaIndex, BackendSchemaObject, BackendSchemaColumn } from '../types/db1hub.types';
@@ -177,10 +179,10 @@ PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schem
 			columns = obj?.columns ?? [];
 			if (!obj) {
 				const recovered = driver === 'mssql' ? await loadMssqlDirectFallback(name) : false;
-				if (!recovered) error = `Table "${name}" not found in schema.`;
+				if (!recovered) error = uiMessage("ui.copy.table_not_found_in_schema" /* Table "{value1}" not found in schema. */, "Table \"{value1}\" not found in schema.", { value1: (name) });
 			}
 		} else {
-			error = 'Failed to load schema.';
+			error = uiMessage("ui.copy.failed_to_load_schema" /* Failed to load schema. */, "Failed to load schema.");
 		}
 		loading = false;
 	}
@@ -192,14 +194,14 @@ PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schem
 			<path d="M4 6h16M4 10h16M4 14h10M4 18h6"/>
 		</svg>
 		<span class="text-sm font-medium">{objectName}</span>
-		<span class="text-xs opacity-40">Indexes</span>
+		<span class="text-xs opacity-40">{$uiText("ui.common.indexes", "Indexes")}</span>
 		<span class="ml-auto badge badge-ghost badge-xs">{indexes.length}</span>
-		<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title="Refresh" aria-label="Refresh indexes">⟳</button>
+		<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title={$uiText("system.refresh", "Refresh")} aria-label={$uiText("ui.db1hub.refresh_indexes" /* Refresh indexes */, "Refresh indexes")}>⟳</button>
 	</div>
 
 	{#if loading}
 		<div class="flex items-center gap-2 p-4 text-xs opacity-50">
-			<span class="loading loading-spinner loading-xs"></span><span>Loading…</span>
+			<span class="loading loading-spinner loading-xs"></span><span>{$uiText("diff.status.loading", "Loading…")}</span>
 		</div>
 	{:else if error}
 		<p class="p-4 text-xs text-error">{error}</p>
@@ -209,10 +211,10 @@ PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schem
 				<thead>
 					<tr class="bg-base-200">
 						<th class="w-7 text-center">#</th>
-						<th>Name</th>
-						<th class="text-center">Unique</th>
-						<th class="text-center">Partial</th>
-						<th>Origin</th>
+						<th>{$uiText("sortGroup.name", "Name")}</th>
+						<th class="text-center">{$uiText("ui.db1hub.unique" /* Unique */, "Unique")}</th>
+						<th class="text-center">{$uiText("ui.db1hub.partial" /* Partial */, "Partial")}</th>
+						<th>{$uiText("ui.db1hub.origin" /* Origin */, "Origin")}</th>
 						<th class="w-16"></th>
 					</tr>
 				</thead>
@@ -238,12 +240,12 @@ PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schem
 									class="btn btn-ghost btn-xs px-1 opacity-0 hover:opacity-100 group-hover/idxrow:opacity-50 hover:text-error transition-opacity"
 									class:loading={deleting === idx.name}
 									onclick={(e) => { e.stopPropagation(); void deleteIndex(idx.name); }}
-									title="Delete index"
-									aria-label="Delete index {idx.name}"
+									title={$uiText("ui.db1hub.delete_index" /* Delete index */, "Delete index")}
+									aria-label={$uiText("ui.copy.delete_index" /* Delete index {value1} */, "Delete index {value1}", { value1: (idx.name) })}
 									disabled={deleting !== null}
 								>✕</button>
 								{:else}
-								<span class="opacity-20 text-xs px-1" title="System-managed index — cannot be dropped">🔒</span>
+								<span class="opacity-20 text-xs px-1" title={$uiText("ui.db1hub.system_managed_index_cannot_be_dropped" /* System-managed index — cannot be dropped */, "System-managed index — cannot be dropped")}>🔒</span>
 								{/if}
 							</td>
 						</tr>
@@ -254,8 +256,8 @@ PURPOSE: P2 tab — Indexes view for a table. Shows index metadata from db_schem
 						onclick={openCreatePanel}
 						role="button"
 					>
-						<td class="text-center select-none font-bold text-base text-primary" title="Add index">+</td>
-						<td colspan="5" class="text-xs italic opacity-50 pl-1">Add index</td>
+						<td class="text-center select-none font-bold text-base text-primary" title={$uiText("ui.db1hub.add_index" /* Add index */, "Add index")}>+</td>
+						<td colspan="5" class="text-xs italic opacity-50 pl-1">{$uiText("ui.db1hub.add_index" /* Add index */, "Add index")}</td>
 					</tr>
 				</tbody>
 			</table>

@@ -20,14 +20,14 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 ====================================================================
 -->
 <script lang="ts">
-	// @ts-nocheck - Suppress $$render implicit any return type warning
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import { parentOf } from '$lib/P2/NavigationHistory/pathUtils';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import TreeRow from './tree-row.svelte';
 	import DetailsTreeRow from '../../P1/parts/DetailsTreeRow.svelte';
 	import TableHeaders from '../../P1/parts/TableHeaders.svelte';
 	import TreeChildren from './tree-children.svelte';
 	import InlineCreateRow from '../iInline-create-row.svelte';
-	import ThumbGrid from '../thumbnail/thumb-grid.svelte';
 	import type { GridSize } from '../thumbnail/thumbnail.types';
 	import { DEBUG_THUMBS } from '../thumbnail/thumbnail.types';
 		import { createDebugLogger } from '$lib/system/logging/unified-logger';
@@ -36,6 +36,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 	import { debounce } from '$lib/folderTree/parts/debounce';
 	import { showPropertiesDialog } from '$lib/folderTree/properties/folder-properties-store';
 	import { deletedItems } from '$lib/shared/deletedItems.store';
+	import type { DropItemsDetail } from './drag-drop';
 
 	const log = createDebugLogger('TreeNodeView');
 	const SCOPE = 'tree' as const;
@@ -216,6 +217,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 		oninlineAction,
 		oncontextmenu,
 		onrequestRename,
+		ondropItems,
 	}: {
 		nodes?: TreeNode[];
 		level?: number;
@@ -244,6 +246,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 		oninlineAction?: (detail: any) => void;
 		oncontextmenu?: (detail: { node: TreeNode; x: number; y: number; event?: MouseEvent }) => void;
 		onrequestRename?: (detail: any) => void;
+		ondropItems?: (detail: DropItemsDetail) => void;
 	} = $props();
 
 	// ✅ Filter out deleted items (optimistic delete overlay)
@@ -390,11 +393,11 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 	// Converts IconSize ('small'/'medium'/'large'/'xlarge') to GridSize ('S'/'M'/'L'/'XL')
 	// CRITICAL for next agent: was $state + $effect that read gridSize after writing it (same-state read/write)
 	// → replaced with $derived to avoid effect_update_depth_exceeded
-	let gridSize = $derived(
+	let gridSize: GridSize = $derived(
 		iconSize === 'small' ? 'S' : iconSize === 'medium' ? 'M' : iconSize === 'large' ? 'L' : 'XL'
 	);
 
-	let inlineCreateRef: InlineCreateRow = $state(undefined as any);
+	let inlineCreateRef: ReturnType<typeof InlineCreateRow> | undefined = $state();
 
 	// ✅ NEW: Convert TreeNode[] to ThumbGrid items for grid mode
 	function nodesToGridItems(
@@ -515,10 +518,6 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 		}
 	}
 
-	function handleGridKeyOpen(detail: { path: string }) {
-		handleGridOpen(event);
-	}
-
 	function handleGridKeySelect(detail: { path: string }) {
 		const node = findNodeByPath(sortedNodes, detail.path);
 		if (node) {
@@ -529,9 +528,10 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 
 	// ✅ Handle going up one level (from empty-space double-click in grid)
 	function handleGoUp() {
-		if (!root || !folderPath) return;
+		const parentPath = parentOf(folderPath ?? '');
+		if (!parentPath) return;
 
-		const parentNode = root.children?.find((child) => child.item.path === folderPath)?.parent;
+		const parentNode = findNodeByPath(nodes, parentPath);
 		if (parentNode) {
 			onselectNode?.({ node: parentNode });
 		}
@@ -548,9 +548,6 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 			size === 'small' ? 'text-xs' : size === 'large' || size === 'xlarge' ? 'text-sm' : 'text-xs';
 		return `${base} ${byMode} ${bySize}`;
 	}
-
-	// ✅ PERFORMANCE: Optimized grid items with memoization and throttling
-	let gridItems = $derived(getMemoizedGridItems(sortedNodes, viewMode));
 
 	// ✅ NEW: Type guard for group headers
 	function isGroupHeader(n: TreeNode): n is TreeNode & { kind: 'group-header'; title: string } {
@@ -831,6 +828,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 	let mappedSortDir = $derived(mapSortDir(sortDirection));
 	// Include versionKey as dependency (void ensures it's used)
 	let sortedNodes = $derived((void versionKey, getMemoizedSort(nodesWithUID, sortKey, sortDirection)));
+	let gridItems = $derived(getMemoizedGridItems(sortedNodes, viewMode));
 
 	// ✅ LOGGING: Track sort changes in grid mode
 	$effect(() => {
@@ -932,21 +930,23 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 	</div>
 {:else if viewMode === 'grid' || viewMode === 'gallery'}
 	<!-- ✅ NEW: Grid mode using ThumbGrid component -->
-	<ThumbGrid
-		items={gridItems}
-		size={gridSize}
-		{folderPath}
-		currentPath={folderPath || ''}
-		onGoUp={handleGoUp}
-		{selection}
-		showLabels={viewMode !== 'gallery'}
-		ariaLabel="File grid view"
-		onselect={handleGridSelect}
-		onopen={handleGridOpen}
-		oncontextmenu={handleGridContextMenu}
-		onkeyopen={handleGridKeyOpen}
-		onkeyselect={handleGridKeySelect}
-	/>
+	{#await import('../thumbnail/thumb-grid.svelte') then { default: ThumbGrid }}
+		<ThumbGrid
+			items={gridItems}
+			size={gridSize}
+			{folderPath}
+			currentPath={folderPath || ''}
+			onGoUp={handleGoUp}
+			{selection}
+			showLabels={viewMode !== 'gallery'}
+			ariaLabel={$uiText("ui.foldertree.file_grid_view" /* File grid view */, "File grid view")}
+			onselect={handleGridSelect}
+			onopen={handleGridOpen}
+			oncontextmenu={handleGridContextMenu}
+			onkeyopen={handleGridOpen}
+			onkeyselect={handleGridKeySelect}
+		/>
+	{/await}
 {:else}
 	<!-- ✅ PRESERVE: Existing list mode logic -->
 	<div class={containerClass(viewMode, iconSize)} role="group">
@@ -979,6 +979,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 						oninlineAction={handleInlineAction}
 						oncontextmenu={handleRowContextMenu}
 						onrequestRename={onrequestRename}
+						ondropItems={ondropItems}
 					/>
 
 					{#if (node.item.is_directory || node.isDrive) && node.expanded && node.children && node.children.length > 0}
@@ -1003,6 +1004,7 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 								oncontextmenu={handleRowContextMenu}
 								oninlineAction={handleInlineAction}
 								onrequestRename={onrequestRename}
+								ondropItems={ondropItems}
 							/>
 						{/key}
 					{/if}
@@ -1011,13 +1013,13 @@ Rule 1 — File Header Standard (Required for every *.ts / *.svelte)
 		{/each}
 
 		<!-- Inline folder creation component -->
-		<InlineCreateRow
-			bind:this={inlineCreateRef}
-			parentNode={sortedNodes[0]}
-			{level}
-			{viewMode}
-			{iconSize}
-			oncreateFolder={handleCreateFolder}
-		/>
+		{#if sortedNodes[0]}
+			<InlineCreateRow
+				bind:this={inlineCreateRef}
+				parentNode={sortedNodes[0]}
+				{level}
+				oncreateFolder={handleCreateFolder}
+			/>
+		{/if}
 	</div>
 {/if}

@@ -11,14 +11,20 @@ LAYOUT:
     Close PDF      — last item; delegates to workspace onClose (same path as toolbar ✕)
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { invoke } from '@tauri-apps/api/core';
+import { pdfAccess } from '$lib/shared/document-lock';
 import { llog } from '$lib/system/logging/llog';
 import { validatePortableName } from '$lib/shared/namePolicy';
 import { showSnackbar } from '$lib/features/ui/snackbar.store';
-import type { PDFDocumentProxy } from '../services/pdf-v2-loader';
+import { renderPageToPngBase64, type PDFDocumentProxy } from '../services/pdf-v2-loader';
 import { pdf as pdfModule } from '$lib/settings/registry';
-import { buildWhiteoutExportInputs } from '../services/pdf-annotation-io';
-import type { PdfAnnotationRect } from '../services/pdf-annotation-controller.svelte';
+	import { buildWhiteoutExportInputs, buildTextExportInputs, pdfFontWarning, pdfTextSaveError } from '../services/pdf-annotation-io';
+	import type { PdfAnnotationRect } from '../services/pdf-annotation-controller.svelte';
+	import SaveCopyDialog from '$lib/ui/tpl/save-copy.svelte';
+	import { SVG_ICON_PATHS } from '$lib/services/IconService/svgIcons';
 
 // 🔍 SEARCH: "pdf-v2 save button props" - filePath + pageOrder + pdf needed for all save paths
 // CRITICAL for next agent:
@@ -26,16 +32,16 @@ import type { PdfAnnotationRect } from '../services/pdf-annotation-controller.sv
 // 2) pdf proxy needed for TXT/PNG export (text extraction / canvas rendering).
 // 3) hasChanges gates visibility of the whole button group.
 // 4) Do NOT call pdf_reorder_pages if isSaving is true (double-click guard).
-// 5) whiteoutAnnotations are baked into the PDF via pdf_export_highlights on Save AND Save Copy (PDF format);
-//    onWhiteoutsSaved(bakedIds) lets the workspace drop the baked overlays so they are not drawn twice.
+// 5) Save and Save Copy export visible text and whiteouts. Only Save clears committed overlays.
 interface Props {
 	filePath: string;
+	revision?: string | null;
 	hasChanges?: boolean;
 	pageOrder?: number[];
 	pdf?: PDFDocumentProxy | null;
 	numPages?: number;
-	whiteoutAnnotations?: PdfAnnotationRect[];
-	onWhiteoutsSaved?: (bakedIds: string[]) => void;
+	exportAnnotations?: PdfAnnotationRect[];
+	onAnnotationsSaved?: (bakedIds: string[]) => void;
 	// 🔍 SEARCH: "pdf-v2 save copy open" - bindable; workspace sets true to open copy modal from outside (e.g. thumb context menu)
 	openCopyModal?: boolean;
 	onSaved?: () => void;
@@ -43,7 +49,7 @@ interface Props {
 	onClose?: () => void;
 }
 
-let { filePath, hasChanges = false, pageOrder = [], pdf = null, numPages = 0, whiteoutAnnotations = [], onWhiteoutsSaved, openCopyModal = $bindable(false), onSaved, onClose }: Props = $props();
+let { filePath, revision = null, hasChanges = false, pageOrder = [], pdf = null, numPages = 0, exportAnnotations = [], onAnnotationsSaved, openCopyModal = $bindable(false), onSaved, onClose }: Props = $props();
 
 // 🔍 SEARCH: "pdf-v2 save copy open effect" - watch bindable; open modal when parent sets it true
 $effect(() => {
@@ -55,28 +61,8 @@ $effect(() => {
 
 // 🔍 SEARCH: "pdf-v2 save dropdown" - chevron open/close state
 let dropOpen = $state(false);
-// 🔍 SEARCH: "pdf-v2 save copy modal" - save copy dialog open/close state
+// 🔍 SEARCH: "pdf-v2 save copy modal" - dialog open state; layout/drag/close live in tpl/save-copy.svelte
 let copyModalOpen = $state(false);
-// 🔍 SEARCH: "pdf-v2 save copy modal drag" - draggable dialog position
-let dialogX = $state(0);
-let dialogY = $state(0);
-let _dlgDragging = false;
-let _dlgOffX = 0;
-let _dlgOffY = 0;
-let backdropEl = $state<HTMLDivElement | null>(null);
-function handleDlgPointerDown(e: PointerEvent) {
-	_dlgDragging = true;
-	_dlgOffX = e.clientX - dialogX;
-	_dlgOffY = e.clientY - dialogY;
-	(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-	e.preventDefault();
-}
-function handleDlgPointerMove(e: PointerEvent) {
-	if (!_dlgDragging) return;
-	dialogX = e.clientX - _dlgOffX;
-	dialogY = e.clientY - _dlgOffY;
-}
-function handleDlgPointerUp() { _dlgDragging = false; }
 // 🔍 SEARCH: "pdf-v2 save busy guard" - prevents double-click on either save path
 let isSaving = $state(false);
 let saveError = $state<string | null>(null);
@@ -111,9 +97,42 @@ async function addRecentFolder(folderPath: string) {
 let recentFolders = $state<string[]>([]);
 // 🔍 SEARCH: "pdf-v2 known folders" - Desktop/Documents/Downloads resolved via Tauri path API on modal open
 let knownFolders = $state<{ label: string; path: string }[]>([]);
+// 🔍 SEARCH: "pdf-v2 user home" - user profile dir; used to shorten Recent folder labels
+let userHome = $state('');
 let origFolder = $derived(filePath.substring(0, Math.max(filePath.lastIndexOf('/'), filePath.lastIndexOf('\\'))));
 let copyFolder = $state('');
-let folderListOpen = $state(false);
+
+// 🔍 SEARCH: "pdf-v2 same folder compare" - case-insensitive, trailing-separator-tolerant path equality
+function sameFolder(a: string, b: string): boolean {
+	const na = (a ?? '').replace(/[\\/]+$/, '').toLowerCase();
+	const nb = (b ?? '').replace(/[\\/]+$/, '').toLowerCase();
+	return !!na && na === nb;
+}
+// 🔍 SEARCH: "pdf-v2 recent folder short label" - strip user-home prefix; separators are KEPT
+// CRITICAL for next agent: C:\Users\me\Documents → "Documents"; C:\Users\me\Documents\EB\Docs → "Documents\EB\Docs";
+// folders outside the user home keep their full path. Full path always available via title tooltip.
+function recentFolderLabel(folder: string): string {
+	const home = userHome.replace(/[\\/]+$/, '');
+	const f = folder.replace(/[\\/]+$/, '');
+	if (home && f.length > home.length && f.toLowerCase().startsWith(home.toLowerCase())) {
+		const rel = f.slice(home.length).replace(/^[\\/]/, '');
+		return rel || (f.split(/[\\/]/).pop() || f);
+	}
+	return folder;
+}
+// 🔍 SEARCH: "pdf-v2 save-to path shortening" - home-relative; over 40 chars → ellipsis + last 40, single line
+function saveToLabel(folder: string): string {
+	let label = recentFolderLabel(folder);
+	if (label.length > 40) label = `…${label.slice(-40)}`;
+	return label;
+}
+// 🔍 SEARCH: "pdf-v2 known folders dedupe" - Original folder row + Recent rows win; never duplicate them
+let knownFoldersVisible = $derived(
+	knownFolders.filter(kf =>
+		!sameFolder(kf.path, origFolder) &&
+		!recentFolders.some(f => sameFolder(f, kf.path))
+	)
+);
 
 // 🔍 SEARCH: "pdf-v2 copy name validation" - live OS name validation; blocks Save when not ok
 // CRITICAL for next agent: validate the full filename including extension so reserved names like CON.pdf are caught
@@ -124,12 +143,39 @@ let nameError = $derived(
 	null
 );
 
+// 🔍 SEARCH: "pdf-v2 copy name exists" - debounced live existence check of the destination file
+// CRITICAL for next agent:
+// 1) Runs while the user edits the name (or switches folder/format). initCopyName already guarantees
+//    the auto-suggested "-Copy" slot is free, so opening never shows a false warning.
+// 2) nameChecking guards the async auto-increment; the effect re-runs when it finishes.
+// 3) The extension follows the selected format, matching handleSaveCopy's destPath.
+// 4) Typing the original name back in the original folder correctly warns: that file IS the source.
+// 5) Warning only (shown under the input via the template's nameWarning) — Save stays enabled.
+let nameExists = $state(false);
+let existsTimer: ReturnType<typeof setTimeout> | undefined;
+$effect(() => {
+	const name = copyName.trim();
+	const folder = copyFolder;
+	const ext = copyFormat.toLowerCase();
+	const blocked = !name || !!nameError || nameChecking || !folder;
+	clearTimeout(existsTimer);
+	if (blocked) { nameExists = false; return; }
+	existsTimer = setTimeout(() => {
+		const sep = filePath.includes('\\') ? '\\' : '/';
+		const destPath = `${folder}${sep}${name}.${ext}`;
+		void invoke<boolean>('path_exists', { path: destPath })
+			.then((exists) => { nameExists = exists; })
+			.catch(() => { nameExists = false; });
+	}, 400);
+	return () => clearTimeout(existsTimer);
+});
+
 // 🔍 SEARCH: "pdf-v2 load known folders" - Desktop/Documents/Downloads via @tauri-apps/api/path
 // CRITICAL for next agent: dynamic import so this only loads when modal opens (not at component init)
 async function loadKnownFolders() {
 	try {
-		const { desktopDir, documentDir, downloadDir } = await import('@tauri-apps/api/path');
-		const results = await Promise.allSettled([desktopDir(), documentDir(), downloadDir()]);
+		const { desktopDir, documentDir, downloadDir, homeDir } = await import('@tauri-apps/api/path');
+		const results = await Promise.allSettled([desktopDir(), documentDir(), downloadDir(), homeDir()]);
 		knownFolders = (
 			[
 				{ label: 'Desktop',   path: results[0].status === 'fulfilled' ? results[0].value : '' },
@@ -137,8 +183,10 @@ async function loadKnownFolders() {
 				{ label: 'Downloads', path: results[2].status === 'fulfilled' ? results[2].value : '' },
 			] as { label: string; path: string }[]
 		).filter(f => !!f.path);
+		userHome = results[3].status === 'fulfilled' ? results[3].value : '';
 	} catch {
 		knownFolders = [];
+		userHome = '';
 	}
 }
 
@@ -220,19 +268,16 @@ async function handlePrintPdf() {
 	}
 }
 
-// 🔍 SEARCH: "pdf-v2 quick save handler" - overwrites PDF in place with current page order + whiteouts
-// CRITICAL for next agent:
-// 1) Order matters: pdf_reorder_pages runs FIRST so the file on disk matches display order; the whiteout
-//    export then uses identity page mapping (annotation.pageNumber == file page position).
-// 2) isSaving guard prevents double-click.
-// 3) On success: hasChanges is owned by parent (pdf-v2-workspace) — page part resets via onSaved,
-//    whiteout part resets via onWhiteoutsSaved (workspace drops the baked overlays).
-// 4) do-not-break rule: still save page order alone when no whiteouts exist (legacy behaviour).
+// 🔍 SEARCH: "pdf-v2 quick save handler"
+// CRITICAL for next agent: validate the file revision and commit page order and annotations
+// together so a failed font check cannot leave a partially reordered PDF.
 async function handleQuickSave() {
 	if (isSaving) return;
 	closeDrop();
-	const whiteoutInputs = buildWhiteoutExportInputs(whiteoutAnnotations, null);
-	if (!pageOrder.length && whiteoutInputs.length === 0) {
+	const snapshot = $state.snapshot(exportAnnotations);
+	const whiteoutInputs = buildWhiteoutExportInputs(snapshot, null);
+	const textAnnotations = buildTextExportInputs(snapshot, null);
+	if (!pageOrder.length && !snapshot.length) {
 		llog('V2S', 'SAVE_SKIP', filePath, 'no pageOrder and no whiteouts — nothing to save');
 		return;
 	}
@@ -240,18 +285,29 @@ async function handleQuickSave() {
 	saveError = null;
 	try {
 		/* LLOG-T:PG8X:start */ llog('V2S', 'SAVE_SEND', filePath, `T:PG8X order=[${pageOrder.join(',')}] len=${pageOrder.length} whiteouts=${whiteoutInputs.length}`); /* LLOG-T:PG8X:end */
-		if (pageOrder.length) {
-			await invoke('pdf_reorder_pages', { path: filePath, order: pageOrder });
+		const expected = await pdfAccess(filePath);
+		if (!expected || (revision && revision !== expected)) {
+			throw new Error(uiMessage('office.lock.possible', 'File may be in use'));
 		}
-		if (whiteoutInputs.length) {
-			await invoke('pdf_export_highlights', { path: filePath, annotations: whiteoutInputs, destPath: filePath });
+		let warning: string | undefined;
+		if (snapshot.length) {
+			const result = await invoke<{ substitutions: string[] }>('pdf_export_highlights', {
+				path: filePath, annotations: whiteoutInputs, textAnnotations, destPath: filePath,
+				revision: expected, order: pageOrder.length ? pageOrder : null
+			});
+			warning = pdfFontWarning(result.substitutions);
+			onAnnotationsSaved?.(snapshot.filter(a => exportAnnotations.some(current =>
+				current.id === a.id && JSON.stringify(current) === JSON.stringify(a))).map(a => a.id));
+		} else {
+			await invoke('pdf_reorder_pages', { path: filePath, order: pageOrder, revision: expected });
 		}
 		llog('V2S', 'SAVED', filePath, `pages=${pageOrder.length} whiteouts=${whiteoutInputs.length}`);
-		if (whiteoutInputs.length) onWhiteoutsSaved?.(whiteoutAnnotations.filter(a => a.isWhiteout && a.visible !== false).map(a => a.id));
 		onSaved?.();
-		showSnackbar({ message: 'PDF saved', kind: 'success', timeoutMs: 2500 });
+		showSnackbar({ message: warning ?? uiMessage("ui.copy.pdf_saved" /* PDF saved */, "PDF saved"), kind: warning ? 'warning' : 'success', timeoutMs: warning ? 8000 : 2500 });
 	} catch (e: any) {
-		saveError = e?.message ?? 'Save failed';
+		const textError = pdfTextSaveError(e);
+		saveError = textError ?? (appNativeMessage(e?.message) || uiMessage("ui.copy.save_failed" /* Save failed */, "Save failed"));
+		if (textError) showSnackbar({ message: textError, kind: 'error', timeoutMs: 8000 });
 		llog('V2S', 'SAVE_ERR', filePath, saveError ?? '');
 	} finally {
 		isSaving = false;
@@ -266,25 +322,22 @@ function handleOpenCopyModal() {
 	const name   = filePath.split(/[\\/]/).pop()?.replace(/\.pdf$/i, '') ?? 'document';
 	const sep    = filePath.includes('\\') ? '\\' : '/';
 	copyFolder = folder;
-	void getRecentFolders().then((all) => { recentFolders = all.filter(f => f !== folder); });
+	void getRecentFolders().then((all) => { recentFolders = all.filter(f => !sameFolder(f, folder)); });
 	copyModalSaveError = null;
 	scanWarning = false;
 	ocrFallback = 'none';
-	dialogX = Math.round(window.innerWidth / 2 - 210);
-	dialogY = Math.round(window.innerHeight / 2 - 150);
+	nameExists = false;
 	copyModalOpen = true;
-	// Focus backdrop so keydown Esc is captured here, not at window level
-	setTimeout(() => backdropEl?.focus(), 0);
 	void initCopyName(folder, name, sep);
 	void loadKnownFolders();
 }
 
 // 🔍 SEARCH: "pdf-v2 choose folder picker" - uses rfd native picker via Tauri command
+// CRITICAL for next agent: arg is suggestedPath (camelCase) — Tauri 2 silently drops snake_case args.
 async function handleChooseFolder() {
-	folderListOpen = false;
 	try {
 		const selected = await invoke<string | null>('pick_folder_dialog', {
-			suggested_path: copyFolder || null
+			suggestedPath: copyFolder || null
 		});
 		if (selected) copyFolder = selected;
 	} catch (e) {
@@ -294,17 +347,17 @@ async function handleChooseFolder() {
 
 function selectFolder(folder: string) {
 	copyFolder = folder;
-	folderListOpen = false;
 }
 
-// 🔍 SEARCH: "pdf-v2 save copy format labels" - all formats enabled; DOCX/ODT use pdf_save_docx / pdf_save_odt Tauri commands
-const FORMAT_LABELS: Record<Format, { label: string; disabled: boolean }> = {
-	PDF:  { label: 'PDF — keep original format', disabled: false },
-	PNG:  { label: 'PNG — image per page',        disabled: false },
-	TXT:  { label: 'TXT — plain text',            disabled: false },
-	DOCX: { label: 'DOCX — Word document',        disabled: false },
-	ODT:  { label: 'ODT — OpenDocument',          disabled: false },
-};
+// 🔍 SEARCH: "pdf-v2 save copy format items" - all formats enabled; DOCX/ODT use pdf_save_docx / pdf_save_odt Tauri commands
+// CRITICAL for next agent: labels stay English-only (pre-existing behavior); icons are filled-outline IconService paths.
+const FORMAT_ITEMS: { value: Format; label: string; icon: string }[] = [
+	{ value: 'PDF',  label: 'PDF — keep original format', icon: SVG_ICON_PATHS.pdf },
+	{ value: 'PNG',  label: 'PNG — image per page',       icon: SVG_ICON_PATHS.image },
+	{ value: 'TXT',  label: 'TXT — plain text',            icon: SVG_ICON_PATHS.file },
+	{ value: 'DOCX', label: 'DOCX — Word document',        icon: SVG_ICON_PATHS.file },
+	{ value: 'ODT',  label: 'ODT — OpenDocument',          icon: SVG_ICON_PATHS.file },
+];
 
 // 🔍 SEARCH: "pdf-v2 scan detection" - checks first page for extractable text to detect scanned PDFs
 async function isPageScanned(pageNum: number): Promise<boolean> {
@@ -397,15 +450,21 @@ async function handleSaveCopy() {
 	isSaving = true;
 	copyModalSaveError = null;
 	try {
+		let warning: string | undefined;
 		if (copyFormat === 'PDF') {
 			// 🕐 CHANGED: 2026-11-14 — bake whiteout overlays into the copy so it is no longer a raw file clone
 			// CRITICAL for next agent:
 			// 1) Copy keeps ORIGINAL page order → map annotation display page → original page via pageOrder.
 			// 2) pdf_export_highlights rejects empty annotation lists — fall back to plain pdf_save_copy.
 			// 3) Overlays stay on screen afterwards: the open file is still unsaved; only quick Save clears them.
-			const whiteoutInputs = buildWhiteoutExportInputs(whiteoutAnnotations, pageOrder.length ? pageOrder : null);
-			if (whiteoutInputs.length) {
-				await invoke('pdf_export_highlights', { path: filePath, annotations: whiteoutInputs, destPath });
+			const order = pageOrder.length ? pageOrder : null;
+			const whiteoutInputs = buildWhiteoutExportInputs(exportAnnotations, order);
+			const textAnnotations = buildTextExportInputs(exportAnnotations, order);
+			if (whiteoutInputs.length || textAnnotations.length) {
+				const result = await invoke<{ substitutions: string[] }>('pdf_export_highlights', {
+					path: filePath, annotations: whiteoutInputs, textAnnotations, destPath
+				});
+				warning = pdfFontWarning(result.substitutions);
 				llog('V2S', 'COPY_OK', destPath, `format=PDF whiteouts=${whiteoutInputs.length}`);
 			} else {
 				await invoke('pdf_save_copy', { path: filePath, destPath });
@@ -465,9 +524,9 @@ async function handleSaveCopy() {
 		}
 		void addRecentFolder(copyFolder);
 		copyModalOpen = false;
-		showSnackbar({ message: `Copy saved: ${copyName}.${copyFormat.toLowerCase()}`, kind: 'success', timeoutMs: 3500 });
+		showSnackbar({ message: warning ?? uiMessage("ui.copy.copy_saved" /* Copy saved: {value1}.{value2} */, "Copy saved: {value1}.{value2}", { value1: (copyName), value2: (copyFormat.toLowerCase()) }), kind: warning ? 'warning' : 'success', timeoutMs: warning ? 8000 : 3500 });
 	} catch (e: any) {
-		copyModalSaveError = e?.message ?? 'Save failed';
+		copyModalSaveError = pdfTextSaveError(e) ?? e?.message ?? 'Save failed';
 		llog('V2S', 'COPY_ERR', destPath, copyModalSaveError ?? '');
 	} finally {
 		isSaving = false;
@@ -478,6 +537,7 @@ function handleCancelCopy() {
 	copyModalOpen = false;
 	scanWarning = false;
 	ocrFallback = 'none';
+	nameExists = false;
 }
 
 // 🔍 SEARCH: "pdf-v2 split all modal" | "split into single pages modal"
@@ -547,7 +607,7 @@ async function handleSplitAll() {
 		}
 		void addRecentFolder(splitAllFolder);
 		llog('V2S', 'SPLIT_ALL_OK', filePath, `pages=${total} folder=${splitAllFolder}`);
-		showSnackbar({ message: `Split into ${total} PDF files`, kind: 'success', timeoutMs: 3500 });
+		showSnackbar({ message: uiMessage("ui.copy.split_into_pdf_files" /* Split into {value1} PDF files */, "Split into {value1} PDF files", { value1: (total) }), kind: 'success', timeoutMs: 3500 });
 		splitAllModalOpen = false;
 	} catch (e: any) {
 		splitAllError = typeof e === 'string' ? e : (e?.message ?? 'Split failed');
@@ -572,31 +632,15 @@ async function loadSplitAllKnownFolders() {
 	} catch { splitAllKnownFolders = []; }
 }
 
-// 🔍 SEARCH: "pdf-v2 render page png" - renders a single PDF page to a PNG via off-screen canvas
-// CRITICAL for next agent: scale=2 gives ~144 DPI; page.cleanup() releases pdfjs resources after each render
-async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Promise<string> {
-	const page = await doc.getPage(pageNum);
-	const viewport = page.getViewport({ scale: 2 });
-	const canvas = document.createElement('canvas');
-	canvas.width = Math.round(viewport.width);
-	canvas.height = Math.round(viewport.height);
-	const ctx = canvas.getContext('2d');
-	if (!ctx) throw new Error('Canvas 2D context unavailable');
-	await page.render({ canvasContext: ctx, canvas, viewport } as any).promise;
-	const b64 = canvas.toDataURL('image/png').replace('data:image/png;base64,', '');
-	page.cleanup();
-	return b64;
-}
 </script>
 
 <!-- svelte:window must be top-level, not inside {#if} -->
 <svelte:window
 	onclick={(e) => {
 		if (dropOpen && !(e.target as HTMLElement)?.closest('.pdf-save-btn-root')) closeDrop();
-		if (folderListOpen && !(e.target as HTMLElement)?.closest('.pdf-save-btn-root')) folderListOpen = false;
 	}}
-	onpointermove={(e) => { handleDlgPointerMove(e); handleSplitDragMove(e); }}
-	onpointerup={() => { handleDlgPointerUp(); handleSplitDragUp(); }}
+	onpointermove={(e) => { handleSplitDragMove(e); }}
+	onpointerup={() => { handleSplitDragUp(); }}
 />
 
 <!-- 🔍 SEARCH: "pdf-v2 save button root" -->
@@ -606,8 +650,8 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 	<button
 		class="btn btn-xs btn-ghost rounded-l px-2 text-warning"
 		onclick={handleQuickSave}
-		title="Save — overwrite current PDF"
-		aria-label="Save"
+		title={$uiText("ui.pdf_js_v2.save_overwrite_current_pdf" /* Save — overwrite current PDF */, "Save — overwrite current PDF")}
+		aria-label={$uiText("diff.toolbar.save", "Save")}
 	>
 		<!-- Floppy disk icon -->
 		<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
@@ -619,8 +663,8 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 	<button
 		class="btn btn-xs btn-ghost {hasChanges ? 'rounded-r border-l border-base-content/10' : 'rounded'} px-1 text-base-content/60"
 		onclick={toggleDrop}
-		title="PDF options"
-		aria-label="PDF options"
+		title={$uiText("ui.pdf_js_v2.pdf_options" /* PDF options */, "PDF options")}
+		aria-label={$uiText("ui.pdf_js_v2.pdf_options" /* PDF options */, "PDF options")}
 	>
 		<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor">
 			<rect x="2" y="3" width="12" height="1.5" rx="0.75"/>
@@ -634,29 +678,29 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 	<div class="absolute top-full left-0 mt-1 z-[700] bg-base-100 border border-base-300 rounded-lg shadow-xl min-w-40 py-1">
 		<button
 			class="w-full px-3 py-2 text-left text-sm hover:bg-base-200 flex items-center gap-2 {!hasChanges ? 'opacity-40 pointer-events-none' : ''}"
-			title="Overwrite current PDF"
+			title={$uiText("ui.pdf_js_v2.overwrite_current_pdf" /* Overwrite current PDF */, "Overwrite current PDF")}
 			onclick={handleQuickSave}
 		>
 			<svg class="w-4 h-4 shrink-0" viewBox="0 0 20 20" fill="currentColor">
 				<path d="M15.5 2H5a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V5.5L15.5 2zM10 15a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm4-10H6V3h8v2z"/>
 			</svg>
-			Save
+			{$uiText("diff.toolbar.save", "Save")}
 		</button>
 		<button
 			class="w-full px-3 py-2 text-left text-sm hover:bg-base-200 flex items-center gap-2"
-			title="Create a copy without replacing the original"
+			title={$uiText("ui.pdf_js_v2.create_a_copy_without_replacing_the_original" /* Create a copy without replacing the original */, "Create a copy without replacing the original")}
 			onclick={handleOpenCopyModal}
 		>
 			<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
 			</svg>
-			Save Copy…
+			{$uiText("ui.pdf_js_v2.save_copy" /* Save Copy… */, "Save Copy…")}
 		</button>
 		{#if numPages > 1}
 		<button
 			class="w-full px-3 py-2 text-left text-sm hover:bg-base-200 flex items-center gap-2"
-			title="Generates a separate PDF file for every page."
+			title={$uiText("ui.pdf_js_v2.generates_a_separate_pdf_file_for_every_page" /* Generates a separate PDF file for every page. */, "Generates a separate PDF file for every page.")}
 			onclick={handleOpenSplitAllModal}
 		>
 			<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -664,186 +708,129 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 				<rect x="13" y="3" width="8" height="10" rx="1"/>
 				<path stroke-linecap="round" d="M7 16v2M12 13v5M17 16v2"/>
 			</svg>
-			Split into Single Pages…
+			{$uiText("ui.pdf_js_v2.split_into_single_pages_2" /* Split into Single Pages… */, "Split into Single Pages…")}
 		</button>
 		{/if}
 		<div class="my-1 border-t border-base-300"></div>
 		<button
 			class="w-full px-3 py-2 text-left text-sm hover:bg-base-200 flex items-center gap-2"
-			title="Print PDF"
+			title={$uiText("ui.pdf_js_v2.print_pdf" /* Print PDF */, "Print PDF")}
 			onclick={handlePrintPdf}
 		>
 			<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
 			</svg>
-			Print
+			{$uiText("ui.pdf_js_v2.print" /* Print */, "Print")}
 		</button>
 		<!-- 🔍 SEARCH: "pdf-v2 close pdf menu" - always last item; hidden only when host provides no onClose -->
 		{#if onClose}
 		<div class="my-1 border-t border-base-300"></div>
 		<button
 			class="w-full px-3 py-2 text-left text-sm hover:bg-base-200 flex items-center gap-2"
-			title="Close the PDF preview"
+			title={$uiText("ui.pdf_js_v2.close_the_pdf_preview" /* Close the PDF preview */, "Close the PDF preview")}
 			onclick={handleClosePdf}
 		>
 			<svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
 			</svg>
-			Close PDF
+			{$uiText("ui.pdf_js_v2.close_pdf" /* Close PDF */, "Close PDF")}
 		</button>
 		{/if}
 	</div>
 	{/if}
 </div>
 
-<!-- 🔍 SEARCH: "pdf-v2 save copy modal" -->
+<!-- 🔍 SEARCH: "pdf-v2 save copy modal" - layout chrome lives in $lib/ui/tpl/save-copy.svelte; this file owns the logic only -->
+<!-- Search label: Save a copy / The original file will stay unchanged. / File name / File format / Browse... / Save Copy -->
 {#if copyModalOpen}
-<div
-	bind:this={backdropEl}
-	class="fixed inset-0 z-[800] bg-black/40 outline-none"
-	role="dialog"
-	aria-modal="true"
-	tabindex="-1"
-	onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); handleCancelCopy(); } }}
+<SaveCopyDialog
+	id="pdf-v2-save-copy"
+	bind:open={copyModalOpen}
+	title={$uiText("ui.pdf_js_v2.save_a_copy" /* Save a copy */, "Save a copy")}
+	subtitle={$uiText("ui.pdf_js_v2.save_copy_subtitle" /* The original file will stay unchanged. */, "The original file will stay unchanged.")}
+	closeLabel={$uiText("gs.close" /* Close */, "Close")}
+	nameLabel={$uiText("ui.pdf_js_v2.file_name" /* File name */, "File name")}
+	bind:name={copyName}
+	extension=".pdf"
+	nameError={nameError ?? ''}
+	nameWarning={nameExists ? $uiText("ui.pdf_js_v2.file_exists" /* File exists. Select a different name. */, "File exists. Select a different name.") : ''}
+	nameChecking={nameChecking}
+	formatLabel={$uiText("ui.pdf_js_v2.file_format" /* File format */, "File format")}
+	formatAriaLabel={$uiText("ui.pdf_js_v2.file_format" /* File format */, "File format")}
+	formats={FORMAT_ITEMS}
+	format={copyFormat}
+	onformat={(value) => { copyFormat = value as Format; scanWarning = false; ocrFallback = 'none'; }}
+	saveToLabel={$uiText("cmsec.split.saveTo" /* Save to */, "Save to")}
+	folderLabel={sameFolder(copyFolder, origFolder)
+		? $uiText("cmsec.split.originalFolder" /* Original folder */, "Original folder")
+		: saveToLabel(copyFolder)}
+	folderTitle={copyFolder}
+	browseLabel={$uiText("ui.pdf_js_v2.browse" /* Browse... */, "Browse...")}
+	onbrowse={() => { void handleChooseFolder(); }}
+	cancelLabel={$uiText("recent.cancel" /* Cancel */, "Cancel")}
+	saveLabel={$uiText("preview.toolbar.saveCopy" /* Save Copy */, "Save Copy")}
+	saving={isSaving}
+	saveDisabled={!!nameError || !copyFolder || nameChecking}
+	error={copyModalSaveError ?? ''}
+	onclose={handleCancelCopy}
+	onsave={handleSaveCopy}
+	layer={800}
 >
-	<div class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-[420px] max-w-[95vw] flex flex-col absolute"
-		style="left:{dialogX}px; top:{dialogY}px;">
-		<!-- Header -->
-		<div role="heading" aria-level={2} class="px-4 pt-3 pb-2 font-semibold text-base border-b border-base-300 flex items-center justify-between cursor-move select-none"
-			onpointerdown={handleDlgPointerDown}>
-			<span>Save Copy</span>
-			<button class="btn btn-ghost btn-xs btn-circle -mr-1" onclick={handleCancelCopy} onpointerdown={(e) => e.stopPropagation()} aria-label="Close">
-				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-				</svg>
-			</button>
-		</div>
-
-		<div class="px-4 py-3 flex flex-col gap-3">
-			<!-- Save copy as: -->
-			<div class="flex flex-col gap-1">
-				<label class="text-xs text-base-content/60 font-medium" for="sc-name">Save copy as:</label>
-				<div class="relative">
-					<input
-						id="sc-name"
-						type="text"
-						class="input input-sm input-bordered w-full pr-8 {nameError ? 'input-error' : ''}"
-						bind:value={copyName}
-						disabled={nameChecking}
-					/>
-					{#if nameChecking}
-						<span class="absolute right-2 top-1/2 -translate-y-1/2">
-							<span class="loading loading-spinner loading-xs opacity-50"></span>
-						</span>
-					{/if}
-				</div>
-				{#if nameError}
-					<p class="text-xs text-error mt-0.5">{nameError}</p>
-				{/if}
-			</div>
-
-			<!-- Format -->
-			<div class="flex flex-col gap-1">
-				<label class="text-xs text-base-content/60 font-medium" for="sc-format">Format:</label>
-				<select id="sc-format" class="select select-sm select-bordered w-full" bind:value={copyFormat}
-					onchange={() => { scanWarning = false; ocrFallback = 'none'; }}>
-					{#each Object.entries(FORMAT_LABELS) as [val, { label, disabled }]}
-						<option value={val} {disabled}>{label}</option>
-					{/each}
-				</select>
-			</div>
-
-			<!-- 🔍 SEARCH: "pdf-v2 ocr banner" - shown when scanned PDF detected; lets user choose OCR or skip -->
-			{#if scanWarning && (copyFormat === 'TXT' || copyFormat === 'DOCX' || copyFormat === 'ODT')}
-			<div class="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs flex flex-col gap-2">
-				<p class="font-medium text-warning-content">⚠ No extractable text found — this PDF appears to be scanned.</p>
-				<div class="flex gap-2">
-					<button
-						class="btn btn-xs btn-warning"
-						onclick={() => { ocrFallback = 'ocr'; void handleSaveCopy(); }}
-					>Use OCR</button>
-					<button
-						class="btn btn-xs btn-ghost"
-						onclick={() => { ocrFallback = 'bypass'; void handleSaveCopy(); }}
-					>Save anyway (empty)</button>
-				</div>
-			</div>
-			{/if}
-
-			<!-- Save to folder -->
-			<div class="flex flex-col gap-1 relative">
-				<span class="text-xs text-base-content/60 font-medium">Save to</span>
+	{#snippet banner()}
+		<!-- 🔍 SEARCH: "pdf-v2 ocr banner" - shown when scanned PDF detected; lets user choose OCR or skip -->
+		{#if scanWarning && (copyFormat === 'TXT' || copyFormat === 'DOCX' || copyFormat === 'ODT')}
+		<div class="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-xs flex flex-col gap-2">
+			<!-- Search label: ⚠ No extractable text found — this PDF appears to be scanned. -->
+			<p class="font-medium text-warning-content">{$uiText("ui.pdf_js_v2.no_extractable_text_found_this_pdf_appears_to_be_scann" /* ⚠ No extractable text found — this PDF appears to be scanned. */, "⚠ No extractable text found — this PDF appears to be scanned.")}</p>
+			<div class="flex gap-2">
+				<!-- Search label: Use OCR -->
 				<button
-					class="btn btn-sm btn-outline w-full justify-between"
-					onclick={(e) => { e.stopPropagation(); folderListOpen = !folderListOpen; }}
-				>
-					<span class="truncate max-w-[300px] text-left">{copyFolder || 'Original folder'}</span>
-					<svg class="w-3 h-3 shrink-0" viewBox="0 0 12 12" fill="currentColor">
-						<path d="M2 4l4 4 4-4"/>
-					</svg>
-				</button>
-
-				{#if folderListOpen}
-				<div class="absolute top-full left-0 right-0 mt-1 z-10 bg-base-100 border border-base-300 rounded-lg shadow-xl py-1 max-h-60 overflow-y-auto">
-					<!-- Recent folders -->
-					{#if recentFolders.length}
-						<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">Recent</div>
-						{#each recentFolders as f}
-							<button
-								class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200 truncate"
-								onclick={() => selectFolder(f)}
-							>{f}</button>
-						{/each}
-						<div class="my-1 border-t border-base-300"></div>
-					{/if}
-					<!-- Fixed options -->
-					<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200" onclick={() => selectFolder(origFolder)}>
-						Original folder
-					</button>
-					{#if knownFolders.length}
-						<div class="my-1 border-t border-base-300"></div>
-						{#each knownFolders as kf}
-							<button
-								class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200"
-								onclick={() => selectFolder(kf.path)}
-							>{kf.label}</button>
-						{/each}
-					{/if}
-					<div class="my-1 border-t border-base-300"></div>
-					<button
-						class="w-full px-3 py-1.5 text-left text-xs text-primary hover:bg-base-200 flex items-center gap-1"
-						onclick={handleChooseFolder}
-					>
-						<svg class="w-3 h-3" fill="none" viewBox="0 0 16 16" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3v10m-5-5h10"/></svg>
-						Choose folder…
-					</button>
-				</div>
-				{/if}
-			</div>
-		</div>
-
-		<!-- Footer -->
-		<div class="flex flex-col gap-2 px-4 pb-4 pt-2 border-t border-base-300">
-			{#if copyModalSaveError}
-				<p class="text-xs text-error">{copyModalSaveError}</p>
-			{/if}
-			<div class="flex justify-end gap-2">
-				<button class="btn btn-sm btn-ghost" onclick={handleCancelCopy}>Cancel</button>
+					class="btn btn-xs btn-warning"
+					onclick={() => { ocrFallback = 'ocr'; void handleSaveCopy(); }}
+				>{$uiText("ui.pdf_js_v2.use_ocr" /* Use OCR */, "Use OCR")}</button>
+				<!-- Search label: Save anyway (empty) -->
 				<button
-					class="btn btn-sm btn-primary"
-					disabled={!!nameError || !copyFolder || isSaving || nameChecking}
-					onclick={handleSaveCopy}
-				>
-					{#if isSaving}
-						<span class="loading loading-spinner loading-xs"></span>
-					{/if}
-					Save Copy
-				</button>
+					class="btn btn-xs btn-ghost"
+					onclick={() => { ocrFallback = 'bypass'; void handleSaveCopy(); }}
+				>{$uiText("ui.pdf_js_v2.save_anyway_empty" /* Save anyway (empty) */, "Save anyway (empty)")}</button>
 			</div>
 		</div>
-	</div>
-</div>
+		{/if}
+	{/snippet}
+
+	{#snippet folderMenu(close)}
+		<!-- Original folder — always the first row; hover shows the full path -->
+		<!-- Search label: Original folder -->
+		<button class="w-full px-3 py-1.5 text-left hover:bg-base-200 cursor-pointer" title={origFolder}
+			onclick={() => { selectFolder(origFolder); close(); }}>
+			{$uiText("cmsec.split.originalFolder" /* Original folder */, "Original folder")}
+		</button>
+		<!-- Recent folders — short labels (Documents\EB\Docs); hover shows the full path -->
+		{#if recentFolders.length}
+			<div class="my-1 border-t border-base-300"></div>
+			<!-- Search label: Recent -->
+			<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">{$uiText("recent.title" /* Recent */, "Recent")}</div>
+			{#each recentFolders as f}
+				<button
+					class="w-full px-3 py-1.5 text-left hover:bg-base-200 truncate cursor-pointer"
+					title={f}
+					onclick={() => { selectFolder(f); close(); }}
+				>{recentFolderLabel(f)}</button>
+			{/each}
+		{/if}
+		<!-- Desktop / Documents / Downloads — no duplicates of the rows above -->
+		{#if knownFoldersVisible.length}
+			<div class="my-1 border-t border-base-300"></div>
+			{#each knownFoldersVisible as kf}
+				<button
+					class="w-full px-3 py-1.5 text-left hover:bg-base-200 cursor-pointer"
+					onclick={() => { selectFolder(kf.path); close(); }}
+				>{kf.label}</button>
+			{/each}
+		{/if}
+	{/snippet}
+</SaveCopyDialog>
 {/if}
 
 <!-- 🔍 SEARCH: "pdf-v2 split all modal" | "split into single pages modal" -->
@@ -863,9 +850,9 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 		<div role="heading" aria-level={2}
 			class="px-4 pt-3 pb-2 font-semibold text-base border-b border-base-300 flex items-center justify-between cursor-move select-none"
 			onpointerdown={handleSplitDragDown}>
-			<span>Split into Single Pages</span>
+			<span>{$uiText("ui.pdf_js_v2.split_into_single_pages" /* Split into Single Pages */, "Split into Single Pages")}</span>
 			<button class="btn btn-ghost btn-xs btn-circle -mr-1" onclick={handleCancelSplitAll}
-				onpointerdown={(e) => e.stopPropagation()} aria-label="Close">
+				onpointerdown={(e) => e.stopPropagation()} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
 				</svg>
@@ -874,11 +861,11 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 
 		<div class="px-4 py-3 flex flex-col gap-3">
 			<!-- Sub-text -->
-			<p class="text-xs text-base-content/60">Each page will be saved as a separate PDF file.</p>
+			<p class="text-xs text-base-content/60">{$uiText("ui.pdf_js_v2.each_page_will_be_saved_as_a_separate_pdf_file" /* Each page will be saved as a separate PDF file. */, "Each page will be saved as a separate PDF file.")}</p>
 
 			<!-- Format (PDF only for now) -->
 			<div class="flex flex-col gap-1">
-				<span class="text-xs text-base-content/60 font-medium">Format:</span>
+				<span class="text-xs text-base-content/60 font-medium">{$uiText("ui.pdf_js_v2.format" /* Format: */, "Format:")}</span>
 				<div class="input input-sm input-bordered flex items-center px-3 text-sm text-base-content/70 select-none">PDF</div>
 			</div>
 
@@ -887,7 +874,7 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 			{@const baseName = (filePath.split(/[\\/]/).pop()?.replace(/\.pdf$/i, '') ?? 'document')}
 			{@const pad = String(numPages).length}
 			<div class="flex flex-col gap-1">
-				<span class="text-xs text-base-content/60 font-medium">Naming:</span>
+				<span class="text-xs text-base-content/60 font-medium">{$uiText("ui.pdf_js_v2.naming" /* Naming: */, "Naming:")}</span>
 				<div class="text-xs text-base-content/50 leading-relaxed">
 					{baseName}-{'1'.padStart(pad, '0')}.pdf<br/>
 					{baseName}-{'2'.padStart(pad, '0')}.pdf<br/>
@@ -899,34 +886,34 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 
 			<!-- Save to folder -->
 			<div class="flex flex-col gap-1 relative">
-				<span class="text-xs text-base-content/60 font-medium">Save to</span>
+				<span class="text-xs text-base-content/60 font-medium">{$uiText("cmsec.split.saveTo", "Save to")}</span>
 				<button
 					class="btn btn-sm btn-outline w-full justify-between"
 					onclick={(e) => { e.stopPropagation(); splitAllFolderListOpen = !splitAllFolderListOpen; }}
 				>
-					<span class="truncate max-w-[300px] text-left">{splitAllFolder || 'Select folder'}</span>
+					<span class="truncate max-w-[300px] text-left">{splitAllFolder || $uiText("ui.copy.select_folder" /* Select folder */, "Select folder")}</span>
 					<svg class="w-3 h-3 shrink-0" viewBox="0 0 12 12" fill="currentColor"><path d="M2 4l4 4 4-4"/></svg>
 				</button>
 
 				{#if splitAllFolderListOpen}
 				<div class="absolute top-full left-0 right-0 mt-1 z-10 bg-base-100 border border-base-300 rounded-lg shadow-xl py-1 max-h-60 overflow-y-auto">
 					{#if splitAllRecentFolders.length}
-						<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">Recent</div>
+						<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">{$uiText("recent.title", "Recent")}</div>
 						{#each splitAllRecentFolders as f}
-							<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200 truncate"
+							<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200 truncate cursor-pointer"
 								onclick={() => { splitAllFolder = f; splitAllFolderListOpen = false; }}>{f}</button>
 						{/each}
 						<div class="my-1 border-t border-base-300"></div>
 					{/if}
 					{#if splitAllKnownFolders.length}
 						{#each splitAllKnownFolders as kf}
-							<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200"
+							<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200 cursor-pointer"
 								onclick={() => { splitAllFolder = kf.path; splitAllFolderListOpen = false; }}>{kf.label}</button>
 						{/each}
 						<div class="my-1 border-t border-base-300"></div>
 					{/if}
 					<button
-						class="w-full px-3 py-1.5 text-left text-xs text-primary hover:bg-base-200 flex items-center gap-1"
+						class="w-full px-3 py-1.5 text-left text-xs text-primary hover:bg-base-200 flex items-center gap-1 cursor-pointer"
 						onclick={async () => {
 							splitAllFolderListOpen = false;
 							const sel = await invoke<string | null>('pick_folder_dialog', { suggested_path: splitAllFolder || null });
@@ -934,7 +921,7 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 						}}
 					>
 						<svg class="w-3 h-3" fill="none" viewBox="0 0 16 16" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3v10m-5-5h10"/></svg>
-						Choose folder…
+						{$uiText("cmsec.split.chooseFolder", "Choose folder…")}
 					</button>
 				</div>
 				{/if}
@@ -947,7 +934,7 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 				<p class="text-xs text-error">{splitAllError}</p>
 			{/if}
 			<div class="flex justify-end gap-2">
-				<button class="btn btn-sm btn-ghost" onclick={handleCancelSplitAll}>Cancel</button>
+				<button class="btn btn-sm btn-ghost" onclick={handleCancelSplitAll}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button
 					class="btn btn-sm btn-primary"
 					disabled={!splitAllFolder || isSplitting}
@@ -956,7 +943,7 @@ async function renderPageToPngBase64(doc: PDFDocumentProxy, pageNum: number): Pr
 					{#if isSplitting}
 						<span class="loading loading-spinner loading-xs"></span>
 					{/if}
-					Split
+					{$uiText("preview.layout.split", "Split")}
 				</button>
 			</div>
 		</div>

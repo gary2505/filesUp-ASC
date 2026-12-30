@@ -10,7 +10,13 @@ description = "OpenDoc ODF importer with FilesUP layout preservation fixes"
 publish = false
 
 [dependencies]
+base64 = "0.22"
+png = "0.18"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "bmp", "webp", "gif", "png"] }
 casual-doc-model = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949" }
 casual-doc-package = { git = "https://github.com/CasualOffice/opendoc", rev = "5ac261ceadbb0fa0bcbe729ce3c2e20721756949" }
 quick-xml = { version = "0.41.0", default-features = false }
 zip = { version = "=9.0.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.55"

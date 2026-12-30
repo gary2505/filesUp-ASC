@@ -1,6 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import OfficeEditor from './office-editor.svelte';
 	import {
@@ -12,6 +13,7 @@
 	export let path: string;
 	/** Supplied by hosts whose navbar owns the action buttons (P3 preview toolbar). */
 	export let exposeToolbar = false;
+	export let sectionsOpen = false;
 	/** Live office actions bound up to the host navbar while the editor runs. */
 	export let toolbarActions: OfficeToolbarActions | null = null;
 	/** Live status/page/zoom state bound up to the host bottom status bar. */
@@ -53,12 +55,12 @@
 
 <div class="h-full min-h-0 w-full bg-base-100">
 	{#if workspace}
-		{#key workspace}<OfficeEditor {workspace} {exposeToolbar} bind:toolbarActions bind:statusBar />{/key}
+		{#key workspace}<OfficeEditor {workspace} {exposeToolbar} {sectionsOpen} bind:toolbarActions bind:statusBar />{/key}
 	{:else if error}
 		<p role="alert" class="p-5 text-sm text-error">{error}</p>
 	{:else}
 		<div role="status" class="flex h-full items-center justify-center gap-3 text-sm">
-			<span class="loading loading-spinner loading-sm"></span>Opening document…
+			<span class="loading loading-spinner loading-sm"></span>{$uiText("ui.office_v1_2.opening_document" /* Opening document… */, "Opening document…")}
 		</div>
 	{/if}
 </div>

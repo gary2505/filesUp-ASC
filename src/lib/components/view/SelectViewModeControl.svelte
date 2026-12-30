@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onchange }: { onchange?: (detail: ViewMode) => void; } = $props();
 	import { onMount, onDestroy } from 'svelte';
@@ -12,11 +13,11 @@
 	let bin: DisposableBin | null = null;
 
 	// View mode options with icons
-	const viewModes: Array<{ value: ViewMode; label: string; icon: string }> = [
-		{ value: 'grid', label: 'Grid', icon: '🔲' },
-		{ value: 'list', label: 'List', icon: '📝' },
-		{ value: 'details', label: 'Details', icon: '📊' }
-	];
+	const viewModes: Array<{ value: ViewMode; label: string; icon: string }> = $derived([
+		{ value: 'grid', label: $uiText("ui.copy.grid" /* Grid */, "Grid"), icon: '🔲' },
+		{ value: 'list', label: $uiText("ui.components.list" /* List */, "List"), icon: '📝' },
+		{ value: 'details', label: $uiText("ui.copy.details" /* Details */, "Details"), icon: '📊' }
+	]);
 
 	let currentMode = $derived(viewModes.find((mode) => mode.value === $viewMode) || viewModes[0]);
 
@@ -74,7 +75,7 @@
 		class="btn btn-sm btn-ghost gap-0 min-h-8 h-8 px-2"
 		class:btn-active={dropdownOpen}
 		onclick={toggleDropdown}
-		aria-label="Select view mode"
+		aria-label={$uiText("ui.components.select_view_mode" /* Select view mode */, "Select view mode")}
 		aria-expanded={dropdownOpen}
 		aria-haspopup="listbox"
 	>
@@ -95,7 +96,7 @@
 		<div
 			class="absolute top-full left-0 mt-1 bg-base-100 border border-base-300 rounded-lg shadow-lg z-50 min-w-28"
 			role="listbox"
-			aria-label="View mode options"
+			aria-label={$uiText("ui.components.view_mode_options" /* View mode options */, "View mode options")}
 		>
 			{#each viewModes as mode}
 				<button

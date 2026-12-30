@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { quickLookPath, hideQuickLook } from '$lib/stores/openDocs';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import { quickLookPath, hideQuickLook, showQuickLook } from '$lib/stores/openDocs';
+	import { kindOf } from '$lib/P3/Preview/filetypes';
+	import { basename } from '$lib/shared/paths';
 	import { onMount } from 'svelte';
 	import SimplePreview from './SimplePreview.svelte';
 
@@ -8,9 +11,6 @@
 
 	function onKey(e: KeyboardEvent) {
 		if (e.key === 'Escape') hideQuickLook();
-		if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-			// let parent handle next/prev selection; here we just stay open
-		}
 	}
 
 	onMount(() => {
@@ -34,18 +34,20 @@
 		onclick={() => hideQuickLook()}
 		onkeydown={(e) => {
 			if (e.key === 'Escape') {
+				e.stopPropagation();
 				hideQuickLook();
 			}
 		}}
 		role="dialog"
+		data-quick-view
 		aria-modal="true"
-		aria-label="Quick Look Preview"
+		aria-label={$uiText("ui.components.quick_look_preview" /* Quick Look Preview */, "Quick Look Preview")}
 		tabindex="-1"
 	>
 		<div
 			class="max-w-[90vw] max-h-[85vh] bg-base-100 border border-base-300 shadow-xl rounded-lg overflow-hidden"
 			onclick={(e) => e.stopPropagation()}
-			onkeydown={(e) => e.stopPropagation()}
+			onkeydown={(e) => { if (e.key !== 'Escape') e.stopPropagation(); }}
 			role="button"
 			tabindex="0"
 		>
@@ -58,13 +60,20 @@
 				<button
 					class="btn btn-xs btn-ghost"
 					onclick={() => hideQuickLook()}
-					aria-label="Close Quick Look"
+					aria-label={$uiText("ui.components.close_quick_look" /* Close Quick Look */, "Close Quick Look")}
 				>
 					✕
 				</button>
 			</div>
 			<div class="p-3 overflow-auto max-h-[75vh]">
-				<QuickPreview path={$quickLookPath} />
+				{#if kindOf($quickLookPath) === 'image'}
+					{#await import('$lib/P3/Preview/quickview/previewers/QuickImage.svelte') then { default: QuickImage }}
+						<QuickImage file={{ path: $quickLookPath, name: basename($quickLookPath) }}
+							onclose={hideQuickLook} onchange={(next) => showQuickLook(next.path)} />
+					{/await}
+				{:else}
+					<QuickPreview path={$quickLookPath} />
+				{/if}
 			</div>
 		</div>
 	</div>

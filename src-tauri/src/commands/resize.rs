@@ -86,10 +86,17 @@ fn write_jpeg_dpi(dest: &Path, dpi: u32) -> Result<(), String> {
 }
 
 fn write_png_dpi(dest: &Path, dpi: u32) -> Result<(), String> {
-    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
     let bytes = fs::read(dest).map_err(|e| format!("read_png_failed: {}", e))?;
+    if let Some(out) = png_with_dpi(&bytes, dpi) {
+        fs::write(dest, &out).map_err(|e| format!("write_png_failed: {}", e))?;
+    }
+    Ok(())
+}
+
+pub(crate) fn png_with_dpi(bytes: &[u8], dpi: u32) -> Option<Vec<u8>> {
+    const PNG_SIG: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
     if bytes.len() < 8 || &bytes[..8] != PNG_SIG {
-        return Ok(());
+        return None;
     }
 
     let ppm = ((dpi as f64) / 0.0254).round().max(1.0) as u32;
@@ -142,8 +149,7 @@ fn write_png_dpi(dest: &Path, dpi: u32) -> Result<(), String> {
         out.extend_from_slice(&bytes[i..]);
     }
 
-    fs::write(dest, &out).map_err(|e| format!("write_png_failed: {}", e))?;
-    Ok(())
+    Some(out)
 }
 
 fn write_dpi_metadata(dest: &Path, format: &str, dpi: Option<u32>) -> Result<(), String> {
@@ -281,7 +287,11 @@ pub fn resize_image(
         &dest,
         &format!("op={}", op_id),
     );
-    let out = fs::File::create(&dest).map_err(|e| format!("create_dest_failed: {}", e))?;
+    let staged = tempfile::Builder::new()
+        .prefix(".filesup-office-")
+        .tempfile_in(dest.parent().ok_or("Missing destination directory")?)
+        .map_err(|e| e.to_string())?;
+    let out = staged.reopen().map_err(|e| e.to_string())?;
     let mut writer = BufWriter::new(out);
     debug_bundle::log_event(
         "ResizeCmd",
@@ -325,7 +335,13 @@ pub fn resize_image(
         &dest,
         &format!("op={};dpi={:?}", op_id, dpi),
     );
-    write_dpi_metadata(&dest, &format, dpi)?;
+    drop(writer);
+    write_dpi_metadata(staged.path(), &format, dpi)?;
+    super::document_drafts::atomic_document_write(&dest, |file| {
+        let mut input = staged.reopen().map_err(|e| e.to_string())?;
+        std::io::copy(&mut input, file).map_err(|e| e.to_string())?;
+        Ok(())
+    }, || Ok(()), true)?;
     debug_bundle::log_event(
         "ResizeCmd",
         "DPI_WRITE_DONE",
@@ -448,7 +464,7 @@ pub fn save_image_as_pdf(
     let mut warnings = Vec::new();
     let pdf_bytes = doc.save(&PdfSaveOptions::default(), &mut warnings);
 
-    fs::write(&dest, &pdf_bytes)
+    super::document_drafts::create_document_bytes(&dest, &pdf_bytes)
         .map_err(|e| format!("write_pdf_failed: {}", e))?;
 
     // Postcondition check

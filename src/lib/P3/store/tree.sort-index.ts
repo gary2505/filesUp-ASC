@@ -12,6 +12,7 @@
  */
 
 import type { FileItem } from '$lib/shared/core-types';
+import { getCached as getFolderStatsCached } from '$lib/folderTree/properties/folder-stats-cache';
 
 // ⚡ LRU CACHE: Store sorted indices per folder path (max 10 folders)
 interface SortCacheEntry {
@@ -75,6 +76,11 @@ function getSortKey(item: FileItem, sortKey: string): any {
 		case 'name':
 			return item.name.toLowerCase();
 		case 'size':
+			// 🔍 SEARCH: "folder size sort" - lookup cached folder sizes
+			if (item.kind === 'folder') {
+				const cached = getFolderStatsCached(item.path);
+				return cached?.stats.size_bytes ?? 0;
+			}
 			return item.size || 0;
 		case 'mtime':
 		case 'dateModified': // sortGroupStore sends 'dateModified', not 'mtime'
@@ -110,7 +116,7 @@ export function createIndexedDataset(
 	const cached = _sortCache.get(cacheKey);
 
 	// ⚡ CACHE HIT: Check if we can reuse cached indices
-	if (cached && cached.itemCount === totalCount) {
+	if (settings.sortKey !== 'size' && cached && cached.itemCount === totalCount) {
 		if (cached.sortKey === settings.sortKey && cached.foldersFirst === settings.foldersFirst) {
 			if (cached.direction === settings.direction) {
 				// Cache hit - verbose log removed

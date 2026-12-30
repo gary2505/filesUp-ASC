@@ -14,21 +14,25 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		sessionActions,
 		hasValidSession,
 		sessionState,
 		setWasRestored,
+		buildSessionTabs,
 		type SessionState
 	} from './session-restore';
+	import { tabPathsActions } from '$lib/features/tabs/tab-paths.store';
 	import { panelStateActions, panelStates } from '$lib/features/sidepanel/side-panel-store';
-	import { isRestoringSession } from './restoration-context';
+	import { isAppRefreshing, isRestoringSession } from './restoration-context';
 	import { get } from 'svelte/store';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { startupCoordinator } from '$lib/system/operations/startup-coordinator';
-	import { p3Actions, p3State } from '$lib/P3/Preview/stores/p3.store';
+	import { p3Actions, p3SessionReady, p3State } from '$lib/P3/Preview/stores/p3.store';
 	import { perfMonitor } from '$lib/shared/performanceMonitor';
+	import { llog } from '$lib/system/logging/llog';
 
 	const log = createDebugLogger('SessionManager');
 	const SCOPE = 'session' as const;
@@ -88,6 +92,9 @@ CRITICAL:
 		const sanitizedP2 = sanitizePanel(ps.P2 ?? {}, false);
 		const sanitizedP3 = sanitizePanel(ps.P3 ?? {}, false);
 
+		// TUPS: tmp - unload/destroy snapshot: the live panelStates.P2 value overwrites the stored P2 path
+		llog('SES', 'TUPS', sanitizedP2.currentFolder, `live P2=${ps?.P2?.currentFolder ?? ''} stored P2=${get(sessionState)?.panels?.P2?.currentFolder ?? ''}`);
+
 		log.debug(SCOPE, 'update', 'Sanitized panel data', {
 			P1: { selected: sanitizedP1.selectedFolder, current: sanitizedP1.currentFolder },
 			P2: { selected: sanitizedP2.selectedFolder, current: sanitizedP2.currentFolder },
@@ -99,6 +106,8 @@ CRITICAL:
 		const currentSession = get(sessionState);
 		const updatedSession: SessionState = {
 			...currentSession,
+			// 🔖 carry per-tab paths + active tab into the beforeunload/destroy write
+			...buildSessionTabs(currentSession),
 			panels: {
 				P1: { ...currentSession.panels.P1, ...sanitizedP1 },
 				P2: { ...currentSession.panels.P2, ...sanitizedP2 },
@@ -133,7 +142,10 @@ CRITICAL:
 			console.log(`[${performance.now().toFixed(0)}ms] SessionMgr: LOAD_DONE`);
 			(window as any).llog?.('SessionMgr', 'LOAD_DONE', '', 'session loaded');
 
-			if (safeHasValidSession(session)) {
+			const sessionValid = safeHasValidSession(session);
+			// TVAL: tmp - validity gate result (invalid = first-time branch, no restore)
+			llog('SMG', 'TVAL', sessionValid ? 'valid' : 'invalid', 'hasValidSession gate');
+			if (sessionValid) {
 				try {
 					(window as any).llog?.('SessionMgr', 'RESTORE_START', '', 'restoring panels');
 					(window as any).llog?.('SessionMgr', 'RESTORE_START', '', 'restoring panels');
@@ -165,6 +177,8 @@ CRITICAL:
 					onFirstTimeLoad();
 				}
 			} else {
+				// TFIR: tmp - first-time branch taken instead of restore
+				llog('SMG', 'TFIR', '', 'first-time branch - P2 not restored');
 				log.info(SCOPE, 'firstTime', 'FIRST TIME LOAD');
 				restorationError = null;
 
@@ -284,12 +298,15 @@ CRITICAL:
 		// CRITICAL for next agent: P2 restore was broken because flushSave() was not
 		// awaited in beforeunload, and Tauri's setSettings() IPC is async. P3 worked
 		// because preview.saveSession() uses a separate 500ms-debounced module write.
-		// Fix: debouncedSave reduced 3000→500ms, Tauri disk debounce 30s→2s.
+		// Fix: debouncedSave reduced 3000→500ms; saveSession() writes to disk right after it
+		// (no extra Tauri debounce). P2 relies on this session write alone, so any extra
+		// delay before the disk write lost the P2 path when the app restarted quickly.
 		// Beforeunload now fires updateSessionFromPanelStates() which syncs in-memory
 		// panelStates into sessionState, then flushSave() writes to disk. For browser
-		// (localStorage sync), this completes inline. For Tauri, the 2s disk debounce
-		// means recent data is likely already on disk; beforeunload acts as safety net.
+		// (localStorage sync), this completes inline. For Tauri it is best-effort only:
+		// write_settings is fire-and-forget and beforeunload is not guaranteed on window close.
 		window.addEventListener('beforeunload', () => {
+			if (isAppRefreshing()) return;
 			updateSessionFromPanelStates();
 			void sessionActions.flushSave();
 		});
@@ -297,9 +314,7 @@ CRITICAL:
 
 	onDestroy(async () => {
 		// ðŸ”§ FIX: Don't save session if we're in the middle of a refresh
-		const isRefreshing = typeof window !== 'undefined' && (window as any).__FILESUP_REFRESHING__;
-
-		if (!isRefreshing) {
+		if (!isAppRefreshing()) {
 			try {
 				log.debug(SCOPE, 'destroy', 'Flushing session before component destruction');
 				updateSessionFromPanelStates();
@@ -341,6 +356,15 @@ CRITICAL:
 			});
 			return;
 		}
+
+		// 🔖 Seed the per-tab path registry BEFORE panel restore: the active tab's
+		// entry is derived from session.panels (the live restore source below);
+		// other tabs come from their saved session.tabs entries.
+		tabPathsActions.seedFromSession(
+			session.tabs,
+			session.panels,
+			typeof session.activeTabId === 'string' && session.activeTabId ? session.activeTabId : '1'
+		);
 
 		// P1
 		if (session.panels.P1) {
@@ -414,6 +438,8 @@ CRITICAL:
 				if (p2?.currentFolder && p2.currentFolder.trim()) {
 					log.debug(SCOPE, 'restore.p2', 'Setting P2 currentFolder', { folder: p2.currentFolder });
 					(window as any).llog?.('P2-Restore', 'SET_CURRENT', `path=${p2.currentFolder}`, 'from session');
+					// TRES: tmp log - P2 path being restored from session
+					llog('P2R', 'TRES', p2.currentFolder, 'P2 path restored from session');
 					panelStateActions.setCurrentFolder('P2', p2.currentFolder, p2.contextType || 'folder');
 				} else {
 					(window as any).llog?.('P2-Restore', 'SKIP_CURRENT', `val=${JSON.stringify(p2?.currentFolder)}`, 'empty/missing');
@@ -447,10 +473,13 @@ CRITICAL:
 			try {
 				// Keep P3 store in sync with restored session, so Tab1Layout mounts P3 browse/preview
 				// even if DOM events fire before P3 FolderTreePanel is mounted.
+				await p3SessionReady;
 				const existingP3 = get(p3State);
 				const existingPreviewPath = existingP3?.previewPath;
 				const requestedMode = p3?.panelMode === 'preview' || p3?.panelMode === 'browse' ? p3.panelMode : null;
-				const effectiveMode = requestedMode === 'preview' && !existingPreviewPath ? 'browse' : requestedMode;
+				const effectiveMode = requestedMode === 'preview' && (!existingP3.visible || !existingPreviewPath)
+					? 'browse'
+					: requestedMode;
 
 				if (p3?.selectedFolder && p3.selectedFolder !== 'This PC') {
 					log.debug(SCOPE, 'restore.p3', 'Setting P3 selectedFolder', {
@@ -465,7 +494,9 @@ CRITICAL:
 					panelStateActions.setCurrentFolder('P3', p3.currentFolder, p3.contextType || 'folder');
 
 					// Ensure P3 store path is restored (drives Tab1Layout conditional rendering).
-					if (effectiveMode === 'browse') {
+					if (!existingP3.visible) {
+						p3Actions.restoreState({ currentPath: p3.currentFolder, previewPath: null, panelMode: 'browse' });
+					} else if (effectiveMode === 'browse') {
 						// 🔍 SEARCH: "P3 restore without focus steal" | "session restore P3 focus"
 						// CRITICAL for next agent: rehydrating P3 browse state during startup must not override the active panel restored for keyboard shortcuts (Ctrl+A/Delete/etc.).
 						p3Actions.openFolder(p3.currentFolder, { stealFocus: false });
@@ -541,21 +572,21 @@ CRITICAL:
 {#if isRestoring}
 	<div class="session-status-bar restoring">
 		<div class="loading loading-spinner loading-xs"></div>
-		<span>Restoring session...</span>
+		<span>{$uiText("ui.system.restoring_session" /* Restoring session... */, "Restoring session...")}</span>
 	</div>
 {:else if restorationError}
 	<div class="session-status-bar error">
 		<svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 			<path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 16h2v2h-2v-2zm0-6h2v4h-2v-4z" />
 		</svg>
-		<span>Failed to restore session: {restorationError}</span>
+		<span>{$uiText("ui.copy.failed_to_restore_session" /* Failed to restore session: {value1} */, "Failed to restore session: {value1}", { value1: (restorationError) })}</span>
 	</div>
 {:else if hasRestoredSession}
 	<div class="session-status-bar restored">
 		<svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 			<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
 		</svg>
-		<span>Session restored</span>
+		<span>{$uiText("ui.system.session_restored" /* Session restored */, "Session restored")}</span>
 	</div>
 {/if}
 

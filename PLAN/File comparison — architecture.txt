@@ -1,0 +1,865 @@
+# **File comparison — architecture review and implementation recommendations**
+
+The audit provides a useful foundation for implementing the new file comparison feature. Its most important finding is that **FilesUp already has a folder comparison system, but it does not have a file-content comparison engine.**
+
+The new feature should integrate with the existing folder comparison workflow without inheriting its architectural problems.
+
+My recommendation is to keep folder comparison and file comparison as independent features, sharing infrastructure where appropriate.
+
+This review is based on your supplied source-code audit. I have not independently inspected, compiled or tested the repository.
+
+# **1. First-principles pass**
+
+What does file comparison actually need to accomplish?
+
+1. Accept two files from any supported entry point.
+2. Validate and read both files safely.
+3. Calculate meaningful content differences.
+4. Display differences in two synchronized editors.
+5. Allow users to navigate, inspect and optionally merge changes.
+6. Restore the previous workspace when comparison closes.
+
+Everything else is secondary.
+
+## **1.1 Separate folder and file comparison**
+
+| Responsibility  | Folder comparison                | File comparison          |
+| --------------- | -------------------------------- | ------------------------ |
+| Input           | Two folders                      | Two files                |
+| Comparison unit | Files and directories            | Lines, words, characters |
+| Algorithm       | Relative paths, metadata, hashes | Content diff             |
+| Result          | Tree of comparison nodes         | List of changed blocks   |
+| UI              | Folder trees                     | CodeMirror editors       |
+| Navigation      | Files and folders                | Differences              |
+| State           | Folder comparison session        | File comparison session  |
+| Modification    | Copy/move files                  | Edit/merge content       |
+
+These features solve different problems. They should not share a comparison store, result types or comparison engine.
+
+However, they should work together seamlessly.
+
+**FilesUp comparison features**
+
+**Folder comparison**
+
+Existing implementationfeatures/compare/
+
+**File comparison**
+
+New implementationcompare-v1/
+
+**Shared infrastructure**
+
+Panel lifecycle · File access · Cancellation · Settings · i18n
+
+Do not rename or reorganize the existing folder comparison feature during file comparison development. That should be a separate refactoring task.
+
+## **1.2 Keep the new feature self-contained**
+
+Recommended initial structure:
+
+```
+src/lib/compare-v1/
+├── main.svelte
+├── toolbar.svelte
+├── panel.svelte
+├── placeholder.svelte
+├── service.ts
+├── store.svelte.ts
+└── types.ts
+```
+
+Add `filters.svelte`, `navigation.svelte`, `minimap.svelte` and other components only when necessary.
+
+**Important correction:** use `store.svelte.ts`, not `store.ts`, if the store uses Svelte 5 runes such as `$state` and `$derived`.
+
+If a dedicated Rust comparison engine is required:
+
+```
+src-tauri/src/compare_v1/
+├── mod.rs
+├── commands.rs
+├── diff.rs
+└── types.rs
+```
+
+Naming rules:
+
+- No duplicated root folder names in filenames.
+- Version number only in the root folder.
+- `main.svelte` is the feature entry component.
+- Do not create empty files for possible future features.
+- Avoid unnecessary services, adapters and controllers.
+
+## **1.3 Use one entry point for all workflows**
+
+All comparison actions should call the same public service.
+
+```
+openComparison(leftPath?, rightPath?)
+```
+
+This includes Home, P1, P2, P3, bookmarks, Global Search, drag and drop, and existing folder comparison results.
+
+Home page
+
+P2 / P3
+
+P1 / Bookmarks
+
+Context menus
+
+Drag & Drop
+
+Folder comparison
+
+**service.ts**
+
+openComparison()Validate files · Protect unsaved changes · Manage lifecycle
+
+**main.svelte**
+
+Comparison workspace
+
+P2 — Left editor
+
+P3 — Right editor
+
+The calling component should not need to know how comparison mode works internally.
+
+# **2. Steelman pass — strongest arguments for reusing existing code**
+
+Before creating a completely independent feature, consider the strongest reasons to reuse the current folder comparison implementation.
+
+## **2.1 What should be reused?**
+
+| Existing component                  | Decision                 | Reason                                             |
+| ----------------------------------- | ------------------------ | -------------------------------------------------- |
+| `compare-mode-controller.svelte.ts` | Study, selectively reuse | Existing panel lifecycle and visibility management |
+| `compare-store.svelte.ts`           | Do not reuse             | Designed around folder nodes and metadata          |
+| `CompareBar.svelte`                 | Study UI patterns        | Consistency with existing comparison interface     |
+| `CompareStatusBar.svelte`           | Study UI patterns        | Consistent status reporting                        |
+| `compare-client.ts`                 | Do not copy              | Bypasses centralized async infrastructure          |
+| `compare/manager.rs`                | Evaluate                 | Existing session cancellation pattern              |
+| `compare/two_way.rs`                | Do not reuse             | Not a content comparison algorithm                 |
+| `compare/recycle_bin.rs`            | Not needed               | Unrelated to content comparison                    |
+| `cm-language.ts`                    | Reuse                    | Existing syntax highlighting                       |
+| `cm-theme.ts`                       | Reuse                    | Existing editor themes                             |
+| `invoke-op.ts`                      | Reuse                    | Centralized Rust invocation                        |
+| `system/async/policies.ts`          | Extend                   | Operation policies and resource management         |
+| `text-offsets.ts`                   | Reuse if needed          | UTF-8 to UTF-16 conversion                         |
+| `ui/tpl`                            | Reuse                    | Consistent UI components                           |
+| `select-for-compare`                | Implement                | Existing context-menu integration point            |
+| `P3-preview.svelte`                 | Do not reuse directly    | Coupled to P3-specific state                       |
+| `src/lib/P3/compare/`               | Do not use               | Dead legacy implementation                         |
+
+The objective is **reuse of infrastructure, not reuse of unrelated business logic**.
+
+## **2.2 The strongest argument for CodeMirror Merge**
+
+The audit confirms that `@codemirror/merge` is not installed.
+
+However, FilesUp already uses CodeMirror 6. Before implementing a custom Rust diff engine and custom editor synchronization, evaluate the existing CodeMirror Merge package.
+
+It already provides functionality for:
+
+- Side-by-side comparison.
+- Unified comparison.
+- Changed-block alignment.
+- Highlighting differences.
+- Collapsing unchanged sections.
+- Reverting changed blocks.
+- Editor integration.
+
+There are two possible architectures.
+
+**Option A — CodeMirror Merge**
+
+Svelte UI
+
+CodeMirror Merge
+
+Rust file access
+
+Advantages
+
+Less custom code, faster implementation, existing editor integration.
+
+Limitations
+
+Main-thread processing and less control over advanced diff algorithms.
+
+**Option B — Rust diff engine**
+
+Svelte UI
+
+CodeMirror rendering
+
+Rust diff engine
+
+Advantages
+
+Background processing, algorithm control, cooperative cancellation.
+
+Limitations
+
+More custom code, alignment complexity and offset conversion.
+
+### **Recommendation**
+
+Evaluate **Option A first** for V1.
+
+Only introduce a custom Rust diff engine if CodeMirror Merge cannot satisfy the performance, accuracy or UI requirements.
+
+If a Rust engine is necessary, evaluate the `similar` crate before implementing a custom algorithm.
+
+**Never calculate the same diff twice — once in Rust and again in CodeMirror.**
+
+## **2.3 Integrate with existing folder comparison**
+
+This could become one of the strongest features of FilesUp.
+
+When folder comparison identifies two modified files, the user should be able to compare their contents immediately.
+
+**Folder comparison**
+
+3 differences
+
+P2 · D:/Backup
+
+P3 · D:/Project
+
+app.ts
+
+Modified
+
+app.ts
+
+Modified
+
+search.ts
+
+Modified
+
+search.ts
+
+Modified
+
+config.json
+
+Modified
+
+config.json
+
+Modified
+
+**Compare File Contents**
+
+&#x20;Copy to Right
+
+&#x20;Copy to Left
+
+Back to Folder Comparison
+
+**search.ts**
+
+D:/Backup
+
+const delay = 300;
+
+**search.ts**
+
+D:/Project
+
+const delay = 500;
+
+1 difference
+
+Recommended workflow:
+
+1. User compares two folders.
+2. Right-clicks a modified file.
+3. Selects **Compare File Contents**.
+4. FilesUp opens the corresponding files in P2 and P3.
+5. User closes file comparison.
+6. FilesUp restores the folder comparison session, including filters, selection, expansion and scroll position.
+
+Do not destroy the existing folder comparison session when opening file comparison.
+
+# **3. Red-team pass — what could go wrong?**
+
+The biggest risks are not the diff algorithm itself. They are state management, file safety, performance and interaction with the existing comparison mode.
+
+## **3.1 Critical risks**
+
+| Risk                                           | Required protection                                        |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| Both comparison modes active simultaneously    | Only one visible comparison workspace at a time            |
+| Existing folder comparison session lost        | Suspend and restore the session                            |
+| Unsaved editor changes lost                    | Reuse existing dirty-file protection                       |
+| Truncated files compared as complete files     | Verify full content was loaded                             |
+| Stale async results overwrite new results      | Session ID or generation-token validation                  |
+| Large files freeze the UI                      | Resource limits and performance testing                    |
+| Cancellation does not stop Rust work           | Verify cooperative cancellation                            |
+| Same file opened on both sides                 | Compare normalized paths and file identity where available |
+| External file modification                     | Detect changes before saving                               |
+| Unsupported binary files                       | Detect content type before text comparison                 |
+| Incorrect Unicode highlighting                 | Correct UTF-8/UTF-16 offset handling                       |
+| File comparison corrupts existing folder trees | Do not inject text comparison data into folder tree stores |
+| Failed comparison leaves broken workspace      | Transactional entry and exit with error recovery           |
+| Existing functionality regresses               | Keep changes to shared components minimal                  |
+
+## **3.2 Do not repeat the existing folder comparison problems**
+
+Your audit identifies several issues that should become explicit implementation rules for the new feature.
+
+| Existing problem                            | New feature rule                                |
+| ------------------------------------------- | ----------------------------------------------- |
+| Hard-coded English strings                  | All user-facing strings use i18n                |
+| Direct `invoke()` calls                     | Use centralized invocation infrastructure       |
+| Ignored `Cancelled` events                  | Handle cancellation explicitly                  |
+| Ignored `Error` events                      | Handle every terminal state                     |
+| Missing error handling                      | Catch and report failures                       |
+| View modes not restored                     | Snapshot and restore complete panel state       |
+| Unsupported three-way mode selectable       | Never expose unimplemented functionality        |
+| Duplicate stores and legacy implementations | One authoritative feature store                 |
+| No tests                                    | Test lifecycle, validation and diff correctness |
+
+Also preserve English search anchors for translated UI strings, consistent with your existing FilesUp search requirements.
+
+```
+// Search anchor: Compare with…
+```
+
+## **3.3 Comparison lifecycle**
+
+Avoid introducing multiple independent booleans such as:
+
+```
+compareModeOn
+fileCompareModeOn
+folderCompareModeOn
+isComparing
+isCompareLoading
+```
+
+Independent flags can produce contradictory states.
+
+Prefer a single authoritative workspace mode:
+
+```
+type WorkspaceMode =
+  | 'normal'
+  | 'folder-compare'
+  | 'file-compare';
+```
+
+Keep the operation status separate:
+
+```
+type CompareStatus =
+  | 'idle'
+  | 'loading'
+  | 'comparing'
+  | 'ready'
+  | 'cancelled'
+  | 'error';
+```
+
+This is a proposed state model. The next agent should first check whether an existing layout controller already provides an equivalent mechanism.
+
+## **3.4 File size and performance**
+
+A 2 MB text file containing thousands of short lines can be much more expensive to compare than a larger file containing mostly identical content.
+
+Therefore, file size alone is not sufficient to predict comparison performance.
+
+| Protection           | Recommendation                                      |
+| -------------------- | --------------------------------------------------- |
+| File size            | Start with the existing 2 MB limit per file         |
+| Line count           | Establish a limit through testing                   |
+| Extremely long lines | Limit expensive character-level comparisons         |
+| Diff complexity      | Use a computation budget or timeout                 |
+| Memory               | Avoid unnecessary copies of full file content       |
+| Recomparison         | Debounce changes and discard stale results          |
+| Large files          | Never silently truncate and report complete results |
+
+Suggested error messages:
+
+| Situation                    | Message                                               |
+| ---------------------------- | ----------------------------------------------------- |
+| File exceeds supported limit | This file is too large to compare.                    |
+| Binary file                  | This file type is not supported for text comparison.  |
+| Comparison cancelled         | Comparison cancelled.                                 |
+| Comparison failed            | Could not compare the selected files.                 |
+| File changed externally      | This file has changed on disk. Reload it to continue. |
+| Exact match                  | Files are identical.                                  |
+| Filtered match               | No differences found with the current filters.        |
+
+The 2 MB limit is a conservative starting point based on the existing preview workflow, not a benchmarked comparison limit.
+
+## **3.5 Read-only V1 versus merge functionality**
+
+I recommend separating comparison from editing.
+
+| Feature                   | V1  | V2     |
+| ------------------------- | --- | ------ |
+| Open two files            | Yes | Yes    |
+| Side-by-side comparison   | Yes | Yes    |
+| Syntax highlighting       | Yes | Yes    |
+| Line and word differences | Yes | Yes    |
+| Synchronized scrolling    | Yes | Yes    |
+| Previous/next difference  | Yes | Yes    |
+| Changes only              | Yes | Yes    |
+| Basic comparison filters  | Yes | Yes    |
+| Swap files                | Yes | Yes    |
+| Replace comparison file   | Yes | Yes    |
+| Merge changes             | No  | Yes    |
+| Edit and save             | No  | Yes    |
+| Undo merge operations     | No  | Yes    |
+| Three-way merge           | No  | Future |
+| AI summary                | No  | Future |
+
+Read-only V1 significantly reduces implementation complexity and the risk of damaging files.
+
+V2 can reuse the existing dirty-file and save infrastructure after the comparison workspace is stable.
+
+# **4. Improvements to the original audit**
+
+The audit is technically detailed, but several conclusions need additional qualification before an agent starts implementing.
+
+| Original finding              | Improvement                                                                              |
+| ----------------------------- | ---------------------------------------------------------------------------------------- |
+| Metadata only                 | Clarify that hashes can detect content inequality but cannot display content differences |
+| Two implementations, one dead | Verify all import and dynamic loading paths before deleting legacy code                  |
+| Reuse `cancel.rs`             | Verify cancellation actually stops work, not just frontend waiting                       |
+| Reuse `invoke-op.ts`          | Inspect the existing operation ID serialization and policy behavior                      |
+| No diff crate installed       | Check CodeMirror Merge before adding a Rust dependency                                   |
+| Existing panel lifecycle      | Fix or avoid the incomplete restoration behavior                                         |
+| Context-menu stub exists      | Extend the existing action rather than create a duplicate                                |
+| P3 preview cannot be reused   | Reuse its independent editor utilities, not the coupled component                        |
+| Same-extension validation     | Keep it for V1, but also verify actual content compatibility                             |
+| No tests                      | Add targeted tests to the new feature without expanding into a full legacy rewrite       |
+
+### **Missing audit questions**
+
+Before coding, the next agent should answer these questions by reading the relevant implementation:
+
+- Where is the authoritative P2/P3 layout state?
+- How can comparison editors replace folder trees without modifying their internal stores?
+- How are unsaved files protected when switching workspace modes?
+- Can the existing file-reading API guarantee complete content?
+- How are file encoding, BOM and line endings handled?
+- Can a folder comparison session be suspended without destroying it?
+- Does the existing cancellation pipeline work correctly?
+- Which existing CodeMirror utilities can be imported independently?
+- How are external file changes detected?
+
+These are targeted implementation questions, not a request to perform another full repository audit.
+
+# **5. Final recommended implementation scope**
+
+**Stage 1 — Foundation**
+
+Verify the live layout and comparison entry points
+
+Evaluate CodeMirror Merge
+
+Create compare-v1 feature
+
+Implement shared comparison service and store
+
+Implement workspace snapshot and restoration
+
+**Stage 2 — Opening files**
+
+Home → Compare Files
+
+Native file picker and empty placeholders
+
+One selected file in P2 and P3
+
+Two selected files in one panel
+
+Compare with… context-menu action
+
+Select for Compare / Compare with Selected
+
+Drag and drop
+
+Open from folder comparison results
+
+**Stage 3 — Comparison UI**
+
+Read-only side-by-side editors
+
+Line and word-level highlighting
+
+Synchronized scrolling
+
+Previous / next difference
+
+Changes only
+
+Basic comparison filters
+
+Swap files and select another file
+
+Status bar and difference counts
+
+**Stage 4 — Verification**
+
+File validation and resource limits
+
+Cancellation and stale-result protection
+
+Error recovery
+
+Restore normal and folder comparison workspaces
+
+i18n and English search anchors
+
+Tests, type checking and compilation
+
+# **6. Prompt for the next AI agent**
+
+The following prompt consolidates the audit, architectural decisions, first-principles analysis, steelman arguments and red-team protections.
+
+# Implement File Comparison V1 — FilesUp
+
+## Objective
+
+Implement a modern, lightweight, read-only file comparison feature using the existing Tauri 2 + Svelte 5 + CodeMirror 6 architecture.
+
+The feature must compare actual file contents, not just metadata or hashes. Keep the UI simple, fast and consistent with FilesUp.
+
+## 1. Existing implementation
+
+FilesUp already has a live folder comparison feature:
+
+- Frontend: `src/lib/features/compare/`
+- Rust: `src-tauri/src/compare/`
+- Live store: `compare-store.svelte.ts`
+- Mode controller: `compare-mode-controller.svelte.ts`
+
+Folder comparison matches entries by relative path and compares metadata or hashes. It does not calculate text differences.
+
+The legacy implementation in `src/lib/P3/compare/` is dead according to the existing audit. Do not extend, copy or delete it as part of this task.
+
+Keep folder comparison and file comparison independent. Do not rename or refactor the existing folder comparison feature unnecessarily.
+
+## 2. Before implementation
+
+Read the relevant implementation directly:
+
+- `compare-mode-controller.svelte.ts`
+- `layout/tabs/Tab1Layout.svelte`
+- `folderTree/contextMenu/contextMenuActions.ts`
+- Existing CodeMirror editor utilities
+- Existing file-reading and file-validation APIs
+- `tauri/invoke-op.ts`
+- `system/async/policies.ts`
+- Existing dirty-file protection and cancellation infrastructure
+- `package.json` and `Cargo.toml`
+
+Read only the relevant functions and sections. Do not perform another broad repository audit.
+
+When a search identifies a relevant source file, read its implementation immediately. Do not spend the remaining tool budget on additional speculative searches.
+
+Evaluate `@codemirror/merge` before implementing a custom diff engine. Prefer the simplest architecture that meets the requirements.
+
+If CodeMirror Merge is insufficient, explain the specific limitation and evaluate a Rust diff engine using the `similar` crate.
+
+Do not calculate the same diff independently in both Rust and CodeMirror.
+
+## 3. Folder structure and naming
+
+Create the feature under:
+
+```
+src/lib/compare-v1/
+├── main.svelte
+├── toolbar.svelte
+├── panel.svelte
+├── placeholder.svelte
+├── service.ts
+├── store.svelte.ts
+└── types.ts
+```
+
+This is the suggested initial structure. Create additional files only when necessary.
+
+If a dedicated Rust engine is required:
+
+```
+src-tauri/src/compare_v1/
+├── mod.rs
+├── commands.rs
+├── diff.rs
+└── types.rs
+```
+
+Naming rules:
+
+- Use `main.svelte` as the root component.
+- Do not repeat the root folder name in filenames.
+- Do not use names such as `compare-toolbar.svelte`, `compare.service.ts` or `compare-store.svelte.ts`.
+- Use short, descriptive filenames.
+- Use `.svelte.ts` for modules containing Svelte runes.
+- Keep the version number in the root folder only.
+- Avoid unnecessary abstraction layers, files and subfolders.
+
+## 4. Shared entry point
+
+All entry points must use one shared service:
+
+```
+openComparison(leftPath?, rightPath?)
+```
+
+Add other service methods only as needed.
+
+Use one authoritative file comparison store. Do not duplicate state across panels, toolbar, context menus and services.
+
+P2 is the left comparison panel. P3 is the right comparison panel. P1 remains optional.
+
+## 5. Opening files
+
+Support the following workflows:
+
+### A. P2 and P3 selection
+
+When one file is checked in each panel, show **Compare Files** in the context menu.
+
+If multiple files are checked in either panel, display:
+
+“Multiple files selected in the left panel. Please select only one file.”
+
+“Multiple files selected in the right panel. Please select only one file.”
+
+### B. Two files in one panel
+
+When exactly two compatible files are selected in one panel, show **Compare Selected Files**.
+
+Use selection order when available; otherwise, use displayed list order.
+
+### C. Home page
+
+Add **Compare Files** to the Home page.
+
+Open empty P2 and P3 comparison panels with:
+
+- File selection icon
+- “Select a file”
+- “or drop a file here”
+
+Clicking the placeholder opens the native OS file picker.
+
+Support drag and drop from the OS file explorer, bookmarks and internal file lists.
+
+Automatically start comparison when both files are valid and loaded.
+
+### D. P3 editor
+
+Add **Compare with…** to the editor and file-header context menus.
+
+Keep the current file in P3. Open the selected second file in P2.
+
+### E. Folder tree
+
+Add **Compare with…** to the file context menu.
+
+Open the original file in P2 and the selected second file in P3.
+
+### F. Select for Compare
+
+Implement the existing `select-for-compare` context-menu stub.
+
+Remember the first file while the user navigates to another folder.
+
+Show **Compare with Selected** for the second file.
+
+### G. Existing folder comparison
+
+For matching file pairs, add **Compare File Contents**.
+
+Open both corresponding files in the new file comparison workspace.
+
+Preserve the existing folder comparison session and restore it when file comparison closes.
+
+### H. Optional P1
+
+If P1 is visible:
+
+- Single-click selects a file.
+- Double-click fills the first empty comparison panel.
+- When both panels are occupied, use the active comparison panel.
+- Context menu: **Open on Left**, **Open on Right**.
+- Drag and drop opens the file in the destination panel.
+
+## 6. File validation
+
+V1 supports compatible text files with the same extension, compared case-insensitively.
+
+Validate:
+
+- Both files exist and are readable.
+- Both are supported text files.
+- Both have the same extension.
+- Both represent different files.
+- Both are loaded completely.
+- Neither exceeds the supported resource limits.
+
+Handle extensionless text files consistently.
+
+Do not rely on extension alone to detect binary content.
+
+Use the existing 2 MB full-file limit as an initial conservative limit unless testing supports a different value.
+
+Never silently truncate a file and report a complete comparison.
+
+Use existing file encoding, BOM and line-ending handling where available.
+
+## 7. UI requirements
+
+Use existing FilesUp UI templates, icons, CodeMirror themes and syntax highlighting.
+
+Keep the interface minimal and content-first.
+
+Provide:
+
+- Side-by-side read-only editors.
+- File names and full-path tooltips.
+- Select another file.
+- Close file.
+- Swap files.
+- Line-level and word-level differences.
+- Synchronized scrolling and changed-block alignment.
+- Previous / next difference.
+- Current difference index and total count.
+- Changes only.
+- Basic comparison filters.
+- Comparison status.
+- Close comparison.
+
+Use subtle difference backgrounds and stronger highlighting for changed characters.
+
+Support light and dark themes.
+
+Do not expose unfinished features or nonfunctional controls.
+
+Do not implement merge, editing, saving, three-way comparison, AI summaries or additional binary formats in V1.
+
+## 8. Workspace lifecycle
+
+Only one comparison workspace may be visible at a time.
+
+Before entering file comparison:
+
+- Protect existing unsaved changes using the current dirty-file workflow.
+- Snapshot the previous workspace and panel state.
+- Preserve P1/P2/P3 visibility, panel sizes, view modes, selections, expansion and scroll positions where applicable.
+- Preserve any active folder comparison session.
+
+When file comparison closes or fails to initialize, restore the previous workspace correctly.
+
+Do not destroy folder tree stores or inject file comparison rows into them.
+
+Reuse the existing layout controller where practical. Do not introduce conflicting mode flags.
+
+Do not reuse `P3-preview.svelte` directly as a comparison editor because it is coupled to P3-specific navigation and state.
+
+## 9. Async operations and performance
+
+Use existing centralized Tauri invocation and async policies for Rust operations.
+
+Do not copy the direct `invoke()` pattern from the existing folder comparison client.
+
+Verify operation ID serialization and cancellation behavior before relying on them.
+
+Handle every operation state:
+
+- Idle
+- Loading
+- Comparing
+- Ready
+- Cancelled
+- Error
+
+When either file changes:
+
+- Cancel or invalidate the previous operation.
+- Discard stale results using session IDs or generation tokens.
+- Never let old results overwrite a newer comparison.
+
+Use bounded resource consumption. Test large files, many differences and extremely long lines.
+
+If CodeMirror Merge blocks the UI beyond acceptable limits, reduce the supported limits or evaluate a background diff engine.
+
+Avoid unnecessary file reads, repeated diff calculations, duplicate listeners and unnecessary model/tool calls.
+
+Dispose editors, listeners, timers and session resources when no longer needed.
+
+## 10. Localization
+
+Use the existing i18n infrastructure for all user-facing text, tooltips, status messages and errors.
+
+Do not hard-code English UI strings.
+
+Keep English search anchors near translated UI elements:
+
+```
+// Search anchor: Compare with…
+```
+
+## 11. Testing and acceptance criteria
+
+Verify:
+
+- Identical files.
+- Modified lines and words.
+- Added and removed lines.
+- Empty files.
+- Unicode and multilingual text.
+- Different line endings.
+- Unsupported binary files.
+- Oversized files.
+- Same file selected twice.
+- Missing or unreadable files.
+- Incompatible extensions.
+- Rapid file replacement.
+- Cancellation and stale results.
+- Opening and closing comparison repeatedly.
+- Restoration of normal workspace state.
+- Restoration of folder comparison state.
+- Protection of unsaved editor changes.
+- Light and dark themes.
+- Existing folder comparison continues working.
+
+Run relevant tests, type checking and compilation. Do not claim success for checks that were not run.
+
+## 12. Implementation rules
+
+- Keep the implementation simple.
+- Reuse working infrastructure.
+- Do not copy dead or deprecated code.
+- Do not refactor unrelated features.
+- Do not fix unrelated legacy problems unless they directly block this feature.
+- Do not add dependencies without a clear reason.
+- Keep shared-file modifications minimal.
+- Keep folder and file comparison state independent.
+- Implement working functionality, not placeholders for future functionality.
+
+Before editing, provide a short implementation plan identifying the chosen diff architecture, integration points and files to create or modify.
+
+After implementation, report:
+
+1. What was implemented.
+2. Files created and modified.
+3. Existing infrastructure reused.
+4. Tests and checks actually performed.
+5. Known limitations and unresolved issues.
+
+**Key decisions made in this review:** keep the existing folder comparison untouched, use `compare-v1` as an independent feature, evaluate CodeMirror Merge before building a Rust diff engine, use `store.svelte.ts` for runes, and make V1 read-only.
+
+These decisions minimize implementation risk and unnecessary code while leaving room for professional merge functionality in V2. The remaining uncertainties are CodeMirror Merge performance, cancellation reliability and the existing workspace restoration mechanism; the implementing agent should verify those directly rather than assume they work.

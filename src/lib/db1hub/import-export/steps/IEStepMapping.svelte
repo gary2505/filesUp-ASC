@@ -6,6 +6,7 @@ PURPOSE: Step 4 — Column / field mapping (import only, SQL drivers)
          Not shown for NoSQL Object mode.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepMapping" | "import column mapping step"
 	// CRITICAL for next agent:
 	// 1) columnMappings are populated by parent from file-header detection (backend command)
@@ -43,29 +44,28 @@ PURPOSE: Step 4 — Column / field mapping (import only, SQL drivers)
 
 <div class="space-y-3 max-w-2xl">
 	<div class="flex items-center justify-between">
-		<p class="text-sm font-medium">Column mapping</p>
+		<p class="text-sm font-medium">{$uiText("ui.db1hub.column_mapping" /* Column mapping */, "Column mapping")}</p>
 		<div class="flex gap-3 text-xs opacity-60">
-			<span>{okCount} importing</span>
-			{#if skipCount > 0}<span class="text-warning">{skipCount} skipped</span>{/if}
-			{#if warnCount > 0}<span class="text-error">{warnCount} warnings</span>{/if}
+			<span>{$uiText("ui.copy.importing" /* {value1} importing */, "{value1} importing", { value1: (okCount) })}</span>
+			{#if skipCount > 0}<span class="text-warning">{$uiText("ui.copy.skipped" /* {value1} skipped */, "{value1} skipped", { value1: (skipCount) })}</span>{/if}
+			{#if warnCount > 0}<span class="text-error">{$uiText("ui.copy.warnings" /* {value1} warnings */, "{value1} warnings", { value1: (warnCount) })}</span>{/if}
 		</div>
 	</div>
 
 	{#if state.columnMappings.length === 0}
 		<div class="alert alert-info py-2 text-xs">
-			Column detection will run automatically when you proceed past this step.
-			You can review and adjust mappings here after detection.
+			{$uiText("ui.db1hub.column_detection_will_run_automatically_when_you_proce" /* Column detection will run automatically when you proceed past this step. You can review and adjust mappings here after detection. */, "Column detection will run automatically when you proceed past this step. You can review and adjust mappings here after detection.")}
 		</div>
 	{:else}
 		<div class="overflow-x-auto border border-base-300 rounded-lg">
 			<table class="table table-xs w-full">
 				<thead>
 					<tr class="bg-base-200">
-						<th class="text-xs font-medium">File column</th>
-						<th class="text-xs font-medium">Target column</th>
-						<th class="text-xs font-medium">Source type</th>
-						<th class="text-xs font-medium">Target type</th>
-						<th class="text-xs font-medium">Action</th>
+						<th class="text-xs font-medium">{$uiText("ui.db1hub.file_column" /* File column */, "File column")}</th>
+						<th class="text-xs font-medium">{$uiText("ui.db1hub.target_column" /* Target column */, "Target column")}</th>
+						<th class="text-xs font-medium">{$uiText("ui.db1hub.source_type" /* Source type */, "Source type")}</th>
+						<th class="text-xs font-medium">{$uiText("ui.db1hub.target_type" /* Target type */, "Target type")}</th>
+						<th class="text-xs font-medium">{$uiText("ui.common.action", "Action")}</th>
 					</tr>
 				</thead>
 				<tbody>

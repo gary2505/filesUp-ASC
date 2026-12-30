@@ -1,4 +1,7 @@
+import type { Addons, preparePdfImport } from '$lib/file-converter/converter-v1-0/service';
 import { invokeOp } from '$lib/tauri/invoke-op';
+import { isDocumentArtifact } from '$lib/shared/document-lock';
+import { uiMessage } from '$lib/features/languages/i18n';
 import { officeTrace } from './office-typing-trace'; // T:TYP
 import type {
 	EditCommand,
@@ -35,14 +38,15 @@ export function isStaleOfficeRevision(error: unknown): boolean {
 }
 
 // UI -> existing application bridge -> request policies -> native adapter.
-async function call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(command: string, args: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
 	const request = args.request as { expectedRevision?: Revision; operationId?: string } | undefined; // T:TYP
 	const trace = officeTrace(`rpc:${command}`, String(args.sessionId ?? args.path ?? ''), `rev=${args.revision ?? request?.expectedRevision ?? '-'} op=${request?.operationId ?? '-'} page=${args.page ?? '-'}`); // T:TYP
 	try {
 		const result = await invokeOp<T>(`office_v2_${command}`, args, {
-			opName: `office.${command}`,
+			opName: args.pdfImport ? 'converter.run' : `office.${command}`,
 			panel: 'P3',
-			processType: 'other'
+			processType: 'other',
+			signal
 		}).promise;
 		trace('TEND', `rev=${(result as { revision?: Revision } | null)?.revision ?? '-'} bytes=${result instanceof ArrayBuffer ? result.byteLength : '-'} count=${Array.isArray(result) ? result.length : '-'}`); // T:TYP
 		return result;
@@ -58,11 +62,12 @@ export class OfficeClient {
 	private requestId: string | null = null;
 	private sessionId: string | null = null;
 
-	async open(path: string): Promise<OpenedDocument> {
+	async open(path: string, pdfImport?: Awaited<ReturnType<typeof preparePdfImport>>, signal?: AbortSignal, comparison = false, docxAsOdt = false): Promise<OpenedDocument> {
+		if (isDocumentArtifact(path)) throw new Error(uiMessage('office.lock.artifact', 'Temporary and lock files cannot be previewed as documents.'));
 		const requestId = crypto.randomUUID();
 		this.requestId = requestId;
 		try {
-			const result = await call<OpenedDocument>('open', { path, viewId: this.viewId, requestId });
+			const result = await call<OpenedDocument>('open', { path, viewId: this.viewId, requestId, pdfImport, comparison, docxAsOdt }, signal);
 			if (this.requestId !== requestId) {
 				await call('close', { sessionId: result.sessionId });
 				throw new Error('Office open was superseded');
@@ -112,7 +117,31 @@ export class OfficeClient {
 		return call('assess_save', this.args({ request }));
 	}
 	save(request: SaveRequest, authorization: SaveAuthorization | null = null): Promise<SaveResult> {
+		if (request.destination && isDocumentArtifact(request.destination)) {
+			return Promise.reject(new Error(uiMessage('office.lock.invalidDestination', 'Choose a different filename for this document.')));
+		}
 		return call('save', this.args({ request, authorization }));
+	}
+	cleanup(token: string): Promise<void> {
+		return call('cleanup', this.args({ token }));
+	}
+	recheck(): Promise<boolean | null> {
+		return call('recheck', this.args());
+	}
+	stageExport(request: SaveRequest, assessmentId: string, target: {
+		destination: string;
+		stamp: string;
+		destinationStamp: string | null;
+		otherPath: string;
+		addons: Addons;
+	}): Promise<{ id: string; path: string }> {
+		return call('stage_export', this.args({ request, assessmentId, target }));
+	}
+	finishExport(token: string, approve: boolean): Promise<void> {
+		return call('finish_export', this.args({ token, approve }));
+	}
+	splitOdt(revision: Revision, page: number): Promise<[string, string]> {
+		return call('split_odt', this.args({ revision, page }));
 	}
 	layout(revision: Revision): Promise<PageInfo[]> {
 		return call('layout', this.args({ revision }));

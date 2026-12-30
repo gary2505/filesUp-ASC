@@ -1,0 +1,306 @@
+## 1. How long will it take?
+
+**My recommendation is to budget 4–8 hours for a focused round of general rendering improvements**, followed by a review of the measured results.
+
+| Work | Planning estimate |
+|---|---:|
+| Establish baseline and diagnose systematic differences | 20–40 min |
+| Page geometry and rounding | 20–45 min |
+| Text layout and font metrics | 1–3 hours |
+| Tables | 1–2 hours |
+| Lists and graphics | 30–60 min |
+| Rasterization and regression verification | 45–90 min |
+
+These are planning estimates, not measured execution times or guarantees. Exact pixel parity across arbitrary ODT and DOCX documents could require substantially longer.
+
+**Yes, we can work faster without sacrificing accuracy or native independence.** The biggest opportunity is changing how we diagnose and verify rendering problems.
+
+## 2. Why is this taking so long?
+
+LibreOffice contains a mature document layout engine. FilesUP independently reproduces many of its decisions.
+
+Rendering a document involves calculating where every character, line, paragraph, table and image belongs. Small differences accumulate.
+
+For example:
+
+- A slightly wider font changes where a line wraps.
+- An additional line increases paragraph height.
+- The following table moves down.
+- A page break occurs earlier.
+- Thousands of pixels become different.
+
+A report showing 150,000 different pixels might represent a handful of underlying layout problems.
+
+We previously spent too much effort optimizing individual antialiasing differences before establishing a comprehensive way to diagnose layout differences.
+
+The last IRS.odt improvement illustrates the diminishing returns. We eliminated only **25 additional pixel differences** across two pages during that iteration.
+
+That is a poor priority when general document layout still needs significant improvement.
+
+## 3. What has actually been done?
+
+### Work I can confirm from the previous execution
+
+- Improved Arial glyph rendering.
+- Improved transparent bitmap downsampling.
+- Preserved fractional glyph positioning.
+- Used unscaled font outlines to reduce conversion rounding.
+- Increased horizontal coordinate precision to 1/256 pixel.
+- Implemented native area-based glyph antialiasing.
+- Improved shallow quadratic curve rendering.
+- Added regression tests for glyph coverage and curve positioning.
+- Compared native previews against cached LibreOffice references.
+- Verified compatibility warning preservation.
+
+The principal rendering files involved were:
+
+- [odt-ink.rs](D:/filesUp/office-v1-2/src/backends/opendoc/odt-ink.rs)
+- [odt-coverage.rs](D:/filesUp/office-v1-2/src/backends/opendoc/odt-coverage.rs)
+- [page-render.rs](D:/filesUp/office-v1-2/src/backends/opendoc/page-render.rs)
+
+### Measured IRS.odt results
+
+| Iteration | Page 1 differences | Page 2 differences |
+|---|---:|---:|
+| Earlier baseline | 4,167 | 1,665 |
+| Area-based rendering | 4,140 | 1,504 |
+| Shallow curve improvement | 4,135 | 1,484 |
+
+Last independently verified results available in this conversation:
+
+- **354 tests passed**
+- 14 documents and 28 pages compared
+- 26 other pages unchanged
+- 321 compatibility warnings preserved
+
+[View the verified comparison report](D:/filesUp/office-v1-2/target/odt-span.html)
+
+Your subsequently supplied status reports exact IRS.odt parity, 363 passing tests, 35 compared pages and 238 remaining warnings. I have not independently verified those newer results in this turn.
+
+## 4. How much time was actually spent?
+
+I did not maintain a complete time ledger.
+
+| Activity | Recorded time |
+|---|---|
+| Diagnosis and investigation | Not tracked separately |
+| Writing and modifying code | Not tracked separately |
+| Rust compilation | Not tracked separately |
+| Rendering and comparisons | Not tracked separately |
+| Complete regression testing | Not tracked separately |
+| One frontend test execution | 23.90 seconds |
+| One vendor test execution | 8.66 seconds |
+
+You reported spending five hours. I cannot accurately allocate those five hours between activities.
+
+Going forward, every diagnostic run, build, comparison and test suite should have its execution time recorded.
+
+## 5. Tools and libraries actually used
+
+| Tool or library | Purpose | Necessity |
+|---|---|---|
+| Rust | Native importer and renderer | Essential |
+| Cargo | Compilation and Rust testing | Essential |
+| `casual-doc-odf` | ODT import and interpretation | Essential |
+| `casual-doc-layout` | Document layout and drawing instructions | Essential |
+| `casual-doc-model` | Document representation | Essential |
+| `casual-doc-render` | Native painting and font access | Essential |
+| `skrifa` | Font metrics and glyph outlines | Essential to current glyph implementation |
+| `tiny-skia` | Native path rasterization | Essential to current rendering architecture |
+| `image` | Bitmap processing and RGBA images | Essential |
+| LibreOffice | Generate reference output | Essential for reference generation only |
+| PowerShell | Execute builds and diagnostics | Optional |
+| Node.js | Comparison automation and experiments | Optional |
+| `@napi-rs/canvas` | Decode PNGs and measure pixel differences | Optional |
+| Vitest | Frontend regression tests | Essential for frontend verification |
+| `rustfmt` | Rust formatting checks | Optional |
+
+### Diagnostic scripts and references used
+
+| Artifact | Purpose | Necessity |
+|---|---|---|
+| `odt-layout-diagnostic` | Produce native previews and diagnostics | Essential to existing comparison workflow |
+| `metric.exe` | Calculate image error measurements | Optional |
+| `area-compare.cjs`, `span-compare.cjs` | Run corpus comparisons | Reusable |
+| `verify-area.cjs`, `verify-span.cjs` | Verify warning preservation and results | Reusable |
+| `exact.mjs` | Count differing pixels | Essential measurement |
+| `difference-area.mjs`, `difference-span.mjs` | Generate visual difference overlays | Optional |
+| `check-area.cjs`, `check-span.cjs` | Validate reports and test totals | Reusable |
+| `lossless.mjs` | Investigate compression-related differences | Optional |
+| `bend.cjs`, `edge.cjs`, `slope.cjs`, `span.cjs` | Experimental antialiasing analysis | Optional |
+| `target/irs/parity/default` | Cached LibreOffice reference | Reusable |
+| `target/irs/parity/lossless` | Lossless LibreOffice reference | Reusable |
+| `target/odf-compare-v12/` | Cached corpus previews and diagnostics | Reusable |
+
+The newer `precision-compare.cjs`, `verify-precision.cjs` and related files were identified in your pasted instructions. I have not executed them in this turn.
+
+### Actual commands previously executed
+
+```powershell
+cargo test --offline -j 4 -- --include-ignored
+```
+
+```powershell
+cargo test --offline --manifest-path vendor/casual-doc-odf/Cargo.toml -- --include-ignored
+```
+
+```powershell
+cargo test --offline --test odt-layout-diagnostic --no-run
+```
+
+```powershell
+.\node_modules\.bin\vitest.cmd run src/lib/office-v1-2 src/lib/compare-v1
+```
+
+```powershell
+node target/span-compare.cjs
+node target/verify-span.cjs
+node target/exact.mjs span
+node target/difference-span.mjs
+node target/check-span.cjs
+```
+
+The last verified test breakdown was 101 Office Rust tests, 186 vendor tests and 67 frontend tests.
+
+## 6. What is slowing us down?
+
+### Measured or documented facts
+
+| Finding | Consequence |
+|---|---|
+| Repeated compilation and diagnostic executions | Additional waiting during each iteration |
+| Last IRS iteration eliminated only 25 pixel differences | Diminishing returns from rasterization tuning |
+| Changing LibreOffice export compression affected 3,155 page-one pixels | Some differences originate in reference export behavior |
+| Seven-page baseline supplied by you contains 614,149 differing pixels | Significant unresolved visual differences |
+| Six pages reportedly differ by one pixel in height | Page geometry requires investigation |
+| Multiple nearly identical comparison scripts exist | Avoidable diagnostic maintenance |
+
+### Hypotheses requiring measurement
+
+These are plausible explanations, not established root causes.
+
+- Inconsistent conversion between twips, points and device pixels.
+- Different font metrics or fallback font selection.
+- Accumulated fractional positioning errors.
+- Different paragraph spacing and line-height calculations.
+- Table sizing and cell-padding differences.
+- Differences in anchored image positioning.
+- Different border and glyph rasterization algorithms.
+
+We should establish which explanations account for the most error before changing the renderer.
+
+## 7. How to accelerate development
+
+| Improvement | Expected benefit | Risk |
+|---|---|---|
+| Reuse cached LibreOffice PDFs and PNGs | Avoid repeated reference generation | Low, provided source and settings are validated |
+| Build the diagnostic executable once per relevant code change | Avoid unnecessary compilation | Low |
+| Preserve incremental Cargo builds | Reduce rebuild time | Low |
+| Run affected-page comparisons first | Shorter feedback cycle | Low with subsequent corpus verification |
+| Run focused unit tests first | Detect mistakes earlier | Low |
+| Reuse one comparison utility | Reduce duplicated scripts and measurement inconsistencies | Low |
+| Compare layout coordinates directly | Identify underlying positioning errors faster | Low |
+| Generate difference heatmaps | Identify systematic displacement | Low |
+| Run independent verification tasks concurrently | Reduce waiting | Low if build contention is controlled |
+| Record execution times automatically | Identify genuine performance bottlenecks | Low |
+
+**The most important improvement is direct layout comparison.**
+
+Instead of repeatedly changing an antialiasing calculation and examining screenshots, compare the underlying document geometry.
+
+For example, a diagnostic could report the following illustrative output:
+
+| Element | LibreOffice | Native | Difference |
+|---|---:|---:|---:|
+| Paragraph baseline | 142.50 | 143.50 | +1.00 px |
+| Table left edge | 72.00 | 73.00 | +1.00 px |
+| Image width | 180.00 | 180.00 | 0 |
+| Line height | 13.80 | 14.00 | +0.20 px |
+
+These are example values, not measurements from test.odt.
+
+This approach would identify whether one shared calculation is responsible for thousands of differing pixels.
+
+## 8. Recommended general ODT/DOCX improvement plan
+
+The objective should be improving the shared document engine. `test.odt` should serve as one diagnostic sample alongside the broader corpus.
+
+| Priority | General improvement | Expected benefit | Regression risk | Verification |
+|---|---|---|---|---|
+| 1 | Page geometry, units, margins and rounding | Consistent page dimensions and positioning | Medium | Compare dimensions and content bounds across every page |
+| 2 | Font resolution, glyph advances, kerning and line wrapping | Correct widespread text displacement | High | Compare font names, baselines, line endings and page breaks |
+| 3 | Table widths, padding, merged cells and row heights | Correct table-heavy documents | High | Compare cell rectangles, borders and text placement |
+| 4 | List markers, numbering and indentation | Correct structured documents | Medium | Compare marker positions and numbering sequences |
+| 5 | Graphics, anchors, scaling and transparency | Correct image-heavy documents | Medium | Compare image bounds and rendered pixels |
+| 6 | Rasterization, antialiasing and compositing | Reduce remaining fine visual differences | Medium | Compare pixel counts, error magnitude and maximum differences |
+
+### Important architectural distinction
+
+ODT and DOCX have different source formats and compatibility rules.
+
+The preferred architecture is:
+
+```text
+ODT importer  ──┐
+                ├── Shared document model
+DOCX importer ──┘            │
+                             ▼
+                      Shared layout
+                             │
+                             ▼
+                     Native renderer
+```
+
+Fix shared calculations in the shared engine where their semantics match. Keep format-specific interpretation inside the appropriate importer.
+
+This allows an improvement discovered through an ODT document to benefit DOCX documents as well.
+
+The existing ODT regression corpus alone cannot demonstrate DOCX compatibility. Representative DOCX documents must also be included.
+
+## 9. How each change should be accepted
+
+Every meaningful change should pass the following checks:
+
+1. Reproduce the original baseline.
+2. Identify a measurable underlying problem.
+3. Implement a general correction.
+4. Run focused regression tests.
+5. Compare affected pages immediately.
+6. Verify the broader document corpus.
+7. Reject changes introducing regressions.
+8. Confirm warning and source-data preservation.
+9. Run the complete test suites before completion.
+
+Track all of these measurements:
+
+- Page count and dimensions.
+- Differing pixel count.
+- Mean absolute pixel error.
+- Maximum pixel error.
+- Text baselines and line wrapping.
+- Table and image geometry.
+- Compatibility warnings.
+- Test results.
+- Execution time.
+
+A smaller pixel count alone is insufficient if text disappears, page breaks change incorrectly or individual visual errors become worse.
+
+## 10. What can begin immediately?
+
+The next implementation session can begin with:
+
+1. Reproduce the latest 35-page baseline.
+2. Verify the reported exact IRS.odt parity.
+3. Consolidate existing diagnostic utilities.
+4. Extract and compare reference and native layout coordinates.
+5. Investigate the recurring page-height discrepancy.
+6. Implement the first verified general geometry correction.
+7. Measure its effect across ODT and available DOCX documents.
+
+There is no known fundamental blocker preventing this work.
+
+The genuine uncertainties are the underlying causes of the current differences, the availability of representative DOCX regression documents, and how closely independent rasterization can reproduce LibreOffice's output.
+
+**My recommendation:** Stop treating individual pixel discrepancies as the primary development target. Prioritize systematic corrections that improve many documents simultaneously, while retaining exact pixel comparisons as a strict verification tool.
+
+No code, documents or workspace files were changed in this turn, in accordance with your explicit no-coding request.

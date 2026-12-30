@@ -45,6 +45,9 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 -------------------------------------------------------------------------------
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import type { TreeNode, FileItem } from '$lib/shared/core-types';
 	import { get } from 'svelte/store';
@@ -78,9 +81,10 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 	import { setCacheLimit } from '$lib/folderTree/thumbnail/thumbnail.types';
 
 	// Stores
-	import { sortGroupStore } from '$lib/P2/store/sortGroup.store';
+	import { applySortGroupSelection, sortGroupStore, type SortGroupState } from '$lib/P2/store/sortGroup.store';
 	import { viewState } from '$lib/P2/store/view.store';
 	import { folderViewStore } from '$lib/P2/store/folderView.store';
+	import { activeTabId } from '$lib/features/tabs/active-tab-store';
 	import { createSelection, activePanelSelectionCount } from '$lib/P2/store/selection.store';
 	import { globalSelection } from '$lib/stores/globalSelection.store';
 	import { panelStateActions } from '$lib/features/sidepanel/side-panel-store';
@@ -104,6 +108,7 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 	// Navigation
 	import { navHistory, type PanelId } from '$lib/P2/NavigationHistory/ephemeral';
 	import { parentOf, folderName as extractFolderName } from '$lib/P2/NavigationHistory/pathUtils';
+	import { aliasCoversPath, type PathAlias } from '$lib/P2/utils/breadcrumbPath';
 	import {
 		isEmptyListSpace,
 		detectEmptySpaceAction,
@@ -134,7 +139,10 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 
 	// File Operations
 	import * as fileOps from '$lib/P2/parts/fileOperations';
+	import { historyState, redoLatest, undoLatest } from '$lib/P2/services/history.service';
 	import {
+		createFileOnDisk,
+		createFolderOnDisk,
 		createNewFolderInstant,
 		createNewFileInstant,
 		type DirEntry,
@@ -164,6 +172,12 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 	import { createDeleteActions } from '$lib/P2/parts/folderTreePanelDelete';
 	import { createNavigationActions } from '$lib/P2/parts/folderTreePanelNavigation';
 	import { createDragDropActions } from '$lib/P2/parts/folderTreePanelDragDrop';
+	import {
+		acceptDragOver,
+		getDragPaths,
+		hasDragPaths,
+		validDropSources
+	} from '$lib/folderTree/parts/drag-drop';
 	import { createRenameService } from '$lib/P2/parts/renameService';
 	import { normalizePathSafe } from '$lib/P2/utils/breadcrumbPath';
 	import { normalizePathId } from '$lib/shared/path-id';
@@ -171,12 +185,12 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 
 	// P3 Integration
 	import { p3Actions } from '$lib/P3/Preview/stores/p3.store';
-	import { p3PreviewPath } from '$lib/P3/Preview/stores/p3.store';
+	import { p3PreviewImagePath, p3PreviewPath } from '$lib/P3/Preview/stores/p3.store';
 	import { kindOf } from '$lib/P3/Preview/filetypes';
 
 	// Keyboard
 	import { makeTreeNavOptionsN } from '$lib/keyboard/panels-nav-glue.normalized';
-	import { createTreeKeyHandler } from '$lib/keyboard/key-navigation-helpers';
+	import { createTreeKeyHandler, focusFileTree, revealPreviewRow } from '$lib/keyboard/key-navigation-helpers';
 
 	// Utils
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
@@ -194,21 +208,30 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 		folderPath = '',
 		folderName = '',
 		navigationKey = 0,
+		pathAlias = null,
+		keyboardEnabled = true,
 		onpathChanged,
-		onfolderSelected
+		onfolderSelected,
+		onfilefocus
 	}: {
 		panelId: PanelId;
 		folderPath: string;
 		folderName: string;
 		navigationKey: number;
+		/** Friendly breadcrumb label for folderPath's root (set when the navigation came from a pin). */
+		pathAlias?: PathAlias | null;
+		keyboardEnabled?: boolean;
 		onpathChanged?: (data: { path: string; name: string; displayPath: string }) => void;
 		onfolderSelected?: (data: { path: string; name: string; isDirectory: boolean }) => void;
+		onfilefocus?: (path: string) => void;
 	} = $props();
 
 	// Local state
 	let loading = $state(false);
 	let error = $state('');
 	let currentPath = $state('');
+	/** Active breadcrumb alias; retained while navigating inside the pinned root, cleared outside it. */
+	let currentPathAlias = $state<PathAlias | null>(null);
 	let currentFolderName = '';
 	let navEpoch = 0;
 	let requestId = 0;
@@ -246,22 +269,14 @@ REPORT: Main P2 file browser panel orchestrating navigation, selection, file ops
 	let contextMenuTarget: ContextTarget | null = $state(null);
 	let contextMenuVisible = $state(false);
 
-	// ?? SEARCH: "auto focus panel" - Focus panel when it becomes active for keyboard events
-	// Re-focuses the real keyboard target whenever the store marks this panel as active.
 	$effect(() => {
-		if ($activePanel.currentPanelFocus === panelId && panelRoot && typeof window !== 'undefined') {
-			requestAnimationFrame(() => {
-				if (panelRoot && !panelRoot.contains(document.activeElement)) {
-					// ðŸ” SEARCH: "P2 active focus treeRoot" | "tab to P2 arrows"
-					// CRITICAL for next agent: P2 arrow-key navigation is bound to treeRoot, not panelRoot, so active-panel focus restoration must prefer treeRoot or Tab-to-P2 will show the blue border but keyboard navigation will be dead.
-					if (treeRoot) {
-						focusTree();
-					} else {
-						panelRoot.focus({ preventScroll: true });
-					}
-				}
-			});
-		}
+		const root = treeRoot;
+		const tabId = $activeTabId;
+		if (!keyboardEnabled || $activePanel.currentPanelFocus !== panelId || !root) return;
+		const frame = requestAnimationFrame(() => {
+			if (get(activeTabId) === tabId) focusFileTree(root, true);
+		});
+		return () => cancelAnimationFrame(frame);
 	});
 	let contextMenuX = $state(0);
 	let contextMenuY = $state(0);
@@ -673,69 +688,45 @@ loadMoreChildren(rootId);
 	});
 
 	// ?? +Tree Mode: Load recursive items when groupRecursive is enabled
-	let recursiveLoading = false;
-	let lastRecursivePath = '';
-	let lastRecursiveState = false;
+	let lastRecursiveRequest: number | null = null;
 
 	$effect(() => {
-		const isGroupMode = $sortGroupStore.mode === 'group';
-		const isRecursive = $sortGroupStore.groupRecursive;
+		const tabId = $activeTabId;
+		if (loading || tabId !== lastNavTabId) return;
 		const path = currentPath;
+		const recursive = $sortGroupStore.mode === 'group' && $sortGroupStore.groupRecursive;
+		const navRequest = requestId;
 
-		// Only trigger when switching TO recursive mode or when path changes while in recursive mode
-		if (isGroupMode && isRecursive && path) {
-			const stateChanged = lastRecursiveState !== isRecursive || lastRecursivePath !== path;
-
-			if (stateChanged && !recursiveLoading) {
-				lastRecursiveState = isRecursive;
-				lastRecursivePath = path;
-				recursiveLoading = true;
-
-				// console.log('[P2] ?? +Tree mode activated, loading recursive items:', path);
-
-				loadRecursiveItemsSeparated(path)
-					.then(async (result) => {
-						// console.log('[P2] ?? Loaded', result.totalCount, 'recursive items (folders:', result.folders.length, ', files:', result.files.length + ')');
-
-						// Get current sort settings from store
-						const storeState = $sortGroupStore;
-						const sortSettings = {
-							sortKey: storeState.sortKey,
-							direction: storeState.direction,
-							groupKey: storeState.groupKey || 'none',
-							mode: storeState.mode || 'sort',
-							foldersFirst: true,
-							caseInsensitive: true,
-							groupShowFolders: storeState.groupShowFolders ?? true,
-							groupShowFiles: storeState.groupShowFiles ?? true
-						};
-
-						await setRootItemsFromSeparated(result.folders, result.files, sortSettings);
-						recursiveLoading = false;
-
-						// Log state after update
-						// setTimeout(() => {
-						// console.log('[P2] ?? After setRootItemsFromSeparated:', { visibleCount: visible.length, nodesCount: Object.keys(nodes).length });
-						// }, 100);
-					})
-					.catch((err) => {
-						console.error('[P2] ?? Failed to load recursive items:', err);
-						recursiveLoading = false;
-					});
-			}
-		} else if (!isRecursive && lastRecursiveState) {
-			// Switched OFF +Tree mode - reload normal items
-			console.log('[P2] ?? +Tree mode deactivated, reloading normal items');
-			lastRecursiveState = false;
-			lastRecursivePath = '';
+		if (!recursive || !path) {
+			if (lastRecursiveRequest === null) return;
+			const reload = lastRecursiveRequest === navRequest && path;
+			lastRecursiveRequest = null;
+			scheduler.cancel('recursive-group');
 			clearRecursiveCache();
-			treeModeWarning.set(null); // Clear any limit warning
-
-			// Trigger a refresh to reload normal items
-			if (currentPath) {
-				cmd.initRoot(currentPath);
+			treeModeWarning.set(null);
+			if (reload) {
+				queueMicrotask(() => {
+					if (get(activeTabId) === tabId && requestId === navRequest) {
+						void navigateTo(path, extractFolderName(path), true, 'recursive-group-off', true);
+					}
+				});
 			}
+			return;
 		}
+
+		if (lastRecursiveRequest === navRequest) return;
+		lastRecursiveRequest = navRequest;
+		void scheduler.latest('recursive-group', async (signal) => {
+			const { folders, files } = await loadRecursiveItemsSeparated(path);
+			if (signal.aborted || get(activeTabId) !== tabId || requestId !== navRequest) return;
+			const settings = get(sortGroupStore);
+			if (settings.mode !== 'group' || !settings.groupRecursive) return;
+			await setRootItemsFromSeparated(folders, files, {
+				...settings,
+				foldersFirst: true,
+				caseInsensitive: true
+			}, signal);
+		}).catch((error) => console.error('[P2] Failed to load recursive items:', error));
 	});
 
 	// ? GPT5 APPROACH: Lightweight DTOs + stable nodes + explicit sequence tracking
@@ -745,6 +736,14 @@ loadMoreChildren(rootId);
 	let renderKey = $state(''); // Force VirtualListHost to detect sequence changes
 	let listRefreshToken = 0;
 	let gridRefreshToken = $state(0);
+	// 🔍 SEARCH: "watcher patch hold" - watcher item-level refresh patches rows in place.
+	// CRITICAL for next agent: renderKey change destroys VirtualListHost and resets
+	// scrollTop; gridRefreshToken remounts the grid. Watcher refreshes must do neither —
+	// tree.version alone re-derives list + grid. The hold applies only while the panel
+	// still shows the patched folder; navigation during the window falls through and
+	// remounts, which is correct for a folder switch.
+	let patchHoldUntil = 0;
+	let patchHoldPath = '';
 
 	let lastListRefreshTokenApplied = -1;
 	let lastDeletedCount = 0;
@@ -914,12 +913,17 @@ loadMoreChildren(rootId);
 		}
 
 		// 🔍 SEARCH: "p2-chunk-append-flag" - skip renderKey reset when version bump is a chunk append
-		// CRITICAL for next agent: renderKey change destroys VirtualListHost and resets scrollTop
-		if (!$tree.lastUpdateWasChunkAppend) {
+		// CRITICAL for next agent: renderKey change destroys VirtualListHost and resets scrollTop.
+		// Second condition: the "watcher patch hold" — an external-change item refresh must
+		// patch rows without recreating the list (same-folder patch only; see patchHoldPath).
+		if (
+			!$tree.lastUpdateWasChunkAppend &&
+			!(performance.now() < patchHoldUntil && currentPath === patchHoldPath)
+		) {
 			renderKey = `${nodesVersion}-${visibleGroupFiltered.length}-${refreshToken}-${deletedCount}-${groupFilterCount}`;
 			llog('P2T', 'RENDER_KEY_CHANGED', currentPath, `key=${renderKey}`);
 		} else {
-			llog('P2T', 'RENDER_KEY_SKIPPED', currentPath, `chunkAppend=true key=${renderKey}`);
+			llog('P2T', 'RENDER_KEY_SKIPPED', currentPath, `chunkAppend/patchHold key=${renderKey}`);
 		}
 	}
 
@@ -1046,7 +1050,7 @@ loadMoreChildren(rootId);
 			// ?? SEARCH: "restore focus on view mode change" - Restore focus when switching view modes
 			// tick() waits for Svelte DOM reconciliation, then rAF ensures layout is painted
 			tick().then(() => requestAnimationFrame(() => {
-				focusTree();
+				if (get(currentPanelFocus) === panelId) focusTree();
 			}));
 		}
 		}
@@ -1150,6 +1154,10 @@ loadMoreChildren(rootId);
 		return flatVisibleNodes.find((n) => n.item.path === path);
 	}
 
+	export async function refreshCurrentView(): Promise<void> {
+		if (currentPath) await navigateTo(currentPath, currentFolderName, true, 'refreshCurrentView', true);
+	}
+
 	const clipboardActions = createClipboardActions({
 		getSelectedNode: () => selectedNode,
 		getSelectionPaths: () => snapshotSelectionPaths(),
@@ -1157,12 +1165,7 @@ loadMoreChildren(rootId);
 		findNodeByPath,
 		getCurrentPath: () => currentPath,
 		refreshChildrenForPath: (path) => cmd.refreshChildrenForPath(path),
-		refreshCurrentView: async () => {
-			// ?? FIX: Full refresh of current folder view to show pasted items
-			console.log('[P2] ?? refreshCurrentView called, refreshing:', currentPath);
-			llog('P2T', 'TMRV', currentPath, 'TMPR refreshCurrentView');
-			await navigateTo(currentPath, currentFolderName, true, 'refreshCurrentView', true);
-		},
+		refreshCurrentView,
 		navigateTo: async (path, name, force) => {
 			await navigateTo(path, name || extractFolderName(path), true, 'clipboard-paste', force);
 		},
@@ -1246,6 +1249,23 @@ loadMoreChildren(rootId);
 		console.log('?? [P2 FolderTreePanel] handleGridDrop called', e);
 		return dragDropActions.handleGridDrop(e);
 	};
+
+	// Drop on empty space or a file row = into the current folder.
+	// Folder rows/tiles accept the drop themselves and leave the event defaultPrevented.
+	function handleTreeDragOver(e: DragEvent) {
+		if (hasDragPaths(e)) acceptDragOver(e);
+	}
+
+	function handleTreeDrop(e: DragEvent) {
+		if (e.defaultPrevented) return;
+		const sourcePaths = getDragPaths(e);
+		const operation = e.ctrlKey ? 'copy' : 'move';
+		const sources =
+			sourcePaths && currentPath ? validDropSources(sourcePaths, currentPath, operation) : [];
+		if (!sources.length) return;
+		e.preventDefault();
+		void dragDropActions.handleDropItems(sources, currentPath, operation);
+	}
 
 	// ?? SEARCH: "grid rename wrapper" - Wrapper for grid view rename events
 	// ThumbGrid dispatches { path, newName } but handleRenameCommit expects { node, newName }
@@ -1801,7 +1821,7 @@ loadMoreChildren(rootId);
 		};
 
 		const handleDeleteKeyFallback = (event: KeyboardEvent) => {
-			if (event.key !== 'Delete') return;
+			if (event.key !== 'Delete' || panelRoot?.closest('[inert]')) return;
 
 			const target = event.target as HTMLElement | null;
 			const panelContainsFocus =
@@ -2085,12 +2105,54 @@ loadMoreChildren(rootId);
 			});
 
 			if (shouldRefreshCurrent) {
-				// console.log('[P2] ?? handleRefreshFolders -> navigateTo FULL REFRESH:', currentPath);
-				// console.log('[P2] ?? Refreshing current folder via event:', currentPath);
-				logP2T('TRFR', currentPath, 'full-refresh');
-				await navigateTo(currentPath, currentFolderName, true, 'refresh-folders-event', true);
-				// Force grid items rebuild after navigation completes
-				gridRefreshToken += 1;
+				// 🔍 SEARCH: "watcher item-level refresh" - external (Explorer) changes update items in place.
+				// CRITICAL for next agent: source 'watcher' must NOT navigateTo() — that is the old
+				// whole-screen reload loop. refreshChildrenForPath re-lists only this folder's children
+				// through the tree store (stable UIDs by path), so rows appear/disappear while scroll,
+				// selection, view mode and the loading state stay untouched. Other sources keep the
+				// full navigateTo refresh.
+				if (source === 'watcher') {
+					logP2T('TRFR', currentPath, 'watcher-item-refresh');
+					// Patch mode: hold renderKey/grid remounts for the refresh+resort below
+					// so rows patch in place (scroll preserved). See "watcher patch hold".
+					patchHoldUntil = performance.now() + 800;
+					patchHoldPath = currentPath;
+					const refreshPath = currentPath;
+					// Keep the loaded window a deep-scrolled folder already has (default
+					// refresh reloads only the first page and would shrink the list).
+					const prevLoaded = childrenPagination.get(refreshPath)?.loadedCount ?? 0;
+					await cmd.refreshChildrenForPath(refreshPath, prevLoaded > 0 ? prevLoaded : undefined);
+					// Stale guard: the user may have navigated away while the re-list was in
+					// flight — don't re-sort/prune for a folder this panel no longer shows.
+					if (currentPath !== refreshPath) return;
+					// Re-apply the panel's current sort/group: refreshChildrenForPath returns
+					// backend default order (folders-first, natural name) and would silently
+					// reorder rows otherwise. Mirrors handleSortChange's options.
+					const sortSettings = get(sortGroupStore);
+					await cmd.resortAllExpanded({
+						sortKey: sortSettings.sortKey,
+						direction: sortSettings.direction,
+						groupKey: sortSettings.groupKey || 'none',
+						mode: sortSettings.mode || 'sort',
+						foldersFirst: true,
+						caseInsensitive: true,
+						groupShowFolders: sortSettings.groupShowFolders ?? true,
+						groupShowFiles: sortSettings.groupShowFiles ?? true
+					});
+					// No token/sortVersion bumps: tree.version alone re-derives list+grid,
+					// and the tokens feed {#key} remounts that would reset scroll.
+					// Prune selections whose files were removed externally (node gone from tree)
+					for (const selPath of Array.from($selection.selected as Set<string>)) {
+						if (!getLiveTreeNode(selPath)) selection.remove(selPath);
+					}
+				} else {
+					// console.log('[P2] ?? handleRefreshFolders -> navigateTo FULL REFRESH:', currentPath);
+					// console.log('[P2] ?? Refreshing current folder via event:', currentPath);
+					logP2T('TRFR', currentPath, 'full-refresh');
+					await navigateTo(currentPath, currentFolderName, true, 'refresh-folders-event', true);
+					// Force grid items rebuild after navigation completes
+					gridRefreshToken += 1;
+				}
 			} else if (!isGridView) {
 				// Only refresh tree nodes in list/details view (grid has no expanded nodes)
 				for (const folder of folders) {
@@ -2136,11 +2198,18 @@ loadMoreChildren(rootId);
 			const normCur = currentPath.toLowerCase().replace(/[\\/]+$/, '');
 			if (normCur === normOld) {
 				currentPath = newPath;
+				// Renamed folder was the current root: an alias pointing at the old path is stale
+				currentPathAlias = null;
 				currentFolderName = newName;
 				panelStateActions.setCurrentFolder(panelId, newPath, 'folder');
 			} else if (normCur.startsWith(normOld + '\\') || normCur.startsWith(normOld + '/')) {
 				const suffix = currentPath.slice(oldPath.replace(/[\\/]+$/, '').length);
 				currentPath = newPath.replace(/[\\/]+$/, '') + suffix;
+				// Keep the alias only if the renamed ancestor wasn't its root
+				currentPathAlias =
+					currentPathAlias && aliasCoversPath(currentPathAlias, currentPath)
+						? currentPathAlias
+						: null;
 				currentFolderName = extractFolderName(currentPath);
 				panelStateActions.setCurrentFolder(panelId, currentPath, 'folder');
 			}
@@ -2312,7 +2381,7 @@ loadMoreChildren(rootId);
 				return node?.item?.is_directory;
 			});
 			if (!folderPaths.length) {
-				toast.info('No folders selected');
+				toast.info(uiMessage("ui.copy.no_folders_selected" /* No folders selected */, "No folders selected"));
 				return;
 			}
 			for (const fp of folderPaths) {
@@ -2373,15 +2442,16 @@ loadMoreChildren(rootId);
 	function handleFocusSnapBack(event: FocusEvent) {
 		const vf = get(currentPanelFocus);
 		const tgt = event.target as HTMLElement | null;
-		if (vf !== 'P2') return;
+		if (vf !== 'P2' || !keyboardEnabled) return;
 		if (!panelRoot) return;
+		if (tgt?.closest('[role="dialog"], .modal, [data-toast-root]')) return;
 		const target = event.target as Node | null;
 		if (target && panelRoot.contains(target)) return; // focus stayed inside P2
 		if (target && isEditableTarget(target as EventTarget)) return; // let user type in inputs
 		// Focus escaped to a non-editable element outside P2 â€” snap back
 		requestAnimationFrame(() => {
-			if (get(currentPanelFocus) === 'P2' && panelRoot && !panelRoot.contains(document.activeElement)) {
-				panelRoot.focus({ preventScroll: true });
+			if (get(currentPanelFocus) === 'P2' && keyboardEnabled && document.activeElement === tgt) {
+				focusTree();
 			}
 		});
 	}
@@ -2409,6 +2479,7 @@ loadMoreChildren(rootId);
 	// Global Ctrl+V handler - works even when panel doesn't have focus
 	// This fixes the issue where Ctrl+V doesn't work after navigating to a folder without clicking
 	function handleGlobalPaste(event: KeyboardEvent) {
+		if (panelRoot?.closest('[inert]')) return;
 		// Only handle Ctrl+V
 		const ctrlPressed = event.ctrlKey || event.metaKey;
 		if (!ctrlPressed || event.key.toLowerCase() !== 'v') return;
@@ -2432,6 +2503,7 @@ loadMoreChildren(rootId);
 
 	// ?? SEARCH: "global keyboard" - handles Ctrl+A and ESC when DOM focus is outside panel but panel is visually active
 	function handleGlobalKeyboard(event: KeyboardEvent) {
+		if (panelRoot?.closest('[inert]')) return;
 		// Skip if typing in an input field
 		if (isEditableTarget(event.target)) return;
 
@@ -2455,7 +2527,7 @@ loadMoreChildren(rootId);
 
 			// Ensure focus and visual state on P2
 			if (panelRoot && !panelRoot.contains(document.activeElement)) {
-				panelRoot.focus({ preventScroll: true });
+				focusTree();
 			}
 			activePanel.setFocus('P2');
 
@@ -2477,13 +2549,12 @@ loadMoreChildren(rootId);
 
 	// ==================== FOCUS MANAGEMENT ====================
 	// NEW: Tree root reference (separate from panel root)
-	let treeRoot: HTMLDivElement | null = null;
+	let treeRoot = $state<HTMLDivElement | null>(null);
 
 
 	// NEW: Focus tree root helper (called after menu closes or when clicking empty space)
 	function focusTree() {
-		const caller = new Error().stack?.split('\n')[2]?.trim()?.slice(0, 80) || '?';
-		treeRoot?.focus({ preventScroll: true });
+		focusFileTree(treeRoot);
 	}
 
 	function markKeyboardTreeNavigation(event: KeyboardEvent) {
@@ -2588,34 +2659,63 @@ loadMoreChildren(rootId);
 	}
 
 	// Helper: Undo last operation
-	function undo() {
+	async function undo() {
 		console.log('[P2] Ctrl+Z pressed, triggering undo');
-		import('$lib/P2/services/history.service').then(async ({ undoLatest, historyState }) => {
-			const state = get(historyState);
-			if (state.canUndo) {
-				await undoLatest();
-				console.log('[P2] ? Undo completed via keyboard');
-			} else {
-				console.log('[P2] ?? Nothing to undo');
-			}
-		});
+		if (get(historyState).canUndo) {
+			await undoLatest();
+			console.log('[P2] ? Undo completed via keyboard');
+		} else {
+			console.log('[P2] ?? Nothing to undo');
+		}
 	}
 
 	// Helper: Redo last undone operation
-	function redo() {
+	async function redo() {
 		console.log('[P2] Ctrl+Y pressed, triggering redo');
-		import('$lib/P2/services/history.service').then(async ({ redoLatest, historyState }) => {
-			const state = get(historyState);
-			if (state.canRedo) {
-				await redoLatest();
-				console.log('[P2] ? Redo completed via keyboard');
-			} else {
-				console.log('[P2] ?? Nothing to redo');
-			}
-		});
+		if (get(historyState).canRedo) {
+			await redoLatest();
+			console.log('[P2] ? Redo completed via keyboard');
+		} else {
+			console.log('[P2] ?? Nothing to redo');
+		}
 	}
 
 	// ==================== KEYBOARD SHORTCUTS ====================
+
+	// 🔍 SEARCH: "space open full screen preview" - Space on the selected file row (blue
+	// border = selection focusedId) opens that file's preview in P3 directly in FULL
+	// SCREEN mode, like the toolbar's Full Screen icon; Space taps back out.
+	// CRITICAL for next agent:
+	// 1) Capture phase on panelRoot beats every row/tile Space handler (tree-node-view,
+	//    thumb-tile, TreeRowDets/NameCellWithThumb select-on-Space) so the key never double-acts.
+	// 2) Only previewable FILES are intercepted; folders and unknown kinds fall through
+	//    to the old behavior (treeKeyHandler openActiveItem).
+	// 3) do-not-break rule: buttons, checkboxes, inputs and role=button rows (Recent
+	//    items) keep their own Space activation; Ctrl+Space selection toggle stays untouched.
+	function handleSpaceFullPreviewCapture(event: KeyboardEvent) {
+		if (event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+		if (!keyboardEnabled || !panelRoot || event.defaultPrevented) return;
+		if (get(currentPanelFocus) !== 'P2' || compareModeOn) return;
+		const t = event.target as HTMLElement | null;
+		if (!t || !panelRoot.contains(t)) return;
+		if (isRenamingFlag || t.closest?.('input, textarea, select, button, [role="button"], [role="checkbox"], a[href], label, [contenteditable="true"]')) return;
+		const sel = get(selection);
+		const focusedPath = sel.focusedId ?? (sel.selected.size === 1 ? [...sel.selected][0] ?? null : null);
+		if (!focusedPath) return;
+		const node = findNodeByPath(focusedPath);
+		if (!node || node.item.is_directory) return;
+		if (kindOf(node.item.path) === 'unknown') return;
+		// Consume repeats too: the first press already opened full screen.
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.repeat) return;
+		p3Actions.requestPreviewFullMode();
+		openFileInPreferredViewer(node.item.path);
+		// openPdfV2 never bumps previewFocusTick — request it so the next Space press
+		// toggles full screen with DOM focus inside the preview.
+		if (kindOf(node.item.path) === 'pdf') p3Actions.requestPreviewFocus();
+	}
+
 	// NEW: Panel-wide shortcuts (capture phase) - works regardless of which element has focus
 	function handlePanelShortcuts(event: KeyboardEvent) {
 		if (!panelRoot) return;
@@ -2643,25 +2743,25 @@ loadMoreChildren(rootId);
 			return;
 		}
 
-		onClipboardShortcut(event);
-		if (event.defaultPrevented) return;
-
-		// Ctrl+Shift+C copy path
+		// Ctrl+Shift+C copy path — must run BEFORE onClipboardShortcut: its Ctrl+C check ignores Shift and would preventDefault a normal file copy instead
 		if (ctrlOrMeta && event.shiftKey && (event.key === 'c' || event.key === 'C')) {
 			event.preventDefault();
 			copyAsPath();
 			return;
 		}
 
+		onClipboardShortcut(event);
+		if (event.defaultPrevented) return;
+
 		// Undo/Redo
 		if (ctrlOrMeta && event.key === 'z' || event.key === 'Z') {
 			event.preventDefault();
-			undo();
+			void undo();
 			return;
 		}
 		if (ctrlOrMeta && (event.key === 'y' || event.key === 'Y')) {
 			event.preventDefault();
-			redo();
+			void redo();
 			return;
 		}
 
@@ -2809,32 +2909,14 @@ loadMoreChildren(rootId);
 		// Ctrl+Z: Undo
 		if (ctrlOrMeta && event.key === 'z') {
 			event.preventDefault();
-			console.log('[P2] Ctrl+Z pressed, triggering undo');
-			import('$lib/P2/services/history.service').then(async ({ undoLatest, historyState }) => {
-				const state = get(historyState);
-				if (state.canUndo) {
-					await undoLatest();
-					console.log('[P2] ? Undo completed via keyboard');
-				} else {
-					console.log('[P2] ?? Nothing to undo');
-				}
-			});
+			void undo();
 			return;
 		}
 
 		// Ctrl+Y: Redo
 		if (ctrlOrMeta && event.key === 'y') {
 			event.preventDefault();
-			console.log('[P2] Ctrl+Y pressed, triggering redo');
-			import('$lib/P2/services/history.service').then(async ({ redoLatest, historyState }) => {
-				const state = get(historyState);
-				if (state.canRedo) {
-					await redoLatest();
-					console.log('[P2] ? Redo completed via keyboard');
-				} else {
-					console.log('[P2] ?? Nothing to redo');
-				}
-			});
+			void redo();
 			return;
 		}
 
@@ -2924,14 +3006,14 @@ loadMoreChildren(rootId);
 	// NEW: Tree-specific keyboard handler (attached to tree-root only)
 	function handleTreeKeyDown(event: KeyboardEvent) {
 		// Don't hijack typing/rename
-		if (isRenamingFlag || isEditableTarget(event.target)) return;
+		if (!keyboardEnabled || get(currentPanelFocus) !== panelId || event.defaultPrevented || isRenamingFlag || isEditableTarget(event.target)) return;
 		markKeyboardTreeNavigation(event);
 
 		// In grid view, let ThumbGrid handle arrow keys
 		if ($viewState.mode === 'grid' || $viewState.mode === 'gallery') {
 			const isArrowKey = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
 			if (isArrowKey) {
-				console.log('[P2] ?? Grid view - letting ThumbGrid handle arrow key:', event.key);
+				if (event.target === treeRoot) focusTree();
 				return; // Let event bubble to ThumbGrid
 			}
 		}
@@ -2965,14 +3047,21 @@ loadMoreChildren(rootId);
 			p3Actions.openPdfV2(path);
 			return;
 		}
+		if (fileKind === 'image') selection.setFocusedId(path);
 		p3Actions.openPreview(path, 'P2');
 	}
 
 	// Keyboard navigation
+	function handleVerticalFocus(id: string) {
+		const item = getNodeFromCache(id)?.item;
+		if (item && 'kind' in item && item.kind === 'file') onfilefocus?.(item.path);
+	}
+
 	// ?? SEARCH: "keyboard navigation onOpen" - P2 Enter key handler for folders and files
 	const baseTreeNavOptions = makeTreeNavOptionsN({
 		selection,
 		getRoots: () => flatVisibleNodes,
+		onVerticalFocus: handleVerticalFocus,
 		onOpen: (normalizedId: string) => {
 			// normalizedId is lowercase with forward slashes, need to find by comparison
 			const node = flatVisibleNodes.find((n) => {
@@ -3022,6 +3111,15 @@ loadMoreChildren(rootId);
 
 	// ?? SEARCH: "keyboard scroll into view" - Auto-scroll to selected item on keyboard navigation
 	let lastFocusedPath: string | undefined = undefined;
+	$effect(() => {
+		if (compareModeOn) return;
+		const list = $viewState.mode === 'list' ? virtualListRef : null;
+		return revealPreviewRow($p3PreviewImagePath, flatVisibleNodes, treeRoot, list, (path) => {
+			lastFocusedPath = path;
+			if (get(selection).focusedId !== path) selection.setFocusedId(path);
+		}, evictedOffset);
+	});
+
 	$effect(() => {
 		if (
 			$selection.focusedId &&
@@ -3195,9 +3293,12 @@ loadMoreChildren(rootId);
 
 		// Initialize path if provided
 		if (folderPath) {
+			// TMNT: tmp - mount-time navigation from folderPath prop
+			llog('P2T', 'TMNT', folderPath, 'mount navigateTo from folderPath prop');
 			await navigateTo(folderPath, folderName || extractFolderName(folderPath));
 		} else {
-			//llog('P2-Mount', 'NO_FOLDER_PATH', 'folderPath prop is empty, no navigation');
+			// T MNF: tmp - mount with empty folderPath prop (restore never reached P2)
+			llog('P2T', 'TMNF', '', 'mount: folderPath prop empty - restore lost before P2');
 		}
 
 	});
@@ -3316,9 +3417,22 @@ loadMoreChildren(rootId);
 		statusBarActions.setMessage(`Expanded about ${expandedRowCount} rows`, 'info', 3000);;
 	}
 
+	// TEMPTY: tmp - P2 shows "No items to display" after a navigation (not loading, no error, empty flat list)
+	let emptyLogged = false;
+	$effect(() => {
+		const empty = !!currentPath && !loading && !error && flatVisibleNodes.length === 0;
+		if (empty && !emptyLogged) {
+			emptyLogged = true;
+			llog('P2T', 'TEMPTY', currentPath, `prop=${folderPath}|key=${navigationKey}|root=${!!$tree.root}`);
+		} else if (!empty) {
+			emptyLogged = false;
+		}
+	});
+
 	// Navigation
 	let lastNavPath: string | null = null;
 	let lastNavSource: string | null = null;
+	let lastNavTabId = '';
 
 	async function navigateTo(
 		path: string,
@@ -3327,10 +3441,12 @@ loadMoreChildren(rootId);
 		source: string = 'unknown',
 		forceRefresh: boolean = false
 	) {
+		const tabId = get(activeTabId);
+		const sameTab = tabId === lastNavTabId;
 		// De-duplicate guard: prevent double navigation to same path (unless forceRefresh)
 		// 🔍 SEARCH: "p2 navigate dedup" - llog to trace restore skip
 		llog('P2T', 'TMPR', path, `TMPR navigateTo src=${source} force=${forceRefresh} skipHist=${skipHistory} last=${lastNavPath}`);
-		if (path === lastNavPath && !forceRefresh) {
+		if (sameTab && path === lastNavPath && !forceRefresh) {
 			console.log('[P2-FolderTreePanel] ?? Skipping duplicate navigation', {
 				path,
 				source,
@@ -3345,8 +3461,17 @@ loadMoreChildren(rootId);
 			return;
 		}
 
+		if (!path) {
+			console.log('[P2] ? navigateTo aborted: empty path');
+			log.warn(SCOPE, 'navigate.error', 'navigateTo called with empty path');
+			return;
+		}
+
 		lastNavPath = path;
 		lastNavSource = source;
+		lastNavTabId = tabId;
+		scheduler.cancel('resort');
+		scheduler.cancel('recursive-group');
 		// Keep lastSyncedFolderPath in sync so the $effect doesn't re-trigger
 		// when onpathChanged round-trips through the parent and updates the folderPath prop.
 		lastSyncedFolderPath = path;
@@ -3365,14 +3490,8 @@ loadMoreChildren(rootId);
 		renameInFlight = false;
 		const previousPath = currentPath;
 
-		if (!path) {
-			console.log('[P2] ? navigateTo aborted: empty path');
-			log.warn(SCOPE, 'navigate.error', 'navigateTo called with empty path');
-			return;
-		}
-
 		// Save current view state
-		if (previousPath && previousPath !== path) {
+		if (sameTab && previousPath && previousPath !== path) {
 			const currentViewState = get(viewState);
 			const currentSortGroup = get(sortGroupStore);
 			folderViewStore.setPreferences(previousPath, {
@@ -3383,26 +3502,8 @@ loadMoreChildren(rootId);
 				groupKey: currentSortGroup.groupKey,
 				direction: currentSortGroup.direction
 			});
-
-			// Detect navigation direction: UP (parent) vs DOWN (child)
-			const normalizedOld = previousPath.replace(/\\/g, '/').toLowerCase();
-			const normalizedNew = path.replace(/\\/g, '/').toLowerCase();
-			const isGoingUp =
-				normalizedOld.startsWith(normalizedNew + '/') ||
-				normalizedOld.startsWith(normalizedNew + '\\');
-
-			if (isGoingUp) {
-				// Going UP to parent folder ? reset to default sort by name
-				console.log('[P2] ?? Navigating UP - resetting to default sort');
-				sortGroupStore.update((s) => ({
-					...s,
-					mode: 'sort',
-					sortKey: 'name',
-					direction: 'asc'
-				}));
-			}
-			// Going DOWN ? keep current grouping (no action needed)
-
+		}
+		if (previousPath && (previousPath !== path || !sameTab)) {
 			// Clear grouping filters when navigating to a different folder
 			clearAllFilters();
 			filterIsOnlyFiles = false; // Also reset isOnlyFiles state
@@ -3410,6 +3511,9 @@ loadMoreChildren(rootId);
 		}
 
 		currentPath = path;
+		// Keep the pin alias while navigating inside its root; drop it on any other route
+		currentPathAlias =
+			currentPathAlias && aliasCoversPath(currentPathAlias, path) ? currentPathAlias : null;
 		currentFolderName = name;
 		loading = true;
 		error = '';
@@ -3462,7 +3566,7 @@ loadMoreChildren(rootId);
 				if (forceRefresh) {
 					await cmd.invalidateChildrenForPath(path, source || 'force-refresh');
 				}
-				await cmd.initRoot(path);
+				await cmd.initRoot(path, undefined, signal);
 
 				// âš¡ Flush Svelte reactives so $order â†’ visible â†’ visibleGroupFiltered propagates
 				await tick();
@@ -3478,15 +3582,13 @@ loadMoreChildren(rootId);
 				// during navigation since we control thumb/sort guards explicitly.
 				quietUI.end();
 
-				if (myRequestId === requestId) {
+				if (!signal.aborted && myRequestId === requestId && tabId === get(activeTabId)) {
 					const t1 = performance.now();
 
 					// Only push to history if this is a NEW navigation (not back/forward)
 					if (!skipHistory) {
 						navHistory.push(panelId, path);
 					}
-					loading = false;
-
 					// Apply current sort after navigation
 					const currentSortSettings = get(sortGroupStore);
 					lastMode = currentSortSettings.mode;
@@ -3495,8 +3597,13 @@ loadMoreChildren(rootId);
 					lastGroupKey = currentSortSettings.groupKey || 'none';
 					lastShowFolders = currentSortSettings.groupShowFolders;
 					lastShowFiles = currentSortSettings.groupShowFiles;
-
 					const t2 = performance.now();
+					if (lastMode !== 'sort' || lastSortKey !== 'name' || lastSortDirection !== 'asc') {
+						await handleSortChange(currentSortSettings);
+					}
+					if (signal.aborted || myRequestId !== requestId || tabId !== get(activeTabId)) return;
+					loading = false;
+
 					const t3 = performance.now();
 
 					// ? Performance monitoring: Single consolidated log per navigation
@@ -3515,33 +3622,32 @@ loadMoreChildren(rootId);
 					});
 
 					// ðŸ‘‰ Immediate focus for keyboard nav (no delay)
-					focusTree();
+					if (get(currentPanelFocus) === panelId) focusTree();
 					
 					// ðŸš€ PERF FIX: Resume thumbnails immediately after grid built
 					suspendThumbLoads(false);
 					
-					// Unblock reactive sort (navigation complete)
-					isNavigating = false;
 
 					// Notify parent of path change
 					onpathChanged?.({ path, name, displayPath: path });
 				}
 			});
 		} catch (err: any) {
-			// ? Resume thumbnail loads on error too
-			suspendThumbLoads(false);
-			isNavigating = false; // Unblock reactive sort on error
-
 			if (myRequestId === requestId) {
 				const errorMessage = err.message?.toLowerCase() || err.toString().toLowerCase();
 
 				if (errorMessage.includes('access is denied') || errorMessage.includes('os error 5')) {
 					showAccessDeniedPopup(path, name);
 				} else {
-					error = err.message || 'Failed to load folder';
+					error = appNativeMessage(err.message) || uiMessage("ui.copy.failed_to_load_folder" /* Failed to load folder */, "Failed to load folder");
 					notifications = [...notifications, { type: 'error', message: error }];
 				}
+				}
+		} finally {
+			if (myRequestId === requestId) {
 				loading = false;
+				suspendThumbLoads(false);
+				isNavigating = false;
 			}
 		}
 	}
@@ -3728,85 +3834,32 @@ loadMoreChildren(rootId);
 	let sortInitialized = false;
 	let sortVersion = 0; // Force VirtualList refresh on sort
 
-	// ?? OPTIMIZATION: Block reactive sort during navigation
-	let isNavigating = false;
+	let isNavigating = $state(false);
 
-	// ?? OPTIMIZATION: Deduplication - prevent double-click redundant sorts
-	let lastClickTime = 0;
-	let lastClickTarget = '';
-
-	// Reactive sort changes (only when sort settings actually change)
 	$effect(() => {
-		if ($sortGroupStore && typeof window !== 'undefined' && $tree.root) {
-		// Prime on first run to suppress initial trigger
-		if (!sortInitialized) {
-			lastMode = $sortGroupStore.mode;
-			lastSortKey = $sortGroupStore.sortKey;
-			lastSortDirection = $sortGroupStore.direction;
-			lastGroupKey = $sortGroupStore.groupKey || 'none';
-			lastShowFolders = $sortGroupStore.groupShowFolders;
-			lastShowFiles = $sortGroupStore.groupShowFiles;
-			sortInitialized = true;
-		} else {
-			const currentSort = `${$sortGroupStore.mode}:${$sortGroupStore.sortKey}:${$sortGroupStore.direction}:${$sortGroupStore.groupKey || 'none'}:${$sortGroupStore.groupShowFolders}:${$sortGroupStore.groupShowFiles}`;
-			const lastSort = `${lastMode}:${lastSortKey}:${lastSortDirection}:${lastGroupKey}:${lastShowFolders}:${lastShowFiles}`;
+		if (isNavigating || $activeTabId !== lastNavTabId || !$tree.root) return;
 
-			if (currentSort !== lastSort) {
-				// ?? OPTIMIZATION: Block reactive sort during navigation (prevents duplicate sort)
-				if (isNavigating) {
-					lastMode = $sortGroupStore.mode;
-					lastSortKey = $sortGroupStore.sortKey;
-					lastSortDirection = $sortGroupStore.direction;
-					lastGroupKey = $sortGroupStore.groupKey || 'none';
-					lastShowFolders = $sortGroupStore.groupShowFolders;
-					lastShowFiles = $sortGroupStore.groupShowFiles;
-				} else {
+		const settings = $sortGroupStore;
+		const groupKey = settings.groupKey || 'none';
+		if (sortInitialized &&
+			settings.mode === lastMode && settings.sortKey === lastSortKey &&
+			settings.direction === lastSortDirection && groupKey === lastGroupKey &&
+			settings.groupShowFolders === lastShowFolders && settings.groupShowFiles === lastShowFiles
+		) return;
 
-					// ?? OPTIMIZATION: Deduplication - prevent double-click redundant sorts
-					const sortTarget = `${$sortGroupStore.sortKey}:${$sortGroupStore.direction}`;
-					const now = Date.now();
-					
-					// Check if clicking same sort within 700ms (double-click protection)
-					if (sortTarget === lastClickTarget && now - lastClickTime < 700) {
-						//llog('P2-Sort', 'DEDUPE_SKIP', `duplicate click within 700ms`);
-					} else {
-						lastMode = $sortGroupStore.mode;
-						lastSortKey = $sortGroupStore.sortKey;
-						lastSortDirection = $sortGroupStore.direction;
-						lastGroupKey = $sortGroupStore.groupKey || 'none';
-						lastShowFolders = $sortGroupStore.groupShowFolders;
-						lastShowFiles = $sortGroupStore.groupShowFiles;
-						lastClickTime = now;
-						lastClickTarget = sortTarget;
-
-						// ?? IMMEDIATE SORT: No debounce, instant response
-						handleSortChange($sortGroupStore);
-					}
-				}
-			}
-		}
-	}
+		lastMode = settings.mode;
+		lastSortKey = settings.sortKey;
+		lastSortDirection = settings.direction;
+		lastGroupKey = groupKey;
+		lastShowFolders = settings.groupShowFolders;
+		lastShowFiles = settings.groupShowFiles;
+		if (sortInitialized) handleSortChange(settings);
+		sortInitialized = true;
 	});
 
-	let isResortingFlag = false; // ? Guard against concurrent resort calls
-
-	async function handleSortChange(sortSettings: any) {
-		if (isResortingFlag) {
-			return;
-		}
-
-		// ? Update sortGroupStore to sync with SortControl UI
-		sortGroupStore.update((s) => ({
-			...s,
-			sortKey: sortSettings.sortKey || s.sortKey,
-			direction: sortSettings.direction || s.direction,
-			groupKey: sortSettings.groupKey || s.groupKey,
-			mode: sortSettings.mode || s.mode
-		}));
-
+	async function handleSortChange(sortSettings: SortGroupState) {
 		// ? Suspend thumbnail loads during sort to prevent freeze
 		suspendThumbLoads(true);
-		isResortingFlag = true;
 
 		const sortStart = performance.now();
 		return scheduler.latest('resort', async (signal: AbortSignal) => {
@@ -3818,12 +3871,15 @@ loadMoreChildren(rootId);
 			try {
 				sorting = true; // Disable scroll anchoring
 				await quietUI.start();
+				if (signal.aborted) return;
 
 				// 🔍 SEARCH: "p2-backend-sort" - for huge folders, reload from backend with new sort
 				// CRITICAL for next agent: only "name" sort is handled by Rust; other keys use JS AdaptiveSortManager
 				// HUGE_FOLDER_THRESHOLD = 5000; backend sort only when folder has more items
 				const isSortByName = sortSettings.sortKey === 'name' || !sortSettings.sortKey;
-				const isHugeFolder = (backendTotal ?? 0) > HUGE_FOLDER_THRESHOLD;
+				const isGrouping = sortSettings.mode === 'group';
+				const recursive = isGrouping && sortSettings.groupRecursive;
+				const isHugeFolder = !recursive && (backendTotal ?? 0) > HUGE_FOLDER_THRESHOLD;
 				const rootId = $tree.root;
 
 				// 🔍 SEARCH: "p2-backend-filter" - TODO-18: for huge folders with showFiles/showFolders toggle,
@@ -3831,32 +3887,21 @@ loadMoreChildren(rootId);
 				// CRITICAL for next agent: only kind filter is supported here; bucket filters remain JS-side.
 				const showFiles = sortSettings.groupShowFiles ?? true;
 				const showFolders = sortSettings.groupShowFolders ?? true;
-				const hasKindFilter = !showFiles || !showFolders;
+				const hasKindFilter = isGrouping && (!showFiles || !showFolders);
 				const filterKind: 'file' | 'folder' | undefined = hasKindFilter
 					? showFiles ? 'file' : 'folder'
 					: undefined;
 
-				if (isHugeFolder && rootId) {
-					if (hasKindFilter) {
-						llog('P2', 'HUGE_FILTER_BACKEND', `backendTotal=${backendTotal} > ${HUGE_FOLDER_THRESHOLD}: reloading from backend filterKind=${filterKind}`);
-						await reloadChildrenFiltered(rootId, undefined, filterKind);
-					} else if (isSortByName) {
-						llog('P2', 'HUGE_SORT_BACKEND', `backendTotal=${backendTotal} > ${HUGE_FOLDER_THRESHOLD}: reloading from backend sortKey=${sortSettings.sortKey} dir=${sortSettings.direction}`);
-						await reloadChildrenSorted(rootId, sortSettings.sortKey ?? 'name', sortSettings.direction ?? 'asc');
-					} else {
-						// Non-name sort or no filter change — fall through to JS sort
-						await cmd.resortAllExpanded({
-							sortKey: sortSettings.sortKey,
-							direction: sortSettings.direction,
-							groupKey: sortSettings.groupKey || 'none',
-							mode: sortSettings.mode || 'sort',
-							foldersFirst: true,
-							caseInsensitive: true,
-							groupShowFolders: showFolders,
-							groupShowFiles: showFiles
-						});
-					}
+				if (isHugeFolder && rootId && !isGrouping && isSortByName) {
+					llog('P2', 'HUGE_SORT_BACKEND', `backendTotal=${backendTotal} > ${HUGE_FOLDER_THRESHOLD}: reloading from backend sortKey=${sortSettings.sortKey} dir=${sortSettings.direction}`);
+					await reloadChildrenSorted(rootId, sortSettings.sortKey ?? 'name', sortSettings.direction ?? 'asc', signal);
 				} else {
+					const previousFilter = childrenPagination.get(currentPath)?.filterKind;
+					if (rootId && !recursive && (isHugeFolder || previousFilter) && filterKind !== previousFilter) {
+						llog('P2', 'HUGE_FILTER_BACKEND', `backendTotal=${backendTotal} > ${HUGE_FOLDER_THRESHOLD}: reloading from backend filterKind=${filterKind}`);
+						await reloadChildrenFiltered(rootId, undefined, filterKind, signal);
+					}
+					if (signal.aborted) return;
 					// 1) Apply sort to data (fast: ~1ms) - bumps tree.version, triggers visible rebuild
 					await cmd.resortAllExpanded({
 						sortKey: sortSettings.sortKey,
@@ -3867,7 +3912,7 @@ loadMoreChildren(rootId);
 						caseInsensitive: true,
 						groupShowFolders: showFolders,
 						groupShowFiles: showFiles
-					});
+					}, signal);
 				}
 				sortVersion++; // Force Svelte reactivity
 
@@ -3933,7 +3978,6 @@ loadMoreChildren(rootId);
 			} catch (err) {
 				console.error('[P2] Sort change failed:', err);
 			} finally {
-				isResortingFlag = false; // ? Clear resort guard
 				sorting = false; // Re-enable scroll anchoring
 				await quietUI.end();
 				// ? Resume thumbnail loads after sort completes
@@ -3966,6 +4010,9 @@ loadMoreChildren(rootId);
 					pathChanged,
 					keyChanged
 				});
+				// Parent owns the alias context (set for pin-driven navigation, null otherwise);
+				// navigateTo retains it only while the target stays inside the alias root.
+				currentPathAlias = pathAlias;
 				lastSyncedFolderPath = folderPath;
 				lastNavigationKey = navigationKey;
 				(window as any).llog?.('P2-Effect', 'TRIGGER_NAV', `path=${folderPath}`, 'calling navigateTo');
@@ -4273,7 +4320,7 @@ loadMoreChildren(rootId);
 
 		if (!targetPath) {
 			console.warn('[P2] ?? No target path found, showing warning');
-			toast.warn('Select an item to view properties');
+			toast.warn(uiMessage("ui.copy.select_an_item_to_view_properties" /* Select an item to view properties */, "Select an item to view properties"));
 			return;
 		}
 
@@ -4509,10 +4556,12 @@ loadMoreChildren(rootId);
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
 	class="folder-tree-panel"
+	data-folder-tree="P2"
 	bind:this={panelRoot}
 	role="region"
-	aria-label="Folder panel"
+	aria-label={$uiText("ui.p2.folder_panel" /* Folder panel */, "Folder panel")}
 	onkeydown={handlePanelShortcuts}
+	onkeydowncapture={handleSpaceFullPreviewCapture}
 >
 	<div
 		class="folder-tree-panel__navbar"
@@ -4521,6 +4570,7 @@ loadMoreChildren(rootId);
 	>
 		<FolderTreeNavBar
 			{currentPath}
+			pathAlias={currentPathAlias}
 			{canGoBack}
 			{canGoForward}
 			onViewControlClose={focusTree}
@@ -4601,7 +4651,6 @@ loadMoreChildren(rootId);
 					return;
 				}
 				suppressWatcherRefresh([parentFolder], 5000);
-				const { createFolderOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFolderOnDisk(parentFolder, detail.name);
 				const result = handleCreationResult(creation, 'folder');
 				if (!result) return;
@@ -4615,7 +4664,6 @@ loadMoreChildren(rootId);
 					return;
 				}
 				suppressWatcherRefresh([parentFolder], 5000);
-				const { createFileOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFileOnDisk(parentFolder, detail.name);
 				const result = handleCreationResult(creation, 'file');
 				if (!result) return;
@@ -4635,7 +4683,6 @@ loadMoreChildren(rootId);
 					zip: 'NewArchive.zip'
 				};
 				const fileName = templateNames[detail.template] || 'Newfile.txt';
-				const { createFileOnDisk } = await import('$lib/services/NewItemService');
 				const creation = await createFileOnDisk(parentFolder, fileName);
 				const result = handleCreationResult(creation, 'file');
 				if (!result) return;
@@ -4656,12 +4703,14 @@ loadMoreChildren(rootId);
 		class:details-mode={$viewState.mode === 'details'}
 		bind:this={treeRoot}
 		role="tree"
-		aria-label="File list"
+		aria-label={$uiText("ui.common.file_list", "File list")}
 		tabindex="0"
 		onkeydown={handleTreeKeyDown}
 		onpointerdown={onTreePointerDown}
 		oncontextmenu={handleEmptySpaceContextMenu}
 		onclick={handleEmptySpaceClick}
+		ondragover={handleTreeDragOver}
+		ondrop={handleTreeDrop}
 		bind:this={treeContainer}
 	>
 		{#if $treeModeWarning?.exceeded}
@@ -4681,7 +4730,7 @@ loadMoreChildren(rootId);
 				>
 				<span
 					>When you select the "+Tree" option, we scan the entire folder tree. "{$treeModeWarning.folderName ||
-						'This folder'}" contains {$treeModeWarning.total.toLocaleString()} items, so this may take
+						$uiText("ui.copy.this_folder" /* This folder */, "This folder")}" contains {$treeModeWarning.total.toLocaleString()} items, so this may take
 					a while. Thanks for your patience.</span
 				>
 			</div>
@@ -4693,12 +4742,11 @@ loadMoreChildren(rootId);
 					<span class="loading loading-spinner loading-xs"></span>
 					<span class="flex-1">
 						{#if $loadingProgress.phase === 'processing'}
-							Processing {$loadingProgress.current.toLocaleString()} of {$loadingProgress.total.toLocaleString()}
-							items...
+							{$uiText("ui.copy.processing_of_items" /* Processing {value1} of {value2} items... */, "Processing {value1} of {value2} items...", { value1: ($loadingProgress.current.toLocaleString()), value2: ($loadingProgress.total.toLocaleString()) })}
 						{:else if $loadingProgress.phase === 'sorting'}
-							Sorting and grouping...
+							{$uiText("ui.p2.sorting_and_grouping" /* Sorting and grouping... */, "Sorting and grouping...")}
 						{:else}
-							Loading...
+							{$uiText("ui.common.loading" /* Loading... */, "Loading...")}
 						{/if}
 					</span>
 					<span class="text-base-content/60">
@@ -4830,7 +4878,7 @@ loadMoreChildren(rootId);
 							handleRightClick(detail, detail.node);
 						}}
 						onsortChange={(detail) => {
-							handleSortChange(detail);
+							applySortGroupSelection(sortGroupStore, detail);
 						}}
 						onfiltersChanged={(detail: any) => {
 							console.log('?? [P2] Group filters changed:', detail);
@@ -4918,6 +4966,8 @@ loadMoreChildren(rootId);
 													selection.toggle(path, true);
 												}
 											}}
+											previewPath={$p3PreviewImagePath}
+											onverticalfocus={handleVerticalFocus}
 											onkeyselect={(detail: any) => {
 												console.log('[P2 Grid Grouped] ?? keyselect event:', detail.path);
 												selection.toggle(detail.path, true);
@@ -4993,6 +5043,8 @@ loadMoreChildren(rootId);
 										selection.toggle(path, true);
 									}
 								}}
+								previewPath={$p3PreviewImagePath}
+								onverticalfocus={handleVerticalFocus}
 								onkeyselect={(detail: any) => {
 									console.log('[P2 Grid] ?? keyselect event:', detail.path);
 									selection.toggle(detail.path, true);
@@ -5034,7 +5086,7 @@ loadMoreChildren(rootId);
 		{:else}
 			<div class="flex items-center justify-center h-32 text-base-content/60">
 				<div class="text-center">
-					<div class="text-sm">No items to display</div>
+					<div class="text-sm">{$uiText("ui.p2.no_items_to_display" /* No items to display */, "No items to display")}</div>
 				</div>
 			</div>
 		{/if}
@@ -5154,7 +5206,7 @@ loadMoreChildren(rootId);
 					d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
 				/>
 			</svg>
-			Undo {$lastAction.label}
+			{$uiText("ui.copy.undo" /* Undo {value1} */, "Undo {value1}", { value1: ($lastAction.label) })}
 		</button>
 	</div>
 {/if}
@@ -5162,10 +5214,10 @@ loadMoreChildren(rootId);
 {#if showAccessDeniedModal}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Access Denied</h3>
+			<h3 class="font-bold text-lg">{$uiText("ui.common.access_denied", "Access Denied")}</h3>
 			<p class="py-4">{accessDeniedMessage}</p>
 			<div class="modal-action">
-				<button class="btn" onclick={closeAccessDeniedModal}>OK</button>
+				<button class="btn" onclick={closeAccessDeniedModal}>{$uiText("ui.common.ok", "OK")}</button>
 			</div>
 		</div>
 	</div>
@@ -5194,16 +5246,6 @@ export default FolderTreePanel;
 		min-width: 0;
 		overflow-x: hidden;
 		outline: none; /* Remove focus border when panel receives focus */
-	}
-
-	/* 🔍 SEARCH: "active panel border box-shadow" — use box-shadow inset, NOT outline.
-	   CRITICAL for next agent:
-	   CSS `outline` paints above ALL positioned children regardless of z-index,
-	   so dropdowns/popups/snackbars (z-50+) get painted over by the blue focus ring.
-	   `box-shadow: inset` renders on the element's own background layer, below
-	   position:fixed children — popups and snackbars correctly sit on top. */
-	.folder-tree-panel:focus-within {
-		box-shadow: inset 0 0 0 2px var(--accent, #3b82f6);
 	}
 
 	.folder-tree-panel__navbar {

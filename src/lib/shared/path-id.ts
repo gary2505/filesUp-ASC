@@ -21,6 +21,10 @@ function looksWindows(p: string) {
 	return /^[a-zA-Z]:[\\/]/.test(p) || /\\/.test(p) || /^\\\\/.test(p);
 }
 
+export function isAbsolutePath(path: string): boolean {
+	return /^[a-zA-Z]:[\\/]/.test(path) || path.startsWith('\\\\') || path.startsWith('/');
+}
+
 /**
  * Normalize a path to a stable ID string.
  * - Converts backslashes to '/'

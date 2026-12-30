@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * lib/features/ui/warning-modals.ts
  * 
@@ -60,7 +61,7 @@ export function showWarningDeletePartialFailed(
 	}
 
 	showErrorModal({
-		title: 'Delete Warning',
+		title: uiMessage("ui.copy.delete_warning" /* Delete Warning */, "Delete Warning"),
 		message,
 		details: details || undefined
 	});
@@ -81,7 +82,7 @@ export function showWarningDeleteSomeFailed(
 	).join('\n') + (failed.length > 10 ? `\n... and ${failed.length - 10} more` : '');
 
 	showErrorModal({
-		title: 'Delete Warning',
+		title: uiMessage("ui.copy.delete_warning" /* Delete Warning */, "Delete Warning"),
 		message,
 		details
 	});
@@ -102,7 +103,7 @@ export function showWarningDeleteRedoPartial(
 	).join('\n') + (failed.length > 10 ? `\n... and ${failed.length - 10} more` : '');
 
 	showErrorModal({
-		title: 'Redo Warning',
+		title: uiMessage("ui.copy.redo_warning" /* Redo Warning */, "Redo Warning"),
 		message,
 		details
 	});
@@ -130,7 +131,7 @@ export function showWarningPasteDiskCheckFailed(
 	const details = `Error: ${formatError(error)}\n\nPaste operation will proceed anyway. The operation may fail if there is insufficient disk space.`;
 
 	showErrorModal({
-		title: 'Disk Check Warning',
+		title: uiMessage("ui.copy.disk_check_warning" /* Disk Check Warning */, "Disk Check Warning"),
 		message,
 		details
 	});
@@ -141,7 +142,7 @@ export function showWarningPasteDiskCheckFailed(
  */
 export function showWarningPasteCopyNoSelection(): void {
 	showErrorModal({
-		title: 'Nothing to Copy',
+		title: uiMessage("ui.copy.nothing_to_copy" /* Nothing to Copy */, "Nothing to Copy"),
 		message: 'Nothing to copy — no files selected.',
 		details: 'Select one or more files or folders before copying.'
 	});
@@ -152,7 +153,7 @@ export function showWarningPasteCopyNoSelection(): void {
  */
 export function showWarningPasteCutNoSelection(): void {
 	showErrorModal({
-		title: 'Nothing to Cut',
+		title: uiMessage("ui.copy.nothing_to_cut" /* Nothing to Cut */, "Nothing to Cut"),
 		message: 'Nothing to cut — no files selected.',
 		details: 'Select one or more files or folders before cutting.'
 	});
@@ -175,7 +176,7 @@ export function showWarningFolderExpandFailed(
 	const details = `Path: ${path}\n\nError: ${formatError(error)}`;
 
 	showErrorModal({
-		title: 'Folder Expansion Failed',
+		title: uiMessage("ui.copy.folder_expansion_failed" /* Folder Expansion Failed */, "Folder Expansion Failed"),
 		message,
 		details
 	});
@@ -187,7 +188,7 @@ export function showWarningFolderExpandFailed(
  */
 export function showWarningDrivesLoadFailed(error: any): void {
 	showErrorModal({
-		title: 'Drive Loading Failed',
+		title: uiMessage("ui.copy.drive_loading_failed" /* Drive Loading Failed */, "Drive Loading Failed"),
 		message: 'Failed to load drives. Check your connections.',
 		details: `Error: ${formatError(error)}\n\nTry refreshing the application or checking your drive connections.`
 	});
@@ -208,7 +209,7 @@ export function showWarningFolderSubfoldersFailed(
 	const details = `Path: ${parentPath}\n\nError: ${formatError(error)}`;
 
 	showErrorModal({
-		title: 'Subfolder Loading Failed',
+		title: uiMessage("ui.copy.subfolder_loading_failed" /* Subfolder Loading Failed */, "Subfolder Loading Failed"),
 		message,
 		details
 	});
@@ -229,7 +230,7 @@ export function showWarningFolderListFailed(
 	const details = `Path: ${path}\n\nError: ${formatError(error)}`;
 
 	showErrorModal({
-		title: 'Folder Listing Failed',
+		title: uiMessage("ui.copy.folder_listing_failed" /* Folder Listing Failed */, "Folder Listing Failed"),
 		message,
 		details
 	});
@@ -245,7 +246,7 @@ export function showWarningFolderRefreshAfterCreateFailed(
 	error: any
 ): void {
 	showErrorModal({
-		title: 'Refresh Warning',
+		title: uiMessage("ui.copy.refresh_warning" /* Refresh Warning */, "Refresh Warning"),
 		message: 'Item created but the folder view may be outdated.',
 		details: `Parent folder: ${parentPath}\n\nError: ${formatError(error)}\n\nTry refreshing manually (F5) to see the new item.`
 	});
@@ -273,7 +274,7 @@ export function showWarningCompareDiskCheckFailed(
 	const details = `Error: ${formatError(error)}\n\nTransfer operation will proceed anyway. The operation may fail if there is insufficient disk space.`;
 
 	showErrorModal({
-		title: 'Disk Check Warning',
+		title: uiMessage("ui.copy.disk_check_warning" /* Disk Check Warning */, "Disk Check Warning"),
 		message,
 		details
 	});
@@ -294,7 +295,7 @@ export function showWarningCompareScanFailed(
 	const details = `Path: ${path}\n\nError: ${formatError(error)}\n\nComparison results may be incomplete.`;
 
 	showErrorModal({
-		title: 'Compare Scan Failed',
+		title: uiMessage("ui.copy.compare_scan_failed" /* Compare Scan Failed */, "Compare Scan Failed"),
 		message,
 		details
 	});
@@ -322,7 +323,7 @@ export function showWarningPreviewEditorFailed(
 		: `Error: ${formatError(error)}\n\nTry opening the file in an external editor.`;
 
 	showErrorModal({
-		title: 'Editor Failed',
+		title: uiMessage("ui.copy.editor_failed" /* Editor Failed */, "Editor Failed"),
 		message,
 		details
 	});

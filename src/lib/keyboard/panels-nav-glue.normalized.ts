@@ -148,6 +148,7 @@ export function makeTreeNavOptionsN(args: {
 	selection: SelectionStore;
 	getRoots: () => TreeNode[];
 	onOpen: (idN: string) => void;
+	onVerticalFocus?: (idN: string) => void;
 	isRenaming?: () => boolean;
 	pageSize?: () => number;
 }): TreeNavOptions {
@@ -165,6 +166,7 @@ export function makeTreeNavOptionsN(args: {
 			return firstChildIdN(nodeByIdN.get(idN));
 		},
 		onOpen: args.onOpen,
+		onVerticalFocus: args.onVerticalFocus,
 		isRenaming: args.isRenaming,
 		pageSize: args.pageSize,
 		selectAllInScope: () => {

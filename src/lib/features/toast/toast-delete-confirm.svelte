@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import type { DeleteCheckboxState, DeleteConfirmPayload } from './toast-center-store';
 
@@ -277,7 +278,7 @@
 						<div class="flex-1">
 							<!-- Title -->
 							{#if checkboxState.deleteForever}
-								<h3 class="font-semibold text-lg text-error mb-2">Delete permanently?</h3>
+								<h3 class="font-semibold text-lg text-error mb-2">{$uiText("ui.toast.delete_permanently" /* Delete permanently? */, "Delete permanently?")}</h3>
 							{/if}
 
 							<!-- Message -->
@@ -295,10 +296,10 @@
 											class="checkbox checkbox-sm"
 											bind:checked={checkboxState.dontShowAgain}
 											onchange={() => updateState({ dontShowAgain: checkboxState.dontShowAgain })}
-											aria-label="Don't show this again"
+											aria-label={$uiText("ui.toast.don_t_show_this_again" /* Don't show this again */, "Don't show this again")}
 										/>
 										<span class="label-text text-left leading-snug flex-1 break-words"
-											>Don't show this again</span
+											>{$uiText("ui.toast.don_t_show_this_again" /* Don't show this again */, "Don't show this again")}</span
 										>
 									</label>
 								{/if}
@@ -310,10 +311,10 @@
 											class="checkbox checkbox-sm checkbox-error"
 											bind:checked={checkboxState.deleteForever}
 											onchange={() => updateState({ deleteForever: checkboxState.deleteForever })}
-											aria-label="Delete forever"
+											aria-label={$uiText("ui.toast.delete_forever_2" /* Delete forever */, "Delete forever")}
 										/>
 										<span class="label-text text-left leading-snug flex-1 break-words"
-											>Delete forever?</span
+											>{$uiText("ui.toast.delete_forever" /* Delete forever? */, "Delete forever?")}</span
 										>
 									</label>
 								{/if}
@@ -323,13 +324,13 @@
 				</div>
 
 				<div class="mt-auto flex items-center justify-end gap-3 pt-2">
-					<button class="btn btn-sm" onclick={onCancel} bind:this={cancelBtn}> Cancel </button>
+					<button class="btn btn-sm" onclick={onCancel} bind:this={cancelBtn}> {$uiText("recent.cancel", "Cancel")} </button>
 
 					<button
 						class={`btn btn-sm ${checkboxState.deleteForever ? 'btn-error' : 'btn-primary'}`}
 						onclick={onConfirm}
 					>
-						{checkboxState.deleteForever ? 'Delete Forever' : 'Delete'}
+						{checkboxState.deleteForever ? $uiText("ui.copy.delete_forever" /* Delete Forever */, "Delete Forever") : $uiText("common.delete" /* Delete */, "Delete")}
 					</button>
 				</div>
 			</div>

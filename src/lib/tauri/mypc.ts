@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 // src/lib/tauri/mypc.ts
 /**
  * MyPC Panel Tauri Integration
@@ -32,7 +33,7 @@ export async function getDrives(): Promise<MyPCItem[]> {
 			try {
 				const { toast } = await import('$lib/shared/toast');
 				toast.info(
-					'Windows is still preparing drives… this delay is from Windows, not FilesUP',
+					uiMessage("ui.copy.windows_is_still_preparing_drives_this_delay_is_from_windows" /* Windows is still preparing drives… this delay is from Windows, not FilesUP */, "Windows is still preparing drives… this delay is from Windows, not FilesUP"),
 					8000
 				);
 			} catch (err) {

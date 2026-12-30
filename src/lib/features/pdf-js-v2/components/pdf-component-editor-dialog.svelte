@@ -12,6 +12,8 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import PdfShapeSvgRenderer from './pdf-shape-svg-renderer.svelte';
 	import type { PdfComponent, PdfPresetChild, PdfPresetAppearance } from '../presets/pdf-preset-types';
@@ -192,10 +194,10 @@ CRITICAL:
 	// ── Save ─────────────────────────────────────────────────────────────────
 	function save(): void {
 		error = '';
-		if (draft.children.length < 2) { error = 'A component needs at least 2 children.'; return; }
-		if (!draft.name.trim()) { error = 'Name is required.'; return; }
+		if (draft.children.length < 2) { error = uiMessage("ui.copy.a_component_needs_at_least_2_children" /* A component needs at least 2 children. */, "A component needs at least 2 children."); return; }
+		if (!draft.name.trim()) { error = uiMessage("ui.copy.name_is_required" /* Name is required. */, "Name is required."); return; }
 		recomputeBBox();
-		if (!validateComponent(draft)) { error = 'Invalid component data.'; return; }
+		if (!validateComponent(draft)) { error = uiMessage("ui.copy.invalid_component_data" /* Invalid component data. */, "Invalid component data."); return; }
 		onsave(structuredClone(draft));
 	}
 
@@ -221,14 +223,14 @@ CRITICAL:
 		class="fixed bg-base-100 border border-base-300 rounded-lg shadow-2xl w-[480px] max-h-[90vh] overflow-y-auto flex flex-col"
 		style="left:{popX}px; top:{popY}px;"
 		role="dialog"
-		aria-label="Component Editor"
+		aria-label={$uiText("ui.pdf_js_v2.component_editor" /* Component Editor */, "Component Editor")}
 		tabindex="-1"
 	>
 
 		<!-- Header -->
 		<div class="px-4 py-3 border-b border-base-300/70 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing select-none" onpointerdown={onHeaderPointerDown}>
-			<h3 class="text-sm font-semibold">{component.id ? 'Edit Component' : 'Create Component'}</h3>
-			<button type="button" class="btn btn-ghost btn-xs p-0 w-6 h-6 min-h-6 rounded-[4px]" onclick={oncancel} onpointerdown={(e) => e.stopPropagation()} aria-label="Close">
+			<h3 class="text-sm font-semibold">{component.id ? $uiText("ui.copy.edit_component" /* Edit Component */, "Edit Component") : $uiText("ui.copy.create_component" /* Create Component */, "Create Component")}</h3>
+			<button type="button" class="btn btn-ghost btn-xs p-0 w-6 h-6 min-h-6 rounded-[4px]" onclick={oncancel} onpointerdown={(e) => e.stopPropagation()} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 			</button>
 		</div>
@@ -236,7 +238,7 @@ CRITICAL:
 		<div class="px-4 py-3 space-y-3 flex-1">
 			<!-- Name -->
 			<div class="flex items-center gap-2">
-				<label class="text-[11px] opacity-75 shrink-0" for="comp-name">Name</label>
+				<label class="text-[11px] opacity-75 shrink-0" for="comp-name">{$uiText("sortGroup.name", "Name")}</label>
 				<input id="comp-name" type="text" class="input input-sm input-bordered flex-1 text-[12px]" value={draft.name} oninput={(e) => { draft.name = (e.target as HTMLInputElement).value; }} />
 			</div>
 
@@ -244,7 +246,7 @@ CRITICAL:
 			<div class="flex gap-3">
 				<!-- Left: child list -->
 				<div class="flex-1 space-y-1.5">
-					<div class="text-[11px] font-semibold opacity-70">Children</div>
+					<div class="text-[11px] font-semibold opacity-70">{$uiText("ui.pdf_js_v2.children" /* Children */, "Children")}</div>
 
 					{#each draft.children as child, i (child.childId)}
 						<div
@@ -257,15 +259,15 @@ CRITICAL:
 						>
 							<span class="text-[10px] opacity-50 w-3">{i + 1}</span>
 							<span class="text-[11px] flex-1 truncate">{child.sourceObjectKey.split('.').pop() ?? child.sourceObjectKey}</span>
-							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 opacity-40 hover:opacity-100" onclick={(e) => { e.stopPropagation(); moveChild(child.childId, -1); }} disabled={i === 0} aria-label="Move up">↑</button>
-							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 opacity-40 hover:opacity-100" onclick={(e) => { e.stopPropagation(); moveChild(child.childId, 1); }} disabled={i === draft.children.length - 1} aria-label="Move down">↓</button>
-							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 text-error/70 hover:text-error" onclick={(e) => { e.stopPropagation(); removeChild(child.childId); }} aria-label="Remove">×</button>
+							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 opacity-40 hover:opacity-100" onclick={(e) => { e.stopPropagation(); moveChild(child.childId, -1); }} disabled={i === 0} aria-label={$uiText("ui.pdf_js_v2.move_up" /* Move up */, "Move up")}>↑</button>
+							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 opacity-40 hover:opacity-100" onclick={(e) => { e.stopPropagation(); moveChild(child.childId, 1); }} disabled={i === draft.children.length - 1} aria-label={$uiText("ui.pdf_js_v2.move_down" /* Move down */, "Move down")}>↓</button>
+							<button type="button" class="btn btn-ghost btn-xs p-0 w-4 h-4 min-h-4 text-error/70 hover:text-error" onclick={(e) => { e.stopPropagation(); removeChild(child.childId); }} aria-label={$uiText("ui.common.remove", "Remove")}>×</button>
 						</div>
 					{/each}
 
 					<!-- Add child dropdown -->
 					<select class="select select-xs select-bordered w-full text-[11px] mt-1" onchange={(e) => { const v = (e.target as HTMLSelectElement).value; if (v) { addChild(v); (e.target as HTMLSelectElement).value = ''; } }}>
-						<option value="">+ Add item…</option>
+						<option value="">{$uiText("ui.pdf_js_v2.add_item" /* + Add item… */, "+ Add item…")}</option>
 						{#each addChildRegistry as obj (obj.id + ':' + obj.key)}
 							<option value={obj.key}>{obj.label} ({obj.tool})</option>
 						{/each}
@@ -274,7 +276,7 @@ CRITICAL:
 
 				<!-- Right: selected child properties -->
 				<div class="w-[180px] space-y-1.5">
-					<div class="text-[11px] font-semibold opacity-70">Properties</div>
+					<div class="text-[11px] font-semibold opacity-70">{$uiText("gs.ctx.properties", "Properties")}</div>
 					{#if selectedChild}
 						<div class="space-y-1">
 							<div class="grid grid-cols-2 gap-1">
@@ -297,31 +299,31 @@ CRITICAL:
 							</div>
 							<!-- Fill/stroke -->
 							<div class="flex items-center gap-1.5 mt-1">
-								<span class="text-[10px] opacity-50 w-10">Fill</span>
+								<span class="text-[10px] opacity-50 w-10">{$uiText("ui.common.fill", "Fill")}</span>
 								<input type="color" class="w-8 h-6 rounded cursor-pointer border border-base-300" value={selectedChild.appearance.fillColor === 'none' || selectedChild.appearance.fillColor === 'transparent' ? '#ffffff' : selectedChild.appearance.fillColor} oninput={(e) => { patchChildAppearance(selectedChild.childId, { fillColor: (e.target as HTMLInputElement).value }); }} />
 							</div>
 							<div class="flex items-center gap-1.5">
-								<span class="text-[10px] opacity-50 w-10">Stroke</span>
+								<span class="text-[10px] opacity-50 w-10">{$uiText("ui.pdf_js_v2.stroke" /* Stroke */, "Stroke")}</span>
 								<input type="color" class="w-8 h-6 rounded cursor-pointer border border-base-300" value={selectedChild.appearance.strokeColor === 'none' ? '#000000' : selectedChild.appearance.strokeColor} oninput={(e) => { patchChildAppearance(selectedChild.childId, { strokeColor: (e.target as HTMLInputElement).value }); }} />
 							</div>
 							<div class="flex items-center gap-1.5">
-								<span class="text-[10px] opacity-50 w-10">Width</span>
+								<span class="text-[10px] opacity-50 w-10">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 								<input type="number" min="0" max="20" class="input input-xs input-bordered w-14" value={selectedChild.appearance.strokeWidth} oninput={(e) => { patchChildAppearance(selectedChild.childId, { strokeWidth: Number((e.target as HTMLInputElement).value) }); }} />
 							</div>
 						</div>
 					{:else}
-						<p class="text-[11px] opacity-40 italic">Select a child</p>
+						<p class="text-[11px] opacity-40 italic">{$uiText("ui.pdf_js_v2.select_a_child" /* Select a child */, "Select a child")}</p>
 					{/if}
 				</div>
 			</div>
 
 			<!-- Preview -->
 			<div class="border-t border-base-300/60 pt-2">
-				<div class="text-[11px] font-semibold opacity-70 mb-1">Preview</div>
+				<div class="text-[11px] font-semibold opacity-70 mb-1">{$uiText("gs.preview.title" /* Preview */, "Preview")}</div>
 				<div class="flex justify-center bg-base-200/40 rounded p-2">
 					<PdfShapeSvgRenderer item={previewComp} size={80} />
 				</div>
-				<p class="text-[10px] opacity-40 text-center mt-1">BBox: {draft.boundingBox.width}×{draft.boundingBox.height}</p>
+				<p class="text-[10px] opacity-40 text-center mt-1">{$uiText("ui.copy.bbox" /* BBox: {value1}×{value2} */, "BBox: {value1}×{value2}", { value1: (draft.boundingBox.width), value2: (draft.boundingBox.height) })}</p>
 			</div>
 
 			{#if error}
@@ -331,8 +333,8 @@ CRITICAL:
 
 		<!-- Footer -->
 		<div class="px-4 py-3 border-t border-base-300/70 flex justify-end gap-2 shrink-0">
-			<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>Cancel</button>
-			<button type="button" class="btn btn-sm btn-primary" onclick={save}>Save</button>
+			<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>{$uiText("recent.cancel", "Cancel")}</button>
+			<button type="button" class="btn btn-sm btn-primary" onclick={save}>{$uiText("diff.toolbar.save", "Save")}</button>
 		</div>
 	</div>
 </div>

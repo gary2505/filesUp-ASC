@@ -33,13 +33,20 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
+	import { currentTheme } from '$lib/features/settings/settings-store';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import P3Preview from './P3-preview.svelte';
+	import FileDetails from '$lib/office-v1-2/documents/file-details.svelte';
+	import { documentRoute } from '$lib/office-v1-2/documents/model';
 	import { fileName } from '$lib/P3/NavigationHistory/pathUtils';
+	import Button from '$lib/ui/tpl/button.svelte';
+	import { panelPreviewMaxY, type PreviewWindowBounds } from './stores/previewWindows.store';
 
 	const log = createDebugLogger('PreviewWindow');
 	const SCOPE = 'ui' as const;
+	const darkAppThemes = new Set(['aqua', 'coffee', 'dark', 'halloween', 'luxury', 'night', 'synthwave']);
 
 	// ═══════════════════════════════════════════════════════════════════════════
 	// PROPS
@@ -53,15 +60,19 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 		y = $bindable(100),
 		width = $bindable(600),
 		height = $bindable(500),
-		minimized = $bindable(false),
-		maximized = $bindable(false),
+		minimized,
+		maximized,
 		zIndex = 100,
+		fromDocuments = false,
+		suspended = false,
 		onclose = undefined as (() => void) | undefined,
+		onback,
 		onminimize = undefined as (() => void) | undefined,
 		onmaximize = undefined as (() => void) | undefined,
 		onfocus = undefined as (() => void) | undefined,
-		onmove = undefined as ((detail: { x: number; y: number }) => void) | undefined,
-		onresize = undefined as ((detail: { width: number; height: number }) => void) | undefined
+		onpathchange,
+		onboundschange,
+		onresetbounds
 	}: {
 		id: string;
 		path: string;
@@ -73,12 +84,16 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 		minimized: boolean;
 		maximized: boolean;
 		zIndex: number;
+		fromDocuments?: boolean;
+		suspended?: boolean;
 		onclose?: () => void;
+		onback?: () => void;
 		onminimize?: () => void;
 		onmaximize?: () => void;
 		onfocus?: () => void;
-		onmove?: (detail: { x: number; y: number }) => void;
-		onresize?: (detail: { width: number; height: number }) => void;
+		onpathchange?: (currentPath: string, nextPath: string) => void;
+		onboundschange?: (bounds: PreviewWindowBounds) => void;
+		onresetbounds?: () => void;
 	} = $props();
 
 	// ═══════════════════════════════════════════════════════════════════════════
@@ -86,23 +101,23 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 	// ═══════════════════════════════════════════════════════════════════════════
 
 	let windowEl: HTMLDivElement;
+	let preview = $state<P3Preview>();
 	let isDragging = false;
 	let isResizing = false;
 	let resizeDirection = '';
 	let dragStartX = 0;
 	let dragStartY = 0;
+	let dragMaxY = 0;
 	let startX = 0;
 	let startY = 0;
-	let startWidth = 0;
-	let startHeight = 0;
-
-	// Pre-maximize state for restore
-	let preMaxX = x;
-	let preMaxY = y;
-	let preMaxWidth = width;
-	let preMaxHeight = height;
+	let resizeStart: PreviewWindowBounds = { x: 0, y: 0, width: 0, height: 0 };
 
 	let displayName = $derived(title || fileName(path));
+	let previewTheme = $derived(darkAppThemes.has($currentTheme) ? 'winter' : 'night');
+
+	export function followTreeImage(nextPath: string) {
+		if (onpathchange) void preview?.followTreeImage(nextPath, onpathchange);
+	}
 
 	// ═══════════════════════════════════════════════════════════════════════════
 	// HANDLERS
@@ -110,84 +125,61 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 
 	function handleClose() {
 		log.debug(SCOPE, 'close', 'Closing preview window', { id, path });
-		onclose?.();
-		onclose?.();
+		if (preview) preview.closeCurrentPreview();
+		else onclose?.();
 	}
 
 	function handleMinimize() {
-		minimized = !minimized;
-		log.debug(SCOPE, 'minimize', 'Toggle minimize', { id, minimized });
-		onminimize?.();
+		log.debug(SCOPE, 'minimize', 'Toggle minimize', { id, minimized: !minimized });
 		onminimize?.();
 	}
 
 	function handleMaximize() {
-		if (maximized) {
-			// Restore
-			x = preMaxX;
-			y = preMaxY;
-			width = preMaxWidth;
-			height = preMaxHeight;
-			maximized = false;
-		} else {
-			// Save current state and maximize
-			preMaxX = x;
-			preMaxY = y;
-			preMaxWidth = width;
-			preMaxHeight = height;
-			x = 0;
-			y = 0;
-			width = window.innerWidth;
-			height = window.innerHeight - 50; // Leave room for taskbar
-			maximized = true;
-		}
-		log.debug(SCOPE, 'maximize', 'Toggle maximize', { id, maximized });
-		onmaximize?.();
+		log.debug(SCOPE, 'maximize', 'Toggle maximize', { id, maximized: !maximized });
 		onmaximize?.();
 	}
 
 	function handleFocus() {
 		onfocus?.();
-		onfocus?.();
 	}
 
 	function startDrag(e: MouseEvent) {
-		if (maximized) return;
+		if (maximized || e.button !== 0) return;
 		if ((e.target as HTMLElement).closest('button')) return;
+		e.preventDefault();
 
 		isDragging = true;
 		dragStartX = e.clientX - x;
 		dragStartY = e.clientY - y;
+		dragMaxY = fromDocuments ? window.innerHeight - 50 : panelPreviewMaxY();
 
 		window.addEventListener('mousemove', onDrag);
 		window.addEventListener('mouseup', stopDrag);
-		handleFocus();
 	}
 
 	function onDrag(e: MouseEvent) {
 		if (!isDragging) return;
 		x = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dragStartX));
-		y = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragStartY));
+		y = Math.max(0, Math.min(dragMaxY, e.clientY - dragStartY));
 	}
 
 	function stopDrag() {
 		isDragging = false;
 		window.removeEventListener('mousemove', onDrag);
 		window.removeEventListener('mouseup', stopDrag);
-		onmove?.({ x, y });
-		onmove?.({ x, y });
+		onboundschange?.({ x, y, width, height });
 	}
 
 	function startResize(e: MouseEvent, direction: string) {
-		if (maximized) return;
+		if (maximized || e.button !== 0) return;
+		e.preventDefault();
 		e.stopPropagation();
 
 		isResizing = true;
 		resizeDirection = direction;
 		startX = e.clientX;
 		startY = e.clientY;
-		startWidth = width;
-		startHeight = height;
+		resizeStart = { x, y, width, height };
 
 		window.addEventListener('mousemove', onResize);
 		window.addEventListener('mouseup', stopResize);
@@ -199,26 +191,22 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 
 		const dx = e.clientX - startX;
 		const dy = e.clientY - startY;
+		const minWidth = Math.min(300, window.innerWidth / 2);
+		const minHeight = Math.min(200, window.innerHeight);
 
 		if (resizeDirection.includes('e')) {
-			width = Math.max(300, startWidth + dx);
+			width = Math.max(minWidth, resizeStart.width + dx);
 		}
 		if (resizeDirection.includes('w')) {
-			const newWidth = Math.max(300, startWidth - dx);
-			if (newWidth !== width) {
-				x = startX + (startWidth - newWidth) + (e.clientX - startX);
-				width = newWidth;
-			}
+			width = Math.max(minWidth, resizeStart.width - Math.max(dx, -resizeStart.x));
+			x = resizeStart.x + resizeStart.width - width;
 		}
 		if (resizeDirection.includes('s')) {
-			height = Math.max(200, startHeight + dy);
+			height = Math.max(minHeight, resizeStart.height + dy);
 		}
 		if (resizeDirection.includes('n')) {
-			const newHeight = Math.max(200, startHeight - dy);
-			if (newHeight !== height) {
-				y = startY + (startHeight - newHeight) + (e.clientY - startY);
-				height = newHeight;
-			}
+			height = Math.max(minHeight, resizeStart.height - Math.max(dy, -resizeStart.y));
+			y = resizeStart.y + resizeStart.height - height;
 		}
 	}
 
@@ -226,8 +214,7 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 		isResizing = false;
 		window.removeEventListener('mousemove', onResize);
 		window.removeEventListener('mouseup', stopResize);
-		onresize?.({ width, height });
-		onresize?.({ width, height });
+		onboundschange?.({ x, y, width, height });
 	}
 
 	onMount(() => {
@@ -250,50 +237,65 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 <div
 	bind:this={windowEl}
 	class="preview-window"
+	class:panel-preview={!fromDocuments}
 	class:minimized
 	class:maximized
-	style="left: {x}px; top: {y}px; width: {width}px; height: {minimized
-		? 'auto'
-		: height + 'px'}; z-index: {zIndex};"
+	data-theme={fromDocuments ? undefined : previewTheme}
+	style:left={maximized ? '0px' : `${x}px`}
+	style:top={maximized ? '0px' : `${y}px`}
+	style:width={maximized ? '100vw' : `${width}px`}
+	style:height={maximized ? 'calc(100vh - 50px)' : `${height}px`}
+	style:z-index={zIndex}
 	onmousedown={handleFocus}
 	role="dialog"
 	tabindex="-1"
-	aria-label="Preview window for {displayName}"
+	aria-label={$uiText("ui.copy.preview_window_for" /* Preview window for {value1} */, "Preview window for {value1}", { value1: (displayName) })}
 >
 	<!-- Title bar -->
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 	<div
 		class="title-bar"
 		onmousedown={startDrag}
-		ondblclick={handleMaximize}
+		ondblclick={(event) => {
+			if (!(event.target as HTMLElement).closest('button')) handleMaximize();
+		}}
 		role="toolbar"
 		tabindex="-1"
 	>
 		<div class="title-icon">👁️</div>
 		<div class="title-text" title={path}>{displayName}</div>
 		<div class="title-buttons">
+			{#if !fromDocuments && onresetbounds}
+				<Button id={`${id}-reset-bounds`} class="btn-ghost btn-xs h-6 min-h-0 whitespace-nowrap px-2 text-xs" onclick={onresetbounds}>
+					{$uiText('preview.window.resetBounds', 'Reset Size and Position')}
+				</Button>
+			{/if}
 			<button
 				class="title-btn minimize"
 				onclick={handleMinimize}
-				title={minimized ? 'Restore' : 'Minimize'}
+				title={minimized ? $uiText("ui.copy.restore" /* Restore */, "Restore") : $uiText("ui.common.minimize" /* Minimize */, "Minimize")}
 			>
 				{minimized ? '🗖' : '🗕'}
 			</button>
 			<button
 				class="title-btn maximize"
 				onclick={handleMaximize}
-				title={maximized ? 'Restore' : 'Maximize'}
+				title={maximized ? $uiText("ui.copy.restore" /* Restore */, "Restore") : $uiText("ui.components.maximize" /* Maximize */, "Maximize")}
 			>
 				{maximized ? '🗗' : '🗖'}
 			</button>
-			<button class="title-btn close" onclick={handleClose} title="Close"> ✕ </button>
+			<button class="title-btn close" onclick={handleClose} title={$uiText("gs.close" /* Close */, "Close")}> ✕ </button>
 		</div>
 	</div>
 
 	<!-- Content area -->
 	{#if !minimized}
 		<div class="window-content">
-			<P3Preview {path} />
+			{#if fromDocuments && documentRoute(path) !== 'preview'}
+				<div class="h-full overflow-auto p-2"><FileDetails {path} opened /></div>
+			{:else}
+				<P3Preview bind:this={preview} {path} {fromDocuments} {suspended} showCloseButton={fromDocuments} {onclose} {onback} />
+			{/if}
 		</div>
 
 		<!-- Resize handles -->
@@ -358,14 +360,15 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 	.preview-window {
 		position: fixed;
 		display: flex;
+		pointer-events: auto;
 		flex-direction: column;
 		background: hsl(var(--b1));
 		border: 1px solid hsl(var(--bc) / 0.2);
 		border-radius: 8px;
 		box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
 		overflow: hidden;
-		min-width: 300px;
-		min-height: 200px;
+		min-width: min(300px, 50vw);
+		min-height: min(200px, 100vh);
 	}
 
 	.preview-window.maximized {
@@ -375,6 +378,40 @@ REPORT: Floating MDI preview window with drag/resize/min/max/close controls.
 	.preview-window.minimized {
 		height: auto !important;
 		min-height: auto;
+	}
+
+	.panel-preview {
+		@apply gap-2 border-2 border-primary bg-base-200 p-3 text-base-content;
+	}
+
+	.panel-preview[data-theme='night'] {
+		--b1: 37% 0.012 255;
+		--b2: 31% 0.012 255;
+		--b3: 42% 0.012 255;
+		--bc: 94% 0.008 255;
+	}
+
+	.panel-preview[data-theme='winter'] {
+		--b1: 82% 0.01 255;
+		--b2: 76% 0.01 255;
+		--b3: 87% 0.01 255;
+		--bc: 24% 0.013 255;
+	}
+
+	.panel-preview .title-bar {
+		@apply rounded-md bg-base-300 border-base-content/20;
+	}
+
+	.panel-preview .title-btn {
+		@apply text-base-content hover:bg-base-content/15;
+	}
+
+	.panel-preview .title-btn.close:hover {
+		@apply bg-error text-error-content;
+	}
+
+	.panel-preview .window-content {
+		@apply min-h-0 rounded-md bg-base-100;
 	}
 
 	/* Title bar */

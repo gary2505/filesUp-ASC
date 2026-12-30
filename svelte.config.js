@@ -1,27 +1,23 @@
 import adapter from '@sveltejs/adapter-static';
-import { vitePreprocess } from '@sveltejs/vite-plugin-svelte';
-import preprocess from 'svelte-preprocess';
 import { createRecoveryTemplate } from './crash-reporting/fallback/template.mjs';
 import { fileURLToPath } from 'node:url';
 
+// Generate the recovery-instrumented src/app.html SvelteKit reads from its
+// default location — `kit.files.appTemplate` is deprecated, so the generator
+// runs at config load instead of overriding the path.
+createRecoveryTemplate(fileURLToPath(new URL('.', import.meta.url)));
+
 /** @type {import('@sveltejs/kit').Config} */
 const config = {
-	preprocess: [
-		vitePreprocess(),
-		preprocess({
-			postcss: true
-		})
-	],
 	compilerOptions: {
 		// Enable Svelte 5 runes for better reactivity and performance
 		runes: true
 	},
 	kit: {
-		files: { appTemplate: createRecoveryTemplate(fileURLToPath(new URL('.', import.meta.url))) },
 		adapter: adapter({
 			pages: 'build',
 			assets: 'build',
-			fallback: 'index.html',
+			fallback: '200.html',
 			precompress: false,
 			strict: false
 		}),

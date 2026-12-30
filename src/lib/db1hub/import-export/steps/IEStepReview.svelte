@@ -5,6 +5,7 @@ PURPOSE: Step 6 — Review generated command / operation summary before running.
          NoSQL drivers: show structured operation summary (no fake SQL)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepReview" | "import-export review step"
 	// CRITICAL for next agent:
 	// 1) SQL review shows the actual command that will be run (generated from state)
@@ -97,18 +98,18 @@ PURPOSE: Step 6 — Review generated command / operation summary before running.
 </script>
 
 <div class="space-y-4 max-w-2xl">
-	<p class="text-sm font-medium">Review</p>
+	<p class="text-sm font-medium">{$uiText("ui.db1hub.review" /* Review */, "Review")}</p>
 
 	{#if isSql}
 		<!-- SQL command preview -->
 		<div class="border border-base-300 rounded-lg overflow-hidden">
-			<div class="bg-base-200 px-3 py-1.5 text-xs font-medium opacity-60">Generated command</div>
+			<div class="bg-base-200 px-3 py-1.5 text-xs font-medium opacity-60">{$uiText("ui.db1hub.generated_command" /* Generated command */, "Generated command")}</div>
 			<pre class="p-3 font-mono text-xs whitespace-pre-wrap overflow-x-auto bg-base-100 text-base-content">{commandPreview}</pre>
 		</div>
 	{:else}
 		<!-- NoSQL operation summary -->
 		<div class="border border-base-300 rounded-lg overflow-hidden">
-			<div class="bg-base-200 px-3 py-1.5 text-xs font-medium opacity-60">Operation summary</div>
+			<div class="bg-base-200 px-3 py-1.5 text-xs font-medium opacity-60">{$uiText("ui.db1hub.operation_summary" /* Operation summary */, "Operation summary")}</div>
 			<div class="p-3 space-y-2">
 				{#each Object.entries(noSqlSummary) as [key, val]}
 					{#if val}
@@ -131,5 +132,5 @@ PURPOSE: Step 6 — Review generated command / operation summary before running.
 		</div>
 	{/if}
 
-	<p class="text-xs opacity-50">Click <strong>Start {state.direction.charAt(0).toUpperCase() + state.direction.slice(1)}</strong> to proceed.</p>
+	<p class="text-xs opacity-50">{$uiText("ui.db1hub.click" /* Click */, "Click")} <strong>{$uiText("ui.copy.start_2" /* Start {value1} */, "Start {value1}", { value1: (state.direction.charAt(0).toUpperCase() + state.direction.slice(1)) })}</strong> {$uiText("ui.db1hub.to_proceed" /* to proceed. */, "to proceed.")}</p>
 </div>

@@ -1,5 +1,6 @@
 <!-- src/lib/components/status/StatusBarShelf.svelte -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { shelvedDocs, restoreDoc, closeDoc } from '$lib/stores/openDocs';
 
 	let docs = $derived($shelvedDocs);
@@ -28,7 +29,7 @@
 				</button>
 				<button
 					class="btn btn-xs btn-outline join-item"
-					aria-label="Close"
+					aria-label={$uiText("gs.close" /* Close */, "Close")}
 					onclick={() => close(d.id)}
 				>
 					✕

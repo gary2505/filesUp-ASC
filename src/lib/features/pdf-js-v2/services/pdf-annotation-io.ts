@@ -13,6 +13,8 @@
 
 import { invoke } from '@tauri-apps/api/core';
 import type { PdfAnnotationRect } from './pdf-annotation-controller.svelte';
+import { defaultFontPx, fontDefaults } from '$lib/office-v1-2/font-defaults';
+import { uiMessage } from '$lib/features/languages/i18n';
 
 // 🕐 CHANGED: 2026-06-07 00:10 — preserve text annotation fields in sidecar IO compatibility path
 // 🔍 SEARCH: "pdf annotation io schema" | "annotations file format v2"
@@ -32,7 +34,7 @@ export interface AnnotationFile {
 // CRITICAL for next agent:
 // 1) pageOrder = originalPageNumber values in display order (workspace currentPageOrder).
 //    - Pass the array when exporting against a file in ORIGINAL page order (Save Copy) → display→original mapping.
-//    - Pass null when exporting against a file already reordered to match display (quick Save after pdf_reorder_pages) → identity mapping.
+//    - Pass null for Save and draft Save As. The writer applies the order before placing annotations.
 // 2) Hidden (visible=false) whiteouts are skipped; inputs sorted by zIndex so stacking order matches the overlay.
 // 3) Coordinates stay normalized 0-1 — create_pdf_highlight_rect in Rust maps them onto the page CropBox.
 export interface PdfWhiteoutExportInput {
@@ -62,6 +64,44 @@ export function buildWhiteoutExportInputs(
 			height: a.h,
 			color: '#ffffff',
 		}));
+}
+
+export function isExportableAnnotation(a: PdfAnnotationRect): boolean {
+	return a.visible !== false && (!!a.isWhiteout || (a.type === 'text' && !!a.text?.trim()));
+}
+
+export function buildTextExportInputs(annotations: PdfAnnotationRect[], pageOrder: number[] | null) {
+	return annotations.filter(a => a.type === 'text' && isExportableAnnotation(a))
+		.sort((a, b) => a.zIndex - b.zIndex)
+		.map(a => ({
+			id: a.id, pageNumber: pageOrder?.[a.pageNumber - 1] ?? a.pageNumber,
+			x: a.x, y: a.y, width: a.w, height: a.h, text: a.text,
+			fontFamily: a.fontFamily || fontDefaults.pdf[0], fontSize: a.fontSize ?? defaultFontPx,
+			fontWeight: a.fontWeight ?? fontDefaults.weight, fontStyle: a.fontStyle ?? 'normal',
+			color: a.color, fillColor: a.fillEnabled && a.fillColor !== '#00000000' ? a.fillColor : null,
+			opacity: a.opacity ?? 1, underline: !!a.underline, strikethrough: !!a.strikethrough,
+			textAlign: a.textAlign ?? 'left', lineHeight: a.lineHeight ?? 1.25,
+			letterSpacing: a.letterSpacing ?? 0, rotation: a.rotation ?? 0,
+			textStrokeColor: a.textStrokeColor === '#00000000' ? null : a.textStrokeColor,
+			textStrokeWidth: a.textStrokeWidth ?? 0
+		}));
+}
+
+export function pdfFontWarning(substitutions?: string[]): string | undefined {
+	if (!substitutions?.length) return;
+	return uiMessage('ui.copy.pdf_font_substitution', 'PDF saved with substitute fonts: {value1}', {
+		value1: substitutions.join(', ')
+	});
+}
+
+export function pdfTextSaveError(error: unknown): string | undefined {
+	const code = error instanceof Error ? error.message : String(error);
+	if (code === 'pdf_text_missing_glyph') {
+		return uiMessage('ui.copy.pdf_missing_glyph', 'No available font can display every character in this annotation.');
+	}
+	if (code === 'pdf_text_overflow') {
+		return uiMessage('ui.copy.pdf_text_overflow', 'The text does not fit. Resize the annotation or reduce the font size.');
+	}
 }
 
 // 🔍 SEARCH: "pdf annotation io sidecar path" | "annotations json path"

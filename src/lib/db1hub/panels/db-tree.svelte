@@ -24,6 +24,8 @@ CRITICAL:
 </script>
 
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "db-tree props" - connectionId drives schema load; label/driver for root node
 	import { safeInvoke } from '../system/ipc';
 	import type { BackendSchemaObject, BackendSchemaIndex, BackendSchemaTrigger, ConnectionProfile } from '../types/db1hub.types';
@@ -316,7 +318,7 @@ CRITICAL:
 		} else {
 			loading = false;
 			mssqlDatabaseNames = [];
-			loadError = 'Failed to load schema — open the connection first.';
+			loadError = uiMessage("ui.copy.failed_to_load_schema_open_the_connection_first" /* Failed to load schema — open the connection first. */, "Failed to load schema — open the connection first.");
 		}
 	}
 
@@ -352,7 +354,7 @@ CRITICAL:
 		if (token !== activeLoadToken || id !== connectionId) return;
 		if (!result) {
 			loading = false;
-			loadError = 'Failed to load schema — open the connection first.';
+			loadError = uiMessage("ui.copy.failed_to_load_schema_open_the_connection_first" /* Failed to load schema — open the connection first. */, "Failed to load schema — open the connection first.");
 			return;
 		}
 		const freshTables = result.filter((o) => o.kind === 'table' && (!schemaFilter || o.schema === schemaFilter));
@@ -655,7 +657,7 @@ CRITICAL:
 	function handleIndexClick(idx: BackendSchemaIndex, tblName: string, tblSchema = '', tblObjSchema = ''): void {
 		setSelectedNode(`index:${connectionId}:${tblName}:${idx.name}`);
 		if (idx.origin === 'pk') {
-			showSnackbar({ message: 'Primary Key index cannot be edited.', kind: 'info' });
+			showSnackbar({ message: uiMessage("ui.copy.primary_key_index_cannot_be_edited" /* Primary Key index cannot be edited. */, "Primary Key index cannot be edited."), kind: 'info' });
 		} else {
 			openSubItemTab(tblName, 'indexes', tblSchema, tblObjSchema);
 			window.dispatchEvent(new CustomEvent('db1hub:open-index', { detail: { dbId: connectionId, tableName: tblName, indexName: idx.name } }));
@@ -1107,7 +1109,7 @@ CRITICAL:
 	oncontextmenu={(e) => { if (hideRoot) onRightClick(e, 'database', connectionLabel || 'Database', ''); }}
 >
 	{#if !connectionId}
-		<p class="px-3 py-2 text-xs opacity-40 italic">No active connection</p>
+		<p class="px-3 py-2 text-xs opacity-40 italic">{$uiText("ui.db1hub.no_active_connection" /* No active connection */, "No active connection")}</p>
 	{:else}
 		{#if !hideRoot}
 			<!-- DB root node -->
@@ -1118,7 +1120,7 @@ CRITICAL:
 				<button
 					class="flex items-center justify-center shrink-0 w-4 h-5"
 					onclick={toggleDbRootOpen}
-					aria-label="Toggle database {connectionLabel}"
+					aria-label={$uiText("ui.copy.toggle_database" /* Toggle database {value1} */, "Toggle database {value1}", { value1: (connectionLabel) })}
 				>
 					<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {dbRootOpen ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 				</button>
@@ -1127,7 +1129,7 @@ CRITICAL:
 					class="flex items-center gap-1 flex-1 text-left min-w-0 overflow-hidden rounded {isSelected('db', '') ? 'bg-primary/10 text-primary' : ''}"
 					onclick={() => selectNode('db', '')}
 					ondblclick={() => openTabFrom('db', '')}
-					aria-label="{connectionLabel || 'Database'}"
+					aria-label="{connectionLabel || $uiText("ui.copy.database" /* Database */, "Database")}"
 				>
 					<!-- DB cylinder icon -->
 					<svg class="w-3.5 h-3.5 shrink-0 text-primary opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1135,7 +1137,7 @@ CRITICAL:
 						<path d="M3 5v6c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/>
 						<path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"/>
 					</svg>
-					<span class="truncate text-sm font-medium ml-1">{connectionLabel || 'Database'}</span>
+					<span class="truncate text-sm font-medium ml-1">{connectionLabel || $uiText("ui.copy.database" /* Database */, "Database")}</span>
 					{#if connectionDriver}
 						<span class="text-xs opacity-40 shrink-0 ml-1">({connectionDriver})</span>
 					{/if}
@@ -1145,8 +1147,8 @@ CRITICAL:
 					class="shrink-0 opacity-0 group-hover/root:opacity-50 hover:!opacity-90 btn btn-ghost btn-xs px-0.5 min-h-0 h-5"
 					onclick={(e) => { e.stopPropagation(); loadSchema(connectionId, true); }}
 					disabled={loading || !connectionId}
-					title="Refresh schema"
-					aria-label="Refresh schema"
+					title={$uiText("ui.db1hub.refresh_schema" /* Refresh schema */, "Refresh schema")}
+					aria-label={$uiText("ui.db1hub.refresh_schema" /* Refresh schema */, "Refresh schema")}
 				>⟳</button>
 			</div>
 		{/if}
@@ -1154,35 +1156,35 @@ CRITICAL:
 		{#if showTreeBody}
 			{#if connectionStatus === 'error'}
 				<div class="pl-5 py-2">
-					<p class="text-xs text-error">{connectionError || 'Connection open failed.'}</p>
+					<p class="text-xs text-error">{connectionError || $uiText("ui.copy.connection_open_failed" /* Connection open failed. */, "Connection open failed.")}</p>
 				</div>
 			{:else if connectionStatus !== 'connected'}
 				<div class="flex items-center gap-2 pl-5 py-2 opacity-60">
 					<span class="loading loading-spinner loading-xs"></span>
-					<span class="text-xs">Opening connection…</span>
+					<span class="text-xs">{$uiText("ui.db1hub.opening_connection" /* Opening connection… */, "Opening connection…")}</span>
 				</div>
 			{:else if loading}
 				<div class="flex items-center gap-2 pl-5 py-2 opacity-60">
 					<span class="loading loading-spinner loading-xs"></span>
-					<span class="text-xs">Loading…</span>
+					<span class="text-xs">{$uiText("diff.status.loading", "Loading…")}</span>
 				</div>
 			{:else if loadError}
 				<p class="pl-5 py-1 text-xs text-error">{loadError}</p>
 			{:else if schemaObjects.length === 0}
-				<p class="pl-5 py-1 text-xs opacity-40 italic">No schema objects found.</p>
+				<p class="pl-5 py-1 text-xs opacity-40 italic">{$uiText("ui.db1hub.no_schema_objects_found" /* No schema objects found. */, "No schema objects found.")}</p>
 			{:else}
 				{#if useMssqlDatabaseTree}
 					<button
 						class="w-full flex items-center gap-1 pl-4 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 						onclick={(e) => toggleGroup('databases_root', e.currentTarget as HTMLElement)}
 						oncontextmenu={(e) => onRightClick(e, 'databases_group', 'Databases', '', '', '')}
-						aria-label="Toggle Databases group"
+						aria-label={$uiText("ui.db1hub.toggle_databases_group" /* Toggle Databases group */, "Toggle Databases group")}
 					>
 						<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has('databases_root') ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 						<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"/>
 						</svg>
-						<span class="text-xs font-semibold opacity-60 ml-0.5">Databases</span>
+						<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.databases" /* Databases */, "Databases")}</span>
 						<span class="ml-auto badge badge-ghost badge-xs">{systemMssqlDatabaseNames.length + topLevelMssqlDatabaseNames.length}</span>
 					</button>
 
@@ -1191,13 +1193,13 @@ CRITICAL:
 							<button
 								class="w-full flex items-center gap-1 pl-7 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 								onclick={(e) => toggleGroup('system_databases', e.currentTarget as HTMLElement)}
-								aria-label="Toggle System databases group"
+								aria-label={$uiText("ui.db1hub.toggle_system_databases_group" /* Toggle System databases group */, "Toggle System databases group")}
 							>
 								<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has('system_databases') ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 								<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 									<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v6c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 11v6c0 1.66 4.03 3 9 3s9-1.34 9-3v-6"/>
 								</svg>
-								<span class="text-xs font-semibold opacity-60 ml-0.5">System databases</span>
+								<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.system_databases" /* System databases */, "System databases")}</span>
 								<span class="ml-auto badge badge-ghost badge-xs">{systemMssqlDatabaseNames.length}</span>
 							</button>
 							{#if expandedGroups.has('system_databases')}
@@ -1222,7 +1224,7 @@ CRITICAL:
 								class="w-full flex items-center gap-1 pl-7 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 								onclick={() => toggleDatabaseFolder(dbName)}
 								oncontextmenu={(e) => onRightClick(e, 'database', dbName, '', dbName, '')}
-								aria-label="Toggle {dbName} database"
+								aria-label={$uiText("ui.copy.toggle_database_2" /* Toggle {value1} database */, "Toggle {value1} database", { value1: (dbName) })}
 							>
 								<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {isDatabaseFolderCollapsed(dbName) ? '' : 'rotate-90'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 								<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1236,11 +1238,11 @@ CRITICAL:
 									class="w-full flex items-center gap-1 pl-10 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 									onclick={(e) => toggleGroup(`dbgroup:${dbName}:tables`, e.currentTarget as HTMLElement)}
 									oncontextmenu={(e) => onRightClick(e, 'tables_group', 'Tables', '', dbName, '')}
-									aria-label="Toggle {dbName} tables group"
+									aria-label={$uiText("ui.copy.toggle_tables_group" /* Toggle {value1} tables group */, "Toggle {value1} tables group", { value1: (dbName) })}
 								>
 									<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has(`dbgroup:${dbName}:tables`) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 									<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
-									<span class="text-xs font-semibold opacity-60 ml-0.5">Tables</span>
+									<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.tables" /* Tables */, "Tables")}</span>
 									<span class="ml-auto badge badge-ghost badge-xs">{dbTables.length}</span>
 								</button>
 								{#if expandedGroups.has(`dbgroup:${dbName}:tables`)}
@@ -1251,7 +1253,7 @@ CRITICAL:
 										{@const trgKey = triggerGroupKey(tbl)}
 										{@const sortedIndexes = sortTreeIndexes(tbl.indexes ?? [])}
 										<div class="w-full flex items-center gap-2 hover:bg-base-300 rounded group/tblrow" role="group" oncontextmenu={(e) => onRightClick(e, 'table', tbl.name, '', tbl.schema, tbl.obj_schema)}>
-											<button class="flex items-center justify-center shrink-0 pl-12 w-9 h-5" onclick={() => toggleItem(tableKey)} aria-label="Toggle table {tbl.name}">
+											<button class="flex items-center justify-center shrink-0 pl-12 w-9 h-5" onclick={() => toggleItem(tableKey)} aria-label={$uiText("ui.copy.toggle_table" /* Toggle table {value1} */, "Toggle table {value1}", { value1: (tbl.name) })}>
 												<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedItems.has(tableKey) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 											</button>
 											<button class="flex items-center gap-1 flex-1 min-w-0 pr-2 py-0.5 text-left rounded {isSelected('table', tbl.name) ? 'bg-primary/10 text-primary' : ''}" onclick={() => selectNode('table', tbl.name)} ondblclick={() => openTabFrom('table', tbl.name, tbl.schema, tbl.obj_schema)} aria-label="{tbl.name}">
@@ -1266,10 +1268,10 @@ CRITICAL:
 												1) group header begins 10px inside the table-child subtree, not from the outer tree gutter.
 												2) child rows stay under the Columns header and keep name/type visually paired.
 												3) do-not-break rule: mirror any spacing tweak in the legacy tree block below. -->
-												<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(colKey)} aria-label="Toggle columns for {tbl.name}">
+												<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(colKey)} aria-label={$uiText("ui.copy.toggle_columns_for" /* Toggle columns for {value1} */, "Toggle columns for {value1}", { value1: (tbl.name) })}>
 													<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has(colKey) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 													<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/></svg>
-													<span class="text-xs opacity-60 ml-0.5">Columns</span>
+													<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.common.columns", "Columns")}</span>
 													<span class="ml-auto badge badge-ghost badge-xs">{tbl.columns.length}</span>
 												</button>
 												{#if expandedSubGroups.has(colKey)}
@@ -1286,15 +1288,15 @@ CRITICAL:
 												{/if}
 
 												{#if sortedIndexes.length > 0}
-													<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(idxKey)} aria-label="Toggle indexes for {tbl.name}">
+													<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(idxKey)} aria-label={$uiText("ui.copy.toggle_indexes_for" /* Toggle indexes for {value1} */, "Toggle indexes for {value1}", { value1: (tbl.name) })}>
 														<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has(idxKey) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 														<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h10M4 18h6"/></svg>
-														<span class="text-xs opacity-60 ml-0.5">Indexes</span>
+														<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.common.indexes", "Indexes")}</span>
 														<span class="ml-auto badge badge-ghost badge-xs">{sortedIndexes.length}</span>
 													</button>
 													{#if expandedSubGroups.has(idxKey)}
 														{#each sortedIndexes as idx (idx.name)}
-															<button class="flex items-center gap-1 pr-2 py-px w-full text-left hover:bg-base-300 rounded {isSelectedSub('index', tbl.name, idx.name) ? 'bg-primary/10 text-primary' : ''}" style={COLUMN_GROUP_CHILD_STYLE} onclick={() => handleIndexClick(idx, tbl.name, tbl.schema, tbl.obj_schema)} oncontextmenu={(e) => onRightClick(e, 'index', idx.name, tbl.name, tbl.schema, tbl.obj_schema)} aria-label="Index {idx.name}">
+															<button class="flex items-center gap-1 pr-2 py-px w-full text-left hover:bg-base-300 rounded {isSelectedSub('index', tbl.name, idx.name) ? 'bg-primary/10 text-primary' : ''}" style={COLUMN_GROUP_CHILD_STYLE} onclick={() => handleIndexClick(idx, tbl.name, tbl.schema, tbl.obj_schema)} oncontextmenu={(e) => onRightClick(e, 'index', idx.name, tbl.name, tbl.schema, tbl.obj_schema)} aria-label={$uiText("ui.copy.index" /* Index {value1} */, "Index {value1}", { value1: (idx.name) })}>
 																<span class="text-xs opacity-40">⊙</span>
 																<span class="truncate flex-1 text-sm">{idx.name}</span>
 																{#if idx.origin === 'pk'}<svg class="w-3 h-3 shrink-0 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7" cy="17" r="4"/><path d="M10.85 13.15l8.15-8.15 2 2-1 1 1 1-2 2-1-1-2 1"/></svg>{/if}
@@ -1307,20 +1309,20 @@ CRITICAL:
 													<div class="flex items-center gap-1 pr-2 py-px opacity-40" style={TABLE_SUBGROUP_EMPTY_STYLE}>
 														<span class="w-3"></span>
 														<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 10h16M4 14h10M4 18h6"/></svg>
-														<span class="text-xs ml-0.5">Indexes</span>
+														<span class="text-xs ml-0.5">{$uiText("ui.common.indexes", "Indexes")}</span>
 													</div>
 												{/if}
 
 												{#if tbl.triggers && tbl.triggers.length > 0}
-													<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(trgKey)} aria-label="Toggle triggers for {tbl.name}">
+													<button class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left" style={COLUMN_GROUP_HEADER_STYLE} onclick={() => toggleSubGroup(trgKey)} aria-label={$uiText("ui.copy.toggle_triggers_for" /* Toggle triggers for {value1} */, "Toggle triggers for {value1}", { value1: (tbl.name) })}>
 														<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has(trgKey) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 														<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-														<span class="text-xs opacity-60 ml-0.5">Triggers</span>
+														<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.db1hub.triggers" /* Triggers */, "Triggers")}</span>
 														<span class="ml-auto badge badge-ghost badge-xs">{tbl.triggers.length}</span>
 													</button>
 													{#if expandedSubGroups.has(trgKey)}
 														{#each tbl.triggers as trg (trg.name)}
-															<button class="flex items-center gap-1 pr-2 py-px w-full text-left hover:bg-base-300 rounded {isSelectedSub('trigger', tbl.name, trg.name) ? 'bg-primary/10 text-primary' : ''}" style={COLUMN_GROUP_CHILD_STYLE} onclick={() => setSelectedNode(`trigger:${connectionId}:${tbl.name}:${trg.name}`)} ondblclick={() => openSubItemTab(tbl.name, 'ddl', tbl.schema, tbl.obj_schema)} oncontextmenu={(e) => onRightClick(e, 'trigger', trg.name, tbl.name, tbl.schema, tbl.obj_schema)} aria-label="Trigger {trg.name}">
+															<button class="flex items-center gap-1 pr-2 py-px w-full text-left hover:bg-base-300 rounded {isSelectedSub('trigger', tbl.name, trg.name) ? 'bg-primary/10 text-primary' : ''}" style={COLUMN_GROUP_CHILD_STYLE} onclick={() => setSelectedNode(`trigger:${connectionId}:${tbl.name}:${trg.name}`)} ondblclick={() => openSubItemTab(tbl.name, 'ddl', tbl.schema, tbl.obj_schema)} oncontextmenu={(e) => onRightClick(e, 'trigger', trg.name, tbl.name, tbl.schema, tbl.obj_schema)} aria-label={$uiText("ui.copy.trigger" /* Trigger {value1} */, "Trigger {value1}", { value1: (trg.name) })}>
 																<span class="text-xs opacity-40">⚡</span>
 																<span class="truncate flex-1 text-sm">{trg.name}</span>
 																<span class="text-xs opacity-40 shrink-0">{trg.timing} {trg.event}</span>
@@ -1336,18 +1338,18 @@ CRITICAL:
 								<button
 									class="w-full flex items-center gap-1 pl-10 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 									onclick={(e) => toggleGroup(`dbgroup:${dbName}:views`, e.currentTarget as HTMLElement)}
-									aria-label="Toggle {dbName} view group"
+									aria-label={$uiText("ui.copy.toggle_view_group" /* Toggle {value1} view group */, "Toggle {value1} view group", { value1: (dbName) })}
 								>
 									<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has(`dbgroup:${dbName}:views`) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 									<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-									<span class="text-xs font-semibold opacity-60 ml-0.5">View</span>
+									<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.view" /* View */, "View")}</span>
 									<span class="ml-auto badge badge-ghost badge-xs">{dbViews.length}</span>
 								</button>
 								{#if expandedGroups.has(`dbgroup:${dbName}:views`)}
 									{#each dbViews as v (viewNodeKey(v))}
 										{@const viewKey = viewNodeKey(v)}
 										<div class="w-full flex items-center hover:bg-base-300 rounded" role="group" oncontextmenu={(e) => onRightClick(e, 'view', v.name, '', v.schema, v.obj_schema)}>
-											<button class="flex items-center justify-center shrink-0 pl-12 w-9 h-5" onclick={() => toggleItem(viewKey)} aria-label="Toggle view {v.name}">
+											<button class="flex items-center justify-center shrink-0 pl-12 w-9 h-5" onclick={() => toggleItem(viewKey)} aria-label={$uiText("ui.copy.toggle_view" /* Toggle view {value1} */, "Toggle view {value1}", { value1: (v.name) })}>
 												<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedItems.has(viewKey) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 											</button>
 											<button class="flex items-center gap-1 flex-1 min-w-0 pr-2 py-0.5 text-left rounded {isSelected('view', v.name) ? 'bg-primary/10 text-primary' : ''}" onclick={() => selectNode('view', v.name)} ondblclick={() => openTabFrom('view', v.name, v.schema, v.obj_schema)} aria-label="{v.name}">
@@ -1370,10 +1372,10 @@ CRITICAL:
 									class="w-full flex items-center gap-1 pl-10 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 									onclick={(e) => toggleGroup(`dbgroup:${dbName}:programmability`, e.currentTarget as HTMLElement)}
 									oncontextmenu={(e) => onRightClick(e, 'programmability_group', 'Programmability', '', dbName, 'dbo')}
-									aria-label="Toggle {dbName} programmability"
+									aria-label={$uiText("ui.copy.toggle_programmability" /* Toggle {value1} programmability */, "Toggle {value1} programmability", { value1: (dbName) })}
 								>
 									<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has(`dbgroup:${dbName}:programmability`) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-									<span class="text-xs font-semibold opacity-60 ml-4">Programmability</span>
+									<span class="text-xs font-semibold opacity-60 ml-4">{$uiText("ui.db1hub.programmability" /* Programmability */, "Programmability")}</span>
 								</button>
 								{#if expandedGroups.has(`dbgroup:${dbName}:programmability`)}
 									<button
@@ -1381,16 +1383,16 @@ CRITICAL:
 										data-sp-header={dbName}
 										onclick={(e) => toggleGroup(`dbgroup:${dbName}:procedures`, e.currentTarget as HTMLElement)}
 										oncontextmenu={(e) => onRightClick(e, 'procedures_group', 'Stored Procedures', '', dbName, 'dbo')}
-										aria-label="Toggle {dbName} stored procedures"
+										aria-label={$uiText("ui.copy.toggle_stored_procedures" /* Toggle {value1} stored procedures */, "Toggle {value1} stored procedures", { value1: (dbName) })}
 									>
 										<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has(`dbgroup:${dbName}:procedures`) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 										<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
-										<span class="text-xs opacity-60 ml-0.5">Stored Procedures</span>
+										<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.db1hub.stored_procedures" /* Stored Procedures */, "Stored Procedures")}</span>
 										<span class="ml-auto badge badge-ghost badge-xs">{dbProcedures.length}</span>
 									</button>
 									{#if expandedGroups.has(`dbgroup:${dbName}:procedures`)}
 										{#if dbProcedures.length === 0}
-											<div class="pl-[72px] pr-2 py-px text-xs opacity-40 italic">No stored procedures found.</div>
+											<div class="pl-[72px] pr-2 py-px text-xs opacity-40 italic">{$uiText("ui.db1hub.no_stored_procedures_found" /* No stored procedures found. */, "No stored procedures found.")}</div>
 										{:else}
 											{#each dbUserProcedures as proc (`${proc.schema}:${proc.obj_schema}:${proc.name}`)}
 												<div class="w-full flex items-center hover:bg-base-300 rounded" role="group" oncontextmenu={(e) => onRightClick(e, 'procedure', proc.name, '', proc.schema, proc.obj_schema)}>
@@ -1404,11 +1406,11 @@ CRITICAL:
 												<button
 													class="w-full flex items-center gap-1 pl-[72px] pr-2 py-px hover:bg-base-300 rounded text-left"
 													onclick={(e) => toggleGroup(`dbgroup:${dbName}:system_procedures`, e.currentTarget as HTMLElement)}
-													aria-label="Toggle {dbName} system stored procedures"
+													aria-label={$uiText("ui.copy.toggle_system_stored_procedures" /* Toggle {value1} system stored procedures */, "Toggle {value1} system stored procedures", { value1: (dbName) })}
 												>
 													<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has(`dbgroup:${dbName}:system_procedures`) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 													<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg>
-													<span class="text-xs opacity-60 ml-0.5">System Stored Procedures</span>
+													<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.db1hub.system_stored_procedures" /* System Stored Procedures */, "System Stored Procedures")}</span>
 													<span class="ml-auto badge badge-ghost badge-xs">{dbSystemProcedures.length}</span>
 												</button>
 												{#if expandedGroups.has(`dbgroup:${dbName}:system_procedures`)}
@@ -1424,8 +1426,8 @@ CRITICAL:
 											{/if}
 										{/if}
 									{/if}
-									<div class="flex items-center gap-1 pl-14 pr-2 py-px opacity-60 rounded"><svg class="w-2.5 h-2.5 shrink-0 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="text-xs">Functions</span></div>
-									<div class="flex items-center gap-1 pl-14 pr-2 py-px opacity-60 rounded"><svg class="w-2.5 h-2.5 shrink-0 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="text-xs">Database Triggers</span></div>
+									<div class="flex items-center gap-1 pl-14 pr-2 py-px opacity-60 rounded"><svg class="w-2.5 h-2.5 shrink-0 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="text-xs">{$uiText("ui.db1hub.functions" /* Functions */, "Functions")}</span></div>
+									<div class="flex items-center gap-1 pl-14 pr-2 py-px opacity-60 rounded"><svg class="w-2.5 h-2.5 shrink-0 opacity-35" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg><span class="text-xs">{$uiText("ui.db1hub.database_triggers" /* Database Triggers */, "Database Triggers")}</span></div>
 								{/if}
 							{/if}
 						{/each}
@@ -1437,14 +1439,14 @@ CRITICAL:
 						class="w-full flex items-center gap-1 pl-4 pr-2 py-0.5 hover:bg-base-300 rounded text-left"
 						onclick={(e) => toggleGroup('tables', e.currentTarget as HTMLElement)}
 						oncontextmenu={(e) => onRightClick(e, 'tables_group', 'Tables', '', '', '')}
-						aria-label="Toggle Tables group"
+						aria-label={$uiText("ui.db1hub.toggle_tables_group" /* Toggle Tables group */, "Toggle Tables group")}
 					>
 						<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has('tables') ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 						<!-- Table grid icon -->
 						<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>
 						</svg>
-					<span class="text-xs font-semibold opacity-60 ml-0.5">Tables</span>
+					<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.tables" /* Tables */, "Tables")}</span>
 					<span class="ml-auto badge badge-ghost badge-xs">{tables.length}</span>
 					</button>
 
@@ -1454,7 +1456,7 @@ CRITICAL:
 						<button
 							class="flex items-center gap-1 w-full pl-5 pr-2 pt-1 pb-px hover:bg-base-200 text-left select-none"
 							onclick={() => toggleDatabaseFolder(tbl.schema)}
-							aria-label="Toggle {tbl.schema} tables"
+							aria-label={$uiText("ui.copy.toggle_tables" /* Toggle {value1} tables */, "Toggle {value1} tables", { value1: (tbl.schema) })}
 						>
 							<svg class="w-2.5 h-2.5 shrink-0 opacity-40 transition-transform duration-150 {collapsedDbGroups.has(tbl.schema) ? '' : 'rotate-90'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
 							<span class="text-[10px] font-bold text-base-content/40 uppercase tracking-wider">{tbl.schema}</span>
@@ -1470,7 +1472,7 @@ CRITICAL:
 							<button
 								class="flex items-center justify-center shrink-0 pl-6 w-9 h-5"
 								onclick={() => toggleItem('t:' + tbl.name)}
-								aria-label="Toggle table {tbl.name}"
+								aria-label={$uiText("ui.copy.toggle_table" /* Toggle table {value1} */, "Toggle table {value1}", { value1: (tbl.name) })}
 							>
 								<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedItems.has('t:' + tbl.name) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 							</button>
@@ -1488,8 +1490,8 @@ CRITICAL:
 							<button
 								class="shrink-0 pr-1 opacity-0 group-hover/tblrow:opacity-50 hover:!opacity-100 text-warning"
 								onclick={(e) => { e.stopPropagation(); dropTableInline(tbl.name); }}
-								title="Drop table"
-								aria-label="Drop table {tbl.name}"
+								title={$uiText("ui.db1hub.drop_table_2" /* Drop table */, "Drop table")}
+								aria-label={$uiText("ui.copy.drop_table" /* Drop table {value1} */, "Drop table {value1}", { value1: (tbl.name) })}
 							>
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 							</button>
@@ -1505,13 +1507,13 @@ CRITICAL:
 											class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left"
 											style={COLUMN_GROUP_HEADER_STYLE}
 											onclick={() => toggleSubGroup('col:' + tbl.name)}
-											aria-label="Toggle columns for {tbl.name}"
+											aria-label={$uiText("ui.copy.toggle_columns_for" /* Toggle columns for {value1} */, "Toggle columns for {value1}", { value1: (tbl.name) })}
 										>
 											<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has('col:' + tbl.name) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 											<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 												<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>
 											</svg>
-											<span class="text-xs opacity-60 ml-0.5">Columns</span>
+											<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.common.columns", "Columns")}</span>
 											<span class="ml-auto badge badge-ghost badge-xs">{tbl.columns.length}</span>
 										</button>
 										{#if expandedSubGroups.has('col:' + tbl.name)}
@@ -1542,13 +1544,13 @@ CRITICAL:
 												class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left"
 												style={COLUMN_GROUP_HEADER_STYLE}
 												onclick={() => toggleSubGroup('idx:' + tbl.name)}
-												aria-label="Toggle indexes for {tbl.name}"
+												aria-label={$uiText("ui.copy.toggle_indexes_for" /* Toggle indexes for {value1} */, "Toggle indexes for {value1}", { value1: (tbl.name) })}
 											>
 												<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has('idx:' + tbl.name) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 												<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 													<path d="M4 6h16M4 10h16M4 14h10M4 18h6"/>
 												</svg>
-												<span class="text-xs opacity-60 ml-0.5">Indexes</span>
+												<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.common.indexes", "Indexes")}</span>
 												<span class="ml-auto badge badge-ghost badge-xs">{tbl.indexes.length}</span>
 											</button>
 											{#if expandedSubGroups.has('idx:' + tbl.name)}
@@ -1559,7 +1561,7 @@ CRITICAL:
 														onclick={() => handleIndexClick(idx, tbl.name)}
 
 														oncontextmenu={(e) => onRightClick(e, 'index', idx.name, tbl.name)}
-														aria-label="Index {idx.name}"
+														aria-label={$uiText("ui.copy.index" /* Index {value1} */, "Index {value1}", { value1: (idx.name) })}
 													>
 														<span class="text-xs opacity-40">⊙</span>
 														<span class="truncate flex-1 text-sm">{idx.name}</span>
@@ -1584,13 +1586,13 @@ CRITICAL:
 												class="w-full flex items-center gap-1 pr-2 py-px hover:bg-base-300 rounded text-left"
 												style={COLUMN_GROUP_HEADER_STYLE}
 												onclick={() => toggleSubGroup('trg:' + tbl.name)}
-												aria-label="Toggle triggers for {tbl.name}"
+												aria-label={$uiText("ui.copy.toggle_triggers_for" /* Toggle triggers for {value1} */, "Toggle triggers for {value1}", { value1: (tbl.name) })}
 											>
 												<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedSubGroups.has('trg:' + tbl.name) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 												<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 													<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
 												</svg>
-												<span class="text-xs opacity-60 ml-0.5">Triggers</span>
+												<span class="text-xs opacity-60 ml-0.5">{$uiText("ui.db1hub.triggers" /* Triggers */, "Triggers")}</span>
 												<span class="ml-auto badge badge-ghost badge-xs">{tbl.triggers.length}</span>
 											</button>
 											{#if expandedSubGroups.has('trg:' + tbl.name)}
@@ -1601,7 +1603,7 @@ CRITICAL:
 														onclick={() => setSelectedNode(`trigger:${connectionId}:${tbl.name}:${trg.name}`)}
 														ondblclick={() => openSubItemTab(tbl.name, 'ddl')}
 														oncontextmenu={(e) => onRightClick(e, 'trigger', trg.name, tbl.name)}
-														aria-label="Trigger {trg.name}"
+														aria-label={$uiText("ui.copy.trigger" /* Trigger {value1} */, "Trigger {value1}", { value1: (trg.name) })}
 													>
 														<span class="text-xs opacity-40">⚡</span>
 														<span class="truncate flex-1 text-sm">{trg.name}</span>
@@ -1631,13 +1633,13 @@ CRITICAL:
 						class="w-full flex items-center gap-1 pl-4 pr-2 py-0.5 hover:bg-base-300 rounded text-left mt-0.5"
 						onclick={(e) => toggleGroup('views', e.currentTarget as HTMLElement)}
 						oncontextmenu={(e) => onRightClick(e, 'views_group', '', '')}
-						aria-label="Toggle Views group"
+						aria-label={$uiText("ui.db1hub.toggle_views_group" /* Toggle Views group */, "Toggle Views group")}
 					>
 						<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has('views') ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 						<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
 						</svg>
-					<span class="text-xs font-semibold opacity-60 ml-0.5">Views</span>
+					<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.views" /* Views */, "Views")}</span>
 					<span class="ml-auto badge badge-ghost badge-xs">{views.length}</span>
 					</button>
 
@@ -1647,7 +1649,7 @@ CRITICAL:
 						<button
 							class="flex items-center gap-1 w-full pl-5 pr-2 pt-1 pb-px hover:bg-base-200 text-left select-none"
 							onclick={() => toggleDatabaseFolder(v.schema)}
-							aria-label="Toggle {v.schema} views"
+							aria-label={$uiText("ui.copy.toggle_views" /* Toggle {value1} views */, "Toggle {value1} views", { value1: (v.schema) })}
 						>
 							<svg class="w-2.5 h-2.5 shrink-0 opacity-40 transition-transform duration-150 {collapsedDbGroups.has(v.schema) ? '' : 'rotate-90'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
 							<span class="text-[10px] font-bold text-base-content/40 uppercase tracking-wider">{v.schema}</span>
@@ -1663,7 +1665,7 @@ CRITICAL:
 							<button
 								class="flex items-center justify-center shrink-0 pl-6 w-9 h-5"
 								onclick={() => toggleItem('v:' + v.name)}
-								aria-label="Toggle view {v.name}"
+								aria-label={$uiText("ui.copy.toggle_view" /* Toggle view {value1} */, "Toggle view {value1}", { value1: (v.name) })}
 							>
 								<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedItems.has('v:' + v.name) ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 							</button>
@@ -1704,16 +1706,16 @@ CRITICAL:
 					<button
 						class="w-full flex items-center gap-1 pl-4 pr-2 py-0.5 hover:bg-base-300 rounded text-left mt-0.5"
 						onclick={(e) => toggleGroup('queries', e.currentTarget as HTMLElement)}
-						aria-label="Toggle Saved Queries group"
+						aria-label={$uiText("ui.db1hub.toggle_saved_queries_group" /* Toggle Saved Queries group */, "Toggle Saved Queries group")}
 					>
 						<svg class="w-3 h-3 shrink-0 opacity-50 transition-transform duration-200 {expandedGroups.has('queries') ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 						<svg class="w-3 h-3 shrink-0 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>
 						</svg>
-						<span class="text-xs font-semibold opacity-60 ml-0.5">Saved Queries</span>
+						<span class="text-xs font-semibold opacity-60 ml-0.5">{$uiText("ui.db1hub.saved_queries" /* Saved Queries */, "Saved Queries")}</span>
 					</button>
 					{#if expandedGroups.has('queries')}
-						<p class="pl-9 py-0.5 text-xs opacity-30 italic">No saved queries yet.</p>
+						<p class="pl-9 py-0.5 text-xs opacity-30 italic">{$uiText("ui.db1hub.no_saved_queries_yet" /* No saved queries yet. */, "No saved queries yet.")}</p>
 					{/if}
 				{/if}
 				{/if}
@@ -1741,66 +1743,66 @@ CRITICAL:
 		<button
 			class="absolute top-1 right-1 btn btn-ghost btn-xs !px-1 opacity-40 hover:opacity-100 z-10"
 			onclick={(e) => { e.stopPropagation(); closeCtxMenu(); }}
-			title="Close"
-			aria-label="Close menu"
+			title={$uiText("gs.close" /* Close */, "Close")}
+			aria-label={$uiText("ui.common.close_menu", "Close menu")}
 		><svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
 		<!-- ── Database node ─────────────────────────────── -->
 		{#if ctxMenu.kind === 'database'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table')}>New Table…</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_view')}>New View…</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={toggleContextBookmark}>{ctxBookmarkExists ? 'Remove DB Bookmark' : 'Bookmark the DB'}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table')}>{$uiText("ui.db1hub.new_table_2" /* New Table… */, "New Table…")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_view')}>{$uiText("ui.db1hub.new_view" /* New View… */, "New View…")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={toggleContextBookmark}>{ctxBookmarkExists ? $uiText("ui.copy.remove_db_bookmark" /* Remove DB Bookmark */, "Remove DB Bookmark") : $uiText("ui.copy.bookmark_the_db" /* Bookmark the DB */, "Bookmark the DB")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
 			{#if ctxMenu.schema?.trim()}
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_tables')}>Refresh Tables</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_tables')}>{$uiText("ui.db1hub.refresh_tables" /* Refresh Tables */, "Refresh Tables")}</button>
 			{:else}
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_properties')}>Properties</button>
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_properties')}>{$uiText("gs.ctx.properties", "Properties")}</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 				<div class="border-t border-base-300 my-0.5"></div>
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('close_db')}>Close Database</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('close_db')}>{$uiText("ui.db1hub.close_database" /* Close Database */, "Close Database")}</button>
 			{/if}
 		{/if}
 
 		<!-- ── Databases group node ─────────────────────── -->
 		{#if ctxMenu.kind === 'databases_group'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_databases')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_databases')}>{$uiText("system.refresh", "Refresh")}</button>
 		{/if}
 
 		<!-- ── Tables group node ────────────────────────── -->
 		{#if ctxMenu.kind === 'tables_group'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table')}>New Table…</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table')}>{$uiText("ui.db1hub.new_table_2" /* New Table… */, "New Table…")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_tables')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh_tables')}>{$uiText("system.refresh", "Refresh")}</button>
 		{/if}
 
 		<!-- ── Programmability group node ────────────────── -->
 		{#if ctxMenu.kind === 'programmability_group'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_procedure')}>Create Procedure…</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_procedure')}>{$uiText("ui.db1hub.create_procedure" /* Create Procedure… */, "Create Procedure…")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 		{/if}
 
 		<!-- ── Stored procedures group node ──────────────── -->
 		{#if ctxMenu.kind === 'procedures_group'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_procedure')}>Create Procedure…</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => window.dispatchEvent(new CustomEvent('db1hub:load-query', { detail: withDatabaseContextSql('-- MSSQL Stored Procedures playground', ctxMenu?.schema ?? '') }))}>Open Query Lab</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_procedure')}>{$uiText("ui.db1hub.create_procedure" /* Create Procedure… */, "Create Procedure…")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => window.dispatchEvent(new CustomEvent('db1hub:load-query', { detail: withDatabaseContextSql('-- MSSQL Stored Procedures playground', ctxMenu?.schema ?? '') }))}>{$uiText("ui.db1hub.open_query_lab" /* Open Query Lab */, "Open Query Lab")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 		{/if}
 
 		<!-- ── Table node ─────────────────────────────────── -->
 		{#if ctxMenu.kind === 'table'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_data')}>Open Data</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('edit_data')}>Edit Data</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_structure')}>Edit Structure</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_data')}>{$uiText("ui.db1hub.open_data" /* Open Data */, "Open Data")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('edit_data')}>{$uiText("ui.db1hub.edit_data" /* Edit Data */, "Edit Data")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_structure')}>{$uiText("ui.db1hub.edit_structure" /* Edit Structure */, "Edit Structure")}</button>
 			{#if connectionDriver === 'mssql'}
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('generate_test_data')}>Generate Test Data</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('generate_test_data')}>{$uiText("ui.db1hub.generate_test_data" /* Generate Test Data */, "Generate Test Data")}</button>
 			{/if}
 			{#if connectionDriver === 'mssql'}
-				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table_procedure')}>New Stored Procedure</button>
+				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_table_procedure')}>{$uiText("ui.db1hub.new_stored_procedure" /* New Stored Procedure */, "New Stored Procedure")}</button>
 			{/if}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('create_index')}>Create Index…</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('create_trigger')}>Create Trigger…</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={toggleContextBookmark}>{ctxBookmarkExists ? 'Remove Table Bookmark' : 'Bookmark the table'}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('create_index')}>{$uiText("ui.db1hub.create_index" /* Create Index… */, "Create Index…")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('create_trigger')}>{$uiText("ui.db1hub.create_trigger" /* Create Trigger… */, "Create Trigger…")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={toggleContextBookmark}>{ctxBookmarkExists ? $uiText("ui.copy.remove_table_bookmark" /* Remove Table Bookmark */, "Remove Table Bookmark") : $uiText("ui.copy.bookmark_the_table" /* Bookmark the table */, "Bookmark the table")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
 			<!-- Generate SQL submenu -->
 			<div
@@ -1811,12 +1813,12 @@ CRITICAL:
 				onmouseleave={() => (sqlSubOpen = false)}
 			>
 				<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs flex items-center justify-between">
-					<span>Generate SQL</span>
+					<span>{$uiText("ui.db1hub.generate_sql" /* Generate SQL */, "Generate SQL")}</span>
 					<svg class="w-3 h-3 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
 				</button>
 				{#if sqlSubOpen}
 					<div class="absolute left-full top-0 bg-base-300 border border-base-300 shadow-lg rounded py-1 min-w-40 z-10">
-						<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('select')}>SELECT *</button>
+						<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('select')}>{$uiText("ui.db1hub.select" /* SELECT * */, "SELECT *")}</button>
 						<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('insert')}>INSERT</button>
 						<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('gen_update')}>UPDATE</button>
 						<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('gen_delete')}>DELETE</button>
@@ -1827,79 +1829,79 @@ CRITICAL:
 				{/if}
 			</div>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('export_data')}>Export Data</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('import_data')}>Import Data</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('export_data')}>{$uiText("ui.db1hub.export_data" /* Export Data */, "Export Data")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('import_data')}>{$uiText("ui.db1hub.import_data" /* Import Data */, "Import Data")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('rename')}>Rename</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('duplicate')}>Duplicate Table</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('rename')}>{$uiText("ui.common.rename", "Rename")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('duplicate')}>{$uiText("ui.db1hub.duplicate_table" /* Duplicate Table */, "Duplicate Table")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-warning" onclick={() => ctxAction('erase_data')}>Erase Table Data</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-warning" onclick={() => ctxAction('drop')}>Drop Table</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-warning" onclick={() => ctxAction('erase_data')}>{$uiText("ui.db1hub.erase_table_data" /* Erase Table Data */, "Erase Table Data")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-warning" onclick={() => ctxAction('drop')}>{$uiText("ui.db1hub.drop_table" /* Drop Table */, "Drop Table")}</button>
 		{/if}
 
 		<!-- ── Views group node ──────────────────────────── -->
 		{#if ctxMenu.kind === 'views_group'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_view')}>New View…</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs font-medium text-primary" onclick={() => ctxAction('new_view')}>{$uiText("ui.db1hub.new_view" /* New View… */, "New View…")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 		{/if}
 
 		<!-- ── View node ──────────────────────────────────── -->
 		{#if ctxMenu.kind === 'view'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_data')}>Open Data</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_ddl')}>Show DDL</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_data')}>{$uiText("ui.db1hub.open_data" /* Open Data */, "Open Data")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_ddl')}>{$uiText("ui.db1hub.show_ddl" /* Show DDL */, "Show DDL")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('select')}>SELECT * … LIMIT 50</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('select')}>{$uiText("ui.db1hub.select_limit_50" /* SELECT * … LIMIT 50 */, "SELECT * … LIMIT 50")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>Copy Name</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>{$uiText("ui.common.copy_name", "Copy Name")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>DROP VIEW …</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>{$uiText("ui.db1hub.drop_view" /* DROP VIEW … */, "DROP VIEW …")}</button>
 		{/if}
 
 		<!-- ── Column node ────────────────────────────────── -->
 		{#if ctxMenu.kind === 'column'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_structure')}>Edit Column</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_structure')}>{$uiText("ui.db1hub.edit_column" /* Edit Column */, "Edit Column")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>Copy Name</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_full_name')}>Copy Full Name</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>{$uiText("ui.common.copy_name", "Copy Name")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_full_name')}>{$uiText("ui.db1hub.copy_full_name" /* Copy Full Name */, "Copy Full Name")}</button>
 		{/if}
 
 		<!-- ── Index node ─────────────────────────────────── -->
 		{#if ctxMenu.kind === 'index'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_indexes')}>Show Indexes</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_indexes')}>{$uiText("ui.db1hub.show_indexes" /* Show Indexes */, "Show Indexes")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>Copy Name</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>{$uiText("ui.common.copy_name", "Copy Name")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>DROP INDEX …</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>{$uiText("ui.db1hub.drop_index" /* DROP INDEX … */, "DROP INDEX …")}</button>
 		{/if}
 
 		<!-- ── Trigger node ───────────────────────────────── -->
 		{#if ctxMenu.kind === 'trigger'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_ddl')}>Show DDL</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_ddl')}>{$uiText("ui.db1hub.show_ddl" /* Show DDL */, "Show DDL")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>Copy Name</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>{$uiText("ui.common.copy_name", "Copy Name")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>DROP TRIGGER …</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>{$uiText("ui.db1hub.drop_trigger" /* DROP TRIGGER … */, "DROP TRIGGER …")}</button>
 		{/if}
 
 		<!-- ── Procedure node ────────────────────────────── -->
 		{#if ctxMenu.kind === 'procedure'}
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('run_procedure')}>Run Procedure</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('edit_procedure')}>Edit Procedure</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_definition')}>Open Definition</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('run_procedure')}>{$uiText("ui.db1hub.run_procedure" /* Run Procedure */, "Run Procedure")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('edit_procedure')}>{$uiText("ui.db1hub.edit_procedure" /* Edit Procedure */, "Edit Procedure")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('open_definition')}>{$uiText("ui.db1hub.open_definition" /* Open Definition */, "Open Definition")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_create_or_alter')}>Script As · CREATE OR ALTER</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_drop')}>Script As · DROP</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_exec')}>Script As · EXEC</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_create_or_alter')}>{$uiText("ui.db1hub.script_as_create_or_alter" /* Script As · CREATE OR ALTER */, "Script As · CREATE OR ALTER")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_drop')}>{$uiText("ui.db1hub.script_as_drop" /* Script As · DROP */, "Script As · DROP")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('script_exec')}>{$uiText("ui.db1hub.script_as_exec" /* Script As · EXEC */, "Script As · EXEC")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>Copy Name</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('rename_procedure')}>Rename</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('copy_name')}>{$uiText("ui.common.copy_name", "Copy Name")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('rename_procedure')}>{$uiText("ui.common.rename", "Rename")}</button>
 			<div class="border-t border-base-300 my-0.5"></div>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>Refresh</button>
-			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>Drop Procedure</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs" onclick={() => ctxAction('refresh')}>{$uiText("system.refresh", "Refresh")}</button>
+			<button class="w-full px-3 py-1 text-left hover:bg-base-300 text-xs text-error" onclick={() => ctxAction('drop')}>{$uiText("ui.db1hub.drop_procedure" /* Drop Procedure */, "Drop Procedure")}</button>
 		{/if}
 	</div>
 {/if}
@@ -1911,26 +1913,26 @@ CRITICAL:
 		class="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center"
 		role="dialog"
 		aria-modal="true"
-		aria-label="Confirm {confirmDialog.action}"
+		aria-label={$uiText("ui.copy.confirm" /* Confirm {value1} */, "Confirm {value1}", { value1: (confirmDialog.action) })}
 	>
 		<div class="bg-base-200 border border-warning/40 shadow-2xl rounded-lg p-5 w-96 flex flex-col gap-4">
 			<div class="flex items-center gap-2">
 				<svg class="w-5 h-5 text-warning shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
 					<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
 				</svg>
-				<span class="font-semibold text-sm">Confirm DROP</span>
+				<span class="font-semibold text-sm">{$uiText("ui.db1hub.confirm_drop" /* Confirm DROP */, "Confirm DROP")}</span>
 			</div>
 			<p class="text-sm">
 				This will permanently drop <strong class="text-warning">{confirmDialog.name}</strong>
-				({confirmDialog.kind}). This action cannot be undone.
+				{$uiText("ui.copy.this_action_cannot_be_undone" /* ({value1}). This action cannot be undone. */, "({value1}). This action cannot be undone.", { value1: (confirmDialog.kind) })}
 			</p>
 			<pre class="font-mono text-xs bg-base-300 rounded p-2 text-warning whitespace-pre-wrap">{confirmDialog.sql}</pre>
 			<label class="flex items-center gap-2 text-xs cursor-pointer select-none">
 				<input type="checkbox" class="checkbox checkbox-xs checkbox-warning" bind:checked={doNotAskAgain} />
-				Do not ask again
+				{$uiText("ui.db1hub.do_not_ask_again" /* Do not ask again */, "Do not ask again")}
 			</label>
 			<div class="flex justify-end gap-2">
-				<button class="btn btn-ghost btn-sm" onclick={() => (confirmDialog = null)}>Cancel</button>
+				<button class="btn btn-ghost btn-sm" onclick={() => (confirmDialog = null)}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button class="btn btn-warning btn-sm" onclick={executeConfirmed}>DROP</button>
 			</div>
 		</div>

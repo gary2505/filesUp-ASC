@@ -4,6 +4,7 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
          alert feed, and slow query log. Phase 4 skeleton with simulated live data.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { createDebugLogger } from '../system/logger';
 
@@ -120,15 +121,15 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 
 	<!-- Header -->
 	<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<span class="text-sm font-semibold opacity-70">Infra Monitor</span>
-		<span class="badge badge-outline badge-xs ml-1">Phase 4</span>
+		<span class="text-sm font-semibold opacity-70">{$uiText("ui.db1hub.infra_monitor" /* Infra Monitor */, "Infra Monitor")}</span>
+		<span class="badge badge-outline badge-xs ml-1">{$uiText("ui.db1hub.phase_4" /* Phase 4 */, "Phase 4")}</span>
 		{#if unackedCount > 0}
-			<span class="badge badge-error badge-sm">{unackedCount} alert{unackedCount !== 1 ? 's' : ''}</span>
+			<span class="badge badge-error badge-sm">{$uiText("ui.copy.alert" /* {value1} alert{value2} */, "{value1} alert{value2}", { value1: (unackedCount), value2: (unackedCount !== 1 ? 's' : '') })}</span>
 		{/if}
 		<div class="flex-1"></div>
-		<span class="text-xs opacity-40">Updated {lastUpdated}</span>
+		<span class="text-xs opacity-40">{$uiText("ui.copy.updated" /* Updated {value1} */, "Updated {value1}", { value1: (lastUpdated) })}</span>
 		<label class="flex items-center gap-1.5 cursor-pointer select-none">
-			<span class="text-xs opacity-50">Live</span>
+			<span class="text-xs opacity-50">{$uiText("ui.db1hub.live" /* Live */, "Live")}</span>
 			<input type="checkbox" class="toggle toggle-xs toggle-success" bind:checked={liveEnabled} />
 		</label>
 		<!-- Tabs -->
@@ -138,7 +139,7 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 					class="tab tab-sm {activeTab === t ? 'tab-active' : ''}"
 					onclick={() => (activeTab = t)}
 				>
-					{t === 'overview' ? 'Overview' : t === 'alerts' ? `Alerts${unackedCount > 0 ? ` (${unackedCount})` : ''}` : 'Slow Queries'}
+					{t === 'overview' ? $uiText("ui.copy.overview" /* Overview */, "Overview") : t === 'alerts' ? $uiText("ui.copy.alerts" /* Alerts{value1} */, "Alerts{value1}", { value1: (unackedCount > 0 ? ` (${unackedCount})` : '') }) : $uiText("ui.copy.slow_queries" /* Slow Queries */, "Slow Queries")}
 				</button>
 			{/each}
 		</div>
@@ -154,7 +155,7 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 						<span class="w-2.5 h-2.5 rounded-full flex-shrink-0 {h.cpuPct > 80 ? 'bg-error' : h.cpuPct > 55 ? 'bg-warning' : 'bg-success'}"></span>
 						<span class="font-mono text-sm font-semibold flex-1">{h.host}</span>
 						<span class="text-xs opacity-40">{h.qps} qps</span>
-						<span class="badge badge-outline badge-xs">{h.activeConns} conn</span>
+						<span class="badge badge-outline badge-xs">{$uiText("ui.copy.conn_2" /* {value1} conn */, "{value1} conn", { value1: (h.activeConns) })}</span>
 					</div>
 
 					<!-- Metrics grid -->
@@ -169,14 +170,14 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 						<!-- Memory -->
 						<div class="flex flex-col gap-1">
 							<div class="flex justify-between text-xs opacity-60">
-								<span>Mem</span><span class="{h.memPct > 80 ? 'text-error' : h.memPct > 55 ? 'text-warning' : ''}">{h.memPct}%</span>
+								<span>{$uiText("ui.db1hub.mem" /* Mem */, "Mem")}</span><span class="{h.memPct > 80 ? 'text-error' : h.memPct > 55 ? 'text-warning' : ''}">{h.memPct}%</span>
 							</div>
 							<progress class="progress w-full {barColor(h.memPct)}" value={h.memPct} max="100"></progress>
 						</div>
 						<!-- Disk -->
 						<div class="flex flex-col gap-1">
 							<div class="flex justify-between text-xs opacity-60">
-								<span>Disk</span><span class="{h.diskPct > 80 ? 'text-error' : h.diskPct > 55 ? 'text-warning' : ''}">{h.diskPct}%</span>
+								<span>{$uiText("ui.db1hub.disk" /* Disk */, "Disk")}</span><span class="{h.diskPct > 80 ? 'text-error' : h.diskPct > 55 ? 'text-warning' : ''}">{h.diskPct}%</span>
 							</div>
 							<progress class="progress w-full {barColor(h.diskPct)}" value={h.diskPct} max="100"></progress>
 						</div>
@@ -184,7 +185,7 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 
 					<!-- Network -->
 					<div class="text-xs opacity-40">
-						↕ Network: {h.netKBs} KB/s
+						{$uiText("ui.copy.network_kb_s" /* ↕ Network: {value1} KB/s */, "↕ Network: {value1} KB/s", { value1: (h.netKBs) })}
 					</div>
 				</div>
 			{/each}
@@ -194,7 +195,7 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 	{:else if activeTab === 'alerts'}
 		<div class="flex-1 overflow-y-auto">
 			{#if alerts.length === 0}
-				<div class="flex h-full items-center justify-center text-xs opacity-30">No alerts</div>
+				<div class="flex h-full items-center justify-center text-xs opacity-30">{$uiText("ui.db1hub.no_alerts" /* No alerts */, "No alerts")}</div>
 			{:else}
 				{#each alerts as a (a.id)}
 					<div class="flex items-start gap-3 px-4 py-3 border-b border-base-300/60 {a.ack ? 'opacity-40' : 'hover:bg-base-200'} transition-colors">
@@ -211,10 +212,10 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 							<button
 								class="btn btn-ghost btn-xs opacity-50 hover:opacity-100 flex-shrink-0"
 								onclick={() => ackAlert(a.id)}
-								title="Acknowledge"
+								title={$uiText("ui.db1hub.acknowledge" /* Acknowledge */, "Acknowledge")}
 							>✓</button>
 						{:else}
-							<span class="text-xs opacity-30 flex-shrink-0">ack'd</span>
+							<span class="text-xs opacity-30 flex-shrink-0">{$uiText("ui.db1hub.ack_d" /* ack'd */, "ack'd")}</span>
 						{/if}
 					</div>
 				{/each}
@@ -224,13 +225,13 @@ PURPOSE: Infrastructure Monitor — live-updating CPU/mem/disk metrics per host,
 	<!-- SLOW QUERIES -->
 	{:else}
 		<div class="flex-1 overflow-y-auto p-3">
-			<div class="text-xs opacity-40 mb-2">Queries exceeding 500 ms — last 1 hour</div>
+			<div class="text-xs opacity-40 mb-2">{$uiText("ui.db1hub.queries_exceeding_500_ms_last_1_hour" /* Queries exceeding 500 ms — last 1 hour */, "Queries exceeding 500 ms — last 1 hour")}</div>
 			<div class="flex flex-col gap-2">
 				{#each slowQueries as sq (sq.id)}
 					<div class="bg-base-200 rounded-lg border border-base-300 p-3 flex flex-col gap-1.5">
 						<div class="flex items-center gap-2">
 							<span class="badge badge-xs {sq.durationMs > 3000 ? 'badge-error' : sq.durationMs > 1000 ? 'badge-warning' : 'badge-neutral'}">
-								{sq.durationMs > 999 ? `${(sq.durationMs / 1000).toFixed(1)}s` : `${sq.durationMs}ms`}
+								{sq.durationMs > 999 ? `${(sq.durationMs / 1000).toFixed(1)}s` : $uiText("ui.copy.ms" /* {value1}ms */, "{value1}ms", { value1: (sq.durationMs) })}
 							</span>
 							<span class="font-mono text-xs opacity-50">{sq.host}</span>
 							<span class="text-xs opacity-30 ml-auto">{sq.ts} · {sq.user}</span>

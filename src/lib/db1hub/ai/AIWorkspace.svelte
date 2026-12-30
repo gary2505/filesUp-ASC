@@ -4,6 +4,7 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
          thread history, schema-aware completions. Extends P4 AI panel.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { chatMessages, aiThinking, sendAIMessage, clearChat } from '../stores/ai-chat.store';
 	import { activeConnection } from '../stores/connection.store';
 	import { createDebugLogger } from '../system/logger';
@@ -73,16 +74,16 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 	<!-- Left sidebar: templates + context -->
 	<div class="flex flex-col w-52 border-r border-base-300 bg-base-200 flex-shrink-0 overflow-y-auto">
 		<div class="flex items-center justify-between px-3 py-2 border-b border-base-300">
-			<span class="text-xs font-semibold opacity-60">Prompt Templates</span>
-			<button class="btn btn-ghost btn-xs opacity-50 hover:opacity-100" onclick={() => (showNewTpl = !showNewTpl)} title="Add template">+</button>
+			<span class="text-xs font-semibold opacity-60">{$uiText("ui.db1hub.prompt_templates" /* Prompt Templates */, "Prompt Templates")}</span>
+			<button class="btn btn-ghost btn-xs opacity-50 hover:opacity-100" onclick={() => (showNewTpl = !showNewTpl)} title={$uiText("ui.db1hub.add_template" /* Add template */, "Add template")}>+</button>
 		</div>
 
 		{#if showNewTpl}
 			<div class="p-2 border-b border-base-300 flex flex-col gap-1">
-				<input type="text" class="input input-xs w-full" placeholder="Template name" bind:value={newTplName} />
-				<textarea class="textarea textarea-xs w-full resize-none h-16 text-xs" placeholder="Prompt body — use &#123;&#123;sql&#125;&#125;, &#123;&#123;schema&#125;&#125;" bind:value={newTplBody}></textarea>
+				<input type="text" class="input input-xs w-full" placeholder={$uiText("ui.db1hub.template_name" /* Template name */, "Template name")} bind:value={newTplName} />
+				<textarea class="textarea textarea-xs w-full resize-none h-16 text-xs" placeholder={$uiText('ui.db1hub.prompt_body_template' /* Prompt body — use {{sql}}, {{schema}} */, 'Prompt body — use {{sql}}, {{schema}}')} bind:value={newTplBody}></textarea>
 				<div class="flex gap-1">
-					<button class="btn btn-primary btn-xs flex-1" onclick={saveNewTemplate} disabled={!newTplName.trim() || !newTplBody.trim()}>Save</button>
+					<button class="btn btn-primary btn-xs flex-1" onclick={saveNewTemplate} disabled={!newTplName.trim() || !newTplBody.trim()}>{$uiText("diff.toolbar.save", "Save")}</button>
 					<button class="btn btn-ghost btn-xs" onclick={() => (showNewTpl = false)}>✕</button>
 				</div>
 			</div>
@@ -103,14 +104,14 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 						<button
 							class="btn btn-ghost btn-xs px-1 opacity-0 group-hover:opacity-50 hover:!opacity-100 text-error"
 							onclick={() => deleteTemplate(tpl.id)}
-							title="Delete template"
+							title={$uiText("ui.db1hub.delete_template" /* Delete template */, "Delete template")}
 						>×</button>
 					{/if}
 				</div>
 			{/each}
 		</div>
 
-		<div class="px-3 py-2 border-t border-b border-base-300 text-xs font-semibold opacity-60 mt-auto">Context</div>
+		<div class="px-3 py-2 border-t border-b border-base-300 text-xs font-semibold opacity-60 mt-auto">{$uiText("ui.db1hub.context" /* Context */, "Context")}</div>
 		<div class="px-3 py-2 text-xs opacity-50 flex flex-col gap-1">
 			{#if connection}
 				<div class="flex items-center gap-1.5">
@@ -119,13 +120,13 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 				</div>
 				<div class="opacity-50">{connection.driver} · {connection.database}</div>
 			{:else}
-				<span class="opacity-40">No active connection</span>
+				<span class="opacity-40">{$uiText("ui.db1hub.no_active_connection" /* No active connection */, "No active connection")}</span>
 			{/if}
 		</div>
 
 		<div class="p-2 border-t border-base-300">
 			<button class="btn btn-ghost btn-xs w-full opacity-50 hover:opacity-100" onclick={clearChat}>
-				Clear History
+				{$uiText("ui.db1hub.clear_history" /* Clear History */, "Clear History")}
 			</button>
 		</div>
 	</div>
@@ -135,12 +136,12 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 
 		<!-- Chat header -->
 		<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-100 flex-shrink-0">
-			<span class="text-sm font-semibold opacity-70">AI Agent</span>
-			<span class="badge badge-outline badge-xs">GPT-powered</span>
+			<span class="text-sm font-semibold opacity-70">{$uiText("ui.db1hub.ai_agent" /* AI Agent */, "AI Agent")}</span>
+			<span class="badge badge-outline badge-xs">{$uiText("ui.db1hub.gpt_powered" /* GPT-powered */, "GPT-powered")}</span>
 			<div class="flex-1"></div>
 			{#if thinking}
 				<span class="loading loading-dots loading-xs text-primary"></span>
-				<span class="text-xs opacity-40">Thinking…</span>
+				<span class="text-xs opacity-40">{$uiText("ui.db1hub.thinking" /* Thinking… */, "Thinking…")}</span>
 			{/if}
 		</div>
 
@@ -187,7 +188,7 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 					bind:value={input}
 					onkeydown={handleKeydown}
 					rows={3}
-					placeholder="Ask about your schema, queries, or data… (Enter to send, Shift+Enter for newline)"
+					placeholder={$uiText("ui.db1hub.ask_about_your_schema_queries_or_data_enter_to_send_sh" /* Ask about your schema, queries, or data… (Enter to send, Shift+Enter for newline) */, "Ask about your schema, queries, or data… (Enter to send, Shift+Enter for newline)")}
 					class="textarea textarea-bordered textarea-sm flex-1 resize-none text-sm"
 					disabled={thinking}
 				></textarea>
@@ -195,7 +196,7 @@ PURPOSE: Full AI Agent workspace in P2 — query composer, context builder,
 					class="btn btn-primary btn-sm self-end"
 					onclick={send}
 					disabled={thinking || !input.trim()}
-				>Send</button>
+				>{$uiText("ui.common.send", "Send")}</button>
 			</div>
 		</div>
 	</div>

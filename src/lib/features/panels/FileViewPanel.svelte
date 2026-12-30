@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { invoke } from '$lib/tauri/ipc';
 	import { isTauriContext } from '$lib/shared/platform';
@@ -268,7 +270,7 @@
 			}
 
 			console.error('[FileViewPanel] Error loading folder contents:', err);
-			error = `Failed to load "${path}": ${err}`;
+			error = uiMessage("ui.copy.failed_to_load" /* Failed to load "{value1}": {value2} */, "Failed to load \"{value1}\": {value2}", { value1: (path), value2: (err) });
 			files = [];
 		} finally {
 			if (myEpoch === navEpoch) {
@@ -454,7 +456,7 @@
 <div
 	class="fileview-panel h-full bg-base-100"
 	role="region"
-	aria-label="File View Panel"
+	aria-label={$uiText("ui.panels.file_view_panel" /* File View Panel */, "File View Panel")}
 	tabindex="0"
 	onfocus={() => {
 		panelFocused = true;
@@ -484,15 +486,15 @@
 			<div class="flex-1 text-right">
 				<h3 class="text-sm font-semibold">
 					{#if viewType === 'explorer'}
-						File Explorer - {folderName || 'No Folder Selected'}
+						File Explorer - {folderName || $uiText("ui.copy.no_folder_selected" /* No Folder Selected */, "No Folder Selected")}
 					{:else if viewType === 'commander-left'}
-						Commander - Left Pane
+						{$uiText("ui.panels.commander_left_pane" /* Commander - Left Pane */, "Commander - Left Pane")}
 					{:else if viewType === 'commander-right'}
-						Commander - Right Pane
+						{$uiText("ui.panels.commander_right_pane" /* Commander - Right Pane */, "Commander - Right Pane")}
 					{:else if viewType === 'diff'}
-						File Comparison
+						{$uiText("ui.layout.file_comparison" /* File Comparison */, "File Comparison")}
 					{:else}
-						File View
+						{$uiText("ui.panels.file_view" /* File View */, "File View")}
 					{/if}
 				</h3>
 				{#if folderPath && folderPath !== 'This PC'}
@@ -506,11 +508,11 @@
 		{#if loading}
 			<div class="loading-state flex items-center justify-center h-32">
 				<div class="loading loading-spinner loading-md"></div>
-				<span class="ml-2">Loading...</span>
+				<span class="ml-2">{$uiText("ui.common.loading", "Loading...")}</span>
 			</div>
 		{:else if error}
 			<div class="error-state p-4 text-error">
-				<div class="font-semibold">Error</div>
+				<div class="font-semibold">{$uiText("compare.folder.status.error", "Error")}</div>
 				<div class="text-sm">{error}</div>
 			</div>
 		{:else if files.length > 0}
@@ -519,9 +521,9 @@
 				<div
 					class="file-list-header grid grid-cols-10 gap-2 p-2 border-b border-base-content/10 text-xs font-semibold text-base-content/70"
 				>
-					<div class="col-span-6">Name</div>
-					<div class="col-span-2">Size</div>
-					<div class="col-span-2">Type</div>
+					<div class="col-span-6">{$uiText("sortGroup.name", "Name")}</div>
+					<div class="col-span-2">{$uiText("sortGroup.size", "Size")}</div>
+					<div class="col-span-2">{$uiText("sortGroup.type", "Type")}</div>
 				</div>
 
 				<div class="file-items">
@@ -559,7 +561,7 @@
 
 							<!-- Type column -->
 							<div class="col-span-2 text-sm text-base-content/70 truncate">
-								{file.is_directory ? 'Folder' : 'File'}
+								{file.is_directory ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")}
 							</div>
 						</div>
 					{/each}

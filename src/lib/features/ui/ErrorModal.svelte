@@ -49,6 +49,7 @@
 </script>
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 
 	let dialogRef: HTMLDivElement | null = $state(null);
@@ -210,7 +211,7 @@
 			<button
 				class="btn btn-ghost btn-sm btn-circle hover:bg-warning-content/20"
 				onclick={closeErrorModal}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -235,15 +236,15 @@
 
 			{#if modalState.details}
 				<details class="mt-3">
-					<summary class="cursor-pointer text-sm opacity-80 hover:opacity-100">Technical Details</summary>
+					<summary class="cursor-pointer text-sm opacity-80 hover:opacity-100">{$uiText("ui.ui.technical_details" /* Technical Details */, "Technical Details")}</summary>
 					<div class="mt-2">
 						<div class="flex justify-end mb-1">
 							<button
 								class="btn btn-ghost btn-xs btn-circle shrink-0"
 								type="button"
-								title={copyFeedback === 'copied' ? 'Copied' : 'Copy details to clipboard'}
+								title={copyFeedback === 'copied' ? $uiText("ui.copy.copied" /* Copied */, "Copied") : $uiText("ui.copy.copy_details_to_clipboard" /* Copy details to clipboard */, "Copy details to clipboard")}
 								onclick={copyDetailsToClipboard}
-								aria-label="Copy technical details"
+								aria-label={$uiText("ui.ui.copy_technical_details" /* Copy technical details */, "Copy technical details")}
 							>
 								{#if copyFeedback === 'copied'}
 									<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -271,7 +272,7 @@
 				class="btn btn-sm bg-warning-content/20 hover:bg-warning-content/30 border-none text-warning-content"
 				onclick={closeErrorModal}
 			>
-				OK
+				{$uiText("ui.common.ok", "OK")}
 			</button>
 		</div>
 	</div>

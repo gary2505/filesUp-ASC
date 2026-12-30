@@ -10,7 +10,7 @@
  * Provides file type classification and language detection utilities for the file manager.
  * Categorizes files into broad types (image, video, audio, pdf, filesup, text, unknown) for preview
  * rendering decisions. Syntax language mapping for the CodeMirror editor lives in
- * ./codemirror/cm-language.ts (languageForExtension).
+ * ./codemirror/cm-language.ts (configureEditorLanguage).
  *
  * Trigger:
  * - File preview rendering: When user selects/opens a file for preview
@@ -22,7 +22,7 @@
  * 2. kindOf() determines broad file category (image/video/audio/pdf/text/unknown)
  * 3. Preview component chooses appropriate renderer based on file kind
  * 4. For text files: isCodeExt() gates the CodeMirror editor;
- *    languageForExtension() maps extension to syntax highlighting
+ *    configureEditorLanguage() loads syntax highlighting for the file extension
  * 5. CodeMirror editor applies appropriate syntax highlighting and language features
  *
  * Key Functions:
@@ -62,10 +62,19 @@ export const OFFICE_EXTS = [
 // .docx extensions supported by docx-preview (inline rendering)
 export const DOCX_EXTS = ['docx', 'docm'];
 
-export function kindOf(path: string): Kind {
-	const ext = path.toLowerCase().split('.').pop() ?? '';
+export const IMAGE_EXTS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tiff', 'tif', 'svg', 'ico'];
 
-	if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tiff', 'tif', 'svg'].includes(ext)) return 'image';
+export function kindOf(path: string): Kind {
+	// 🔍 SEARCH: "no extension text" - extension-less files (README, Makefile, dotfiles
+	// like .gitignore/.env) open as text. extOf's split('.').pop() misreports them
+	// (dotfiles yield the name, bare names the whole path), so detect on the basename:
+	// no dot at all, or the only dot is the leading character (Windows: no extension).
+	const base = path.split(/[/\\]/).pop() ?? '';
+	const lastDot = base.lastIndexOf('.');
+	if (lastDot <= 0) return 'text';
+	const ext = base.toLowerCase().slice(lastDot + 1);
+
+	if (IMAGE_EXTS.includes(ext)) return 'image';
 	if (['mp4', 'webm', 'mkv', 'mov', 'avi'].includes(ext)) return 'video';
 	if (['mp3', 'wav', 'flac', 'ogg', 'm4a'].includes(ext)) return 'audio';
 	if (ext === 'pdf') return 'pdf';
@@ -109,40 +118,20 @@ export function kindOf(path: string): Kind {
 	)
 		return 'text';
 
-	return 'unknown';
+	// 🔍 SEARCH: "unknown ext as text" - no special editor for the extension → open it
+	// in CodeMirror like any text file (.mjs, .bak, .yaml, made-up exts). Binary content
+	// is caught downstream by the NUL-byte guard in P3-preview's loadPreview.
+	return 'text';
 }
 
+export const CODE_EXTS = [
+	'ts', 'tsx', 'js', 'jsx', 'json', 'html', 'htm', 'css', 'scss', 'svelte', 'md',
+	'rs', 'py', 'c', 'cpp', 'h', 'java', 'kt', 'go', 'rb', 'php', 'sh', 'ps1', 'sql',
+	'toml', 'yaml', 'yml', 'ini'
+];
+
 export function isCodeExt(ext: string): boolean {
-	return [
-		'ts',
-		'tsx',
-		'js',
-		'jsx',
-		'json',
-		'html',
-		'htm',
-		'css',
-		'scss',
-		'svelte',
-		'md',
-		'rs',
-		'py',
-		'c',
-		'cpp',
-		'h',
-		'java',
-		'kt',
-		'go',
-		'rb',
-		'php',
-		'sh',
-		'ps1',
-		'sql',
-		'toml',
-		'yaml',
-		'yml',
-		'ini'
-	].includes(ext);
+	return CODE_EXTS.includes(ext);
 }
 
 export function extOf(path: string): string {

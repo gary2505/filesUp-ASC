@@ -20,7 +20,7 @@
 //! HF-210: a LibreOffice footer's page number used to be dropped on the way
 //! in, so the round trip the writer made faithful in #650 was asymmetric). A
 //! hyperlink keeps its text and reports its lost target. Run/paragraph
-//! formatting, headings, lists, tables, notes, drawings, first-page regions, and
+//! formatting, headings, lists, tables, notes, drawings, and
 //! additional master-pages are reported as compatibility findings rather than
 //! silently dropped, matching the crate's bounded-subset philosophy. The walk is lenient about
 //! unsupported-but-valid constructs (never turns a currently-importable ODT into
@@ -28,7 +28,7 @@
 
 use std::collections::BTreeMap;
 
-use quick_xml::Reader;
+use quick_xml::NsReader;
 use quick_xml::events::{BytesStart, Event};
 
 use crate::content::{ModelOutcome, OdfImportLimits};
@@ -79,10 +79,12 @@ pub(crate) struct MasterPageContent {
     pub default_header: Option<HeaderFooterRegion>,
     /// `style:header-left` content.
     pub even_header: Option<HeaderFooterRegion>,
+    pub first_header: Option<HeaderFooterRegion>,
     /// `style:footer` content.
     pub default_footer: Option<HeaderFooterRegion>,
     /// `style:footer-left` content.
     pub even_footer: Option<HeaderFooterRegion>,
+    pub first_footer: Option<HeaderFooterRegion>,
     /// Deterministic compatibility findings for deferred constructs.
     pub findings: Vec<(String, ModelOutcome, RetentionOutcome)>,
 }
@@ -92,8 +94,10 @@ pub(crate) struct MasterPageContent {
 enum RegionSlot {
     DefaultHeader,
     EvenHeader,
+    FirstHeader,
     DefaultFooter,
     EvenFooter,
+    FirstFooter,
 }
 
 /// Deterministic finding accumulator (deduplicates and sums occurrences).
@@ -129,6 +133,7 @@ struct State {
     text_bytes: usize,
     master_page_open: bool,
     master_page_depth: usize,
+    master_names: std::collections::BTreeSet<Vec<u8>>,
     master_page_done: bool,
     /// When set, every element at or below this depth is skipped.
     skip_depth: Option<usize>,
@@ -151,7 +156,7 @@ pub(crate) fn parse_master_page(
     bytes: &[u8],
     limits: OdfImportLimits,
 ) -> Result<MasterPageContent, OdfError> {
-    let mut reader = Reader::from_reader(bytes);
+    let mut reader = NsReader::from_reader(bytes);
     let mut buffer = Vec::new();
     let mut state = State {
         content: MasterPageContent::default(),
@@ -165,6 +170,7 @@ pub(crate) fn parse_master_page(
         text_bytes: 0,
         master_page_open: false,
         master_page_depth: 0,
+        master_names: Default::default(),
         master_page_done: false,
         skip_depth: None,
         region_slot: None,
@@ -191,7 +197,7 @@ pub(crate) fn parse_master_page(
                     .ok_or(OdfError::MalformedContent)?;
                 count_element(&mut state, &start, element_depth, limits)?;
                 let region_was_open = state.region_slot.is_some();
-                open_element(&mut state, &start, element_depth, false, limits)?;
+                open_element(&reader, &mut state, &start, element_depth, false, limits)?;
                 state.depth = element_depth;
                 if !region_was_open && state.region_slot.is_some() {
                     // Just past `<style:header …>`: the region's children start here.
@@ -205,7 +211,7 @@ pub(crate) fn parse_master_page(
                     .checked_add(1)
                     .ok_or(OdfError::MalformedContent)?;
                 count_element(&mut state, &start, element_depth, limits)?;
-                open_element(&mut state, &start, element_depth, true, limits)?;
+                open_element(&reader, &mut state, &start, element_depth, true, limits)?;
                 // Empty elements do not nest; `state.depth` is unchanged.
             }
             Event::Text(text) => {
@@ -317,6 +323,7 @@ fn count_element(
 
 /// Processes one opened element (`Start` or `Empty`) against the current context.
 fn open_element(
+    reader: &NsReader<&[u8]>,
     state: &mut State,
     start: &BytesStart<'_>,
     element_depth: usize,
@@ -328,8 +335,10 @@ fn open_element(
     if state.skip_depth.is_some() {
         return Ok(());
     }
-    let name = start.name();
-    let local = local_name(name.as_ref());
+    let (ns, name) = reader.resolver().resolve_element(start.name());
+    let local = name.as_ref();
+    let style = matches!(ns, quick_xml::name::ResolveResult::Bound(uri)
+        if uri.as_ref() == b"urn:oasis:names:tc:opendocument:xmlns:style:1.0");
 
     // Inside an open paragraph: map the bounded inline subset.
     if state.para_open && element_depth > state.para_depth {
@@ -382,7 +391,7 @@ fn open_element(
         && state.region_slot.is_none()
         && element_depth == state.master_page_depth + 1
     {
-        if let Some(slot) = region_slot(local) {
+        if let Some(slot) = region_slot(local).filter(|_| style) {
             if slot_filled(&state.content, slot) {
                 state.findings.record(
                     "odf.master-page.duplicate-region",
@@ -401,14 +410,8 @@ fn open_element(
             }
             return Ok(());
         }
-        if matches!(local, b"header-first" | b"footer-first") {
-            state.findings.record(
-                "odf.master-page.first-page-region",
-                ModelOutcome::Omitted,
-                RetentionOutcome::NotRetained,
-            );
-            skip_if_start(state, element_depth, empty);
-            return Ok(());
+        if !style && region_slot(local).is_some() {
+            state.findings.record("odf.master-page.foreign-region", ModelOutcome::Omitted, RetentionOutcome::NotRetained);
         }
         // Non-header/footer master-page children (e.g. background styling) are
         // outside this checkpoint; ignore without a finding to avoid noise.
@@ -417,7 +420,31 @@ fn open_element(
     }
 
     // Master-page element itself.
-    if local == b"master-page" {
+    if style && local == b"master-page" {
+        // The section timeline handles layout changes. Only warn here when
+        // another master can introduce header/footer content or an ambiguous name.
+        let mut unique = false;
+        let mut layout = false;
+        let mut layout_only = empty;
+        for attr in start.attributes() {
+            let attr = attr.map_err(|_| OdfError::MalformedContent)?;
+            let (ns, key) = reader.resolver().resolve_attribute(attr.key);
+            let quick_xml::name::ResolveResult::Bound(uri) = ns else {
+                layout_only = false;
+                continue;
+            };
+            match (uri.as_ref(), key.as_ref()) {
+                (b"urn:oasis:names:tc:opendocument:xmlns:style:1.0", b"name") => {
+                    unique = !attr.value.is_empty() && state.master_names.insert(attr.value.into_owned());
+                }
+                (b"urn:oasis:names:tc:opendocument:xmlns:style:1.0", b"page-layout-name") => layout = !attr.value.is_empty(),
+                (b"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0", b"style-name") => {}
+                _ => layout_only = false,
+            }
+        }
+        if state.master_page_done && layout_only && unique && layout && state.region_depth == 0 {
+            return Ok(());
+        }
         if state.master_page_done || state.master_page_open {
             state.findings.record(
                 "odf.master-page.multiple",
@@ -619,8 +646,10 @@ fn region_slot(local: &[u8]) -> Option<RegionSlot> {
     match local {
         b"header" => Some(RegionSlot::DefaultHeader),
         b"header-left" => Some(RegionSlot::EvenHeader),
+        b"header-first" => Some(RegionSlot::FirstHeader),
         b"footer" => Some(RegionSlot::DefaultFooter),
         b"footer-left" => Some(RegionSlot::EvenFooter),
+        b"footer-first" => Some(RegionSlot::FirstFooter),
         _ => None,
     }
 }
@@ -629,8 +658,10 @@ fn slot_filled(content: &MasterPageContent, slot: RegionSlot) -> bool {
     match slot {
         RegionSlot::DefaultHeader => content.default_header.is_some(),
         RegionSlot::EvenHeader => content.even_header.is_some(),
+        RegionSlot::FirstHeader => content.first_header.is_some(),
         RegionSlot::DefaultFooter => content.default_footer.is_some(),
         RegionSlot::EvenFooter => content.even_footer.is_some(),
+        RegionSlot::FirstFooter => content.first_footer.is_some(),
     }
 }
 
@@ -638,8 +669,10 @@ fn store_region(content: &mut MasterPageContent, slot: RegionSlot, region: Heade
     match slot {
         RegionSlot::DefaultHeader => content.default_header = Some(region),
         RegionSlot::EvenHeader => content.even_header = Some(region),
+        RegionSlot::FirstHeader => content.first_header = Some(region),
         RegionSlot::DefaultFooter => content.default_footer = Some(region),
         RegionSlot::EvenFooter => content.even_footer = Some(region),
+        RegionSlot::FirstFooter => content.first_footer = Some(region),
     }
 }
 
@@ -699,7 +732,7 @@ mod tests {
     fn truncated_input_fails_closed() {
         // quick-xml does not error on tags left open at EOF; the post-loop
         // balance check must reject the truncated region rather than drop it.
-        let xml = b"<office:document-styles><office:master-styles><style:master-page><style:header><text:p>hi";
+        let xml = br#"<office:document-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:master-styles><style:master-page><style:header><text:p>hi"#;
         assert!(parse_master_page(xml, OdfImportLimits::default()).is_err());
     }
 
@@ -708,7 +741,7 @@ mod tests {
     /// and the assertion fails.
     #[test]
     fn entity_and_character_references_in_a_header_survive() {
-        let xml = br#"<office:document-styles><office:master-styles><style:master-page><style:header><text:p>a&lt;b&gt;c&amp;d&#x45;</text:p></style:header></style:master-page></office:master-styles></office:document-styles>"#;
+        let xml = br#"<office:document-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:master-styles><style:master-page><style:header><text:p>a&lt;b&gt;c&amp;d&#x45;</text:p></style:header></style:master-page></office:master-styles></office:document-styles>"#;
         let content = parse_master_page(xml, OdfImportLimits::default()).unwrap();
         assert_eq!(
             content.default_header.unwrap().paragraphs[0].inlines,
@@ -722,7 +755,7 @@ mod tests {
     /// unsupported branch and the field is missing.
     #[test]
     fn a_footer_page_number_imports_as_a_field() {
-        let xml = br#"<office:document-styles><office:master-styles><style:master-page><style:footer><text:p>Page <text:page-number text:select-page="current">7</text:page-number> of <text:page-count/></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>"#;
+        let xml = br#"<office:document-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:master-styles><style:master-page><style:footer><text:p>Page <text:page-number text:select-page="current">7</text:page-number> of <text:page-count/></text:p></style:footer></style:master-page></office:master-styles></office:document-styles>"#;
         let content = parse_master_page(xml, OdfImportLimits::default()).unwrap();
         assert_eq!(
             content.default_footer.unwrap().paragraphs[0].inlines,
@@ -740,7 +773,7 @@ mod tests {
     /// remove the `a` arm — the text is dropped and the equality fails.
     #[test]
     fn a_header_hyperlink_keeps_its_text_and_reports_its_target() {
-        let xml = br#"<office:document-styles><office:master-styles><style:master-page><style:header><text:p>See <text:a xlink:href="https://example.org">the site</text:a></text:p></style:header></style:master-page></office:master-styles></office:document-styles>"#;
+        let xml = br#"<office:document-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:master-styles><style:master-page><style:header><text:p>See <text:a xlink:href="https://example.org">the site</text:a></text:p></style:header></style:master-page></office:master-styles></office:document-styles>"#;
         let content = parse_master_page(xml, OdfImportLimits::default()).unwrap();
         assert_eq!(
             content.default_header.unwrap().paragraphs[0].inlines,
@@ -756,7 +789,7 @@ mod tests {
 
     #[test]
     fn plain_header_and_footer_regions_map_to_text() {
-        let xml = br#"<office:document-styles><office:master-styles><style:master-page><style:header><text:p>Head</text:p></style:header><style:footer><text:p>Foot</text:p></style:footer></style:master-page></office:master-styles></office:document-styles>"#;
+        let xml = br#"<office:document-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:master-styles><style:master-page><style:header><text:p>Head</text:p></style:header><style:footer><text:p>Foot</text:p></style:footer></style:master-page></office:master-styles></office:document-styles>"#;
         let content = parse_master_page(xml, OdfImportLimits::default()).unwrap();
         let header = content.default_header.unwrap();
         assert_eq!(header.paragraphs.len(), 1);
@@ -766,5 +799,6 @@ mod tests {
         );
         assert!(content.default_footer.is_some());
         assert!(content.even_header.is_none());
+        assert!(content.first_header.is_none());
     }
 }

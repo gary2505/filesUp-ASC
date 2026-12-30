@@ -2,6 +2,7 @@
 <!-- Integrated into settings modal for managing user-defined icons -->
 
 <script lang="ts">
+	import { tFallback as uiText, uiMessage } from '$lib/features/languages/i18n';
 	import { onMount, createEventDispatcher } from 'svelte';
 	import { userIconManager, type UserIconConfig } from '$lib/services/IconService/userIcons';
 	import { iconService } from '$lib/services/IconService';
@@ -41,7 +42,7 @@
 		try {
 			config = await userIconManager.getAllCustomIcons();
 		} catch (err) {
-			error = 'Failed to load custom icons configuration';
+			error = uiMessage("ui.copy.failed_to_load_custom_icons_configuration" /* Failed to load custom icons configuration */, "Failed to load custom icons configuration");
 			console.error('Failed to load custom icons:', err);
 		} finally {
 			loading = false;
@@ -64,7 +65,7 @@
 			}, 2000);
 		} catch (err) {
 			saveStatus = 'error';
-			error = 'Failed to save custom icons configuration';
+			error = uiMessage("ui.copy.failed_to_save_custom_icons_configuration" /* Failed to save custom icons configuration */, "Failed to save custom icons configuration");
 			console.error('Failed to save custom icons:', err);
 		}
 	}
@@ -107,7 +108,7 @@
 			selectedIconFile = null;
 			showAddForm = false;
 		} catch (err) {
-			error = 'Failed to add custom icon';
+			error = uiMessage("ui.copy.failed_to_add_custom_icon" /* Failed to add custom icon */, "Failed to add custom icon");
 			console.error('Failed to add custom icon:', err);
 		}
 	}
@@ -127,7 +128,7 @@
 			// Reload config
 			await loadConfig();
 		} catch (err) {
-			error = 'Failed to remove custom icon';
+			error = uiMessage("ui.copy.failed_to_remove_custom_icon" /* Failed to remove custom icon */, "Failed to remove custom icon");
 			console.error('Failed to remove custom icon:', err);
 		}
 	}
@@ -145,7 +146,7 @@
 			a.click();
 			URL.revokeObjectURL(url);
 		} catch (err) {
-			error = 'Failed to export configuration';
+			error = uiMessage("ui.copy.failed_to_export_configuration" /* Failed to export configuration */, "Failed to export configuration");
 			console.error('Failed to export config:', err);
 		}
 	}
@@ -161,7 +162,7 @@
 				await loadConfig();
 				await iconService.clearCache(); // Clear icon cache to refresh
 			} catch (err) {
-				error = 'Failed to import configuration';
+				error = uiMessage("ui.copy.failed_to_import_configuration" /* Failed to import configuration */, "Failed to import configuration");
 				console.error('Failed to import config:', err);
 			}
 		}
@@ -177,7 +178,7 @@
 	<div class="modal modal-open">
 		<div class="modal-box w-11/12 max-w-4xl">
 			<div class="flex justify-between items-center mb-4">
-				<h3 class="text-lg font-bold">Custom Icons Management</h3>
+				<h3 class="text-lg font-bold">{$uiText("ui.copy.custom_icons_management" /* Custom Icons Management */, "Custom Icons Management")}</h3>
 				<button class="btn btn-sm btn-circle btn-ghost" onclick={closeModal}>✕</button>
 			</div>
 
@@ -199,38 +200,38 @@
 						class:tab-active={activeTab === 'extensions'}
 						onclick={() => (activeTab = 'extensions')}
 					>
-						File Extensions
+						{$uiText("ui.copy.file_extensions" /* File Extensions */, "File Extensions")}
 					</button>
 					<button
 						class="tab"
 						class:tab-active={activeTab === 'folders'}
 						onclick={() => (activeTab = 'folders')}
 					>
-						Folders
+						{$uiText("ui.copy.folders" /* Folders */, "Folders")}
 					</button>
 					<button
 						class="tab"
 						class:tab-active={activeTab === 'mime'}
 						onclick={() => (activeTab = 'mime')}
 					>
-						MIME Types
+						{$uiText("ui.copy.mime_types" /* MIME Types */, "MIME Types")}
 					</button>
 				</div>
 
 				<!-- Add New Icon Form -->
 				{#if showAddForm}
 					<div class="card bg-base-200 p-4 mb-4">
-						<h4 class="font-semibold mb-2">Add New Custom Icon</h4>
+						<h4 class="font-semibold mb-2">{$uiText("ui.copy.add_new_custom_icon" /* Add New Custom Icon */, "Add New Custom Icon")}</h4>
 
 						<div class="form-control mb-2">
 							<label class="label" for="custom-icon-input">
 								<span class="label-text">
 									{#if activeTab === 'extensions'}
-										File Extension (e.g., "pdf", "jpg")
+										{$uiText("ui.copy.file_extension_e_g_pdf_jpg" /* File Extension (e.g., "pdf", "jpg") */, "File Extension (e.g., \"pdf\", \"jpg\")")}
 									{:else if activeTab === 'folders'}
-										Folder Name (e.g., "Documents", "Downloads")
+										{$uiText("ui.copy.folder_name_e_g_documents_downloads" /* Folder Name (e.g., "Documents", "Downloads") */, "Folder Name (e.g., \"Documents\", \"Downloads\")")}
 									{:else}
-										MIME Type (e.g., "image/*", "text/plain")
+										{$uiText("ui.copy.mime_type_e_g_image_text_plain" /* MIME Type (e.g., "image/*", "text/plain") */, "MIME Type (e.g., \"image/*\", \"text/plain\")")}
 									{/if}
 								</span>
 							</label>
@@ -245,7 +246,7 @@
 
 						<div class="form-control mb-2">
 							<label class="label" for="custom-icon-file">
-								<span class="label-text">Icon File (PNG, SVG, ICO)</span>
+								<span class="label-text">{$uiText("ui.copy.icon_file_png_svg_ico" /* Icon File (PNG, SVG, ICO) */, "Icon File (PNG, SVG, ICO)")}</span>
 							</label>
 							<input
 								id="custom-icon-file"
@@ -258,8 +259,8 @@
 
 						{#if newIconPath}
 							<div class="mb-2">
-								<span class="text-sm">Preview:</span>
-								<img src={newIconPath} alt="Icon preview" class="w-8 h-8 ml-2 inline-block" />
+								<span class="text-sm">{$uiText("ui.bookmarks.preview" /* Preview: */, "Preview:")}</span>
+								<img src={newIconPath} alt={$uiText("ui.copy.icon_preview" /* Icon preview */, "Icon preview")} class="w-8 h-8 ml-2 inline-block" />
 							</div>
 						{/if}
 
@@ -269,10 +270,10 @@
 								onclick={addCustomIcon}
 								disabled={!newIconPath}
 							>
-								Add Icon
+								{$uiText("ui.copy.add_icon" /* Add Icon */, "Add Icon")}
 							</button>
 							<button class="btn btn-ghost btn-sm" onclick={() => (showAddForm = false)}>
-								Cancel
+								{$uiText("common.cancel" /* Cancel */, "Cancel")}
 							</button>
 						</div>
 					</div>
@@ -284,14 +285,14 @@
 						{#each Object.entries(config.extensions) as [ext, iconPath]}
 							<div class="flex items-center justify-between p-2 bg-base-100 rounded">
 								<div class="flex items-center gap-3">
-									<img src={iconPath} alt="Icon" class="w-6 h-6" />
+									<img src={iconPath} alt={$uiText("ui.copy.icon" /* Icon */, "Icon")} class="w-6 h-6" />
 									<span class="font-mono text-sm">.{ext}</span>
 								</div>
 								<button
 									class="btn btn-error btn-xs"
 									onclick={() => removeCustomIcon('extensions', ext)}
 								>
-									Remove
+									{$uiText("ui.common.remove" /* Remove */, "Remove")}
 								</button>
 							</div>
 						{/each}
@@ -299,14 +300,14 @@
 						{#each Object.entries(config.folders) as [folderName, iconPath]}
 							<div class="flex items-center justify-between p-2 bg-base-100 rounded">
 								<div class="flex items-center gap-3">
-									<img src={iconPath} alt="Icon" class="w-6 h-6" />
+									<img src={iconPath} alt={$uiText("ui.copy.icon" /* Icon */, "Icon")} class="w-6 h-6" />
 									<span class="text-sm">{folderName}</span>
 								</div>
 								<button
 									class="btn btn-error btn-xs"
 									onclick={() => removeCustomIcon('folders', folderName)}
 								>
-									Remove
+									{$uiText("ui.common.remove" /* Remove */, "Remove")}
 								</button>
 							</div>
 						{/each}
@@ -314,14 +315,14 @@
 						{#each Object.entries(config.mimeTypes) as [mimeType, iconPath]}
 							<div class="flex items-center justify-between p-2 bg-base-100 rounded">
 								<div class="flex items-center gap-3">
-									<img src={iconPath} alt="Icon" class="w-6 h-6" />
+									<img src={iconPath} alt={$uiText("ui.copy.icon" /* Icon */, "Icon")} class="w-6 h-6" />
 									<span class="text-sm font-mono">{mimeType}</span>
 								</div>
 								<button
 									class="btn btn-error btn-xs"
 									onclick={() => removeCustomIcon('mime', mimeType)}
 								>
-									Remove
+									{$uiText("ui.common.remove" /* Remove */, "Remove")}
 								</button>
 							</div>
 						{/each}
@@ -332,17 +333,17 @@
 				<div class="flex justify-between items-center mt-6">
 					<div class="flex gap-2">
 						<button class="btn btn-primary btn-sm" onclick={() => (showAddForm = true)}>
-							Add New Icon
+							{$uiText("ui.copy.add_new_icon" /* Add New Icon */, "Add New Icon")}
 						</button>
-						<button class="btn btn-outline btn-sm" onclick={exportConfig}> Export Config </button>
+						<button class="btn btn-outline btn-sm" onclick={exportConfig}> {$uiText("ui.copy.export_config" /* Export Config */, "Export Config")} </button>
 						<label class="btn btn-outline btn-sm">
-							Import Config
+							{$uiText("ui.copy.import_config" /* Import Config */, "Import Config")}
 							<input type="file" class="hidden" accept=".json" onchange={importConfig} />
 						</label>
 					</div>
 
 					<div class="flex gap-2">
-						<button class="btn btn-ghost btn-sm" onclick={closeModal}> Close </button>
+						<button class="btn btn-ghost btn-sm" onclick={closeModal}> {$uiText("common.close" /* Close */, "Close")} </button>
 						<button
 							class="btn btn-primary btn-sm"
 							onclick={handleSave}
@@ -350,13 +351,13 @@
 						>
 							{#if saveStatus === 'saving'}
 								<span class="loading loading-spinner loading-xs"></span>
-								Saving...
+								{$uiText("ui.copy.saving" /* Saving... */, "Saving...")}
 							{:else if saveStatus === 'success'}
-								✓ Saved
+								{$uiText("ui.copy.saved_2" /* ✓ Saved */, "✓ Saved")}
 							{:else if saveStatus === 'error'}
-								✗ Error
+								{$uiText("ui.copy.error" /* ✗ Error */, "✗ Error")}
 							{:else}
-								Save Changes
+								{$uiText("ui.db1hub.save_changes" /* Save Changes */, "Save Changes")}
 							{/if}
 						</button>
 					</div>

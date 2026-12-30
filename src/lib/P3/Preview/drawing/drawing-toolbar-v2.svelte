@@ -13,12 +13,12 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 	import type { Document3DSelectionMode } from './document-model';
 	import ToolbarTabDraw from './toolbar/toolbar-tab-draw.svelte';
 	import ToolbarProperties from './toolbar/toolbar-properties.svelte';
 	import ToolbarColors from './toolbar/toolbar-colors.svelte';
-	import StylePopup from './style-popup.svelte';
 
 	interface Props {
 		controller: DrawingController;
@@ -195,7 +195,7 @@ CRITICAL:
 	onpointermove={onPanelPointerMove}
 	onpointerup={onPanelPointerUp}
 	role="toolbar"
-	aria-label="Drawing toolbar"
+	aria-label={$uiText("ui.p3.drawing_toolbar" /* Drawing toolbar */, "Drawing toolbar")}
 	tabindex="-1"
 >
 	<!-- Header: drag grip + close -->
@@ -209,44 +209,44 @@ CRITICAL:
 				class="text-xs opacity-50 hover:opacity-100 leading-none p-0 border-none bg-transparent cursor-pointer"
 				onclick={toggleOrientation}
 				onpointerdown={(e) => e.stopPropagation()}
-				title={tbOrientation === 'v' ? 'Switch to horizontal layout' : 'Switch to vertical layout'}
-				aria-label="Toggle toolbar orientation"
+				title={tbOrientation === 'v' ? $uiText("ui.copy.switch_to_horizontal_layout" /* Switch to horizontal layout */, "Switch to horizontal layout") : $uiText("ui.copy.switch_to_vertical_layout" /* Switch to vertical layout */, "Switch to vertical layout")}
+				aria-label={$uiText("ui.p3.toggle_toolbar_orientation" /* Toggle toolbar orientation */, "Toggle toolbar orientation")}
 			>⠿</button>
-			<span class="text-[10px] font-medium opacity-60">Draw</span>
+			<span class="text-[10px] font-medium opacity-60">{$uiText("preview.toolbar.draw", "Draw")}</span>
 			{#if activeEditPlaneId !== 'screen'}
-				<span class="badge badge-warning badge-xs">RO</span>
+				<span class="badge badge-warning badge-xs">{$uiText("ui.p3.ro" /* RO */, "RO")}</span>
 			{/if}
 		</div>
 		{#if controller.is3DViewing}
-			<div class="flex items-center gap-1 mr-1" onpointerdown={(e) => e.stopPropagation()} role="group" aria-label="3D selection mode control">
+			<div class="flex items-center gap-1 mr-1" onpointerdown={(e) => e.stopPropagation()} role="group" aria-label={$uiText("ui.p3.3d_selection_mode_control" /* 3D selection mode control */, "3D selection mode control")}>
 				<span class="text-[9px] opacity-60">3D</span>
 				<select
 					class="select select-xs h-5 min-h-5 w-[74px] px-1"
 					value={active3DSelectionMode}
 					onchange={on3DSelectionModeChange}
-					title="3D selection mode"
-					aria-label="3D selection mode"
+					title={$uiText("ui.p3.3d_selection_mode" /* 3D selection mode */, "3D selection mode")}
+					aria-label={$uiText("ui.p3.3d_selection_mode" /* 3D selection mode */, "3D selection mode")}
 				>
-					<option value="profile">Profile</option>
-					<option value="body">Body</option>
+					<option value="profile">{$uiText("ui.p3.profile" /* Profile */, "Profile")}</option>
+					<option value="body">{$uiText("ui.p3.body" /* Body */, "Body")}</option>
 				</select>
 			</div>
-			<div class="flex items-center gap-1 mr-1" onpointerdown={(e) => e.stopPropagation()} role="group" aria-label="3D extrude controls">
+			<div class="flex items-center gap-1 mr-1" onpointerdown={(e) => e.stopPropagation()} role="group" aria-label={$uiText("ui.p3.3d_extrude_controls" /* 3D extrude controls */, "3D extrude controls")}>
 				{#if extrudePhase === 'preview'}
-					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={() => controller.adjust3DExtrudeDepthBy(-20)} title="Decrease extrude depth">-</button>
-					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={() => controller.adjust3DExtrudeDepthBy(20)} title="Increase extrude depth">+</button>
-					<button class="btn btn-xs btn-primary h-5 min-h-5 px-1" onclick={onCommitExtrude} title="Apply extrude">Apply</button>
-					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={onCancelExtrude} title="Cancel extrude">✕</button>
+					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={() => controller.adjust3DExtrudeDepthBy(-20)} title={$uiText("ui.p3.decrease_extrude_depth" /* Decrease extrude depth */, "Decrease extrude depth")}>-</button>
+					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={() => controller.adjust3DExtrudeDepthBy(20)} title={$uiText("ui.p3.increase_extrude_depth" /* Increase extrude depth */, "Increase extrude depth")}>+</button>
+					<button class="btn btn-xs btn-primary h-5 min-h-5 px-1" onclick={onCommitExtrude} title={$uiText("ui.p3.apply_extrude" /* Apply extrude */, "Apply extrude")}>{$uiText("gs.recent.customApply", "Apply")}</button>
+					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={onCancelExtrude} title={$uiText("ui.p3.cancel_extrude" /* Cancel extrude */, "Cancel extrude")}>✕</button>
 					<span class="text-[9px] opacity-65">{extrudeDepth}</span>
 				{:else}
-					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={onStartExtrude} title="Start extrude from current 3D selection">Extrude</button>
+					<button class="btn btn-xs h-5 min-h-5 px-1" onclick={onStartExtrude} title={$uiText("ui.p3.start_extrude_from_current_3d_selection" /* Start extrude from current 3D selection */, "Start extrude from current 3D selection")}>{$uiText("ui.p3.extrude" /* Extrude */, "Extrude")}</button>
 				{/if}
 			</div>
 		{/if}
 		<button
 			class="btn btn-ghost btn-xs w-5 h-5 min-h-5 p-0 opacity-50 hover:opacity-100"
-			title="Close draw toolbar"
-			aria-label="Close draw toolbar"
+			title={$uiText("ui.p3.close_draw_toolbar" /* Close draw toolbar */, "Close draw toolbar")}
+			aria-label={$uiText("ui.p3.close_draw_toolbar" /* Close draw toolbar */, "Close draw toolbar")}
 			onclick={onClose}
 		>
 			<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -279,12 +279,14 @@ CRITICAL:
 </div>
 
 {#if showStylePopup}
-	<StylePopup
-		{controller}
-		anchorX={stylePopupAnchorX ?? tbX}
-		anchorY={stylePopupAnchorY ?? tbY}
-		openSignal={stylePopupOpenSignal + localStyleOpenTick}
-		{showStructureTab}
-		onOpenStructureTab={onOpenStructureTab}
-	/>
+	{#await import('./style-popup.svelte') then { default: StylePopup }}
+		<StylePopup
+			{controller}
+			anchorX={stylePopupAnchorX ?? tbX}
+			anchorY={stylePopupAnchorY ?? tbY}
+			openSignal={stylePopupOpenSignal + localStyleOpenTick}
+			{showStructureTab}
+			onOpenStructureTab={onOpenStructureTab}
+		/>
+	{/await}
 {/if}

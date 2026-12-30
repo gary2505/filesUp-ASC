@@ -3,6 +3,7 @@
   Shows comprehensive path copy options with 3 sections
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		copyToClipboard,
@@ -198,9 +199,9 @@
 </script>
 
 {#if open}
-	<div bind:this={menuEl} role="menu" aria-label="Copy Path Options" class="copy-path-menu">
+	<div bind:this={menuEl} role="menu" aria-label={$uiText("ui.navigation.copy_path_options_2" /* Copy Path Options */, "Copy Path Options")} class="copy-path-menu">
 		<!-- Title -->
-		<div class="menu-title">📋 Copy Path Options</div>
+		<div class="menu-title">{$uiText("ui.navigation.copy_path_options" /* 📋 Copy Path Options */, "📋 Copy Path Options")}</div>
 
 		<!-- Section 1: Basic Formats -->
 		<div class="menu-section">
@@ -245,12 +246,12 @@
 				class="menu-item"
 				onclick={handleCopyAll}
 				title={selectedPaths.length > 0
-					? `Copy ${selectedPaths.length} selected paths`
-					: 'Copy current path'}
+					? $uiText("ui.copy.copy_selected_paths" /* Copy {value1} selected paths */, "Copy {value1} selected paths", { value1: (selectedPaths.length) })
+					: $uiText("ui.copy.copy_current_path" /* Copy current path */, "Copy current path")}
 			>
-				<span class="item-label">Copy All Selected Paths</span>
+				<span class="item-label">{$uiText("ui.navigation.copy_all_selected_paths" /* Copy All Selected Paths */, "Copy All Selected Paths")}</span>
 				<span class="item-example"
-					>{selectedPaths.length > 0 ? `(${selectedPaths.length} items)` : '(current path)'}</span
+					>{selectedPaths.length > 0 ? $uiText("ui.copy.items_2" /* ({value1} items) */, "({value1} items)", { value1: (selectedPaths.length) }) : $uiText("ui.copy.current_path" /* (current path) */, "(current path)")}</span
 				>
 			</button>
 		</div>

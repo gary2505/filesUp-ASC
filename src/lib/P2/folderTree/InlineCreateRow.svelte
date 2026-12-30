@@ -8,6 +8,7 @@
   Event Flow: startCreate() → shows input → Enter/Escape → dispatches createFolder event
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	let { useRow = true, level = 1, parentNode, oncreateFolder }: {
 		useRow: boolean; level: number; parentNode: TreeNode;
@@ -79,7 +80,7 @@
 				bind:value={name}
 				onkeydown={onKeydown}
 				onblur={create}
-				placeholder="Folder name"
+				placeholder={$uiText("ui.p2.folder_name" /* Folder name */, "Folder name")}
 			/>
 		</div>
 	</div>

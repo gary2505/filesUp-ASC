@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import type { IconSize } from '$lib/P2/store/view.store';
 
 	let {
@@ -32,14 +33,14 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="join" role="group" aria-label="Icon size" onkeydown={onKeydown}>
+<div class="join" role="group" aria-label={$uiText("ui.components.icon_size" /* Icon size */, "Icon size")} onkeydown={onKeydown}>
 	<!-- Large -->
 	<button
 		type="button"
 		class="btn btn-sm join-item"
 		class:btn-active={size === 'large'}
 		aria-pressed={size === 'large'}
-		title="Large"
+		title={$uiText("ui.components.large" /* Large */, "Large")}
 		onclick={() => setSize('large')}
 		{disabled}
 	>
@@ -56,7 +57,7 @@
 		class="btn btn-sm join-item"
 		class:btn-active={size === 'medium'}
 		aria-pressed={size === 'medium'}
-		title="Medium"
+		title={$uiText("system.medium", "Medium")}
 		onclick={() => setSize('medium')}
 		{disabled}
 	>
@@ -73,7 +74,7 @@
 		class="btn btn-sm join-item"
 		class:btn-active={size === 'small'}
 		aria-pressed={size === 'small'}
-		title="Small"
+		title={$uiText("ui.components.small" /* Small */, "Small")}
 		onclick={() => setSize('small')}
 		{disabled}
 	>

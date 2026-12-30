@@ -45,6 +45,7 @@ export async function saveDrawingLibraryState(state: DrawingLibraryState): Promi
 	const normalized = parseDrawingLibraryState(serializeDrawingLibraryState(state));
 	const path = await getDrawingLibraryStoragePath();
 	await invoke('write_text_file', {
+		replaceInternal: true,
 		path,
 		contents: serializeDrawingLibraryState(normalized)
 	});

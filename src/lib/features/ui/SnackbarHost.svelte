@@ -1,5 +1,6 @@
 <!-- src/lib/ui/snackbar/SnackbarHost.svelte -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { derived } from 'svelte/store';
 	import { snackbarStore } from './snackbar.store';
@@ -51,7 +52,7 @@
 {#if $snackbar}
 	<!-- Center-screen host; pointer-events-none wrapper to avoid blocking app -->
 	<div
-		class="pointer-events-none fixed inset-0 z-[91] flex items-center justify-center"
+		class="pointer-events-none fixed inset-0 z-[260] flex items-center justify-center"
 		aria-live="polite"
 		aria-atomic="true"
 	>
@@ -66,9 +67,18 @@
 					<button
 						type="button"
 						class="btn btn-ghost btn-xs normal-case px-1 shrink-0"
-						onclick={snackbarStore.performAction}
+						onclick={() => snackbarStore.performAction()}
 					>
 						{$snackbar.actionLabel}
+					</button>
+				{/if}
+				{#if $snackbar.secondaryAction}
+					<button
+						type="button"
+						class="btn btn-ghost btn-xs normal-case px-1 shrink-0"
+						onclick={() => snackbarStore.performAction(true)}
+					>
+						{$snackbar.secondaryAction.label}
 					</button>
 				{/if}
 
@@ -76,7 +86,7 @@
 					type="button"
 					class="btn btn-ghost btn-xs btn-circle shrink-0 w-[5%] min-w-[28px]"
 					onclick={() => snackbarStore.dismiss($snackbar.id)}
-					aria-label="Close"
+					aria-label={$uiText("gs.close" /* Close */, "Close")}
 				>
 					✕
 				</button>

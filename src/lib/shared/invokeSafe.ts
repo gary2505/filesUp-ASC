@@ -72,6 +72,7 @@ export async function invokeSafe<T = unknown>(
 		throw new Error('invokeSafe called in non-browser environment');
 	if (unloading) {
 		const e: any = new Error(`[invokeSafe] page unloading; abort "${cmd}"`);
+		e.name = 'AbortError';
 		e.code = 'PAGE_UNLOADING';
 		throw e;
 	}

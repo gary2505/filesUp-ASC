@@ -1,5 +1,6 @@
 <!-- src/lib/P3/SimpleFileRow.svelte -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	let {
 		item,
 		onfolderClick,
@@ -49,7 +50,7 @@
 	<div class="flex-1 min-w-0 overflow-hidden">
 		<div class="font-medium truncate">{item.name}</div>
 		<div class="text-xs opacity-60 truncate">
-			{item.is_directory ? 'Folder' : sizeText || 'File'}
+			{item.is_directory ? $uiText("ui.copy.folder" /* Folder */, "Folder") : sizeText || $uiText("ui.copy.file" /* File */, "File")}
 		</div>
 	</div>
 </div>

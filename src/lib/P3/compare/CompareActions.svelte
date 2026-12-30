@@ -21,6 +21,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onactionComplete }: { onactionComplete?: () => void; } = $props();
 		import { get } from 'svelte/store';
@@ -151,18 +152,18 @@ PATTERN:
 <div class="flex flex-col items-center gap-1 w-full px-1">
 	<!-- Selection info -->
 	{#if hasSel}
-		<span class="text-[9px] opacity-60">{selCount} sel</span>
+		<span class="text-[9px] opacity-60">{$uiText("ui.copy.sel" /* {value1} sel */, "{value1} sel", { value1: (selCount) })}</span>
 	{/if}
 
 	<!-- Copy Section -->
 	<div class="flex flex-col items-center gap-0.5">
-		<span class="text-[8px] opacity-50 uppercase">Copy</span>
+		<span class="text-[8px] opacity-50 uppercase">{$uiText("gs.menu.copy" /* Copy */, "Copy")}</span>
 		<div class="flex gap-0.5">
 			<button
 				class="btn btn-xs btn-ghost px-1"
 				disabled={!canAct || isOperating}
 				onclick={handleCopyRight}
-				title="Copy to Right: Copy selected items from left folder (P2) to right folder (P3)"
+				title={$uiText("ui.p3.copy_to_right_copy_selected_items_from_left_folder_p2" /* Copy to Right: Copy selected items from left folder (P2) to right folder (P3) */, "Copy to Right: Copy selected items from left folder (P2) to right folder (P3)")}
 			>
 				→
 			</button>
@@ -170,7 +171,7 @@ PATTERN:
 				class="btn btn-xs btn-ghost px-1"
 				disabled={!canAct || isOperating}
 				onclick={handleCopyLeft}
-				title="Copy to Left: Copy selected items from right folder (P3) to left folder (P2)"
+				title={$uiText("ui.p3.copy_to_left_copy_selected_items_from_right_folder_p3" /* Copy to Left: Copy selected items from right folder (P3) to left folder (P2) */, "Copy to Left: Copy selected items from right folder (P3) to left folder (P2)")}
 			>
 				←
 			</button>
@@ -179,13 +180,13 @@ PATTERN:
 
 	<!-- Move Section -->
 	<div class="flex flex-col items-center gap-0.5">
-		<span class="text-[8px] opacity-50 uppercase">Move</span>
+		<span class="text-[8px] opacity-50 uppercase">{$uiText("ui.common.move", "Move")}</span>
 		<div class="flex gap-0.5">
 			<button
 				class="btn btn-xs btn-ghost px-1"
 				disabled={!canAct || isOperating}
 				onclick={handleMoveRight}
-				title="Move to Right: Move selected items from left folder (P2) to right folder (P3)"
+				title={$uiText("ui.p3.move_to_right_move_selected_items_from_left_folder_p2" /* Move to Right: Move selected items from left folder (P2) to right folder (P3) */, "Move to Right: Move selected items from left folder (P2) to right folder (P3)")}
 			>
 				→
 			</button>
@@ -193,7 +194,7 @@ PATTERN:
 				class="btn btn-xs btn-ghost px-1"
 				disabled={!canAct || isOperating}
 				onclick={handleMoveLeft}
-				title="Move to Left: Move selected items from right folder (P3) to left folder (P2)"
+				title={$uiText("ui.p3.move_to_left_move_selected_items_from_right_folder_p3" /* Move to Left: Move selected items from right folder (P3) to left folder (P2) */, "Move to Left: Move selected items from right folder (P3) to left folder (P2)")}
 			>
 				←
 			</button>
@@ -202,12 +203,12 @@ PATTERN:
 
 	<!-- Sync Section -->
 	<div class="flex flex-col items-center gap-0.5">
-		<span class="text-[8px] opacity-50 uppercase">Sync</span>
+		<span class="text-[8px] opacity-50 uppercase">{$uiText("ui.p3.sync" /* Sync */, "Sync")}</span>
 		<button
 			class="btn btn-xs btn-warning px-2"
 			disabled={!canAct || isOperating}
 			onclick={handleSync}
-			title="Sync-Make Right (P3) look like Left (P2). Copies new/changed items and deletes items that exist only on the right."
+			title={$uiText("ui.p3.sync_make_right_p3_look_like_left_p2_copies_new_change" /* Sync-Make Right (P3) look like Left (P2). Copies new/changed items and deletes items that exist only on the right. */, "Sync-Make Right (P3) look like Left (P2). Copies new/changed items and deletes items that exist only on the right.")}
 		>
 			→
 		</button>
@@ -215,13 +216,13 @@ PATTERN:
 
 	<!-- Delete Section -->
 	<div class="flex flex-col items-center gap-0.5">
-		<span class="text-[8px] opacity-50 uppercase">Delete</span>
+		<span class="text-[8px] opacity-50 uppercase">{$uiText("common.delete", "Delete")}</span>
 		<div class="flex gap-0.5">
 			<button
 				class="btn btn-xs btn-ghost px-1 hover:btn-error group"
 				disabled={!canAct || isOperating}
 				onclick={handleDeleteLeft}
-				title="Delete Left: Delete selected items from left folder (P2)"
+				title={$uiText("ui.p3.delete_left_delete_selected_items_from_left_folder_p2" /* Delete Left: Delete selected items from left folder (P2) */, "Delete Left: Delete selected items from left folder (P2)")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -243,7 +244,7 @@ PATTERN:
 				class="btn btn-xs btn-ghost px-1 hover:btn-error group"
 				disabled={!canAct || isOperating}
 				onclick={handleDeleteRight}
-				title="Delete Right: Delete selected items from right folder (P3)"
+				title={$uiText("ui.p3.delete_right_delete_selected_items_from_right_folder_p" /* Delete Right: Delete selected items from right folder (P3) */, "Delete Right: Delete selected items from right folder (P3)")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"

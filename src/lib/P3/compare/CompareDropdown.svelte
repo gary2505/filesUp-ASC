@@ -20,6 +20,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { untrack } from 'svelte';
 
 	let { onstart, onclose }: { onstart?: () => void;
@@ -55,8 +56,8 @@ PATTERN:
 <div class="p-3 space-y-3 max-h-[80vh] overflow-y-auto">
 	<!-- Header -->
 	<div class="flex items-center justify-between">
-		<h3 class="font-semibold text-sm">Compare Options</h3>
-		<button class="btn btn-xs btn-ghost btn-circle" aria-label="Close" onclick={handleClose}>
+		<h3 class="font-semibold text-sm">{$uiText("ui.p3.compare_options" /* Compare Options */, "Compare Options")}</h3>
+		<button class="btn btn-xs btn-ghost btn-circle" aria-label={$uiText("gs.close" /* Close */, "Close")} onclick={handleClose}>
 			<svg
 				xmlns="http://www.w3.org/2000/svg"
 				class="h-4 w-4"
@@ -83,7 +84,7 @@ PATTERN:
 				checked={options.quick}
 				onchange={(e) => updateOption('quick', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Quick</span>
+			<span class="label-text text-xs">{$uiText("gs.mode.quick" /* Quick */, "Quick")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -93,7 +94,7 @@ PATTERN:
 				checked={options.byName}
 				onchange={(e) => updateOption('byName', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Compare by Name</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.compare_by_name" /* Compare by Name */, "Compare by Name")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -103,7 +104,7 @@ PATTERN:
 				checked={options.bySize}
 				onchange={(e) => updateOption('bySize', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Compare by Size</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.compare_by_size" /* Compare by Size */, "Compare by Size")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -113,7 +114,7 @@ PATTERN:
 				checked={options.byDate}
 				onchange={(e) => updateOption('byDate', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Compare by Date</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.compare_by_date" /* Compare by Date */, "Compare by Date")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -123,7 +124,7 @@ PATTERN:
 				checked={options.matchCase}
 				onchange={(e) => updateOption('matchCase', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Match Case [Aa|AA-aa]</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.match_case_aa_aa_aa" /* Match Case [Aa|AA-aa] */, "Match Case [Aa|AA-aa]")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1 group">
@@ -133,10 +134,10 @@ PATTERN:
 				checked={options.normalizeUnicode}
 				onchange={(e) => updateOption('normalizeUnicode', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Normalize Unicode</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.normalize_unicode" /* Normalize Unicode */, "Normalize Unicode")}</span>
 			<div
 				class="tooltip tooltip-right"
-				data-tip="Convert paths to standard Unicode form (NFC) before comparing"
+				data-tip={$uiText("ui.p3.convert_paths_to_standard_unicode_form_nfc_before_comp" /* Convert paths to standard Unicode form (NFC) before comparing */, "Convert paths to standard Unicode form (NFC) before comparing")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -162,10 +163,10 @@ PATTERN:
 				checked={options.ignoreTimezone}
 				onchange={(e) => updateOption('ignoreTimezone', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Ignore timezone (UTC)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.ignore_timezone_utc" /* Ignore timezone (UTC) */, "Ignore timezone (UTC)")}</span>
 			<div
 				class="tooltip tooltip-right"
-				data-tip="Ignore small time zone differences when comparing timestamps"
+				data-tip={$uiText("ui.p3.ignore_small_time_zone_differences_when_comparing_time" /* Ignore small time zone differences when comparing timestamps */, "Ignore small time zone differences when comparing timestamps")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -196,7 +197,7 @@ PATTERN:
 				checked={options.fullScan}
 				onchange={(e) => updateOption('fullScan', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Full scan (slower)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.full_scan_slower" /* Full scan (slower) */, "Full scan (slower)")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -206,7 +207,7 @@ PATTERN:
 				checked={options.verifyHash}
 				onchange={(e) => updateOption('verifyHash', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Verify content (hash)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.verify_content_hash" /* Verify content (hash) */, "Verify content (hash)")}</span>
 		</label>
 	</div>
 
@@ -215,10 +216,10 @@ PATTERN:
 	<!-- Include Patterns -->
 	<div class="space-y-1">
 		<label class="label py-0" for="include-patterns">
-			<span class="label-text text-xs font-medium">Select files to include:</span>
+			<span class="label-text text-xs font-medium">{$uiText("ui.p3.select_files_to_include" /* Select files to include: */, "Select files to include:")}</span>
 			<div
 				class="tooltip tooltip-left"
-				data-tip="Only compare files matching these patterns (comma-separated). Example: *.*, *.txt, *.docx"
+				data-tip={$uiText("ui.p3.only_compare_files_matching_these_patterns_comma_separ" /* Only compare files matching these patterns (comma-separated). Example: *.*, *.txt, *.docx */, "Only compare files matching these patterns (comma-separated). Example: *.*, *.txt, *.docx")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -240,7 +241,7 @@ PATTERN:
 			id="include-patterns"
 			type="text"
 			class="input input-xs input-bordered w-full"
-			placeholder="*.*, *.txt, *.docx"
+			placeholder={$uiText("ui.p3.txt_docx" /* *.*, *.txt, *.docx */, "*.*, *.txt, *.docx")}
 			bind:value={includePatterns}
 		/>
 	</div>
@@ -249,7 +250,7 @@ PATTERN:
 
 	<!-- Exclude Options -->
 	<div class="space-y-1">
-		<span class="label-text text-xs font-medium">Select files to exclude:</span>
+		<span class="label-text text-xs font-medium">{$uiText("ui.p3.select_files_to_exclude" /* Select files to exclude: */, "Select files to exclude:")}</span>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
 			<input
@@ -258,7 +259,7 @@ PATTERN:
 				checked={options.excludeBackup}
 				onchange={(e) => updateOption('excludeBackup', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Backup files (*.bak, *~)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.backup_files_bak" /* Backup files (*.bak, *~) */, "Backup files (*.bak, *~)")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -268,7 +269,7 @@ PATTERN:
 				checked={options.excludeOsMeta}
 				onchange={(e) => updateOption('excludeOsMeta', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">OS metadata (Thumbs.db, .DS_Store)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.os_metadata_thumbs_db_ds_store" /* OS metadata (Thumbs.db, .DS_Store) */, "OS metadata (Thumbs.db, .DS_Store)")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -278,7 +279,7 @@ PATTERN:
 				checked={options.excludeVcs}
 				onchange={(e) => updateOption('excludeVcs', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Version control (.git, .svn)</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.version_control_git_svn" /* Version control (.git, .svn) */, "Version control (.git, .svn)")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -288,7 +289,7 @@ PATTERN:
 				checked={options.hideBinary}
 				onchange={(e) => updateOption('hideBinary', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Hide binary files</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.hide_binary_files" /* Hide binary files */, "Hide binary files")}</span>
 		</label>
 
 		<label class="label cursor-pointer justify-start gap-2 py-1">
@@ -298,17 +299,17 @@ PATTERN:
 				checked={options.hideMedia}
 				onchange={(e) => updateOption('hideMedia', e.currentTarget.checked)}
 			/>
-			<span class="label-text text-xs">Hide media files</span>
+			<span class="label-text text-xs">{$uiText("ui.p3.hide_media_files" /* Hide media files */, "Hide media files")}</span>
 		</label>
 	</div>
 
 	<!-- Additional Exclude Patterns -->
 	<div class="space-y-1">
 		<label class="label py-0" for="exclude-patterns">
-			<span class="label-text text-xs font-medium">Additional exclude patterns:</span>
+			<span class="label-text text-xs font-medium">{$uiText("ui.p3.additional_exclude_patterns" /* Additional exclude patterns: */, "Additional exclude patterns:")}</span>
 			<div
 				class="tooltip tooltip-left"
-				data-tip="Ignore files matching these patterns (comma-separated). Example: *.fds, *.hhh"
+				data-tip={$uiText("ui.p3.ignore_files_matching_these_patterns_comma_separated_e" /* Ignore files matching these patterns (comma-separated). Example: *.fds, *.hhh */, "Ignore files matching these patterns (comma-separated). Example: *.fds, *.hhh")}
 			>
 				<svg
 					xmlns="http://www.w3.org/2000/svg"
@@ -330,7 +331,7 @@ PATTERN:
 			id="exclude-patterns"
 			type="text"
 			class="input input-xs input-bordered w-full"
-			placeholder="*.fds, *.hhh"
+			placeholder={$uiText("ui.p3.fds_hhh" /* *.fds, *.hhh */, "*.fds, *.hhh")}
 			bind:value={excludePatterns}
 		/>
 	</div>
@@ -339,8 +340,8 @@ PATTERN:
 
 	<!-- Action Buttons -->
 	<div class="flex gap-2">
-		<button class="btn btn-xs btn-ghost flex-1" onclick={handleClose}> Cancel </button>
-		<button class="btn btn-xs btn-primary flex-1" onclick={handleStart}> Start Compare </button>
+		<button class="btn btn-xs btn-ghost flex-1" onclick={handleClose}> {$uiText("recent.cancel", "Cancel")} </button>
+		<button class="btn btn-xs btn-primary flex-1" onclick={handleStart}> {$uiText("ui.p3.start_compare" /* Start Compare */, "Start Compare")} </button>
 	</div>
 </div>
 

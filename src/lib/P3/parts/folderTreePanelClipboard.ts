@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * Folder tree clipboard helper.
  * Used by: src/lib/P2/FolderTreePanel.svelte
@@ -8,6 +9,7 @@
  */
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { notifyHint } from '$lib/shared/ui/notify';
 import { recordPasteMetric } from '$lib/stores/operation-time-store';
@@ -46,8 +48,15 @@ import {
 	isOperationInProgress,
 	getOperationMessage
 } from './operationLock';
-import type { FolderScanProgress } from '$lib/folderTree/properties/folder-scan-service';
-import { getCached as getFolderStatsCached } from '$lib/folderTree/properties/folder-stats-cache';
+import {
+	startFolderScan,
+	subscribeFolderScan,
+	type FolderScanProgress
+} from '$lib/folderTree/properties/folder-scan-service';
+import {
+	getCached as getFolderStatsCached,
+	invalidate as invalidateFolderCache
+} from '$lib/folderTree/properties/folder-stats-cache';
 import { showErrorModal } from '$lib/features/ui/ErrorModal.svelte';
 import { suppressWatcherRefresh, clearWatcherSuppression } from '$lib/services/fsWatcher';
 import { llog } from '$lib/system/logging/llog';
@@ -165,6 +174,17 @@ function formatBytes(bytes: number): string {
 		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	}
 	return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+/**
+ * Format disk capacity for error details (e.g. "193 MB", "99.5 GB")
+ */
+function formatDiskSpace(bytes: number): string {
+	const gb = bytes / (1024 * 1024 * 1024);
+	if (gb >= 1) return `${gb.toFixed(1)} GB`;
+	const mb = bytes / (1024 * 1024);
+	if (mb >= 1) return `${Math.round(mb)} MB`;
+	return `${Math.round(bytes / 1024)} KB`;
 }
 
 export interface ClipboardActionsContext {
@@ -428,7 +448,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 		});
 
 		if (!clipState?.items?.length) {
-			toast.warn('Nothing to paste. Copy or cut items first.');
+			toast.warn(uiMessage("ui.copy.nothing_to_paste_copy_or_cut_items_first" /* Nothing to paste. Copy or cut items first. */, "Nothing to paste. Copy or cut items first."));
 			return false;
 		}
 
@@ -541,7 +561,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 							// Show "same location" dialog with custom message
 							const sameLocationConflict = {
 								...conflict,
-								title: 'Copying item in the same location',
+								title: uiMessage("ui.foldertree.copying_item_in_the_same_location" /* Copying item in the same location */, "Copying item in the same location"),
 								message:
 									'An item with this name already exists here.\nEnter a new name to keep both copies.',
 								inputLabel: 'New name',
@@ -604,7 +624,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 		if (skipPaste) {
 			releaseOperationLock('paste');
 			if (skipReason === 'keep-destination') {
-				toast.info('Paste skipped. Existing file kept.');
+				toast.info(uiMessage("ui.copy.paste_skipped_existing_file_kept" /* Paste skipped. Existing file kept. */, "Paste skipped. Existing file kept."));
 			} else if (skipReason === 'user-cancel') {
 				// User cancelled from conflict dialog → keep clipboard
 				// 🔥 FIX: Record paste to revert primary to copy/cut (same as successful paste)
@@ -758,7 +778,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 						releaseOperationLock('paste');
 						// Show "Not enough disk space" modal (draggable warning popup)
 						showErrorModal({
-							title: 'Not enough disk space',
+							title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 							message: `There isn't enough space on ${spaceIssue.mountPoint} to copy these items.\n\nFree up some space and try again.`,
 							details: `Free space: ${formatBytes(spaceIssue.freeBytes)}\nRequired: ${formatBytes(spaceIssue.requiredBytes)}`
 						});
@@ -897,9 +917,6 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 				console.log(
 					`🔄 [Clipboard] Starting background scan for single folder: ${foldersInClip[0]}`
 				);
-				const { startFolderScan, subscribeFolderScan } =
-					await import('$lib/folderTree/properties/folder-scan-service');
-
 				// Start scan for each folder
 				const scanIds: string[] = [];
 				const scanStatus = new Map<string, boolean>(); // Track completion per folder
@@ -1422,10 +1439,6 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 					await context.refreshChildrenForPath(safeTargetDir);
 				}
 
-				// Invalidate folder stats cache for pasted folders
-				const { invalidate: invalidateFolderCache } =
-					await import('$lib/folderTree/properties/folder-stats-cache');
-
 				// 🔥 FIX: Invalidate DESTINATION paths (newly pasted items), not source items
 				// After copy "filesUp" → "filesUp_v178", we need to invalidate the cache for "filesUp_v178"
 				// For Cut operations, source paths are moved (so invalidate them too)
@@ -1490,15 +1503,28 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 			try {
 				if (isDiskSpace) {
 					// 💾 Disk space error - show modal only (no toast)
+					const t = get(_);
+					let diskDetails = errMsg;
+					try {
+						const diskInfo = await invoke<DiskSpaceInfo>('get_disk_free_space', { path: safeTargetDir });
+						diskDetails = t('errors.clipboard.paste_disk_space_details', {
+							values: {
+								free: formatDiskSpace(diskInfo.free_bytes),
+								total: formatDiskSpace(diskInfo.total_bytes)
+							}
+						});
+					} catch {
+						// Free-space lookup failed - keep the raw error message
+					}
 					showErrorModal({
-						title: 'Not enough disk space',
-						message: 'Not enough free space on the disk. Please clean up the disk and try again.',
-						details: errMsg
+						title: t('errors.clipboard.paste_disk_space_title'),
+						message: t('errors.clipboard.paste_disk_space_message'),
+						details: diskDetails
 					});
 				} else if (isCorruptedFolder) {
 					// 🚨 Corrupted folder error - show modal
 					showErrorModal({
-						title: 'Corrupted Folder Detected',
+						title: uiMessage("ui.copy.corrupted_folder_detected" /* Corrupted Folder Detected */, "Corrupted Folder Detected"),
 						message:
 							'The source folder appears to be corrupted with excessive nesting.\n\nThis can happen from previous circular copy-paste operations. The folder cannot be copied.',
 						details: errMsg
@@ -1506,7 +1532,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 				} else if (isClipboardEmpty) {
 					// 📋 Clipboard empty - show modal
 					showErrorModal({
-						title: 'Clipboard is Empty',
+						title: uiMessage("ui.copy.clipboard_is_empty" /* Clipboard is Empty */, "Clipboard is Empty"),
 						message:
 							'The clipboard was cleared before the paste operation completed.\n\nPlease copy the items again and try pasting.',
 						details: errMsg
@@ -1514,7 +1540,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 				} else if (isTimeout) {
 					await clipboard.clearClipboard();
 					showErrorModal({
-						title: 'Paste Timeout',
+						title: uiMessage("ui.copy.paste_timeout" /* Paste Timeout */, "Paste Timeout"),
 						message:
 							'The paste operation timed out. It may still be running in the background.\n\nCheck the target folder to see if files were copied.',
 						details: errMsg
@@ -1522,7 +1548,7 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 				} else {
 					// Generic error - show modal
 					showErrorModal({
-						title: 'Paste Operation Failed',
+						title: uiMessage("ui.copy.paste_operation_failed" /* Paste Operation Failed */, "Paste Operation Failed"),
 						message: 'An error occurred while pasting the items.\n\nPlease try again.',
 						details: errMsg
 					});
@@ -1567,11 +1593,11 @@ export function createClipboardActions(context: ClipboardActionsContext) {
 		}
 
 		showMessageToast({
-			message: 'Nothing to move',
+			message: uiMessage("ui.copy.nothing_to_move" /* Nothing to move */, "Nothing to move"),
 			details:
 				items.length === 1
-					? `“${firstName}” is already in this folder.`
-					: 'Everything you cut is already in this folder.',
+					? uiMessage("ui.copy.is_already_in_this_folder" /* “{value1}” is already in this folder. */, "“{value1}” is already in this folder.", { value1: (firstName) })
+					: uiMessage("ui.copy.everything_you_cut_is_already_in_this_folder" /* Everything you cut is already in this folder. */, "Everything you cut is already in this folder."),
 			extraLine,
 			timeoutMs: 3000,
 			media

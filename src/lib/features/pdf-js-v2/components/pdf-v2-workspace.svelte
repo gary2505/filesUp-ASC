@@ -12,11 +12,15 @@ CRITICAL:
   3) No full Uint8Array load — uses convertFileSrc.
 -->
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
+	import { appNativeMessage } from "../../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import { onDestroy, untrack, type Snippet } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { llog, clearLlog } from '$lib/system/logging/llog';
 	import { pdfFullModeStore, togglePdfFullMode } from '../stores/pdf-full-mode.store';
 	import { loadPdfV2 } from '../services/pdf-v2-loader';
+	import { pdfAccess, watchDocumentLock } from '$lib/shared/document-lock';
 	import type { PDFDocumentProxy } from '../services/pdf-v2-loader';
 	import { loadLastPage } from '../services/pdf-v2-last-page';
 	import { buildDocumentId } from '../services/pdf-document-id';
@@ -30,9 +34,12 @@ CRITICAL:
 	import PdfV2Statusbar from './pdf-v2-statusbar.svelte';
 	import PdfV2SaveButton from './pdf-v2-save-button.svelte';
 	import { PdfAnnotationController } from '../services/pdf-annotation-controller.svelte';
+	import { isExportableAnnotation } from '../services/pdf-annotation-io';
 	// 🔍 SEARCH: "pdf workspace shortcut import" - T:PDFK1 wire: handlePdfShortcut → svelte:window onkeydown
 	import { handlePdfShortcut } from '../services/pdf-shortcuts';
+	import { converter } from '$lib/file-converter/converter-v1-0/store.svelte';
 	import type { PdfActiveTool } from '../services/pdf-annotation-controller.svelte';
+	import type { PdfDraftState } from '$lib/office-v1-2/documents-v1-1/drafts.svelte';
 
 	// 🔍 SEARCH: "pdf-v2 annotation controller instance" | "workspace-level controller"
 	// CRITICAL for next agent: single controller per workspace; shared between tools panel + viewer.
@@ -51,6 +58,7 @@ CRITICAL:
 	let toolsPanelApi = $state<PanelApi | undefined>(undefined);
 
 	function handleWorkspaceKeydown(e: KeyboardEvent): void {
+		if (suspended || e.defaultPrevented || converter.menu || converter.view === 'popup' || e.target instanceof Element && e.target.closest('[data-converter-panel]')) return;
 		if (!toolsPanelOpen) {
 			llog('PDF', 'KEYDOWN_NOPANEL', 'workspace', `T:PDFK1 key=${e.key} panel=closed`);
 			return;
@@ -82,9 +90,13 @@ CRITICAL:
 	interface Props {
 		filePath: string;
 		onClose?: () => void;
+		leading?: Snippet;
+		showCloseButton?: boolean;
+		suspended?: boolean;
+		draft?: { initial?: PdfDraftState; onchange: (state: PdfDraftState, changed: boolean) => void };
 	}
 
-	let { filePath, onClose }: Props = $props();
+	let { filePath, onClose, leading, showCloseButton = true, suspended = false, draft }: Props = $props();
 
 	// 🔍 SEARCH: "pdf-v2 workspace state" - all viewer state owned here
 	let pdf = $state<PDFDocumentProxy | null>(null);
@@ -100,6 +112,7 @@ CRITICAL:
 	// declarations or the callback hits them in the temporal dead zone (fatal: "Cannot access 'sidebarOpen'
 	// before initialization" when full mode is already on at mount).
 	const _unsubFullMode = pdfFullModeStore.subscribe(s => {
+		if (draft) return;
 		const wasOff = !fullMode;
 		fullMode = s.visible;
 		// Force sidebar visible when entering full mode (plan: thumbnails always visible in full mode)
@@ -109,16 +122,30 @@ CRITICAL:
 	// 🔍 SEARCH: "pdf-v2 page views" - stable per-page identity; rebuilt on every PDF load
 	// CRITICAL for next agent: pages[] is the single source of truth for order, hasChanges, and reorder input
 	let pages = $state<PdfPageView[]>([]);
+	annotationController.pdfSource = (pageNumber) => pdf
+		? { document: pdf, pageNumber: pages[pageNumber - 1]?.originalPageNumber ?? pageNumber }
+		: undefined;
+	let draftBaseline: string | undefined;
+	$effect(() => {
+		if (!draft || isLoading || !pdf) return;
+		const state = {
+			order: pages.map(({ originalPageNumber }) => originalPageNumber),
+			annotations: $state.snapshot(annotationController.annotations),
+			page: currentPage,
+			zoom
+		};
+		const signature = JSON.stringify([state.order, state.annotations]);
+		const changed = draftBaseline !== undefined && draftBaseline !== signature;
+		draftBaseline = signature;
+		untrack(() => draft?.onchange(state, changed));
+	});
 
 	// 🔍 SEARCH: "pdf-v2 has changes" - true when page count changed (delete) or any page is not in original position (reorder/copy)
-	// 🕐 CHANGED: 2026-11-14 — unsaved whiteout overlays also count as changes so Save stays enabled after whiteout work
-	// CRITICAL for next agent:
-	// 1) Only isWhiteout overlays gate Save — other annotation tools (shape/text/line/highlight) are not baked by save yet.
-	// 2) After Save bakes whiteouts into the file, handleWhiteoutsSaved removes the overlays so hasChanges resets.
+	let exportAnnotations = $derived(annotationController.annotations.filter(isExportableAnnotation));
 	let hasChanges = $derived(
 		pages.length !== numPages
 		|| pages.some((p, i) => p.originalPageNumber !== i + 1)
-		|| annotationController.annotations.some((a) => a.isWhiteout && a.visible !== false)
+		|| exportAnnotations.length > 0
 	);
 	// 🔍 SEARCH: "pdf-v2 workspace open copy modal" - set true from thumb context menu to open Save Copy dialog in toolbar
 	let triggerSaveCopyModal = $state(false);
@@ -179,17 +206,33 @@ CRITICAL:
 	// 2) viewerRef.clearCache() must run BEFORE swapping pdf so stale bitmaps are evicted before canvases re-render.
 	// 3) If reload fails, still reset originalPageNumber so hasChanges clears (pdf object is stale but visible content is acceptable).
 	async function handleSaved() {
+		revision = null;
+		const source = filePath;
+		const current = _modLoadCtrl;
 		// CRITICAL: clear canvas cache first so evicted bitmaps don't get blitted when pdf swaps
 		viewerRef?.clearCache();
 		const oldPdf = pdf;
 		try {
-			const newDoc = await loadPdfV2(filePath);
+			const before = await pdfAccess(source);
+			const newDoc = await loadPdfV2(source);
+			const after = await pdfAccess(source).catch(() => null);
+			if (current?.signal.aborted || filePath !== source) {
+				newDoc.destroy();
+				return;
+			}
+			if (!before || before !== after) {
+				newDoc.destroy();
+				throw new Error('PDF changed during reload');
+			}
+			revision = before;
 			// Atomic swap — viewer stays mounted, canvases re-render with new pdf (no flash)
 			pdf = newDoc;
 			numPages = newDoc.numPages;
 			pages = pages.map((p, i) => ({ ...p, originalPageNumber: i + 1 }));
 			try { oldPdf?.destroy(); } catch { /* ignore */ }
 		} catch {
+			if (!current || current.signal.aborted || filePath !== source) return;
+			watchAccess(source, current);
 			// Reload failed — still reset pages so hasChanges clears
 			pages = pages.map((p, i) => ({ ...p, originalPageNumber: i + 1 }));
 		}
@@ -197,17 +240,9 @@ CRITICAL:
 
 	let viewerRef: PdfV2Viewer | null = $state(null);
 
-	// 🔍 SEARCH: "pdf-v2 whiteout annotations derived" - visible whiteout overlays fed to the save button for baking
-	// CRITICAL for next agent: this must mirror the hasChanges whiteout filter or Save enables without anything to bake.
-	let whiteoutAnnotations = $derived(
-		annotationController.annotations.filter((a) => a.isWhiteout && a.visible !== false)
-	);
-
-	// 🔍 SEARCH: "pdf-v2 whiteouts saved cleanup" - called by save button after whiteouts are baked into the PDF
-	// CRITICAL for next agent: removes ONLY the ids the backend actually baked so whiteouts drawn during a save survive.
-	function handleWhiteoutsSaved(bakedIds: string[]) {
+	function handleAnnotationsSaved(bakedIds: string[]) {
 		annotationController.removeAnnotations(bakedIds);
-		llog('V2W', 'WHITEOUT_BAKED', filePath, `count=${bakedIds.length}`);
+		llog('V2W', 'ANNOTATIONS_SAVED', filePath, `count=${bakedIds.length}`);
 	}
 	// 🔍 SEARCH: "pdf-v2 viewer container el" - used for page-width / page-fit zoom calculation
 	let viewerContainerEl: HTMLDivElement | null = $state(null);
@@ -409,6 +444,20 @@ CRITICAL:
 		void openPdf(filePath);
 	});
 
+	let revision = $state<string | null>(null);
+	let stopWatching: (() => void) | undefined;
+	let readOnly = $derived(!draft && !revision);
+
+	function watchAccess(path: string, ctrl: AbortController) {
+		stopWatching?.();
+		stopWatching = watchDocumentLock(async () => {
+			if (ctrl.signal.aborted) return true;
+			if (!await pdfAccess(path)) return false;
+			if (!ctrl.signal.aborted) await openPdf(path);
+			return true;
+		});
+	}
+
 	async function openPdf(path: string) {
 		// 🔍 SEARCH: "pdf-v2 same-path guard" - skip duplicate load (dev-mode double-effect / remount)
 		// CRITICAL: module-level _modLoadingPath survives remount; component-level vars reset
@@ -419,6 +468,10 @@ CRITICAL:
 		const ctrl = new AbortController();
 		_modLoadCtrl = ctrl;
 		_modLoadingPath = path;
+		stopWatching?.();
+		revision = null;
+		toolsPanelOpen = false;
+		triggerSaveCopyModal = false;
 
 		/* LLOG-T:V2WS:start */ clearLlog(); llog('V2W', 'OP', path.split(/[\\/]/).pop() ?? '-', 'T:V2WS start'); /* LLOG-T:V2WS:end */
 		isLoading = true;
@@ -436,11 +489,13 @@ CRITICAL:
 		}
 
 		// Restore last page
-		const savedPage = await loadLastPage(path);
+		const savedPage = draft ? draft.initial?.page ?? 1 : await loadLastPage(path);
 		initialPage = savedPage;
 		currentPage = savedPage;
 
+		const before = draft ? null : await pdfAccess(path).catch(() => null);
 		try {
+			if (ctrl.signal.aborted) return;
 			const doc = await loadPdfV2(path);
 			// CRITICAL: discard result if a newer load was started while this was in-flight
 			if (ctrl.signal.aborted) { doc.destroy(); return; }
@@ -455,10 +510,26 @@ CRITICAL:
 				// fallback: stable IDs without real file identity
 				pages = buildInitialPageViews('unknown', doc.numPages);
 			}
+			if (draft?.initial) {
+				handlePageOrderChange(draft.initial.order);
+				annotationController.annotations = draft.initial.annotations;
+				zoom = draft.initial.zoom;
+			}
+			draftBaseline = undefined;
+			if (!draft) {
+				const after = before && await pdfAccess(path).catch(() => null);
+				if (ctrl.signal.aborted) return;
+				if (before && before === after) {
+					revision = before;
+				} else {
+					watchAccess(path, ctrl);
+				}
+			}
 			/* LLOG-T:V2WS:start */ llog('V2W', 'OK', path.split(/[\\/]/).pop() ?? '-', `pages=${doc.numPages} T:V2WS`); /* LLOG-T:V2WS:end */
 		} catch (e: any) {
 			if (ctrl.signal.aborted) return;
-			loadError = e?.message ?? 'Failed to open PDF';
+			if (!draft && !before) watchAccess(path, ctrl);
+			loadError = appNativeMessage(e?.message) || uiMessage("ui.copy.failed_to_open_pdf" /* Failed to open PDF */, "Failed to open PDF");
 			/* LLOG-T:V2WS:start */ llog('V2W', 'ER', path.split(/[\\/]/).pop() ?? '-', `err=${loadError} T:V2WS`); /* LLOG-T:V2WS:end */
 		} finally {
 			if (!ctrl.signal.aborted) {
@@ -568,6 +639,8 @@ CRITICAL:
 	}
 
 	onDestroy(() => {
+		stopWatching?.();
+		_modLoadCtrl?.abort();
 		_unsubFullMode();
 		if (pdf) {
 			try { pdf.destroy(); } catch { /* ignore */ }
@@ -578,11 +651,13 @@ CRITICAL:
 <!-- 🔍 SEARCH: "pdf workspace global keydown" - T:PDFK1 global key handler for PDF annotation shortcuts -->
 <svelte:window onkeydown={handleWorkspaceKeydown} />
 
-<!-- 🔍 SEARCH: "pdf-v2 full mode root" - fixed inset-0 z-[200] when fullMode=true; CSS only, no remount -->
+<!-- 🔍 SEARCH: "pdf-v2 full mode root" - fixed top/left/right 0 + bottom-[25px] z-[200] when fullMode=true;
+     CSS only, no remount. bottom-[25px] = app status bar height (24px + 1px border, AppLayout z-700 paints
+     above z-[200]) so the workspace's own status bar stays fully visible in full mode. -->
 <!-- CRITICAL: style="-webkit-app-region: no-drag" prevents Tauri window drag bleeding through the fixed overlay -->
 <div
 	class={fullMode
-		? 'fixed inset-0 z-[200] flex flex-col overflow-hidden bg-base-200'
+		? 'fixed left-0 top-0 right-0 bottom-[25px] z-[200] flex flex-col overflow-hidden bg-base-200'
 		: 'flex flex-col h-full w-full overflow-hidden bg-base-200'}
 	style={fullMode ? '-webkit-app-region: no-drag' : undefined}
 >
@@ -613,10 +688,14 @@ CRITICAL:
 
 	<!-- Toolbar -->
 	<PdfV2Toolbar
+		{readOnly}
+		{revision}
 		{sidebarOpen}
 		onToggleSidebar={() => (sidebarOpen = !sidebarOpen)}
 		{onClose}
-		onFullMode={togglePdfFullMode}
+		{leading}
+		{showCloseButton}
+		onFullMode={draft ? undefined : togglePdfFullMode}
 		isFullMode={fullMode}
 		{pagerDock}
 		isPagerDragging={isPagerDragging}
@@ -626,21 +705,21 @@ CRITICAL:
 		{isZoomDragging}
 		zoomIsFloating={zoomFloat !== null}
 		{zoomWidget}
-		{hasChanges}
-		{filePath}
+		hasChanges={!draft && hasChanges}
+		filePath={draft ? '' : filePath}
 		pageOrder={currentPageOrder}
 		{pdf}
 		{numPages}
 		onSaved={handleSaved}
-		whiteoutAnnotations={whiteoutAnnotations}
-		onWhiteoutsSaved={handleWhiteoutsSaved}
+		{exportAnnotations}
+		onAnnotationsSaved={handleAnnotationsSaved}
 		bind:openCopyModal={triggerSaveCopyModal}
 		onToggleTools={(rect) => { if (toolsPanelOpen) { toolsPanelOpen = false; toolsAnchorRect = null; } else { toolsAnchorRect = rect; toolsPanelOpen = true; } }}
 		{toolsPanelOpen}
 	/>
 
 	<!-- 🔍 SEARCH: "pdf-v2 tools panel mount" -->
-	{#if toolsPanelOpen}
+	{#if toolsPanelOpen && !readOnly}
 		<PdfV2ToolsPanel anchorRect={toolsAnchorRect} onclose={() => { toolsPanelOpen = false; toolsAnchorRect = null; toolsPanelApi = undefined; }} controller={annotationController} onregister={(api) => { toolsPanelApi = api as any; llog('PDF', 'PANEL_REG', 'workspace', 'T:PDFK1 panel api registered'); }} />
 	{/if}
 
@@ -649,14 +728,16 @@ CRITICAL:
 		<!-- Thumbnail sidebar -->
 		{#if sidebarOpen && pdf && numPages > 0}
 			<PdfV2Thumbnails
+				{readOnly}
 				{pdf}
 				{numPages}
+				initialPageOrder={draft?.initial?.order}
 				{currentPage}
 				fullRenderPages={viewerRenderPageSet}
 				onSelectPage={scrollToPage}
 				onPageOrderChange={handlePageOrderChange}
-				onOpenSaveCopy={() => { triggerSaveCopyModal = true; }}
-				{filePath}
+				onOpenSaveCopy={draft || readOnly ? undefined : () => { triggerSaveCopyModal = true; }}
+				filePath={draft ? '' : filePath}
 				onReload={handleSaved}
 			/>
 		{/if}
@@ -665,7 +746,7 @@ CRITICAL:
 		<div class="flex-1 overflow-hidden relative" bind:this={viewerContainerEl}>
 			{#if isLoading}
 				<div class="flex items-center justify-center h-full text-sm opacity-50">
-					Loading…
+					{$uiText("diff.status.loading", "Loading…")}
 				</div>
 			{:else if loadError}
 				<div class="flex items-center justify-center h-full text-sm text-error px-4 text-center">

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { appNativeMessage } from "../../../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { FileRef, Classified } from '$lib/shared/core-types';
 	import { isTauriContext } from '$lib/shared/platform';
 	import { invoke } from '$lib/tauri/ipc';
@@ -28,10 +31,10 @@
 				// Simple binary detection and size check
 				if (content.includes('\0')) {
 					isBinary = true;
-					error = 'File appears to be binary';
+					error = uiMessage("ui.copy.file_appears_to_be_binary" /* File appears to be binary */, "File appears to be binary");
 				} else if (content.length > MAX_SIZE) {
 					tooLarge = true;
-					error = 'File too large for preview (truncated)';
+					error = uiMessage("ui.copy.file_too_large_for_preview_truncated" /* File too large for preview (truncated) */, "File too large for preview (truncated)");
 					content = content.substring(0, MAX_SIZE) + '\n\n... [Content truncated]';
 				}
 			} else {
@@ -42,15 +45,15 @@
 			if (err instanceof Error) {
 				if (err.message.includes('too large') || err.message.includes('size')) {
 					tooLarge = true;
-					error = 'File too large for preview';
+					error = uiMessage("ui.copy.file_too_large_for_preview" /* File too large for preview */, "File too large for preview");
 				} else if (err.message.includes('binary')) {
 					isBinary = true;
-					error = 'File appears to be binary';
+					error = uiMessage("ui.copy.file_appears_to_be_binary" /* File appears to be binary */, "File appears to be binary");
 				} else {
-					error = err.message;
+					error = appNativeMessage(err);
 				}
 			} else {
-				error = 'Failed to read file';
+				error = uiMessage("ui.copy.failed_to_read_file" /* Failed to read file */, "Failed to read file");
 			}
 		} finally {
 			loading = false;
@@ -63,7 +66,7 @@
 		<div class="flex-1 flex items-center justify-center">
 			<div class="flex items-center space-x-2">
 				<span class="loading loading-spinner loading-md"></span>
-				<span>Loading file...</span>
+				<span>{$uiText("ui.p3.loading_file" /* Loading file... */, "Loading file...")}</span>
 			</div>
 		</div>
 	{:else if error}
@@ -78,15 +81,15 @@
 						❌
 					{/if}
 				</div>
-				<p class="text-lg font-semibold mb-2">Cannot preview file</p>
+				<p class="text-lg font-semibold mb-2">{$uiText("ui.p3.cannot_preview_file" /* Cannot preview file */, "Cannot preview file")}</p>
 				<p class="text-sm text-base-content/70 mb-4">{error}</p>
 
 				{#if tooLarge || isBinary}
 				<button class="btn btn-primary" onclick={() => onclose?.()}>
-					Open with external program
+					{$uiText("ui.p3.open_with_external_program" /* Open with external program */, "Open with external program")}
 				</button>
 			{:else}
-				<button class="btn btn-primary" onclick={() => onclose?.()}> Close </button>
+				<button class="btn btn-primary" onclick={() => onclose?.()}> {$uiText("gs.close" /* Close */, "Close")} </button>
 				{/if}
 			</div>
 		</div>
@@ -95,7 +98,7 @@
 		<div class="mb-4 p-2 bg-base-200 rounded text-sm">
 			<span class="font-semibold">{file.name}</span>
 			<span class="ml-2 text-base-content/70">
-				({content.length.toLocaleString()} characters)
+				{$uiText("ui.copy.characters" /* ({value1} characters) */, "({value1} characters)", { value1: (content.length.toLocaleString()) })}
 			</span>
 		</div>
 

@@ -64,6 +64,8 @@ pub struct InlineFormat {
 pub struct TextRun {
     pub text: String,
     pub format: InlineFormat,
+    pub size_half_points: Option<u32>,
+    pub effective_bold: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -105,6 +107,12 @@ pub struct SessionInfo {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineOptions {
+    /// Static Writer PDF appearance. Interactive sessions retain animation.
+    #[serde(default)]
+    pub odt_writer_pdf_preview: bool,
+    /// Direct Writer PNG export on a Windows RGB raster target.
+    #[serde(default)]
+    pub odt_writer_png_preview: bool,
     pub max_input_bytes: usize,
     pub max_expanded_bytes: u64,
     pub max_part_bytes: u64,
@@ -118,6 +126,8 @@ impl Default for EngineOptions {
     fn default() -> Self {
         Self {
             max_input_bytes: 32 * 1024 * 1024,
+            odt_writer_pdf_preview: false,
+            odt_writer_png_preview: false,
             max_expanded_bytes: 128 * 1024 * 1024,
             max_part_bytes: 16 * 1024 * 1024,
             max_entries: 4096,
@@ -164,6 +174,9 @@ pub enum NavigationDirection {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case", rename_all_fields = "camelCase", deny_unknown_fields)]
 pub enum SurfaceRequest {
+    CopyPages { pages: Vec<usize>, cut: bool },
+    PageText { pages: Vec<usize> },
+    RangeRects { ranges: Vec<crate::TextRange> },
     Selection { selection: Option<Selection> },
     HitTest { page: usize, x: f64, y: f64, extend: bool, clicks: u8 },
     Move { direction: NavigationDirection, extend: bool, goal_x: Option<f64> },
@@ -173,6 +186,8 @@ pub enum SurfaceRequest {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SurfaceState {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub range_rects: Vec<Vec<PageRect>>,
     pub selection: Option<Selection>,
     pub caret: Option<PageRect>,
     pub highlights: Vec<PageRect>,

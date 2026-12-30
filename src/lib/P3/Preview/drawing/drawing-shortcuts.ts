@@ -419,22 +419,11 @@ export function handleDrawingShortcut(e: KeyboardEvent, ctl: DrawingController):
 
 	const combo = comboFromEvent(e);
 	if (!combo) return false;
-	const eraserModeSetter = (ctl as unknown as {
-		setEraserMode?: (mode: 'smart' | 'object' | 'background' | 'magic' | 'segment' | 'point') => void;
-	}).setEraserMode;
-	if (ctl.activeTool === 'eraser') {
-		if (combo === 'shift+e') {
-			if (eraserModeSetter) eraserModeSetter('segment');
-			e.preventDefault();
-			e.stopPropagation();
-			return true;
-		}
-		if (combo === 'alt+shift+e') {
-			if (eraserModeSetter) eraserModeSetter('point');
-			e.preventDefault();
-			e.stopPropagation();
-			return true;
-		}
+	if (ctl.activeTool === 'eraser' && (combo === 'shift+e' || combo === 'alt+shift+e')) {
+		ctl.setEraserMode(combo === 'shift+e' ? 'segment' : 'point');
+		e.preventDefault();
+		e.stopPropagation();
+		return true;
 	}
 
 	const action = hotkeyMap.get(combo);

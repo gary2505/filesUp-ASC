@@ -13,9 +13,8 @@ CRITICAL:
 - Maintain global error boundary and bug reporting integration
 ====================================================================
 -->
-<svelte:options runes={false} />
-
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import AppLayout from '$lib/layout/AppLayout.svelte';
 	import Toaster from '$lib/features/toast/toaster.svelte';
 	import Toast from '$lib/features/toast/toast.svelte';
@@ -30,15 +29,20 @@ CRITICAL:
 	import { bugReporter, prepareReportIdentity } from '$lib/system/bug/bug-reporter';
 	import { getDiagnosticPolicy } from '$lib/system/bug/diagnostic-policy';
 	import { recoveryShell } from '$lib/system/bug/recovery-state';
+	import { isAppRefreshing } from '$lib/system/operations/restoration-context';
 	import { operationManager } from '$lib/system/operations/operation-manager';
 	import { classifyError, redactText } from '../../../crash-reporting/core/index';
 	import ErrorReportDialog from '$lib/notUsedFiles/ErrorReportDialog.svelte';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { isTauriContext } from '$lib/shared/platform';
-	import { initializeSettings, fontFamily } from '$lib/features/settings/settings-store';
+	import { initializeSettings, fontFamily, fontSize } from '$lib/features/settings/settings-store';
+	import { getBaseFontSize, type FontSizeSetting } from '$lib/shared/fontSizeUtils';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { orchestratedStartup } from '$lib/app/startupOrchestrator';
-	import { coreModule, folderTree, drawing, db1hub, pdf, preview } from '$lib/settings/registry';
+	import { coreModule, folderTree, drawing, preview } from '$lib/settings/registry';
+	import { restoreTabPreferences } from '$lib/folderTree/tab-preferences.store';
+	import { flushBookmarks } from '$lib/features/bookmarks/bookmarks-store';
+	import { flushBookmarkGroups } from '$lib/features/bookmarks/bookmarks-groups-store';
 	import {
 		loadCacheFromStorage,
 		saveCacheToStorage
@@ -47,10 +51,13 @@ CRITICAL:
 	import '$lib/shared/windowManager';
 	// Initialize i18n system
 	import '$lib/features/languages/i18n';
-	import { i18nReady, isLoading as i18nLoading } from '$lib/features/languages/i18n';
+	import { i18nReady, isLoading as i18nLoading, locale as appLocale } from '$lib/features/languages/i18n';
 
 	import { onWindow, DisposableBin } from '$lib/shared/eventRegistry';
 	import { writeBundle } from '$taskflow/runtime/write-bundle';
+	// FATAL: tmp - raw cause logging for the unload effect_update_depth_exceeded crash
+	// (crash reports redact/drop the stack; llog.md keeps it for diagnosis)
+	import { llog } from '$lib/system/logging/llog';
 
 	// 🔥 PRODUCTION UPGRADE: GPS initialization
 	import { gps } from '$lib/system/GPS';
@@ -83,6 +90,10 @@ CRITICAL:
 
 		// Save cache on window close (force flush, even if not dirty)
 		const saveCacheSync = async () => {
+			if (isAppRefreshing()) return;
+			// Flush pending bookmark/group writes before the page goes away
+			// (best-effort in beforeunload; saves already report failures via llog).
+			await Promise.all([flushBookmarks(), flushBookmarkGroups()]).catch(() => {});
 			try {
 				await saveCacheToStorage(true); // Force save
 				logger.info('app', 'cache', 'Cache flushed on close');
@@ -116,11 +127,14 @@ CRITICAL:
 		};
 	});
 
-	let appReady = false;
-	let showErrorReportDialog = false;
-	let errorReportSummary = '';
-	let errorReportDetails = '';
+	let appReady = $state(false);
+	let showErrorReportDialog = $state(false);
+	let errorReportSummary = $state('');
+	let errorReportDetails = $state('');
 	const minimalMode = recoveryShell()?.minimalMode === true;
+	$effect(() => {
+		if ($appLocale) recoveryShell()?.setLocale?.($appLocale);
+	});
 	let fatalHandled = false;
 	let destroyed = false;
 	// The real crash cause for the report; the shell keeps a bounded copy until the detailed snapshot replaces it.
@@ -175,6 +189,16 @@ CRITICAL:
 	}
 
 	function showFatalErrorPage(cause: unknown): void {
+		// FATAL: tmp - capture the raw cause before the report pipeline redacts it.
+		// effect_update_depth_exceeded reports arrive WITHOUT firstCause.stack; these
+		// lines put name/message/stack into .ai/bundles/llog.md for the next crash.
+		try {
+			const detail = cause as { name?: unknown; message?: unknown; stack?: unknown } | null;
+			llog('FATAL', 'CAUSE', String(detail?.name ?? ''), String(detail?.message ?? '').slice(0, 300));
+			llog('FATAL', 'STACK', '', String(detail?.stack ?? 'NO STACK').slice(0, 3000));
+		} catch {
+			/* diagnostics must never break the crash path */
+		}
 		fatalCause = cause;
 		recoveryShell()?.fatal({
 			category: classifyError(cause, { startup: !appReady, fatal: true }).category,
@@ -194,9 +218,11 @@ CRITICAL:
 		});
 	}
 
-	$: if (typeof document !== 'undefined') {
-		document.documentElement.style.setProperty('--app-font-family', $fontFamily);
-	}
+	$effect.pre(() => {
+		const root = document.documentElement;
+		root.style.setProperty('--app-font-family', $fontFamily);
+		root.style.setProperty('--system-font-scale', String(getBaseFontSize($fontSize as FontSizeSetting) / getBaseFontSize('medium')));
+	});
 
 	logger.debug('app', 'init', 'APP.SVELTE INITIALIZING - Starting FilesUP app');
 	logger.debug('app', 'init', 'APP COMPONENT CREATED - Now loading dependencies...');
@@ -401,15 +427,13 @@ CRITICAL:
 
 			// Optional module preload is skipped in minimal recovery mode.
 			// 🔍 SEARCH: module settings parallel boot load
+			const tabPreferencesReady = minimalMode ? Promise.resolve() : restoreTabPreferences();
 			if (!minimalMode)
 				void Promise.all([
 					coreModule.loadSettings(),
 					coreModule.loadSession(),
 					folderTree.loadSettings(),
-					folderTree.loadSession(),
 					drawing.loadSettings(),
-					db1hub.loadSettings(),
-					pdf.loadSettings(),
 					preview.loadSettings()
 				]).catch(() => {
 					/* module settings failures are non-fatal */
@@ -435,6 +459,7 @@ CRITICAL:
 
 			perfMonitor.start('overhead-boot-to-render'); // Track final overhead before app is ready
 
+			await tabPreferencesReady;
 			if (destroyed || recoveryShell()?.isFatal()) return;
 			appReady = true;
 			await tick();
@@ -473,11 +498,13 @@ CRITICAL:
 	// onDestroy must be called during component initialization, not inside onMount
 	onDestroy(() => {
 		destroyed = true;
-		// Force save cache (final flush as backup) - note: async in destroy may not complete
-		saveCacheToStorage(true).catch((err: any) => {
-			logger.error('app', 'cache', 'Destroy cache flush failed', { error: err });
-		});
-		logger.info('app', 'cache', 'Cache save initiated on destroy');
+		if (!isAppRefreshing()) {
+			// Force save cache (final flush as backup) - note: async in destroy may not complete
+			saveCacheToStorage(true).catch((err: any) => {
+				logger.error('app', 'cache', 'Destroy cache flush failed', { error: err });
+			});
+			logger.info('app', 'cache', 'Cache save initiated on destroy');
+		}
 
 		if (errorHandlerBin) {
 			errorHandlerBin.dispose();
@@ -489,24 +516,23 @@ CRITICAL:
 	<div class="loading-screen flex items-center justify-center h-screen bg-base-100">
 		<div class="text-center">
 			<div class="loading loading-spinner loading-lg text-primary mb-4"></div>
-			<p class="text-base-content">Initializing FilesUP...</p>
+			<p class="text-base-content">{$uiText("ui.app.initializing_filesup" /* Initializing FilesUP... */, "Initializing FilesUP...")}</p>
 			{#if $i18nLoading}
-				<p class="text-base-content/70 text-sm mt-2">Loading language support...</p>
+				<p class="text-base-content/70 text-sm mt-2">{$uiText("ui.app.loading_language_support" /* Loading language support... */, "Loading language support...")}</p>
 			{/if}
 		</div>
 	</div>
 {:else if minimalMode}
 	<main class="min-h-screen bg-base-100 p-8 overflow-auto">
-		<h1 class="text-xl font-bold">Minimal recovery mode</h1>
+		<h1 class="text-xl font-bold">{$uiText("ui.app.minimal_recovery_mode" /* Minimal recovery mode */, "Minimal recovery mode")}</h1>
 		<p class="my-4">
-			Panels, session restore, watchers, module preloads and background cache loading are disabled
-			for this launch. Your saved settings and files are preserved.
+			{$uiText("ui.app.panels_session_restore_watchers_module_preloads_and_ba" /* Panels, session restore, watchers, module preloads and background cache loading are disabled for this launch. Your saved settings and files are preserved. */, "Panels, session restore, watchers, module preloads and background cache loading are disabled for this launch. Your saved settings and files are preserved.")}
 		</p>
-		<button class="btn btn-primary" on:click={() => window.location.reload()}
-			>Restart normally</button
+		<button class="btn btn-primary" onclick={() => window.location.reload()}
+			>{$uiText("ui.app.restart_normally" /* Restart normally */, "Restart normally")}</button
 		>
-		<button class="btn" on:click={() => openRuntimeReport('Recovery report', '')}
-			>Review diagnostics</button
+		<button class="btn" onclick={() => openRuntimeReport('Recovery report', '')}
+			>{$uiText("ui.app.review_diagnostics" /* Review diagnostics */, "Review diagnostics")}</button
 		>
 	</main>
 {:else}

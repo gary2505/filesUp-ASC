@@ -18,6 +18,56 @@ export interface BreadcrumbSegment {
 }
 
 /**
+ * Friendly display alias for a real filesystem path.
+ * Example: a pinned item with label "Downloads" whose resolved target is C:\Users\me\Downloads.
+ * The label is display-only; navigation/copy always use the root path.
+ */
+export interface PathAlias {
+	label: string;
+	root: string;
+}
+
+/** Case-insensitive, separator-tolerant comparison form of a path. */
+function normForCompare(p: string): string {
+	const n = normalizePathSafe(p);
+	return (n ?? '').toLowerCase().replace(/[\\/]+$/, '');
+}
+
+/**
+ * True when path is the alias root or one of its descendants.
+ * Used to keep the pin alias as breadcrumb context while navigating inside
+ * the pinned folder, and to drop it when navigation leaves it.
+ */
+export function aliasCoversPath(alias: PathAlias | null | undefined, path: string): boolean {
+	if (!alias?.root || !path) return false;
+	const root = normForCompare(alias.root);
+	const p = normForCompare(path);
+	if (!root || !p) return false;
+	return p === root || p.startsWith(root + '\\');
+}
+
+/**
+ * Split path into breadcrumb segments, replacing the alias root prefix with a
+ * single friendly segment when path is the alias root or inside it.
+ * Every returned segment still carries its real path for navigation/copy.
+ *
+ * Examples (alias = {label: 'Downloads', root: 'C:\Users\me\Downloads'}):
+ * - C:\Users\me\Downloads            → [{name: 'Downloads', path: 'C:\Users\me\Downloads'}]
+ * - C:\Users\me\Downloads\Subfolder  → [{name: 'Downloads', ...}, {name: 'Subfolder', path: '...\Subfolder'}]
+ * - C:\Users\me\Documents (unrelated)→ normal splitSegments output
+ */
+export function splitSegmentsWithAlias(
+	absPath: string,
+	alias?: PathAlias | null
+): BreadcrumbSegment[] {
+	if (!alias || !aliasCoversPath(alias, absPath)) return splitSegments(absPath);
+	const full = splitSegments(absPath);
+	const rootSegs = splitSegments(alias.root);
+	const rest = full.slice(rootSegs.length);
+	return [{ name: alias.label, path: alias.root }, ...rest];
+}
+
+/**
  * Check if path is a drive root (C:\ or C:)
  */
 export function isDriveRoot(p: string): boolean {

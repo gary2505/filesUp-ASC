@@ -1,12 +1,16 @@
 <!-- FolderTreeNavBar Component - Extracted from FolderTreePanel -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick, onMount } from 'svelte';
 	import SelectAllControl from '../selection/SelectAllControl.svelte';
 	import NewItemControl from '../../folderTree/controls/NewItemControl.svelte';
 	import NewViewControl from './NewViewControl.svelte';
 	import SortGroupControl from '../../folderTree/controls/sort-group-control.svelte';
+	import { activeTabId } from '$lib/features/tabs/active-tab-store';
 	import { sortGroupStore } from '$lib/P2/store/sortGroup.store';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
+	import { panelVisibilityActions } from '$lib/stores/panelVisibility.store';
 
 	const log = createDebugLogger('FolderTreeNavBar');
 	const SCOPE = 'ui' as const;
@@ -24,6 +28,7 @@
 	// 🍞 Breadcrumb Navigation (Windows 11-style)
 	// ============================================================================
 	import Breadcrumb from '../../features/navigation/Breadcrumb.svelte';
+	import type { PathAlias } from '$lib/P2/utils/breadcrumbPath';
 
 	// ============================================================================
 	// 🧠 Smart Path Resolution (Added 2025-10-23)
@@ -36,6 +41,7 @@
 		panelId = 'P2' as PanelId,
 		currentPath = '',
 		currentFolderName = '',
+		pathAlias = null,
 		selectedPaths = [] as string[],
 		canGoBack = false,
 		canGoForward = false,
@@ -71,6 +77,8 @@
 		panelId?: PanelId;
 		currentPath?: string;
 		currentFolderName?: string;
+		/** Display-only friendly breadcrumb label for the current folder root (e.g. opened via a pin). */
+		pathAlias?: PathAlias | null;
 		selectedPaths?: string[];
 		canGoBack?: boolean;
 		canGoForward?: boolean;
@@ -542,7 +550,7 @@
 <div
 	class="folder-tree-navbar bg-green-200"
 	role="banner"
-	aria-label="Folder navigation toolbar"
+	aria-label={$uiText("ui.p2.folder_navigation_toolbar" /* Folder navigation toolbar */, "Folder navigation toolbar")}
 	bind:this={navbarElement}
 >
 	<!-- Left Section: Selection + Navigation -->
@@ -574,7 +582,7 @@
 		{/if}
 
 		{#if showNavButtons}
-			<div class="navbar-section-nav nav-group" role="group" aria-label="Folder navigation">
+			<div class="navbar-section-nav nav-group" role="group" aria-label={$uiText("ui.p2.folder_navigation" /* Folder navigation */, "Folder navigation")}>
 				<!-- ✅ NEW: Unified Back/Up button (Finder-style) -->
 				<UnifiedNavButton
 					panel={panelId}
@@ -590,8 +598,8 @@
 						class:nav-button--disabled={!canGoForward}
 						disabled={!canGoForward}
 						onclick={() => onforward?.()}
-						title={canGoForward ? `Forward to ${forwardFolderName} (Alt+→)` : 'No forward history'}
-						aria-label="Go forward"
+						title={canGoForward ? $uiText("ui.copy.forward_to_alt" /* Forward to {value1} (Alt+→) */, "Forward to {value1} (Alt+→)", { value1: (forwardFolderName) }) : $uiText("ui.copy.no_forward_history" /* No forward history */, "No forward history")}
+						aria-label={$uiText("system.go_forward" /* Go forward */, "Go forward")}
 					>
 						<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path
@@ -625,10 +633,10 @@
 						onkeydown={handlePathEditKeydown}
 						onblur={handlePathEditBlur}
 						onclick={(e) => e.stopPropagation()}
-						placeholder="Enter path... (Alt+D)"
+						placeholder={$uiText("ui.p2.enter_path_alt_d" /* Enter path... (Alt+D) */, "Enter path... (Alt+D)")}
 						spellcheck={false}
-						aria-label="Edit current path"
-						title={pathValidationMessage || 'Enter folder path'}
+						aria-label={$uiText("ui.p2.edit_current_path" /* Edit current path */, "Edit current path")}
+						title={pathValidationMessage || $uiText("ui.copy.enter_folder_path" /* Enter folder path */, "Enter folder path")}
 						size={Math.max(12, Math.min(editValue.length + 5, 80))}
 					/>
 					{#if pathValidationState !== 'idle'}
@@ -675,6 +683,7 @@
 						{currentPath}
 						disabled={false}
 						{selectedPaths}
+						{pathAlias}
 						onnavigate={handleBreadcrumbNavigate}
 					/>
 				</div>
@@ -687,12 +696,17 @@
 		<div class="navbar-right" bind:this={navbarRightElement}>
 			<!-- Default view controls -->
 			<div class="flex items-center gap-1">
-				<NewViewControl disabled={loading} onClose={onViewControlClose} />
-				{#if !hideSortGroupControl}
-					<SortGroupControl store={sortGroupStore} />
-				{/if}
+				{#key $activeTabId}
+					<NewViewControl disabled={loading} onClose={onViewControlClose} />
+					{#if !hideSortGroupControl}
+						<SortGroupControl store={sortGroupStore} />
+					{/if}
+				{/key}
 			</div>
 		</div>
+	{/if}
+	{#if panelId === 'P2'}
+		<PanelCloseButton class="ml-auto" onclick={panelVisibilityActions.hideP2} />
 	{/if}
 </div>
 

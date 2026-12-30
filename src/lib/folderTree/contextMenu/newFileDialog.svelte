@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import type { NameKind } from '$lib/shared/namePolicy';
 	import { validateName } from '$lib/services/file-ops.service';
 	import type { NameValidationResult } from '$lib/shared/namePolicy';
@@ -45,8 +46,8 @@
 	/>
 
 	<!-- You can hide buttons if you want pure keyboard UX -->
-	<button class="btn btn-xs btn-ghost" type="button" onclick={attemptCommit}> OK </button>
+	<button class="btn btn-xs btn-ghost" type="button" onclick={attemptCommit}> {$uiText("ui.common.ok", "OK")} </button>
 	<button class="btn btn-xs btn-ghost" type="button" onclick={() => oncancel?.()}>
-		Cancel
+		{$uiText("recent.cancel", "Cancel")}
 	</button>
 </div>

@@ -1,5 +1,6 @@
 <!-- ZipProgressPanel.svelte -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, onMount } from 'svelte';
 	import type { ZipProgressPayload } from './zipBridge';
 	import { onZipProgress, cancelZipJob, startZipJob } from './zipBridge';
@@ -104,24 +105,24 @@
 <div class="w-full max-w-xl rounded-2xl border border-base-300/70 bg-base-100 shadow-lg p-4">
 	<div class="flex items-center justify-between mb-2">
 		<div class="font-medium">
-			Create archive
+			{$uiText("ui.p2.create_archive" /* Create archive */, "Create archive")}
 			<span class="opacity-60 ml-1 text-sm">{phase}</span>
 		</div>
-		<button class="btn btn-ghost btn-xs" title="Close" onclick={() => oncanceled?.({})}
+		<button class="btn btn-ghost btn-xs" title={$uiText("gs.close" /* Close */, "Close")} onclick={() => oncanceled?.({})}
 			>×</button
 		>
 	</div>
 
 	<div class="text-sm mb-3 break-all opacity-80">
-		<div><span class="font-medium">To:</span> {destZip}</div>
-		<div class="mt-0.5"><span class="font-medium">From:</span> {sources.join(', ')}</div>
+		<div><span class="font-medium">{$uiText("ui.p2.to" /* To: */, "To:")}</span> {destZip}</div>
+		<div class="mt-0.5"><span class="font-medium">{$uiText("ui.p2.from" /* From: */, "From:")}</span> {sources.join(', ')}</div>
 	</div>
 
 	<progress class="progress progress-primary w-full" value={pct} max="100"></progress>
 
 	<div class="flex items-center justify-between mt-2 text-sm">
 		<div class="opacity-80">
-			{filesDone}/{filesTotal} files
+			{$uiText("ui.copy.files" /* {value1}/{value2} files */, "{value1}/{value2} files", { value1: (filesDone), value2: (filesTotal) })}
 			{#if bytesTotal > 0}
 				&nbsp;•&nbsp; {Math.floor(bytesDone / 1024 / 1024)} / {Math.floor(bytesTotal / 1024 / 1024)} MB
 			{/if}
@@ -134,6 +135,6 @@
 	{/if}
 
 	<div class="mt-3 flex gap-2 justify-end">
-		<button class="btn btn-outline btn-sm" onclick={cancel}>Cancel</button>
+		<button class="btn btn-outline btn-sm" onclick={cancel}>{$uiText("recent.cancel", "Cancel")}</button>
 	</div>
 </div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import { createDebugLogger } from '$lib/system/logging/unified-logger';
 
 	const log = createDebugLogger('TreeItem');
@@ -99,8 +100,8 @@
 		<button
 			type="button"
 			class="expand-btn w-4 h-4 inline-flex items-center justify-center rounded hover:bg-base-300 focus:outline-none focus:ring transition-colors duration-150"
-			aria-label={expanded ? 'Collapse' : 'Expand'}
-			title={expanded ? 'Collapse' : 'Expand'}
+			aria-label={expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
+			title={expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 			onclick={onToggle}
 		>
 			<!-- v (expanded) or > (collapsed) icons -->

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { p3Selection } from '../stores/p3.store';
@@ -181,7 +182,7 @@
 	role="group"
 	class="inline-flex items-stretch join p3-select-all-container"
 	class:hovered={isHovered}
-	aria-label="Bulk selection control"
+	aria-label={$uiText("ui.p3.bulk_selection_control" /* Bulk selection control */, "Bulk selection control")}
 	onmouseenter={handleMouseEnter}
 	onmouseleave={handleMouseLeave}
 	use:clickOutside={closeDropdown}
@@ -223,7 +224,7 @@
 				<span class="text-warning">–</span>
 			{:else}
 				<!-- Empty square when nothing selected -->
-				<span class="sr-only">None selected</span>
+				<span class="sr-only">{$uiText("ui.common.none_selected", "None selected")}</span>
 			{/if}
 		</div>
 
@@ -236,10 +237,10 @@
 		<button
 			id="p3-selection-options-button"
 			class="btn btn-sm btn-ghost w-6 h-6 p-0 min-h-0 hover:bg-transparent"
-			title="Selection options"
+			title={$uiText("ui.common.selection_options", "Selection options")}
 			aria-haspopup="menu"
 			aria-expanded={dropdownOpen}
-			aria-label="Open selection menu"
+			aria-label={$uiText("ui.common.open_selection_menu", "Open selection menu")}
 			{disabled}
 			onclick={(e) => { e.stopPropagation(); toggleDropdown(); }}
 		>
@@ -273,7 +274,7 @@
 					}}
 					class="menu-item"
 				>
-					<span class="font-medium">All</span>
+					<span class="font-medium">{$uiText("diff.actions.all", "All")}</span>
 					{#if total > 0}
 						<span class="opacity-60">({total})</span>
 					{/if}
@@ -289,7 +290,7 @@
 					}}
 					class="menu-item"
 				>
-					<span class="font-medium">Folders</span>
+					<span class="font-medium">{$uiText("groups.type.folders", "Folders")}</span>
 					{#if totalFolders > 0}
 						<span class="opacity-60">({totalFolders})</span>
 					{/if}
@@ -305,7 +306,7 @@
 					}}
 					class="menu-item"
 				>
-					<span class="font-medium">Only Files</span>
+					<span class="font-medium">{$uiText("ui.common.only_files", "Only Files")}</span>
 					{#if totalFiles > 0}
 						<span class="opacity-60">({totalFiles})</span>
 					{/if}
@@ -322,7 +323,7 @@
 						}}
 						class="menu-item"
 					>
-						<span class="font-medium">None</span>
+						<span class="font-medium">{$uiText("system.none", "None")}</span>
 					</button>
 				</li>
 			{/if}

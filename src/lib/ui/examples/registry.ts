@@ -11,8 +11,10 @@ import ChoiceMenuExample from './choice-menu-example.svelte';
 import GridViewExample from './grid-view-example.svelte';
 import IconButtonExample from './icon-btn-example.svelte';
 import SelectExample from './select-example.svelte';
+import SaveCopyExample from './save-copy-example.svelte';
 import SwitcherExample from './switcher-example.svelte';
 import TabsExample from './tabs-example.svelte';
+import ArrowButtonExample from './arrow-btn-example.svelte';
 
 type Example = {
   id: string;
@@ -78,9 +80,19 @@ export const examples: readonly Example[] = [
     note: 'Supply the accessible name through `label` and mark the SVG as decorative.'
   },
   {
+    id: 'arrow-btn', group: 'tpl', title: 'Arrow Button', component: ArrowButtonExample,
+    description: 'A directional arrow with active and inactive states and a progress fill inside the button.',
+    note: 'Pass `percent` from 0 to 100 while work runs and `null` to show the arrow again; disable the button for that time.'
+  },
+  {
     id: 'select', group: 'tpl', title: 'Select', component: SelectExample,
     description: 'Single-value selection with a disabled option and rollback on rejection.',
     note: 'Return `false` from `onchange` to reject a change and restore the previous value.'
+  },
+  {
+    id: 'save-copy', group: 'tpl', title: 'Save Copy Dialog', component: SaveCopyExample,
+    description: 'A save-a-copy dialog: name input with extension suffix, format select, folder menu and footer actions.',
+    note: 'Rows in `folderMenu` must call the provided `close()` after selecting so the dropdown dismisses.'
   },
   {
     id: 'switcher', group: 'tpl', title: 'Switcher', component: SwitcherExample,

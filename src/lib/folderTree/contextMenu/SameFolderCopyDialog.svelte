@@ -6,6 +6,7 @@
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick } from 'svelte';
 	import {
 		sameFolderCopyDialogStore,
@@ -88,26 +89,26 @@
 			<!-- Title -->
 			<div class="card-body gap-4">
 				<h2 id="same-folder-copy-title" class="card-title text-lg">
-					Copying item in the same location
+					{$uiText("ui.foldertree.copying_item_in_the_same_location" /* Copying item in the same location */, "Copying item in the same location")}
 				</h2>
 
 				<!-- Message -->
 				<p class="text-sm opacity-80">
-					An item with this name already exists here.<br />
-					Enter a new name to keep both copies.
+					{$uiText("ui.foldertree.an_item_with_this_name_already_exists_here" /* An item with this name already exists here. */, "An item with this name already exists here.")}<br />
+					{$uiText("ui.foldertree.enter_a_new_name_to_keep_both_copies" /* Enter a new name to keep both copies. */, "Enter a new name to keep both copies.")}
 				</p>
 
 				<!-- Input -->
 				<div class="form-control">
 					<label class="label" for="new-name-input">
-						<span class="label-text">New name</span>
+						<span class="label-text">{$uiText("ui.foldertree.new_name_2" /* New name */, "New name")}</span>
 					</label>
 					<input
 						id="new-name-input"
 						type="text"
 						bind:value={newName}
 						bind:this={inputElement}
-						placeholder="New name"
+						placeholder={$uiText("ui.foldertree.new_name_2" /* New name */, "New name")}
 						class="input input-bordered w-full"
 						onkeydown={handleKeydown}
 					/>
@@ -115,14 +116,14 @@
 
 				<!-- Buttons -->
 				<div class="card-actions justify-end mt-2">
-					<button type="button" class="btn btn-ghost" onclick={cancel}> Cancel </button>
+					<button type="button" class="btn btn-ghost" onclick={cancel}> {$uiText("recent.cancel", "Cancel")} </button>
 					<button
 						type="button"
 						class="btn btn-primary"
 						onclick={submit}
 						disabled={!newName.trim()}
 					>
-						Rename & Paste
+						{$uiText("ui.foldertree.rename_paste" /* Rename & Paste */, "Rename & Paste")}
 					</button>
 				</div>
 			</div>

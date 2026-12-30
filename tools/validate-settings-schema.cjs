@@ -103,9 +103,29 @@ for (const jsonKey of jsonKeys) {
 	}
 }
 
-// 6. Check for keys in TS that are not in JSON (might be intentional)
+// Persisted settings kept for runtime state, compatibility or controls outside this schema.
+const SETTINGS_WITHOUT_SCHEMA_CONTROLS = new Set([
+	'showSystemFiles',
+	'activeTabId',
+	'autoSave',
+	'sidebarWidth',
+	'showIcons',
+	'autoRefresh',
+	'checkUpdates',
+	'toastColorMode',
+	'toastShowProgressBar',
+	'toastShowDeleteForever',
+	'toastShowUndoButton',
+	'enableCustomIcons',
+	'preferThumbnails',
+	'useOSIcons',
+	'telemetryEnabled',
+	'clipboardUpdateOnUnselect'
+]);
+
+// 6. Flag defaults with no schema control unless explicitly accounted for.
 for (const tsKey of tsKeys) {
-	if (!jsonKeys.has(tsKey)) {
+	if (!jsonKeys.has(tsKey) && !SETTINGS_WITHOUT_SCHEMA_CONTROLS.has(tsKey)) {
 		warnings.push(`Not in settings_group.json: "${tsKey}" (no UI for this setting)`);
 	}
 }

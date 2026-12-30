@@ -38,7 +38,7 @@ describe('drawing geometry', () => {
 		expect(nextItems[0].id).toBe('l2');
 	});
 
-	it('hit-test respects fill vs outline for rectangles', () => {
+	it('hit-tests the interior and bounds of both outlined and filled rectangles', () => {
 		const rectOutline = {
 			id: 'r1',
 			type: 'rect',
@@ -55,7 +55,10 @@ describe('drawing geometry', () => {
 		} as const;
 
 		const rectFilled = { ...rectOutline, id: 'r2', filled: true } as const;
-		expect(isPointOnItem(rectOutline, { x: 0.4, y: 0.4 }, 0.003)).toBe(false);
-		expect(isPointOnItem(rectFilled, { x: 0.4, y: 0.4 }, 0.003)).toBe(true);
+		for (const rect of [rectOutline, rectFilled]) {
+			expect(isPointOnItem(rect, { x: 0.4, y: 0.4 }, 0.003)).toBe(true);
+			expect(isPointOnItem(rect, { x: 0.198, y: 0.4 }, 0.003)).toBe(true);
+			expect(isPointOnItem(rect, { x: 0.19, y: 0.4 }, 0.003)).toBe(false);
+		}
 	});
 });

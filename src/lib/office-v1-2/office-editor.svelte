@@ -1,18 +1,18 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import Button from '$lib/ui/tpl/button.svelte';
-	import Input from '$lib/ui/tpl/input.svelte';
-	import Select from '$lib/ui/tpl/select.svelte';
 	import Popup from '$lib/ui/tpl/popup.svelte';
-	import CheckboxGroup from '$lib/ui/tpl/checkbox-group.svelte';
 	import OfficePage from './office-page.svelte';
 	import OfficeSource from './office-source.svelte';
 	import OfficeStatus from './office-status.svelte';
 	import { OfficeClientError } from './office-client';
 	import OfficeCompatButton from './office-compat-button.svelte';
+	import OfficeSaveCopy from './office-save-copy.svelte';
 	import SaveRiskDialog from './save-risk-dialog.svelte';
+	import LockStatus from './lock-status.svelte';
 	import type { OfficeSnapshot, OfficeWorkspace } from './office-workspace';
 	import type {
 		OfficeDocViewMode,
@@ -26,6 +26,7 @@
 	export let workspace: OfficeWorkspace;
 	/** When true the editor drops its own chrome row and publishes the actions to the host navbar. */
 	export let exposeToolbar = false;
+	export let sectionsOpen = false;
 	/** Bound upward: live office actions for the host navbar (P3 preview toolbar). */
 	export let toolbarActions: OfficeToolbarActions | null = null;
 	/** Bound upward: status/page/zoom state for the host bottom status bar (P3). */
@@ -48,29 +49,28 @@
 		toolbarActions = null;
 		statusBar = null;
 	});
-	let copyPath = workspace.path.replace(/\.[^.\\/]+$/, '-copy.docx');
-	let copyFormat = 'docx';
-	let copyOptions: Partial<Record<'semantic', boolean>> = {};
-	const copyOptionItems = [
-		{
-			id: 'semantic' as const,
-			label: 'Regenerate supported content',
-			description: 'Allow a semantic copy after reviewing compatibility losses.'
-		}
-	];
 	let showCopy = false;
 	let showReview = false;
 	let showDiscard = false;
+	let confirmCleanup = false;
+	let cleanupError = false;
+
+	async function removeLock() {
+		const token = snapshot.cleanupToken;
+		if (!token) return;
+		confirmCleanup = false;
+		cleanupError = false;
+		try {
+			await workspace.client.cleanup(token);
+		} catch {
+			cleanupError = true;
+		}
+	}
 	let showEditor = true;
 	let editorRoot: HTMLDivElement;
 	let pageView: OfficePage | undefined;
 	let copyAssessment: SaveAssessment | null = null;
 	let copyRequest: SaveRequest | null = null;
-	const formats = [
-		{ value: 'docx', label: 'DOCX' },
-		{ value: 'odt', label: 'ODT' },
-		{ value: 'doc', label: 'DOC (limited)' }
-	];
 	$: selected = snapshot.paragraphs.find((p) => p.id === snapshot.selected);
 	$: pendingDraft = snapshot.draft !== (selected?.text ?? '');
 	let publishedToolbarKey = '';
@@ -80,14 +80,14 @@
 
 	function publishToolbarActions(snap: OfficeSnapshot, editorOpen: boolean, draft: boolean, currentLayout: OfficeLayoutMode, exposed: boolean): void {
 		if (!exposed) { if (toolbarActions) toolbarActions = null; publishedToolbarKey = ''; return; }
-		const key = JSON.stringify([snap.busy, !!snap.info?.modified, !!snap.info?.canUndo, !!snap.info?.canRedo, editorOpen, draft, currentLayout]);
+		const key = JSON.stringify([snap.readOnly, snap.cleanupToken, snap.busy, workspace.isDirty, !!snap.info?.canUndo, !!snap.info?.canRedo, editorOpen, draft, currentLayout]);
 		if (key === publishedToolbarKey) return;
 		publishedToolbarKey = key;
 		toolbarActions = buildToolbarActions(snap, editorOpen, draft, currentLayout);
 	}
 	function publishStatusBar(snap: OfficeSnapshot, currentLayout: OfficeLayoutMode, mode: OfficeDocViewMode, currentZoom: number, currentFit: boolean, index: number, count: number, exposed: boolean): void {
 		if (!exposed) { if (statusBar) statusBar = null; publishedStatusKey = ''; return; }
-		const key = JSON.stringify([snap.busy, snap.status, snap.error, snap.info?.findings, !!snap.info?.capabilities.renderPages, currentLayout, mode, currentZoom, currentFit, index, count]);
+		const key = JSON.stringify([snap.busy, snap.status, snap.error, snap.originalFindingCount, snap.info?.findings, !!snap.info?.capabilities.renderPages, currentLayout, mode, currentZoom, currentFit, index, count]);
 		if (key === publishedStatusKey) return;
 		publishedStatusKey = key;
 		statusBar = buildStatusBar(snap, currentLayout, mode, currentZoom, currentFit, index, count);
@@ -105,8 +105,15 @@
 		currentLayout: OfficeLayoutMode
 	): OfficeToolbarActions {
 		return {
+			readOnly: snap.readOnly,
+			reviewLock: snap.cleanupToken ? () => (confirmCleanup = true) : undefined,
 			busy: snap.busy,
-			modified: !!(snap.info?.modified || draft),
+			modified: workspace.isDirty,
+			resolveClose: async (choice) => {
+				if (choice === 'save') await workspace.saveOriginal();
+				else await workspace.discard();
+				return !workspace.isDirty;
+			},
 			canUndo: !snap.busy && !!(snap.info?.canUndo || draft),
 			canRedo: !snap.busy && !!snap.info?.canRedo && !draft,
 			canDiscard: !snap.busy && !!(snap.info?.modified || draft),
@@ -135,6 +142,7 @@
 			status: snap.status || 'Ready',
 			error: snap.error,
 			clearError: () => workspace.clearError(),
+			originalFindingCount: snap.originalFindingCount,
 			findings: snap.info?.findings ?? [],
 			renderPages: !!snap.info?.capabilities.renderPages,
 			layout: currentLayout,
@@ -163,31 +171,25 @@
 		if (layout === 'source') { layout = 'preview'; showEditor = true; }
 		else showEditor = !showEditor;
 	}
-	function offerCopy(): void {
-		copyFormat = snapshot.info?.format === 'odt' ? 'odt' : 'docx';
-		copyPath = workspace.path.replace(/\.[^.\\/]+$/, `-copy.${copyFormat}`);
-		// CRITICAL for future agents: a refused DOCX save never opts the user
-		// into reconstruction. Regeneration requires their explicit checkbox.
-		copyOptions = snapshot.info?.format === 'docx' ? {} : { semantic: true };
-		showCopy = true;
-	}
+	// The copy dialog (office-save-copy.svelte) owns the destination defaults; it mounts
+	// fresh each time showCopy flips true, so every open starts from the current source.
 	async function requestSave(): Promise<void> {
-		if (snapshot.info?.format === 'doc' && snapshot.info.modified) { offerCopy(); return; }
-		try { await workspace.saveOriginal(); }
-		catch (error) {
-			if (error instanceof OfficeClientError && error.code === 'preservation-risk') offerCopy();
+		if (snapshot.readOnly) return;
+		if (snapshot.info?.format === 'doc' && snapshot.info.modified) {
+			showCopy = true;
+			return;
+		}
+		try {
+			await workspace.saveOriginal();
+		} catch (error) {
+			if (error instanceof OfficeClientError && error.code === 'preservation-risk') showCopy = true;
 			else throw error;
 		}
 	}
-	async function reviewCopy(): Promise<void> {
-		const result = await workspace.assessCopy(
-			copyPath,
-			copyFormat as OfficeFormat,
-			!!copyOptions.semantic
-		);
+	async function reviewCopy(destination: string, format: OfficeFormat, semantic: boolean): Promise<void> {
+		const result = await workspace.assessCopy(destination, format, semantic);
 		copyRequest = result.request;
 		copyAssessment = result.assessment;
-		showCopy = false;
 		showReview = true;
 	}
 	async function commitCopy(accept: boolean): Promise<void> {
@@ -211,7 +213,7 @@
 	bind:this={editorRoot}
 	class="flex h-full min-h-0 flex-col bg-base-100 text-base-content"
 	role="region"
-	aria-label="Office document editor"
+	aria-label={$uiText("ui.office_v1_2.office_document_editor" /* Office document editor */, "Office document editor")}
 >
 	{#if !exposeToolbar}
 	<div class="flex flex-wrap items-center gap-2 border-b border-base-300 p-2">
@@ -220,36 +222,47 @@
 				? ' •'
 				: ''}</span
 		>
+		{#if snapshot.readOnly}
+			<LockStatus readOnly={snapshot.readOnly} review={snapshot.cleanupToken ? () => (confirmCleanup = true) : undefined} />
+		{:else}
 		<Button
 			id="office-toggle-editor"
 			aria-pressed={showEditor}
-			onclick={toggleEditor}>Edit text</Button
+			onclick={toggleEditor}>{$uiText("preview.toolbar.office.editText", "Edit text")}</Button
 		>
 		<Button
 			id="office-undo"
 			disabled={snapshot.busy || (!snapshot.info?.canUndo && !pendingDraft)}
-			onclick={() => run(workspace.history('undo'))}>Undo</Button
+			onclick={() => run(workspace.history('undo'))}>{$uiText("recent.undo", "Undo")}</Button
 		>
 		<Button
 			id="office-redo"
 			disabled={snapshot.busy || !snapshot.info?.canRedo || pendingDraft}
-			onclick={() => run(workspace.history('redo'))}>Redo</Button
+			onclick={() => run(workspace.history('redo'))}>{$uiText("common.redo", "Redo")}</Button
 		>
+		{/if}
 		<Button
 			id="office-save"
 			class="btn-primary"
-			disabled={snapshot.busy}
-			onclick={() => run(requestSave())}>Save</Button
+			disabled={snapshot.busy || !!snapshot.readOnly}
+			onclick={() => run(requestSave())}>{$uiText("diff.toolbar.save", "Save")}</Button
 		>
+		{#if !snapshot.readOnly}
 		<Button id="office-copy" disabled={snapshot.busy} onclick={() => (showCopy = true)}
-			>Save copy…</Button
+			>{$uiText("preview.toolbar.office.saveCopy", "Save copy…")}</Button
 		>
 		<Button
 			id="office-discard"
 			disabled={snapshot.busy || (!snapshot.info?.modified && !pendingDraft)}
-			onclick={() => (showDiscard = true)}>Discard…</Button
+			onclick={() => (showDiscard = true)}>{$uiText("preview.toolbar.office.discard", "Discard…")}</Button
 		>
+		{/if}
 	</div>
+	{/if}
+	{#if cleanupError}
+		<div class="alert alert-warning text-sm" role="alert">
+			<p>{$uiText('office.lock.cleanupFailed', 'Could not remove the lock or reopen the file. Please try reopening the file.')}</p>
+		</div>
 	{/if}
 	<div class="flex min-h-0 flex-1 overflow-hidden">
 		{#if layout === 'source'}
@@ -259,6 +272,9 @@
 		{:else if snapshot.info?.capabilities.renderPages}
 			<OfficePage
 				bind:this={pageView}
+				saveCopy={() => (showCopy = true)}
+				odt={snapshot.info.format === 'odt' && !workspace.docxAsOdt}
+				canEditPages={!snapshot.readOnly && snapshot.info.capabilities.editText}
 				{workspace}
 				editable={showEditor && !!snapshot.info?.capabilities.editText}
 				revision={snapshot.info.revision}
@@ -269,6 +285,7 @@
 				bind:pageIndex
 				bind:pageCount
 				navInStatusBar={exposeToolbar}
+				{sectionsOpen}
 			/>
 		{/if}
 
@@ -282,6 +299,7 @@
 		<div class="mr-1 flex shrink-0 items-center">
 			<OfficeCompatButton
 				id="office-compat-standalone"
+				originalFindingCount={snapshot.originalFindingCount}
 				findings={snapshot.info?.findings ?? []}
 			/>
 		</div>
@@ -295,12 +313,12 @@
 				id="office-page-fit"
 				class={fit ? 'btn-primary' : ''}
 				aria-pressed={fit}
-				title="Fit document to width"
-				onclick={fitToWidth}>Fit</Button
+				title={$uiText("preview.docView.fitTitle", "Fit document to width")}
+				onclick={fitToWidth}>{$uiText("preview.docView.fit", "Fit")}</Button
 			>
 			<Button
 				id="office-zoom-reset"
-				title="Reset zoom to 100%"
+				title={$uiText("ui.office_v1_2.reset_zoom_to_100" /* Reset zoom to 100% */, "Reset zoom to 100%")}
 				onclick={() => setZoom(1)}>{Math.round(zoom * 100)}%</Button
 			>
 			<Button
@@ -313,44 +331,29 @@
 	{/if}
 </div>
 
-<Popup
-	id="office-copy-dialog"
+<!-- 🔍 SEARCH: "office save copy dialog" - destination/warning logic lives in office-save-copy.svelte;
+     mount fresh per open so defaults always reflect the current source document. -->
+{#if showCopy}
+<OfficeSaveCopy
 	bind:open={showCopy}
-	title="Save a document copy"
-	description="Choose the new file path and format."
+	path={workspace.path}
+	findings={snapshot.info?.findings ?? []}
+	sourceFormat={snapshot.info?.format}
+	onreview={(destination, format, semantic) => run(reviewCopy(destination, format, semantic))}
+/>
+{/if}
+<Popup
+	id="office-lock-dialog"
+	bind:open={confirmCleanup}
+	title={$uiText('office.lock.removeTitle', 'Remove the LibreOffice/OpenOffice lock?')}
+	description={$uiText('office.lock.confirm', 'Confirm that the document is closed on all devices. Removing an active lock could cause lost edits.')}
 >
-	<label class="mb-1 block text-sm" for="office-copy-path">New file path</label>
-	<Input id="office-copy-path" bind:value={copyPath} initialFocus />
-	<div class="mt-3">
-		<Select
-			id="office-copy-format"
-			items={formats}
-			bind:value={copyFormat}
-			ariaLabel="Copy format"
-			onchange={(format) => {
-				copyPath = copyPath.replace(/\.[^.\\/]+$/, `.${format}`);
-			}}
-		/>
-	</div>
-	<div class="mt-3">
-		<CheckboxGroup
-			id="office-copy-options"
-			legend="Compatibility"
-			items={copyOptionItems}
-			bind:value={copyOptions}
-		/>
-	</div>
-	<p class="mt-2 text-xs text-base-content/60">
-		The destination must be new. Conversion requires a compatibility review.
-	</p>
-	<div class="mt-4 flex justify-end">
-		<Button
-			id="office-review-copy"
-			disabled={snapshot.busy || !copyPath.trim()}
-			onclick={() => run(reviewCopy())}>Review copy</Button
-		>
+	<div class="mt-4 flex justify-end gap-2">
+		<Button id="office-keep-lock" onclick={() => (confirmCleanup = false)}>{$uiText('office.lock.keep', 'Keep lock')}</Button>
+		<Button id="office-remove-lock" class="btn-error" onclick={removeLock}>{$uiText('office.lock.remove', 'Remove lock and reopen')}</Button>
 	</div>
 </Popup>
+
 <SaveRiskDialog
 	bind:open={showReview}
 	assessment={copyAssessment}
@@ -360,12 +363,12 @@
 <Popup
 	id="office-discard-dialog"
 	bind:open={showDiscard}
-	title="Discard document edits?"
-	description="Discard the in-memory edits and reopen the original file."
+	title={$uiText("ui.office_v1_2.discard_document_edits" /* Discard document edits? */, "Discard document edits?")}
+	description={$uiText("ui.office_v1_2.discard_the_in_memory_edits_and_reopen_the_original_fi" /* Discard the in-memory edits and reopen the original file. */, "Discard the in-memory edits and reopen the original file.")}
 >
-	<p class="text-sm">Unsaved document changes will be discarded.</p>
+	<p class="text-sm">{$uiText("ui.office_v1_2.unsaved_document_changes_will_be_discarded" /* Unsaved document changes will be discarded. */, "Unsaved document changes will be discarded.")}</p>
 	<div class="mt-4 flex justify-end gap-2">
-		<Button id="office-discard-cancel" onclick={() => (showDiscard = false)}>Keep editing</Button>
+		<Button id="office-discard-cancel" onclick={() => (showDiscard = false)}>{$uiText("ui.office_v1_2.keep_editing" /* Keep editing */, "Keep editing")}</Button>
 		<Button
 			id="office-discard-confirm"
 			class="btn-error"
@@ -373,7 +376,7 @@
 			onclick={() => {
 				showDiscard = false;
 				run(workspace.discard());
-			}}>Discard edits</Button
+			}}>{$uiText("ui.office_v1_2.discard_edits" /* Discard edits */, "Discard edits")}</Button
 		>
 	</div>
 </Popup>

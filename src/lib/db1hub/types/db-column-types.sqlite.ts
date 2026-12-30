@@ -19,19 +19,19 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 	schemaNames: ['main', 'temp'],
 
 	advancedOptions: [
-		{ key: 'withoutRowid', label: 'WITHOUT ROWID', description: 'No hidden SQLite rowid. The primary key is used instead.' },
-		{ key: 'strict',       label: 'STRICT',        description: 'Use STRICT for stronger type checking and more predictable SQL behavior.' },
+		{ key: 'withoutRowid', label: 'WITHOUT ROWID', description: 'No hidden SQLite rowid. The primary key is used instead.', descriptionKey: "ui.copy.no_hidden_sqlite_rowid_the_primary_key_is_used_instead" /* No hidden SQLite rowid. The primary key is used instead. */ },
+		{ key: 'strict',       label: 'STRICT',        description: 'Use STRICT for stronger type checking and more predictable SQL behavior.', descriptionKey: "ui.copy.use_strict_for_stronger_type_checking_and_more_predictable_sql" /* Use STRICT for stronger type checking and more predictable SQL behavior. */ },
 	],
 
 	typeGroups: [
 		// 🔍 SEARCH: "sqlite normal types" — shown only when STRICT is OFF
 		{
-			groupLabel: 'Normal',
+			groupLabel: 'Normal', groupLabelKey: "ui.db1hub.normal" /* Normal */,
 			types: [
 				{
 					label: 'INTEGER',
 					sqlToken: 'INTEGER',
-					description: 'Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY.',
+					description: 'Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY.', descriptionKey: "ui.copy.signed_integer_up_to_8_bytes_supports_autoincrement_on_primary" /* Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY. */,
 					affinity: 'integer',
 					supportsAutoincrement: true,
 					supportsCollation: false,
@@ -39,7 +39,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'TEXT',
 					sqlToken: 'TEXT',
-					description: 'UTF-8 / UTF-16 text string.',
+					description: 'UTF-8 / UTF-16 text string.', descriptionKey: "ui.copy.utf_8_utf_16_text_string" /* UTF-8 / UTF-16 text string. */,
 					affinity: 'text',
 					supportsAutoincrement: false,
 					supportsCollation: true,
@@ -47,7 +47,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'BLOB',
 					sqlToken: 'BLOB',
-					description: 'Raw binary data, stored exactly as-is.',
+					description: 'Raw binary data, stored exactly as-is.', descriptionKey: "ui.copy.raw_binary_data_stored_exactly_as_is" /* Raw binary data, stored exactly as-is. */,
 					affinity: 'blob',
 					supportsAutoincrement: false,
 					supportsCollation: false,
@@ -55,7 +55,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'REAL',
 					sqlToken: 'REAL',
-					description: 'IEEE 754 8-byte floating point.',
+					description: 'IEEE 754 8-byte floating point.', descriptionKey: "ui.copy.ieee_754_8_byte_floating_point" /* IEEE 754 8-byte floating point. */,
 					affinity: 'real',
 					supportsAutoincrement: false,
 					supportsCollation: false,
@@ -63,7 +63,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'NUMERIC',
 					sqlToken: 'NUMERIC',
-					description: 'Stores as INTEGER or REAL if lossless, otherwise TEXT. Not allowed in STRICT tables.',
+					description: 'Stores as INTEGER or REAL if lossless, otherwise TEXT. Not allowed in STRICT tables.', descriptionKey: "ui.copy.stores_as_integer_or_real_if_lossless_otherwise_text_not" /* Stores as INTEGER or REAL if lossless, otherwise TEXT. Not allowed in STRICT tables. */,
 					affinity: 'numeric',
 					supportsAutoincrement: false,
 					supportsCollation: false,
@@ -74,12 +74,12 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 		// 🔍 SEARCH: "sqlite strict types" — shown only when STRICT is ON
 		// All 6 types allowed in STRICT tables (SQLite ≥ 3.37)
 		{
-			groupLabel: 'STRICT',
+			groupLabel: 'STRICT', groupLabelKey: "ui.copy.strict" /* STRICT */,
 			types: [
 				{
 					label: 'INT',
 					sqlToken: 'INT',
-					description: 'Signed integer. STRICT-only alias (distinct from INTEGER affinity rules).',
+					description: 'Signed integer. STRICT-only alias (distinct from INTEGER affinity rules).', descriptionKey: "ui.copy.signed_integer_strict_only_alias_distinct_from_integer_affinity_rules" /* Signed integer. STRICT-only alias (distinct from INTEGER affinity rules). */,
 					affinity: 'integer',
 					supportsAutoincrement: true,
 					supportsCollation: false,
@@ -89,7 +89,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'INTEGER',
 					sqlToken: 'INTEGER',
-					description: 'Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY.',
+					description: 'Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY.', descriptionKey: "ui.copy.signed_integer_up_to_8_bytes_supports_autoincrement_on_primary" /* Signed integer up to 8 bytes. Supports AUTOINCREMENT on PRIMARY KEY. */,
 					affinity: 'integer',
 					supportsAutoincrement: true,
 					supportsCollation: false,
@@ -99,7 +99,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'REAL',
 					sqlToken: 'REAL',
-					description: 'IEEE 754 8-byte floating point.',
+					description: 'IEEE 754 8-byte floating point.', descriptionKey: "ui.copy.ieee_754_8_byte_floating_point" /* IEEE 754 8-byte floating point. */,
 					affinity: 'real',
 					supportsAutoincrement: false,
 					supportsCollation: false,
@@ -109,7 +109,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'TEXT',
 					sqlToken: 'TEXT',
-					description: 'UTF-8 / UTF-16 text string.',
+					description: 'UTF-8 / UTF-16 text string.', descriptionKey: "ui.copy.utf_8_utf_16_text_string" /* UTF-8 / UTF-16 text string. */,
 					affinity: 'text',
 					supportsAutoincrement: false,
 					supportsCollation: true,
@@ -119,7 +119,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'BLOB',
 					sqlToken: 'BLOB',
-					description: 'Raw binary data, stored exactly as-is.',
+					description: 'Raw binary data, stored exactly as-is.', descriptionKey: "ui.copy.raw_binary_data_stored_exactly_as_is" /* Raw binary data, stored exactly as-is. */,
 					affinity: 'blob',
 					supportsAutoincrement: false,
 					supportsCollation: false,
@@ -129,7 +129,7 @@ const SQLITE_SPEC: DbDriverColumnSpec = {
 				{
 					label: 'ANY',
 					sqlToken: 'ANY',
-					description: 'STRICT-only: accepts any value without coercion. Preserves the inserted type exactly.',
+					description: 'STRICT-only: accepts any value without coercion. Preserves the inserted type exactly.', descriptionKey: "ui.copy.strict_only_accepts_any_value_without_coercion_preserves_the_inserted" /* STRICT-only: accepts any value without coercion. Preserves the inserted type exactly. */,
 					affinity: 'blob',
 					supportsAutoincrement: false,
 					supportsCollation: false,

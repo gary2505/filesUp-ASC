@@ -3,6 +3,7 @@
   Shows when pasting item with name conflict (simple, fast)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, untrack } from 'svelte';
 
 	let { visible = $bindable(false), itemName = '', suggestedName = '', isDirectory = false, oncancel, oncontinue }: {
@@ -75,14 +76,14 @@
 		>
 			<!-- Title with conflict message -->
 			<h3 id="paste-conflict-title" class="font-bold text-base mb-4">
-				{isDirectory ? 'Folder' : 'File'} "<span class="text-primary">{itemName}</span>" already
+				{isDirectory ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")} "<span class="text-primary">{itemName}</span>" already
 				exists
 			</h3>
 
 			<!-- New name input -->
 			<div class="form-control">
 				<label class="label" for="new-name-input">
-					<span class="label-text font-medium">New name:</span>
+					<span class="label-text font-medium">{$uiText("ui.foldertree.new_name" /* New name: */, "New name:")}</span>
 				</label>
 				<input
 					id="new-name-input"
@@ -91,15 +92,15 @@
 					bind:value={newName}
 					bind:this={inputElement}
 					onkeydown={handleKeydown}
-					placeholder="Enter new name"
+					placeholder={$uiText("ui.foldertree.enter_new_name" /* Enter new name */, "Enter new name")}
 				/>
 			</div>
 
 			<!-- Actions -->
 			<div class="modal-action mt-6 flex justify-end gap-2">
-				<button class="btn btn-ghost" onclick={handleCancel}> Cancel </button>
+				<button class="btn btn-ghost" onclick={handleCancel}> {$uiText("recent.cancel", "Cancel")} </button>
 				<button class="btn btn-primary" onclick={handleContinue} disabled={!newName.trim()}>
-					Continue
+					{$uiText("ui.foldertree.continue" /* Continue */, "Continue")}
 				</button>
 			</div>
 		</div>

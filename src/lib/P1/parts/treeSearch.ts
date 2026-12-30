@@ -151,3 +151,30 @@ export function findNodeByPath(
 	console.log('🔍 [CHEVRON-DEBUG] ❌ NOT FOUND in this level for path:', targetPath);
 	return null;
 }
+
+// 🔍 SEARCH: "canonical node lookup" - fallback for findNodeByPath above.
+// CRITICAL for next agent:
+// 1) Watcher/event paths (panel currentFolder strings) can differ from the tree's stored
+//    path form in case or trailing slash (C:\ vs c:). findNodeByPath is exact-string.
+// 2) Use it as a FALLBACK after findNodeByPath, then work with node.item.path (the tree's
+//    own form) so childrenCache keys and loaders stay consistent.
+// 3) Intentionally quiet (no debug logging) — it runs on every watcher event.
+export function findNodeByPathCanonical(
+	list: TreeNode[],
+	targetPath: string
+): TreeNode | null {
+	const canon = (p: string) => p.toLowerCase().replace(/[\\/]+$/, '');
+	const target = canon(targetPath);
+	if (!target) return null;
+	const walk = (nodes: TreeNode[]): TreeNode | null => {
+		for (const n of nodes) {
+			if (canon(n.item.path) === target) return n;
+			if (n.expanded && n.children?.length) {
+				const found = walk(n.children);
+				if (found) return found;
+			}
+		}
+		return null;
+	};
+	return walk(list ?? []);
+}

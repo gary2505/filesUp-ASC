@@ -20,6 +20,7 @@ CRITICAL:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type {
 		PdfAnnotation,
 		PdfAnnotationKind,
@@ -626,7 +627,7 @@ CRITICAL:
 						style={`background-color:${rgbaColor(annotation.color, 0.84)};border-color:${rgbaColor(annotation.color, 1)};color:${noteForegroundColor(annotation.color)};`}
 						onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
 					>
-						<span>Note</span>
+						<span>{$uiText("ui.pdf_workspace.note" /* Note */, "Note")}</span>
 						<button
 							class="flex h-4 w-4 items-center justify-center rounded-full border text-[10px] shadow-sm opacity-70 transition-opacity hover:opacity-100"
 							style={`border-color:${rgbaColor(noteForegroundColor(annotation.color), 0.25)};background-color:${rgbaColor(noteForegroundColor(annotation.color), 0.12)};color:${noteForegroundColor(annotation.color)};`}
@@ -635,8 +636,8 @@ CRITICAL:
 								event.stopPropagation();
 								onDeleteAnnotation?.(annotation.id);
 							}}
-							aria-label="Delete note"
-							title="Delete note"
+							aria-label={$uiText("ui.pdf_workspace.delete_note" /* Delete note */, "Delete note")}
+							title={$uiText("ui.pdf_workspace.delete_note" /* Delete note */, "Delete note")}
 						>
 							×
 						</button>
@@ -656,7 +657,7 @@ CRITICAL:
 							onUpdateAnnotation?.(annotation.id, {
 								text: (event.currentTarget as HTMLTextAreaElement).value
 							})}
-						placeholder="Note"
+						placeholder={$uiText("ui.pdf_workspace.note" /* Note */, "Note")}
 					></textarea>
 				</div>
 				{#if selected && isSelectedAnnotation(annotation.id)}
@@ -665,8 +666,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize note ${handle}`}
-							title="Resize note"
+							aria-label={$uiText("ui.copy.resize_note" /* Resize note {value1} */, "Resize note {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_note" /* Resize note */, "Resize note")}
 						></button>
 					{/each}
 				{/if}
@@ -699,7 +700,7 @@ CRITICAL:
 							onUpdateAnnotation?.(annotation.id, {
 								text: (event.currentTarget as HTMLInputElement).value.toUpperCase()
 							})}
-						placeholder="STAMP"
+						placeholder={$uiText("ui.pdf_workspace.stamp" /* STAMP */, "STAMP")}
 					/>
 				</div>
 				<button
@@ -709,8 +710,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete stamp"
-					title="Delete stamp"
+					aria-label={$uiText("ui.pdf_workspace.delete_stamp" /* Delete stamp */, "Delete stamp")}
+					title={$uiText("ui.pdf_workspace.delete_stamp" /* Delete stamp */, "Delete stamp")}
 				>
 					×
 				</button>
@@ -720,8 +721,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize stamp ${handle}`}
-							title="Resize stamp"
+							aria-label={$uiText("ui.copy.resize_stamp" /* Resize stamp {value1} */, "Resize stamp {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_stamp" /* Resize stamp */, "Resize stamp")}
 						></button>
 					{/each}
 				{/if}
@@ -751,7 +752,7 @@ CRITICAL:
 							onUpdateAnnotation?.(annotation.id, {
 								text: (event.currentTarget as HTMLInputElement).value
 							})}
-						placeholder="Signed"
+						placeholder={$uiText("ui.pdf_workspace.signed" /* Signed */, "Signed")}
 					/>
 				</div>
 				<button
@@ -761,8 +762,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete signature"
-					title="Delete signature"
+					aria-label={$uiText("ui.pdf_workspace.delete_signature" /* Delete signature */, "Delete signature")}
+					title={$uiText("ui.pdf_workspace.delete_signature" /* Delete signature */, "Delete signature")}
 				>
 					×
 				</button>
@@ -772,8 +773,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize signature ${handle}`}
-							title="Resize signature"
+							aria-label={$uiText("ui.copy.resize_signature" /* Resize signature {value1} */, "Resize signature {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_signature" /* Resize signature */, "Resize signature")}
 						></button>
 					{/each}
 				{/if}
@@ -806,8 +807,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete annotation"
-					title="Delete annotation"
+					aria-label={$uiText("ui.common.delete_annotation", "Delete annotation")}
+					title={$uiText("ui.common.delete_annotation", "Delete annotation")}
 				>
 					×
 				</button>
@@ -824,7 +825,7 @@ CRITICAL:
 				onpointerdown={(event) => startAnnotationInteraction(event, annotation, 'move')}
 			>
 				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90 pointer-events-none">
-					Redacted
+					{$uiText("ui.pdf_workspace.redacted" /* Redacted */, "Redacted")}
 				</div>
 				<button
 					class="absolute -right-2 -top-2 hidden h-4 w-4 items-center justify-center rounded-full border border-base-300 bg-base-100 text-[10px] shadow-sm group-hover:flex"
@@ -833,8 +834,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete redaction"
-					title="Delete redaction"
+					aria-label={$uiText("ui.pdf_workspace.delete_redaction" /* Delete redaction */, "Delete redaction")}
+					title={$uiText("ui.pdf_workspace.delete_redaction" /* Delete redaction */, "Delete redaction")}
 				>
 					×
 				</button>
@@ -844,8 +845,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize redaction ${handle}`}
-							title="Resize redaction"
+							aria-label={$uiText("ui.copy.resize_redaction" /* Resize redaction {value1} */, "Resize redaction {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_redaction" /* Resize redaction */, "Resize redaction")}
 						></button>
 					{/each}
 				{/if}
@@ -874,8 +875,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete annotation"
-					title="Delete annotation"
+					aria-label={$uiText("ui.common.delete_annotation", "Delete annotation")}
+					title={$uiText("ui.common.delete_annotation", "Delete annotation")}
 				>
 					×
 				</button>
@@ -885,8 +886,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize annotation ${handle}`}
-							title="Resize annotation"
+							aria-label={$uiText("ui.copy.resize_annotation" /* Resize annotation {value1} */, "Resize annotation {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_annotation" /* Resize annotation */, "Resize annotation")}
 						></button>
 					{/each}
 				{/if}
@@ -909,8 +910,8 @@ CRITICAL:
 						event.stopPropagation();
 						onDeleteAnnotation?.(annotation.id);
 					}}
-					aria-label="Delete annotation"
-					title="Delete annotation"
+					aria-label={$uiText("ui.common.delete_annotation", "Delete annotation")}
+					title={$uiText("ui.common.delete_annotation", "Delete annotation")}
 				>
 					×
 				</button>
@@ -920,8 +921,8 @@ CRITICAL:
 							class="absolute h-3 w-3 rounded-full border border-primary bg-base-100 shadow-sm"
 							style={resizeHandleStyle(handle)}
 							onpointerdown={(event) => startAnnotationInteraction(event, annotation, handle)}
-							aria-label={`Resize annotation ${handle}`}
-							title="Resize annotation"
+							aria-label={$uiText("ui.copy.resize_annotation" /* Resize annotation {value1} */, "Resize annotation {value1}", { value1: (handle) })}
+							title={$uiText("ui.pdf_workspace.resize_annotation" /* Resize annotation */, "Resize annotation")}
 						></button>
 					{/each}
 				{/if}
@@ -965,17 +966,17 @@ CRITICAL:
 		>
 			{#if tool === 'redaction'}
 				<div class="flex h-full w-full items-center justify-center px-1 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-white/90">
-					Redacted
+					{$uiText("ui.pdf_workspace.redacted" /* Redacted */, "Redacted")}
 				</div>
 			{/if}
 			{#if tool === 'stamp'}
 				<div class="flex h-full w-full items-center justify-center px-2 text-center text-[11px] font-black uppercase tracking-[0.18em]" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.08)};`}>
-					APPROVED
+					{$uiText("ui.pdf_workspace.approved" /* APPROVED */, "APPROVED")}
 				</div>
 			{/if}
 			{#if tool === 'signature'}
 				<div class="flex h-full w-full items-center px-2 text-left text-[16px] italic tracking-wide" style={`color:${draftColor};background-color:${rgbaColor(draftColor, 0.04)};font-family:Georgia, 'Times New Roman', serif;`}>
-					Signed
+					{$uiText("ui.pdf_workspace.signed" /* Signed */, "Signed")}
 				</div>
 			{/if}
 			{#if tool === 'underline' || tool === 'strikeout'}

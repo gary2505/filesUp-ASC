@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { llog } from '$lib/system/logging/llog';
@@ -150,7 +151,7 @@
 	role="group"
 	class="inline-flex items-stretch join new-item-container"
 	class:hovered={isHovered}
-	aria-label="Create new item control"
+	aria-label={$uiText("ui.foldertree.create_new_item_control" /* Create new item control */, "Create new item control")}
 	onmouseenter={handleMouseEnter}
 	onmouseleave={handleMouseLeave}
 	use:clickOutside={closeDropdown}
@@ -159,8 +160,8 @@
 	<button
 		id="new-folder-button"
 		class="join-item btn btn-sm btn-ghost w-6 h-6 p-0 min-h-0 hover:bg-transparent"
-		title="New folder (Ctrl+Shift+N)"
-		aria-label="Create new folder"
+		title={$uiText("ui.foldertree.new_folder_ctrl_shift_n" /* New folder (Ctrl+Shift+N) */, "New folder (Ctrl+Shift+N)")}
+		aria-label={$uiText("ui.common.create_folder", "Create new folder")}
 		aria-disabled={disabled}
 		{disabled}
 		onclick={handleMainClick}
@@ -187,10 +188,10 @@
 		<button
 			id="new-item-options-button"
 			class="btn btn-sm btn-ghost w-5 h-6 p-0 min-h-0 hover:bg-transparent"
-			title="More create options"
+			title={$uiText("ui.foldertree.more_create_options" /* More create options */, "More create options")}
 			aria-haspopup="menu"
 			aria-expanded={dropdownOpen}
-			aria-label="Open create menu"
+			aria-label={$uiText("ui.foldertree.open_create_menu" /* Open create menu */, "Open create menu")}
 			{disabled}
 			onclick={toggleDropdown}
 		>
@@ -214,12 +215,12 @@
 			style="left: 0; right: auto;"
 		>
 			<!-- Quick Create Section -->
-			<div class="text-xs font-semibold text-base-content/60 uppercase mb-2">Quick Create</div>
+			<div class="text-xs font-semibold text-base-content/60 uppercase mb-2">{$uiText("ui.foldertree.quick_create" /* Quick Create */, "Quick Create")}</div>
 
 			<!-- Folder input -->
 			<div class="form-control mb-2">
 				<label class="label py-0.5" for="folder-input">
-					<span class="label-text text-xs">Folder:</span>
+					<span class="label-text text-xs">{$uiText("ui.foldertree.folder_2" /* Folder: */, "Folder:")}</span>
 				</label>
 				<div class="flex gap-1">
 					<input
@@ -228,15 +229,15 @@
 						bind:value={folderInputValue}
 						onkeydown={handleFolderKeydown}
 						class="input input-xs input-bordered flex-1 font-mono"
-						placeholder="Newfolder"
+						placeholder={$uiText("ui.foldertree.newfolder" /* Newfolder */, "Newfolder")}
 					/>
 					<button
 						type="button"
 						class="btn btn-xs btn-primary"
 						onclick={createFolderFromInput}
-						title="Create folder (Enter)"
+						title={$uiText("ui.foldertree.create_folder_enter" /* Create folder (Enter) */, "Create folder (Enter)")}
 					>
-						Create
+						{$uiText("ui.common.create", "Create")}
 					</button>
 				</div>
 			</div>
@@ -244,8 +245,8 @@
 			<!-- File input -->
 			<div class="form-control mb-3">
 				<label class="label py-0.5" for="file-input">
-					<span class="label-text text-xs" title="Enter file name with an extension (like file.txt)"
-						>File:</span
+					<span class="label-text text-xs" title={$uiText("ui.foldertree.enter_file_name_with_an_extension_like_file_txt" /* Enter file name with an extension (like file.txt) */, "Enter file name with an extension (like file.txt)")}
+						>{$uiText("ui.foldertree.file_2" /* File: */, "File:")}</span
 					>
 				</label>
 				<div class="flex gap-1">
@@ -255,22 +256,22 @@
 						bind:value={fileInputValue}
 						onkeydown={handleFileKeydown}
 						class="input input-xs input-bordered flex-1 font-mono"
-						placeholder="Newfile.txt"
-						title="Enter file name with an extension (like file.txt)"
+						placeholder={$uiText("ui.foldertree.newfile_txt" /* Newfile.txt */, "Newfile.txt")}
+						title={$uiText("ui.foldertree.enter_file_name_with_an_extension_like_file_txt" /* Enter file name with an extension (like file.txt) */, "Enter file name with an extension (like file.txt)")}
 					/>
 					<button
 						type="button"
 						class="btn btn-xs btn-primary"
 						onclick={createFileFromInput}
-						title="Create file (Enter)"
+						title={$uiText("ui.foldertree.create_file_enter" /* Create file (Enter) */, "Create file (Enter)")}
 					>
-						Create
+						{$uiText("ui.common.create", "Create")}
 					</button>
 				</div>
 			</div>
 
 			<!-- Divider -->
-			<div class="divider my-1 text-xs text-base-content/50">Templates</div>
+			<div class="divider my-1 text-xs text-base-content/50">{$uiText("ui.foldertree.templates" /* Templates */, "Templates")}</div>
 
 			<!-- Template shortcuts -->
 			<ul class="menu menu-xs p-0">
@@ -280,8 +281,8 @@
 						class="menu-item flex justify-between"
 						onclick={() => createFromTemplate('txt')}
 					>
-						<span>📄 New text document</span>
-						<span class="text-base-content/50">.txt</span>
+						<span>{$uiText("ui.foldertree.new_text_document" /* 📄 New text document */, "📄 New text document")}</span>
+						<span class="text-base-content/50">{$uiText("ui.foldertree.txt" /* .txt */, ".txt")}</span>
 					</button>
 				</li>
 				<li>
@@ -290,8 +291,8 @@
 						class="menu-item flex justify-between"
 						onclick={() => createFromTemplate('odt')}
 					>
-						<span>📝 New open document</span>
-						<span class="text-base-content/50">.odt</span>
+						<span>{$uiText("ui.foldertree.new_open_document" /* 📝 New open document */, "📝 New open document")}</span>
+						<span class="text-base-content/50">{$uiText("ui.foldertree.odt" /* .odt */, ".odt")}</span>
 					</button>
 				</li>
 				<li>
@@ -300,8 +301,8 @@
 						class="menu-item flex justify-between"
 						onclick={() => createFromTemplate('zip')}
 					>
-						<span>📦 New ZIP archive</span>
-						<span class="text-base-content/50">.zip</span>
+						<span>{$uiText("ui.foldertree.new_zip_archive" /* 📦 New ZIP archive */, "📦 New ZIP archive")}</span>
+						<span class="text-base-content/50">{$uiText("ui.foldertree.zip" /* .zip */, ".zip")}</span>
 					</button>
 				</li>
 			</ul>

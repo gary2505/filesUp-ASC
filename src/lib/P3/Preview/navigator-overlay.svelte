@@ -13,6 +13,7 @@ CRITICAL:
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { setNavigatorVisible } from './stores/navigator-overlay.store';
 
@@ -355,8 +356,8 @@ CRITICAL:
 			<button
 				class="btn btn-ghost btn-xs btn-circle absolute -top-2 -right-2 z-10"
 				onclick={() => (pinned = !pinned)}
-				title={pinned ? 'Unpin navigator (M)' : 'Pin navigator (M)'}
-				aria-label="Pin navigator"
+				title={pinned ? $uiText("ui.copy.unpin_navigator_m" /* Unpin navigator (M) */, "Unpin navigator (M)") : $uiText("ui.copy.pin_navigator_m" /* Pin navigator (M) */, "Pin navigator (M)")}
+				aria-label={$uiText("ui.p3.pin_navigator" /* Pin navigator */, "Pin navigator")}
 			>
 				{pinned ? '📌' : '📍'}
 			</button>
@@ -409,29 +410,29 @@ CRITICAL:
 			onkeydown={(e) => e.key === 'Escape' && closeContextMenu()}
 		>
 			<!-- Corner -->
-			<div class="text-base-content/50 font-semibold px-1 mb-1">Position</div>
+			<div class="text-base-content/50 font-semibold px-1 mb-1">{$uiText("p0.menu.position", "Position")}</div>
 			<div class="grid grid-cols-2 gap-1 mb-2">
-				<button class="btn btn-xs {corner === 'tl' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'tl'; closeContextMenu(); }}>↖ Top-left</button>
-				<button class="btn btn-xs {corner === 'tr' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'tr'; closeContextMenu(); }}>↗ Top-right</button>
-				<button class="btn btn-xs {corner === 'bl' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'bl'; closeContextMenu(); }}>↙ Bottom-left</button>
-				<button class="btn btn-xs {corner === 'br' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'br'; closeContextMenu(); }}>↘ Bottom-right</button>
+				<button class="btn btn-xs {corner === 'tl' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'tl'; closeContextMenu(); }}>{$uiText("ui.p3.top_left" /* ↖ Top-left */, "↖ Top-left")}</button>
+				<button class="btn btn-xs {corner === 'tr' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'tr'; closeContextMenu(); }}>{$uiText("ui.p3.top_right" /* ↗ Top-right */, "↗ Top-right")}</button>
+				<button class="btn btn-xs {corner === 'bl' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'bl'; closeContextMenu(); }}>{$uiText("ui.p3.bottom_left" /* ↙ Bottom-left */, "↙ Bottom-left")}</button>
+				<button class="btn btn-xs {corner === 'br' ? 'btn-primary' : 'btn-ghost'} justify-start" onclick={() => { corner = 'br'; closeContextMenu(); }}>{$uiText("ui.p3.bottom_right" /* ↘ Bottom-right */, "↘ Bottom-right")}</button>
 			</div>
 			<!-- Size -->
-			<div class="text-base-content/50 font-semibold px-1 mb-1">Size</div>
+			<div class="text-base-content/50 font-semibold px-1 mb-1">{$uiText("sortGroup.size", "Size")}</div>
 			<div class="flex gap-1 mb-2">
 				<button class="btn btn-xs flex-1 {sizePreset === 'S' ? 'btn-primary' : 'btn-ghost'}" onclick={() => { sizePreset = 'S'; closeContextMenu(); }}>S</button>
 				<button class="btn btn-xs flex-1 {sizePreset === 'M' ? 'btn-primary' : 'btn-ghost'}" onclick={() => { sizePreset = 'M'; closeContextMenu(); }}>M</button>
 				<button class="btn btn-xs flex-1 {sizePreset === 'L' ? 'btn-primary' : 'btn-ghost'}" onclick={() => { sizePreset = 'L'; closeContextMenu(); }}>L</button>
 			</div>
 			<!-- Opacity -->
-			<div class="text-base-content/50 font-semibold px-1 mb-1">Opacity: {opacity}%</div>
+			<div class="text-base-content/50 font-semibold px-1 mb-1">{$uiText("ui.copy.opacity" /* Opacity: {value1}% */, "Opacity: {value1}%", { value1: (opacity) })}</div>
 			<input
 				type="range" min="30" max="100" step="5"
 				class="range range-xs range-primary w-full mb-1"
 				bind:value={opacity}
 			/>
 			<div class="flex gap-1 mt-1">
-				<button class="btn btn-xs btn-ghost flex-1" onclick={closeContextMenu}>Close</button>
+				<button class="btn btn-xs btn-ghost flex-1" onclick={closeContextMenu}>{$uiText("gs.close" /* Close */, "Close")}</button>
 			</div>
 		</div>
 	{/if}

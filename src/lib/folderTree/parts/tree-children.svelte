@@ -18,6 +18,7 @@ CRITICAL:
 	// @ts-nocheck - suppress recursive $$render type inference issues in Svelte
 	import type { TreeNode } from '$lib/shared/core-types';
 	import TreeNodeView from '$lib/folderTree/parts/tree-node-view.svelte';
+	import type { DropItemsDetail } from './drag-drop';
 	let {
 		nodes = [],
 		level = 1,
@@ -37,6 +38,7 @@ CRITICAL:
 		oncontextmenu,
 		oninlineAction,
 		onrequestRename,
+		ondropItems,
 	}: {
 		nodes: TreeNode[];
 		level: number;
@@ -56,6 +58,7 @@ CRITICAL:
 		oncontextmenu?: (detail: { node: TreeNode; x: number; y: number; event?: MouseEvent }) => void;
 		oninlineAction?: (detail: any) => void;
 		onrequestRename?: (detail: any) => void;
+		ondropItems?: (detail: DropItemsDetail) => void;
 	} = $props();
 
 	// Forward events to parent
@@ -154,6 +157,7 @@ CRITICAL:
 				oncontextmenu={handleContextMenu}
 				oninlineAction={handleInlineAction}
 				onrequestRename={onrequestRename}
+				ondropItems={ondropItems}
 			/>
 		{/key}
 	{/each}

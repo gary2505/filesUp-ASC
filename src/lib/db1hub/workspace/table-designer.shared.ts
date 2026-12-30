@@ -406,29 +406,36 @@ export function makeTableDesignerColumn(spec: DbDriverColumnSpec, overrides: Par
 	};
 }
 
-export function validateMssqlSize(sqlToken: string, size: string, scale: string): string | null {
+export function validateMssqlSize(
+	sqlToken: string,
+	size: string,
+	scale: string,
+	translate?: (key: string, fallback: string) => string
+): string | null {
 	const rule = findType('mssql', sqlToken)?.sizeRule;
 	if (!rule) return null;
+	const invalid = () =>
+		rule.errorMsgKey && translate ? translate(rule.errorMsgKey, rule.errorMsg) : rule.errorMsg;
 	// 🔍 SEARCH: "validateMssqlSize MAX normalize" — accept max/Max/MAX as MAX for int-or-max types
 	const s = size.trim().toUpperCase() === 'MAX' ? 'MAX' : size.trim();
 	const sc = scale.trim();
-	if (rule.kind === 'none') return s ? rule.errorMsg : null;
+	if (rule.kind === 'none') return s ? invalid() : null;
 	if (!s) return null;
 	if (rule.kind === 'int-or-max') {
 		if (s === 'MAX') return null;
 		const n = parseInt(s, 10);
-		return (!isNaN(n) && String(n) === s && n >= rule.min! && n <= rule.max!) ? null : rule.errorMsg;
+		return (!isNaN(n) && String(n) === s && n >= rule.min! && n <= rule.max!) ? null : invalid();
 	}
 	if (rule.kind === 'int' || rule.kind === 'time-precision') {
 		const n = parseInt(s, 10);
-		return (!isNaN(n) && String(n) === s && n >= rule.min! && n <= rule.max!) ? null : rule.errorMsg;
+		return (!isNaN(n) && String(n) === s && n >= rule.min! && n <= rule.max!) ? null : invalid();
 	}
 	if (rule.kind === 'precision-scale') {
 		const p = parseInt(s, 10);
-		if (isNaN(p) || String(p) !== s || p < rule.min! || p > rule.max!) return rule.errorMsg;
+		if (isNaN(p) || String(p) !== s || p < rule.min! || p > rule.max!) return invalid();
 		if (sc) {
 			const scN = parseInt(sc, 10);
-			if (isNaN(scN) || String(scN) !== sc || scN < 0 || scN > p) return rule.errorMsg;
+			if (isNaN(scN) || String(scN) !== sc || scN < 0 || scN > p) return invalid();
 		}
 		return null;
 	}

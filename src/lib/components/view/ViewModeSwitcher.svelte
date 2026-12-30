@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import type { ViewMode } from '$lib/P2/store/view.store';
 
 	let {
@@ -33,21 +34,21 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="join" role="group" aria-label="View type" onkeydown={onKeydown}>
+<div class="join" role="group" aria-label={$uiText("ui.components.view_type" /* View type */, "View type")} onkeydown={onKeydown}>
 	<!-- Gallery -->
 	<button
 		type="button"
 		class="btn btn-sm join-item"
 		class:btn-active={mode === 'gallery'}
 		aria-pressed={mode === 'gallery'}
-		title="Gallery"
+		title={$uiText("ui.components.gallery" /* Gallery */, "Gallery")}
 		onclick={() => setMode('gallery')}
 		{disabled}
 	>
 		<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 			<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />
 		</svg>
-		<span class="hidden sm:inline">Gallery</span>
+		<span class="hidden sm:inline">{$uiText("ui.components.gallery" /* Gallery */, "Gallery")}</span>
 	</button>
 
 	<!-- Grid -->
@@ -56,14 +57,14 @@
 		class="btn btn-sm join-item"
 		class:btn-active={mode === 'grid'}
 		aria-pressed={mode === 'grid'}
-		title="Grid"
+		title={$uiText("preview.toolbar.grid", "Grid")}
 		onclick={() => setMode('grid')}
 		{disabled}
 	>
 		<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 			<path d="M3 3h8v8H3V3zm10 0h8v8h-8V3zM3 13h8v8H3v-8zm10 0h8v8h-8v-8z" />
 		</svg>
-		<span class="hidden sm:inline">Grid</span>
+		<span class="hidden sm:inline">{$uiText("preview.toolbar.grid", "Grid")}</span>
 	</button>
 
 	<!-- List -->
@@ -72,14 +73,14 @@
 		class="btn btn-sm join-item"
 		class:btn-active={mode === 'list'}
 		aria-pressed={mode === 'list'}
-		title="List"
+		title={$uiText("ui.components.list" /* List */, "List")}
 		onclick={() => setMode('list')}
 		{disabled}
 	>
 		<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 			<path d="M4 6h16v2H4zM4 11h16v2H4zM4 16h16v2H4z" />
 		</svg>
-		<span class="hidden sm:inline">List</span>
+		<span class="hidden sm:inline">{$uiText("ui.components.list" /* List */, "List")}</span>
 	</button>
 
 	<!-- Details -->
@@ -88,14 +89,14 @@
 		class="btn btn-sm join-item"
 		class:btn-active={mode === 'details'}
 		aria-pressed={mode === 'details'}
-		title="Details"
+		title={$uiText("system.details", "Details")}
 		onclick={() => setMode('details')}
 		{disabled}
 	>
 		<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
 			<path d="M3 5h18v14H3zM8 7v10M16 7v10" fill="none" stroke="currentColor" stroke-width="2" />
 		</svg>
-		<span class="hidden sm:inline">Details</span>
+		<span class="hidden sm:inline">{$uiText("system.details", "Details")}</span>
 	</button>
 </div>
 

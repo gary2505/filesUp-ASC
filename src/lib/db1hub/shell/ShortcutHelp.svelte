@@ -3,15 +3,16 @@ FILE: src/lib/db1hub/shell/ShortcutHelp.svelte
 PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: DB1Hub keyboard shortcut help overlay
 	interface Props {
 		onClose: () => void;
 	}
 	let { onClose }: Props = $props();
 
-	const sections = [
+	const sections = $derived([
 		{
-			title: 'Navigation',
+			title: $uiText("ui.copy.navigation" /* Navigation */, "Navigation"),
 			rows: [
 				['Ctrl + 1–8', 'Switch pack (Dashboard → Settings)'],
 				['Ctrl + K', 'Open command palette'],
@@ -19,7 +20,7 @@ PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 			],
 		},
 		{
-			title: 'Panels',
+			title: $uiText("ui.copy.panels" /* Panels */, "Panels"),
 			rows: [
 				['Ctrl + Shift + A', 'Toggle AI Panel (P4)'],
 				['Ctrl + Shift + F', 'Toggle Focus Mode (P2 only)'],
@@ -27,19 +28,19 @@ PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 			],
 		},
 		{
-			title: 'Query Lab',
+			title: $uiText("ui.copy.query_lab" /* Query Lab */, "Query Lab"),
 			rows: [
 				['Ctrl + Enter', 'Run query (or selected text)'],
 				['Ctrl + T', 'New query tab'],
 			],
 		},
 		{
-			title: 'General',
+			title: $uiText("ui.settings.group.1.name" /* General */, "General"),
 			rows: [
 				['Escape', 'Close overlay / cancel'],
 			],
 		},
-	];
+	]);
 </script>
 
 <!-- Backdrop -->
@@ -47,7 +48,7 @@ PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 	class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Keyboard shortcuts"
+	aria-label={$uiText("ui.db1hub.keyboard_shortcuts_2" /* Keyboard shortcuts */, "Keyboard shortcuts")}
 >
 	<!-- Click backdrop to close -->
 	<div class="absolute inset-0" role="button" tabindex="-1" onclick={onClose} onkeydown={(e) => e.key === 'Escape' && onClose()}></div>
@@ -55,11 +56,11 @@ PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 	<!-- Modal card -->
 	<div class="relative bg-base-100 rounded-xl shadow-2xl w-[480px] max-w-[95vw] p-6 text-sm">
 		<div class="flex items-center justify-between mb-4">
-			<h2 class="text-base font-semibold text-base-content">Keyboard Shortcuts</h2>
+			<h2 class="text-base font-semibold text-base-content">{$uiText("ui.db1hub.keyboard_shortcuts" /* Keyboard Shortcuts */, "Keyboard Shortcuts")}</h2>
 			<button
 				class="btn btn-ghost btn-sm"
 				onclick={onClose}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>✕</button>
 		</div>
 
@@ -79,6 +80,6 @@ PURPOSE: Keyboard shortcut help overlay — Ctrl+/ to toggle, Escape to close
 			</div>
 		{/each}
 
-		<p class="text-xs opacity-30 mt-2 text-right">Ctrl+/ or Escape to close</p>
+		<p class="text-xs opacity-30 mt-2 text-right">{$uiText("ui.db1hub.ctrl_or_escape_to_close" /* Ctrl+/ or Escape to close */, "Ctrl+/ or Escape to close")}</p>
 	</div>
 </div>

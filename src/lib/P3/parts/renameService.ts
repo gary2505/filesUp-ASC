@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * ═══════════════════════════════════════════════════════════════════════════════
  * FILE: src/lib/P3/parts/renameService.ts
@@ -117,7 +118,7 @@ export function createRenameService(ctx: RenameContext) {
 		if (ctx.getRenameInFlight()) return;
 
 		if ((node as any).isDrive) {
-			toast.info('Drives cannot be renamed');
+			toast.info(uiMessage("ui.copy.drives_cannot_be_renamed" /* Drives cannot be renamed */, "Drives cannot be renamed"));
 			return;
 		}
 

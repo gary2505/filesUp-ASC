@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 
 	type AnyItem = any;
@@ -167,7 +168,7 @@
 			{/each}
 
 			{#if normalizedItems.length === 0}
-				<li class="px-3 py-1 text-xs opacity-60 overflow-hidden">No options</li>
+				<li class="px-3 py-1 text-xs opacity-60 overflow-hidden">{$uiText("ui.settings.no_options" /* No options */, "No options")}</li>
 			{/if}
 		</ul>
 	{/if}

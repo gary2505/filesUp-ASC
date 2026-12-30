@@ -11,6 +11,8 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import PdfShapeSvgRenderer from './pdf-shape-svg-renderer.svelte';
 	import ColorMiniPalette from '../color-mini-palette.svelte';
@@ -60,12 +62,12 @@ CRITICAL:
 	let lineStyleMenuOpen = $state(false);
 
 	// 🔍 SEARCH: "pdf preset editor line style options" - custom style dropdown data
-	const LINE_STYLE_OPTIONS: { id: 'solid' | 'dashed' | 'dash-dot' | 'dotted'; label: string; dasharray: string }[] = [
-		{ id: 'solid', label: 'Solid', dasharray: '' },
-		{ id: 'dashed', label: 'Dashed', dasharray: '6 3' },
-		{ id: 'dash-dot', label: 'Dash·', dasharray: '6 2 1 2' },
-		{ id: 'dotted', label: 'Dotted', dasharray: '1 3' },
-	];
+	const LINE_STYLE_OPTIONS: { id: 'solid' | 'dashed' | 'dash-dot' | 'dotted'; label: string; dasharray: string }[] = $derived([
+		{ id: 'solid', label: $uiText("ui.p3.solid" /* Solid */, "Solid"), dasharray: '' },
+		{ id: 'dashed', label: $uiText("ui.p3.dashed" /* Dashed */, "Dashed"), dasharray: '6 3' },
+		{ id: 'dash-dot', label: $uiText("ui.copy.dash_2" /* Dash· */, "Dash·"), dasharray: '6 2 1 2' },
+		{ id: 'dotted', label: $uiText("ui.copy.dotted" /* Dotted */, "Dotted"), dasharray: '1 3' },
+	]);
 	// 🕐 CHANGED: 2026-06-12 00:00 — move style lookup out of template const-tag
 	// 🔍 SEARCH: "pdf preset editor active line style" - compile-safe derived style option
 	// CRITICAL for next agent: keep this in <script>; inline {@const} under <button> is invalid in Svelte.
@@ -203,7 +205,7 @@ CRITICAL:
 		draft.appearance.opacity      = clampOpacity(draft.appearance.opacity);
 		draft.appearance.strokeWidth  = clampStrokeWidth(draft.appearance.strokeWidth);
 		draft.appearance.cornerRadius = clampCornerRadius(draft.appearance.cornerRadius);
-		if (!validatePreset(draft)) { error = 'Invalid preset data.'; return; }
+		if (!validatePreset(draft)) { error = uiMessage("ui.copy.invalid_preset_data" /* Invalid preset data. */, "Invalid preset data."); return; }
 		onsave(clonePresetSafely(draft));
 	}
 
@@ -239,13 +241,13 @@ CRITICAL:
 		class="fixed card bg-base-100/95 shadow-xl border border-base-300 backdrop-blur-sm w-[212px] max-h-[90vh] overflow-y-auto flex flex-col"
 		style="left:{dialogX}px; top:{dialogY}px;"
 		role="dialog"
-		aria-label="Edit Preset"
+		aria-label={$uiText("ui.pdf_js_v2.edit_preset" /* Edit Preset */, "Edit Preset")}
 		tabindex="-1"
 	>
 		<!-- Header -->
 		<div class="px-4 py-3 border-b border-base-300/70 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing select-none" onpointerdown={onHeaderPointerDown}>
-			<h3 class="text-sm font-semibold">Edit {draft.name || 'Preset'}</h3>
-			<button type="button" class="btn btn-ghost btn-xs p-0 w-6 h-6 min-h-6 rounded-[4px]" onclick={oncancel} onpointerdown={(e) => e.stopPropagation()} aria-label="Close">
+			<h3 class="text-sm font-semibold">Edit {draft.name || $uiText("ui.p3.preset" /* Preset */, "Preset")}</h3>
+			<button type="button" class="btn btn-ghost btn-xs p-0 w-6 h-6 min-h-6 rounded-[4px]" onclick={oncancel} onpointerdown={(e) => e.stopPropagation()} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 			</button>
 		</div>
@@ -258,14 +260,14 @@ CRITICAL:
 				</div>
 				<label class="flex items-center gap-1.5 cursor-pointer select-none text-[11px]">
 					<input type="checkbox" class="checkbox checkbox-xs" checked={draft.isFavorite} onchange={(e) => { draft.isFavorite = (e.target as HTMLInputElement).checked; }} />
-					<span>Favorite ★</span>
+					<span>{$uiText("ui.pdf_js_v2.favorite" /* Favorite ★ */, "Favorite ★")}</span>
 				</label>
 			</div>
 
 			{#if !isBuiltIn}
 				<!-- Name -->
 				<div>
-					<label class="text-[11px] font-medium opacity-75" for="preset-name">Name</label>
+					<label class="text-[11px] font-medium opacity-75" for="preset-name">{$uiText("sortGroup.name", "Name")}</label>
 					<input
 						id="preset-name"
 						type="text"
@@ -279,14 +281,14 @@ CRITICAL:
 			<div class="space-y-2">
 				<!-- Stroke -->
 				<div class="flex items-center justify-between">
-					<span class="text-[11px] opacity-75">Border color</span>
+					<span class="text-[11px] opacity-75">{$uiText("ui.common.border_color", "Border color")}</span>
 					<div class="relative">
-						<button bind:this={strokeBtnEl} type="button" class="w-8 h-7 rounded border border-base-300/60 bg-base-100 flex items-center justify-center" onclick={openStroke} aria-label="Border color">
+						<button bind:this={strokeBtnEl} type="button" class="w-8 h-7 rounded border border-base-300/60 bg-base-100 flex items-center justify-center" onclick={openStroke} aria-label={$uiText("ui.common.border_color", "Border color")}>
 							<div class="w-5 h-5 rounded-sm border-[4px]" style="border-color:{draft.appearance.strokeColor};"></div>
 						</button>
 						{#if strokePaletteOpen}
 							<ColorMiniPalette
-								title="Border"
+								title={$uiText("ui.pdf_js_v2.border" /* Border */, "Border")}
 								storageKey="pdf-preset-stroke"
 								currentColor={draft.appearance.strokeColor}
 								allowTransparent={false}
@@ -302,9 +304,9 @@ CRITICAL:
 
 				<!-- Fill -->
 				<div class="flex items-center justify-between">
-					<span class="text-[11px] opacity-75">Fill color</span>
+					<span class="text-[11px] opacity-75">{$uiText("ui.common.fill_color", "Fill color")}</span>
 					<div class="relative">
-						<button bind:this={fillBtnEl} type="button" class="w-8 h-7 rounded border border-base-300/60 bg-base-100 flex items-center justify-center" onclick={openFill} aria-label="Fill color">
+						<button bind:this={fillBtnEl} type="button" class="w-8 h-7 rounded border border-base-300/60 bg-base-100 flex items-center justify-center" onclick={openFill} aria-label={$uiText("ui.common.fill_color", "Fill color")}>
 							<div
 								class="w-5 h-5 rounded-sm border border-neutral/20 {isTransparentColor(draft.appearance.fillColor) ? 'fill-swatch-transparent' : ''}"
 								style="{isTransparentColor(draft.appearance.fillColor) ? '' : `background:${draft.appearance.fillColor};`}"
@@ -312,7 +314,7 @@ CRITICAL:
 						</button>
 						{#if fillPaletteOpen}
 							<ColorMiniPalette
-								title="Fill"
+								title={$uiText("ui.common.fill", "Fill")}
 								storageKey="pdf-preset-fill"
 								currentColor={draft.appearance.fillColor}
 								allowTransparent={true}
@@ -328,7 +330,7 @@ CRITICAL:
 
 				<!-- Stroke width -->
 				<div class="flex items-center gap-1">
-					<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+					<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 						<input
 							type="range"
 							min="0"
@@ -352,13 +354,13 @@ CRITICAL:
 
 				<!-- Stroke style -->
 				<div class="flex items-center gap-1 mt-1">
-					<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+					<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 					<div class="flex-1 min-w-0 flex justify-start relative">
 						<button
 							type="button"
 							class="preset-style-toggle w-full h-6 border border-base-300 rounded-[4px] text-[10px] bg-base-100 px-1.5 outline-none flex items-center relative"
 							onclick={() => { lineStyleMenuOpen = !lineStyleMenuOpen; }}
-							aria-label="Stroke style"
+							aria-label={$uiText("ui.pdf_js_v2.stroke_style" /* Stroke style */, "Stroke style")}
 						>
 							<div class="flex items-center gap-1 w-full overflow-hidden">
 								<span class="flex-1 min-w-0 overflow-hidden whitespace-nowrap font-mono text-left">{`${activeLineStyle?.dasharray ? '- - -' : '─────'}`}</span>
@@ -385,7 +387,7 @@ CRITICAL:
 				<!-- Radius (rounded-rectangle only) -->
 				{#if showRadius}
 					<div class="flex items-center gap-1 mt-1">
-						<span class="text-[11px] opacity-80 w-10 shrink-0">Radius</span>
+						<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.radius", "Radius")}</span>
 						<input
 							type="range"
 							min="0"
@@ -410,7 +412,7 @@ CRITICAL:
 
 				<!-- Opacity -->
 				<div class="flex items-center gap-1 mt-1">
-					<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+					<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 						<input
 							type="range"
 							min="0"
@@ -436,16 +438,16 @@ CRITICAL:
 			<div class="space-y-2">
 				<div class="grid grid-cols-2 gap-2">
 					<div>
-						<label class="text-[10px] opacity-60" for="geom-w">Default W</label>
+						<label class="text-[10px] opacity-60" for="geom-w">{$uiText("ui.pdf_js_v2.default_w" /* Default W */, "Default W")}</label>
 						<input id="geom-w" type="number" min="10" max="2000" class="input input-xs input-bordered w-full mt-0.5" value={draft.geometry.defaultWidth} oninput={(e) => { draft.geometry.defaultWidth = Math.max(10, Number((e.target as HTMLInputElement).value)); }} />
 					</div>
 					<div>
-						<label class="text-[10px] opacity-60" for="geom-h">Default H</label>
+						<label class="text-[10px] opacity-60" for="geom-h">{$uiText("ui.pdf_js_v2.default_h" /* Default H */, "Default H")}</label>
 						<input id="geom-h" type="number" min="10" max="2000" class="input input-xs input-bordered w-full mt-0.5" value={draft.geometry.defaultHeight} oninput={(e) => { draft.geometry.defaultHeight = Math.max(10, Number((e.target as HTMLInputElement).value)); }} />
 					</div>
 				</div>
 				<div class="flex items-center gap-1 mt-1">
-					<span class="text-[11px] opacity-80 w-10 shrink-0">Ratio</span>
+					<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.pdf_js_v2.ratio" /* Ratio */, "Ratio")}</span>
 					<input
 						type="range"
 						min="0.01"
@@ -471,13 +473,13 @@ CRITICAL:
 			<!-- Text (only if text is enabled or preset type supports it) -->
 			{#if draft.text.enabled}
 				<div class="space-y-2">
-					<div class="text-[11px] font-semibold opacity-70 border-b border-base-300/60 pb-0.5">Text</div>
+					<div class="text-[11px] font-semibold opacity-70 border-b border-base-300/60 pb-0.5">{$uiText("gs.mode.text" /* Text */, "Text")}</div>
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-[11px] opacity-75">Default text</span>
+						<span class="text-[11px] opacity-75">{$uiText("ui.pdf_js_v2.default_text" /* Default text */, "Default text")}</span>
 						<input type="text" class="input input-xs input-bordered w-32 text-[11px]" value={draft.text.defaultValue ?? ''} oninput={(e) => { draft.text.defaultValue = (e.target as HTMLInputElement).value; }} />
 					</div>
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-[11px] opacity-75">Font size</span>
+						<span class="text-[11px] opacity-75">{$uiText("preview.toolbar.rules.fontSize", "Font size")}</span>
 						<input type="number" min="6" max="72" class="input input-xs input-bordered w-16 text-[11px]" value={draft.text.fontSize ?? 12} oninput={(e) => { draft.text.fontSize = Math.max(6, Number((e.target as HTMLInputElement).value)); }} />
 					</div>
 				</div>
@@ -491,8 +493,8 @@ CRITICAL:
 
 		<!-- Footer -->
 		<div class="px-4 py-3 border-t border-base-300/70 flex justify-end gap-2 shrink-0">
-			<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>Cancel</button>
-			<button type="button" class="btn btn-sm btn-primary" onclick={save}>Save</button>
+			<button type="button" class="btn btn-sm btn-ghost" onclick={oncancel}>{$uiText("recent.cancel", "Cancel")}</button>
+			<button type="button" class="btn btn-sm btn-primary" onclick={save}>{$uiText("diff.toolbar.save", "Save")}</button>
 		</div>
 	</div>
 </div>

@@ -2,6 +2,7 @@
 <!-- Replaces all getFileIcon() functions across components -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { iconService, type IconResult } from '$lib/services/IconService';
 	import type { FileItem as MainFileItem } from '$lib/shared/core-types';
 	import type { FileItem as ViewFileItem } from '$lib/folderViews/view.types';
@@ -96,7 +97,7 @@
 		<!-- Thumbnail image -->
 		<img
 			src={iconResult.url}
-			alt="File thumbnail"
+			alt={$uiText("ui.components.file_thumbnail" /* File thumbnail */, "File thumbnail")}
 			class={getIconClasses()}
 			style="width: {size}px; height: {size}px; object-fit: cover;"
 			loading="lazy"
@@ -116,6 +117,6 @@
 {#if import.meta.env.DEV && iconResult}
 	<div class="text-xs text-gray-500 opacity-0 hover:opacity-100 transition-opacity">
 		{iconResult.type}
-		{iconResult.cached ? '(cached)' : ''}
+		{iconResult.cached ? $uiText("ui.copy.cached" /* (cached) */, "(cached)") : ''}
 	</div>
 {/if}

@@ -1,13 +1,20 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import Button from '$lib/ui/tpl/button.svelte';
+	import ArrowBtn from '$lib/ui/tpl/arrow-btn.svelte';
 	import Scrollbar from '$lib/ui/tpl/scrollbar.svelte';
 	import type { OfficeWorkspace } from './office-workspace';
 	import type { OfficeDocViewMode, PageInfo, PageRect, Revision, SurfaceState } from './office-types';
+	import SmartHelper from './smart-helper.svelte';
 	import { officeSurface } from './office-surface';
 	import { officePageCanvas } from './office-page-canvas';
+	import OfficeThumbnails from './office-thumbnails.svelte';
+	export let odt = false;
+	export let canEditPages = false;
+	export let saveCopy: (() => void) | undefined = undefined;
 	export let workspace: OfficeWorkspace;
 	export let revision: Revision;
 	export let epoch = 0;
@@ -18,20 +25,54 @@
 	export let pageIndex = 0;
 	export let pageCount = 0;
 	export let navInStatusBar = false;
+	export let sectionsOpen = false;
+	export let focusOnMount = false;
+	export let scrollId = 'office-page-scroll';
+	export let onscroll: ((top: number, left: number) => void) | undefined = undefined;
+	export let marks: Map<number, { rect: PageRect; index: number; color: string; arrow: boolean }[]> = new Map();
+	export let currentMark = -1;
+	export let copyDirection: 'left' | 'right' = 'right';
+	export let copyLabel = '';
+	export let oncopy: ((index: number) => void) | undefined = undefined;
+	export let canCopy = false;
+	export let onPageFit: ((fit: { width: number; height: number }) => void) | undefined = undefined;
+	let viewportHeight = 0;
+	let synced: { top: number; left: number } | undefined;
+	function scrollElement() {
+		return rootEl?.querySelector<HTMLElement>('[id^=office-page-scroll]');
+	}
+	export function scrollTo(top: number, left: number) {
+		const el = scrollElement();
+		if (!el) return;
+		el.scrollTop = top;
+		el.scrollLeft = left;
+		synced = { top: el.scrollTop, left: el.scrollLeft };
+	}
+	export async function reveal(rect: PageRect) {
+		await tick();
+		const el = scrollElement();
+		const page = rootEl?.querySelector<HTMLElement>('[data-office-page="' + rect.page + '"]');
+		if (!el || !page || !pages[rect.page]) return;
+		const box = page.getBoundingClientRect();
+		const top = box.top - el.getBoundingClientRect().top + rect.y * box.height / pages[rect.page].heightPoints;
+		if (top < 0 || top > el.clientHeight - 32) scrollTo(el.scrollTop + top - el.clientHeight / 3, el.scrollLeft);
+	}
 	let active = false;
 	let lastKey = '';
 	let currentKey = '';
 	let laidOutKey = '';
 	let currentEpoch = epoch;
 	let pages: PageInfo[] = [];
-	let urls = new Map<number, { url: string; key: string; vector?: boolean }>();
+	let urls = new Map<number, { url: string; key: string; vector?: boolean; animated?: boolean }>();
 	const pageKeys = new Map<number, string>();
 	const fetching = new Map<number, string>();
 	let visiblePages = new Set<number>();
+	const visibleThumbs = new Set<number>();
 	let renderFrame = 0;
 	let loading = false;
 	let layoutFrame = 0;
-	let scrollPageIndex = pageIndex;
+	let scrollPageIndex = 0;
+	let selectedPageTop: number | undefined;
 	let rootEl: HTMLElement;
 	let pageList: HTMLDivElement;
 	let viewportWidth = 0;
@@ -93,7 +134,9 @@
 			if (!active || renderEpoch !== epoch || key !== pageKeys.get(page) || !bytes || !workspace.isCurrentRevision(renderEpoch, renderRevision)) return;
 			const previous = urls.get(page);
 			const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-			urls.set(page, { url, key });
+			// Our APNG encoder emits acTL immediately after the mandatory IHDR.
+			const animated = bytes.byteLength >= 41 && new DataView(bytes).getUint32(37) === 0x6163544c;
+			urls.set(page, { url, key, animated });
 			if (previous) URL.revokeObjectURL(previous.url);
 			urls = new Map(urls);
 		} catch (e) {
@@ -101,7 +144,7 @@
 			if (active && renderEpoch === epoch && key === pageKeys.get(page)) workspace.reportError(e);
 		} finally {
 			if (fetching.get(page) === key) fetching.delete(page);
-			if (!failed && active && visiblePages.has(page) && pages[page] && urls.get(page)?.key !== pageKeys.get(page)) scheduleVisiblePages();
+			if (!failed && active && (visiblePages.has(page) || visibleThumbs.has(page)) && pages[page] && urls.get(page)?.key !== pageKeys.get(page)) scheduleVisiblePages();
 		}
 	}
 	function resetEpoch() {
@@ -115,6 +158,7 @@
 		renderFrame = requestAnimationFrame(() => {
 			renderFrame = 0;
 			for (const page of visiblePages) void render(page);
+			for (const page of visibleThumbs) void render(page);
 		});
 	}
 	function previewPage(preview: SurfaceState['preview'], damage: SurfaceState['damage'], key: string) {
@@ -152,10 +196,10 @@
 		for (const page of pageKeys.keys()) if (page >= pages.length) pageKeys.delete(page);
 		for (const page of pages) if (!pageKeys.has(page.index)) pageKeys.set(page.index, key);
 	}
-	function canvasFrame(page: number, entry: { url: string; key: string; vector?: boolean } | undefined, info: PageInfo) {
+	function canvasFrame(page: number, entry: { url: string; key: string; vector?: boolean; animated?: boolean } | undefined, info: PageInfo) {
 		return {
 			url: entry?.url, key: entry?.key ?? '', page,
-			width: Math.ceil(baseWidth(info)), height: Math.ceil(info.heightPoints * 96 / 72),
+			width: Math.ceil(info.widthPoints * 2), height: Math.ceil(info.heightPoints * 2),
 			context: workspace.path,
 			isCurrent: () => active && currentEpoch === epoch && !!entry && urls.get(page)?.url === entry.url && pageKeys.get(page) === entry.key,
 			onError: (error: unknown) => {
@@ -197,25 +241,38 @@
 		for (const slot of rootEl.querySelectorAll('[data-office-page]')) observer.observe(slot);
 		handleScroll();
 	}
-	function handleScroll() {
+	function handleScroll(event?: Event) {
 		updateInputPosition();
-		const viewport = rootEl?.querySelector<HTMLElement>('#office-page-scroll');
+		const viewport = scrollElement();
 		if (!viewport || !pages.length) return;
+		if (event?.target === viewport) {
+			if (!synced || synced.top !== viewport.scrollTop || synced.left !== viewport.scrollLeft)
+				onscroll?.(viewport.scrollTop, viewport.scrollLeft);
+			synced = undefined;
+		}
+		// A short final page can share the viewport with the preceding sheet.
+		// Keep the explicitly selected page until the viewport moves again.
+		if (selectedPageTop === viewport.scrollTop && pageIndex === scrollPageIndex) return;
+		selectedPageTop = undefined;
 		const box = viewport.getBoundingClientRect();
 		const threshold = box.top + Math.min(80, box.height / 3);
 		const visible = Array.from(rootEl.querySelectorAll<HTMLElement>('[data-office-page]'))
 			.find((page) => { const rect = page.getBoundingClientRect(); return rect.bottom > threshold && rect.top < box.bottom; });
 		if (!visible) return;
-		scrollPageIndex = Number(visible.dataset.officePage);
+		const first = Number(visible.dataset.officePage);
+		scrollPageIndex = viewMode === 'two' && pageIndex === first + 1 && pages[pageIndex] ? pageIndex : first;
 		pageIndex = scrollPageIndex;
 	}
-	async function navigateToPage(index: number) {
-		await tick();
-		if (!active || index !== pageIndex || index !== scrollPageIndex) return;
-		const viewport = rootEl.querySelector<HTMLElement>('#office-page-scroll');
-		const page = rootEl.querySelector<HTMLElement>(`[data-office-page="${index}"]`);
+	function navigateToPage(index: number) {
+		if (!active || index !== pageIndex) return;
+		const viewport = scrollElement();
+		const page = pageList.querySelector<HTMLElement>(`[data-office-page="${index}"]`);
 		if (!viewport || !page) return;
-		viewport.scrollTop += page.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 16;
+		scrollPageIndex = index;
+		visiblePages = new Set(visiblePages).add(index);
+		scheduleVisiblePages();
+		page.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+		selectedPageTop = viewport.scrollTop;
 		updateInputPosition();
 	}
 	function step(direction: 1 | -1) {
@@ -225,7 +282,7 @@
 		if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey) return false;
 		const target = event.target;
 		if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return false;
-		const viewport = rootEl?.querySelector<HTMLElement>('#office-page-scroll');
+		const viewport = scrollElement();
 		if (!viewport || !pages.length) return false;
 		switch (event.key) {
 			case 'PageUp':
@@ -251,11 +308,25 @@
 		});
 	}
 	$: previewPage(surface?.preview, pendingDamage, currentKey);
+	function trackThumbnail(node: HTMLElement, index: number) {
+		const observer = new IntersectionObserver(([entry]) => {
+			if (entry.isIntersecting) {
+				visibleThumbs.add(index);
+				scheduleVisiblePages();
+			} else visibleThumbs.delete(index);
+		});
+		observer.observe(node);
+		return { destroy() {
+			observer.disconnect();
+			visibleThumbs.delete(index);
+		} };
+	}
+
 	$: displayPages = pages.map((_, index) => index);
 	$: if (active && displayPages.length && pages.length) void tick().then(observePages);
 	$: if (active && pages.length && pageIndex !== scrollPageIndex) {
 		scrollPageIndex = pageIndex;
-		void navigateToPage(pageIndex);
+		void tick().then(() => navigateToPage(pageIndex));
 	}
 	$: if (controller) controller.update({ workspace, enabled: editable, input, onComposition: (text) => composition = text, onFocus: (value) => focused = value });
 	$: if (editable && surface && surface !== lastSurface) {
@@ -263,6 +334,12 @@
 		void revealCaret();
 	}
 	$: if (active && zoom && fit !== undefined && pages.length) void tick().then(updateInputPosition);
+	$: if (active && onPageFit && viewportWidth > 0 && viewportHeight > 0 && pages.length) {
+		onPageFit({
+			width: viewportWidth / pages.reduce((max, page) => Math.max(max, baseWidth(page)), 0),
+			height: Math.max(1, viewportHeight - 32) / pages.reduce((max, page) => Math.max(max, page.heightPoints * 96 / 72), 0)
+		});
+	}
 	$: if (active && fit && viewportWidth > 0 && pages.length) {
 		const columns = viewMode === 'two' ? 2 : 1;
 		const pageWidth = pages.reduce((width, page) => Math.max(width, baseWidth(page)), 0);
@@ -273,6 +350,7 @@
 	onMount(() => {
 		active = true;
 		controller = officeSurface(rootEl, { workspace, enabled: editable, input, onComposition: (text) => composition = text, onFocus: (value) => focused = value });
+		if (focusOnMount && editable) input.focus({ preventScroll: true });
 		observer = new IntersectionObserver((entries) => {
 			const visible = new Set(visiblePages);
 			for (const entry of entries) if (entry.target instanceof HTMLElement) {
@@ -282,9 +360,10 @@
 			visiblePages = visible;
 			scheduleVisiblePages();
 		}, { rootMargin: '150% 0px' });
-		const viewport = rootEl.querySelector<HTMLElement>('#office-page-scroll');
+		const viewport = scrollElement();
 		resizeObserver = new ResizeObserver(() => {
 			viewportWidth = viewport?.clientWidth ?? 0;
+			viewportHeight = viewport?.clientHeight ?? 0;
 			pageGap = Number.parseFloat(getComputedStyle(pageList).columnGap) || 0;
 			handleScroll();
 		});
@@ -300,17 +379,26 @@
 	});
 </script>
 
-<section bind:this={rootEl} tabindex="-1" class="relative flex min-h-0 min-w-[16rem] flex-1 flex-col bg-base-200" aria-label="Document pages">
+{#if sectionsOpen && pages.length}
+	{#key workspace}
+		<OfficeThumbnails {odt} {canEditPages} {workspace} {revision} {epoch} {pages} {urls} {pageIndex} {trackThumbnail} {scrollId} {saveCopy}
+			navigateToPage={(index) => { pageIndex = index; navigateToPage(index); }} />
+	{/key}
+{/if}
+<section bind:this={rootEl} tabindex="-1" class="relative flex min-h-0 min-w-[16rem] flex-1 flex-col bg-base-200" aria-label={$uiText("ui.office_v1_2.document_pages" /* Document pages */, "Document pages")}>
 	<textarea
 		bind:this={input}
 		class="office-input"
 		style={inputStyle}
 		tabindex={editable ? 0 : -1}
 		readonly={!editable}
-		aria-label="Document text editor"
+		aria-label={$uiText("ui.office_v1_2.document_text_editor" /* Document text editor */, "Document text editor")}
 		aria-multiline="true"
 		autocomplete="off" autocapitalize="off" spellcheck={false}
 	></textarea>
+	{#if editable && input}
+		<SmartHelper {input} {workspace} {scrollId} {focused} />
+	{/if}
 	{#if !navInStatusBar}
 		<div class="flex items-center justify-center gap-2 border-b border-base-300 p-2">
 			<Button id="office-page-prev" disabled={!pages.length || pageIndex === 0} onclick={() => step(-1)}>‹</Button>
@@ -318,12 +406,12 @@
 			<Button id="office-page-next" disabled={!pages.length || pageIndex >= pages.length - 1} onclick={() => step(1)}>›</Button>
 		</div>
 	{/if}
-	<Scrollbar id="office-page-scroll" class="min-h-0 flex-1" x ariaLabel="Document pages">
-		{#if loading && !pages.length}<p class="p-3 text-center text-xs" role="status">Rendering pages…</p>{/if}
-		<div bind:this={pageList} class="mx-auto my-4 w-fit max-w-full gap-4" class:grid={viewMode === 'two'} class:grid-cols-2={viewMode === 'two'} class:flex={viewMode !== 'two'} class:flex-col={viewMode !== 'two'} class:items-center={viewMode !== 'two'}>
+	<Scrollbar id={scrollId} class="min-h-0 flex-1" x ariaLabel={$uiText("ui.office_v1_2.document_pages" /* Document pages */, "Document pages")}>
+		{#if loading && !pages.length}<p class="p-3 text-center text-xs" role="status">{$uiText("ui.office_v1_2.rendering_pages" /* Rendering pages… */, "Rendering pages…")}</p>{/if}
+		<div bind:this={pageList} class="mx-auto my-4 w-fit gap-4" class:max-w-full={fit} class:grid={viewMode === 'two'} class:grid-cols-2={viewMode === 'two'} class:flex={viewMode !== 'two'} class:flex-col={viewMode !== 'two'} class:items-center={viewMode !== 'two'}>
 			{#each displayPages as index (index)}
 				<div
-					class="relative shrink-0 bg-white shadow-lg"
+					class="relative shrink-0 scroll-mt-4 bg-white shadow-lg"
 					class:cursor-text={editable}
 					style={`width:${baseWidth(pages[index]) * zoom}px;max-width:${fit ? '100%' : 'none'};aspect-ratio:${pages[index].widthPoints} / ${pages[index].heightPoints};user-select:none;touch-action:${editable ? 'none' : 'auto'};`}
 					data-office-page={index}
@@ -331,13 +419,31 @@
 					data-height-points={pages[index].heightPoints}
 				>
 					{#if visiblePages.has(index)}
+						<!-- Search label: Document page {value1} -->
 						<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
-						<canvas class="pointer-events-none absolute inset-0 h-full w-full" role="img" aria-label={`Document page ${index + 1}`} use:officePageCanvas={canvasFrame(index, urls.get(index), pages[index])}></canvas>
-					{:else}<div class="flex h-full w-full items-center justify-center text-xs text-base-content/40">Page {index + 1}</div>{/if}
+						<canvas class="pointer-events-none absolute inset-0 h-full w-full" role="img" aria-label={$uiText("ui.copy.document_page" /* Document page {value1} */, "Document page {value1}", { value1: (index + 1) })} use:officePageCanvas={canvasFrame(index, urls.get(index), pages[index])}></canvas>
+						{#if urls.get(index)?.animated}
+							<img class="pointer-events-none absolute inset-0 h-full w-full motion-reduce:hidden" src={urls.get(index)?.url} alt="" />
+						{/if}
+					{:else}<div class="flex h-full w-full items-center justify-center text-xs text-base-content/40">{$uiText("ui.copy.page" /* Page {value1} */, "Page {value1}", { value1: (index + 1) })}</div>{/if}
+					{#each marks.get(index) ?? [] as mark}
+						<div class="pointer-events-none absolute" style={rectStyle(mark.rect, pages[index])}
+							class:current-mark={mark.index >= 0 && mark.index === currentMark}>
+							<div class="h-full min-w-1 w-full" style:background={mark.color}></div>
+						</div>
+						{#if mark.arrow && oncopy}
+							<div class="absolute z-10" style:top={mark.rect.y / pages[index].heightPoints * 100 + '%'}
+								style:left={copyDirection === 'left' ? '0' : 'auto'}
+								style:right={copyDirection === 'right' ? '0' : 'auto'}>
+								<ArrowBtn id={scrollId + '-diff-' + mark.index} label={copyLabel} direction={copyDirection}
+									class="h-6 w-6" disabled={!canCopy} onclick={() => oncopy?.(mark.index)} />
+							</div>
+						{/if}
+					{/each}
 					{#if editable && surface}
 						<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
 							{#each surface.highlights.filter((rect) => rect.page === index) as rect}
-								<div class="absolute bg-blue-500/25" style={rectStyle(rect, pages[index])}></div>
+								<div data-office-highlight class="absolute bg-blue-500/25" style={rectStyle(rect, pages[index])}></div>
 							{/each}
 							{#if focused && surface.caret?.page === index}
 								<div data-office-focus class="absolute" style={rectStyle(surface.caret, pages[index])}></div>
@@ -355,6 +461,7 @@
 </section>
 
 <style>
+	.current-mark { outline: 2px solid #8b5cf6; min-width: 4px; }
 	.office-input {
 		position: fixed; width: 2px; min-width: 0; min-height: 0; margin: 0; padding: 0;
 		border: 0; outline: none; resize: none; overflow: hidden; opacity: 0.01;

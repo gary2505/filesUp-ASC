@@ -110,7 +110,13 @@ import { llog } from '$lib/system/logging/llog';
 import type { TreeNode, FileItem } from '$lib/shared/core-types';
 import type { FileItem as SortFileItem, FileKind } from '$lib/folderTree/sort/types';
 import { NodeRegistry } from '../utils/registry';
-import { readDir, readDirRecursive, readDirPaginated, invalidateDirCache } from '../services/fs.service';
+import {
+	readDir,
+	readDirRecursive,
+	readDirRecursiveSeparated,
+	readDirPaginated,
+	invalidateDirCache
+} from '../services/fs.service';
 
 // LLOG-T:TMPD — trace why pasted TMP folder appears then disappears in P2 (listing TMP-presence checks)
 /* LLOG-T:TMPD:start */
@@ -134,7 +140,23 @@ export const HUGE_FOLDER_THRESHOLD = 5000;   // backend sort threshold
 // evictedOffset: how many items have been dropped from the front of children[] (for 200K+ folders)
 // CRITICAL for next agent: loadedCount = total fetched from backend (used as skip for next IPC call)
 //   evictedOffset = items dropped from front; in-memory items = loadedCount - evictedOffset (capped at FRONTEND_PAGE_CACHE_MAX)
-export const childrenPagination = new Map<string, { total: number; hasMore: boolean; loadedCount: number; evictedOffset: number }>();
+type ChildrenQuery = {
+	sortKey?: string;
+	direction?: string;
+	filterText?: string;
+	filterKind?: 'file' | 'folder';
+	// 🔍 SEARCH: "watcher take window" - re-list window size for targeted refreshes.
+	// Default (undefined) = FIRST_PAGE_SIZE; watcher refreshes pass the folder's
+	// previously loaded count so a deep-scrolled view doesn't shrink to page one.
+	take?: number;
+};
+
+export const childrenPagination = new Map<string, ChildrenQuery & {
+	total: number;
+	hasMore: boolean;
+	loadedCount: number;
+	evictedOffset: number;
+}>();
 // 🔍 SEARCH: "p2-pagination-version" - reactive counter; increments on every childrenPagination.set()
 // CRITICAL for next agent: plain Map is NOT reactive; this writable lets $derived in FolderTreePanel
 //   re-read childrenPagination.get(path) whenever pagination state changes (backendTotal, backendHasMore)
@@ -347,7 +369,8 @@ function update(fn: (s: TreeState) => void) {
 /**
  * Initialize root node and load its children
  */
-export async function initRoot(path: string, rootNode?: TreeNode) {
+export async function initRoot(path: string, rootNode?: TreeNode, signal?: AbortSignal) {
+	if (signal?.aborted) return;
 	// Create or update root node
 	let root: TreeNode;
 
@@ -398,18 +421,15 @@ export async function initRoot(path: string, rootNode?: TreeNode) {
 	childrenPagination.delete(path);
 
 	// Load children in background
-	await loadChildren(root.uid!);
+	await loadChildren(root.uid!, { signal });
 	// Silently loaded
 }
 
 /**
  * Load children for a node
- * @param sortKey - optional backend sort key (only "name" is sorted on backend)
- * @param direction - "asc" | "desc"
- * @param filterText - optional name substring filter (case-insensitive)
- * @param filterKind - optional kind filter: "file" | "folder"
  */
-async function loadChildren(id: NodeID, sortKey?: string, direction?: string, filterText?: string, filterKind?: 'file' | 'folder') {
+async function loadChildren(id: NodeID, options: ChildrenQuery & { signal?: AbortSignal } = {}) {
+	const { sortKey, direction, filterText, filterKind, take, signal } = options;
 	const state = tree.get();
 	const node = state.nodes[id];
 	if (!node) return;
@@ -453,15 +473,18 @@ async function loadChildren(id: NodeID, sortKey?: string, direction?: string, fi
 	try {
 		// 🔍 SEARCH: "p2-loadchildren-perf" - timing for large folder loads
 		const t_readdir = performance.now();
-		llog('P2T', 'READDIR_START', path, `invoking list_dir_paginated skip=0 take=${FIRST_PAGE_SIZE} sortKey=${sortKey ?? 'default'} filterText=${filterText ?? ''} filterKind=${filterKind ?? ''}`);
+		llog('P2T', 'READDIR_START', path, `invoking list_dir_paginated skip=0 take=${take && take > 0 ? take : FIRST_PAGE_SIZE} sortKey=${sortKey ?? 'default'} filterText=${filterText ?? ''} filterKind=${filterKind ?? ''}`);
 		// 🔍 SEARCH: "p2-paginated-readdir" - use paginated IPC; skip old list_dir
-		const { items, total, hasMore } = await readDirPaginated(path, 0, FIRST_PAGE_SIZE, sortKey, direction, filterText, filterKind);
+		// "watcher take window": keep a previously loaded deep-scroll window on refresh.
+		const effectiveTake = take && take > 0 ? take : FIRST_PAGE_SIZE;
+		const { items, total, hasMore } = await readDirPaginated(path, 0, effectiveTake, sortKey, direction, filterText, filterKind);
+		if (signal?.aborted) return;
 		const t_readdir_end = performance.now();
 		llog('P2T', 'READDIR_DONE', path, `count=${items.length} total=${total} hasMore=${hasMore} dt=${Math.round(t_readdir_end - t_readdir)}ms`);
 		logP2S('TLDR', path, `count=${items.length} total=${total} tmp=${tmpNames(items)}`);
 
 		// Store backend pagination state for this path
-		childrenPagination.set(path, { total, hasMore, loadedCount: items.length, evictedOffset: 0 });
+		childrenPagination.set(path, { total, hasMore, loadedCount: items.length, evictedOffset: 0, sortKey, direction, filterText, filterKind });
 		paginationVersion.update(v => v + 1);
 
 		// ⚡ Backend (Rust) now returns items pre-sorted:
@@ -472,7 +495,7 @@ async function loadChildren(id: NodeID, sortKey?: string, direction?: string, fi
 		llog('P2T', 'MAP_NODES', path, `dt=${Math.round(performance.now() - t_map)}ms`);
 
 		// Cache only complete loads (no more pages) so LRU remains consistent
-		if (!hasMore) {
+		if (!hasMore && !sortKey && !filterText && !filterKind) {
 			lru.children.set(path, children);
 		}
 
@@ -565,7 +588,7 @@ export async function loadMoreChildren(id: NodeID): Promise<void> {
 	const pagination = childrenPagination.get(path);
 	if (!pagination?.hasMore) return;
 
-	const { loadedCount } = pagination;
+	const { loadedCount, sortKey, direction, filterText, filterKind } = pagination;
 	// 🔍 SEARCH: "p2-pagination-state" - guard: skip if IPC already in flight for this path
 	if (childrenLoadingInFlight.has(path)) {
 		llog('P2T', 'READDIR_MORE_SKIP', path, `skip=${loadedCount} — already in flight`);
@@ -574,23 +597,25 @@ export async function loadMoreChildren(id: NodeID): Promise<void> {
 	childrenLoadingInFlight.add(path);
 	try {
 		llog('P2T', 'READDIR_MORE', path, `skip=${loadedCount} take=${NEXT_PAGE_SIZE}`);
-		const { items, total, hasMore } = await readDirPaginated(path, loadedCount, NEXT_PAGE_SIZE);
-		if (items.length === 0) return;
+		const { items, total, hasMore } = await readDirPaginated(path, loadedCount, NEXT_PAGE_SIZE, sortKey, direction, filterText, filterKind);
+		if (items.length === 0 || childrenPagination.get(path) !== pagination) return;
 
 		const newChildren = items.map((item: FileItem) => registry.getStableNode(item));
 
 		childrenPagination.set(path, {
+			...pagination,
 			total,
 			hasMore,
-			loadedCount: loadedCount + items.length,
-			evictedOffset: pagination.evictedOffset
+			loadedCount: loadedCount + items.length
 		});
 		paginationVersion.update(v => v + 1);
 
 		// Cache complete load in LRU
-		if (!hasMore) {
+		if (!hasMore && !sortKey && !filterText && !filterKind) {
 			const currentChildren = (tree.get().nodes[id]?.children ?? []) as TreeNode[];
-			lru.children.set(path, [...currentChildren, ...newChildren]);
+			if (currentChildren.length === loadedCount) {
+				lru.children.set(path, [...currentChildren, ...newChildren]);
+			}
 		}
 
 		const t_store = performance.now();
@@ -641,7 +666,7 @@ export async function loadMoreChildren(id: NodeID): Promise<void> {
  * 🔍 SEARCH: "p2-backend-sort" - backend sort path for huge folders (>HUGE_FOLDER_THRESHOLD)
  * CRITICAL for next agent: only backend name-sort is supported; other keys fall through to JS sort
  */
-export async function reloadChildrenSorted(id: NodeID, sortKey: string, direction: string): Promise<void> {
+export async function reloadChildrenSorted(id: NodeID, sortKey: string, direction: string, signal?: AbortSignal): Promise<void> {
 	const state = tree.get();
 	const node = state.nodes[id];
 	if (!node) return;
@@ -649,6 +674,7 @@ export async function reloadChildrenSorted(id: NodeID, sortKey: string, directio
 	if (!path) return;
 
 	await invalidatePathCaches(path, 'reloadChildrenSorted');
+	if (signal?.aborted) return;
 
 	// Reset children in store before reload
 	update((s) => {
@@ -658,7 +684,7 @@ export async function reloadChildrenSorted(id: NodeID, sortKey: string, directio
 		s.version++;
 	});
 
-	await loadChildren(id, sortKey, direction);
+	await loadChildren(id, { sortKey, direction, signal });
 }
 
 /**
@@ -672,7 +698,8 @@ export async function reloadChildrenSorted(id: NodeID, sortKey: string, directio
 export async function reloadChildrenFiltered(
 	id: NodeID,
 	filterText: string | undefined,
-	filterKind: 'file' | 'folder' | undefined
+	filterKind: 'file' | 'folder' | undefined,
+	signal?: AbortSignal
 ): Promise<void> {
 	const state = tree.get();
 	const node = state.nodes[id];
@@ -681,6 +708,7 @@ export async function reloadChildrenFiltered(
 	if (!path) return;
 
 	await invalidatePathCaches(path, 'reloadChildrenFiltered');
+	if (signal?.aborted) return;
 
 	update((s) => {
 		const n = s.nodes[id];
@@ -689,7 +717,7 @@ export async function reloadChildrenFiltered(
 		s.version++;
 	});
 
-	await loadChildren(id, undefined, undefined, filterText, filterKind);
+	await loadChildren(id, { filterText, filterKind, signal });
 }
 
 // ====================================================================
@@ -777,7 +805,6 @@ export async function loadRecursiveItemsSeparated(path: string): Promise<{
 	totalCount: number;
 }> {
 	try {
-		const { readDirRecursiveSeparated } = await import('../services/fs.service');
 		const result = await readDirRecursiveSeparated(path);
 
 		// Show info message for large datasets
@@ -934,10 +961,11 @@ export async function setRootItemsFromRecursive(items: FileItem[], sortSettings?
 export async function setRootItemsFromSeparated(
 	folders: FileItem[],
 	files: FileItem[],
-	sortSettings?: any
+	sortSettings?: any,
+	signal?: AbortSignal
 ) {
-	const state = tree.get();
-	if (!state.root) {
+	const rootId = tree.get().root;
+	if (!rootId) {
 		console.warn('[tree.store] setRootItemsFromSeparated: no root node');
 		return;
 	}
@@ -967,6 +995,7 @@ export async function setRootItemsFromSeparated(
 	// Call adaptive sort (handles grouping, direction toggle optimization, backend confirm)
 	const sortStart = performance.now();
 	const sortResult = await adaptiveSortManager.sort(allItemsForSort, defaultSettings);
+	if (signal?.aborted || tree.get().root !== rootId) return;
 	const sortDuration = performance.now() - sortStart;
 	llog('P2S', 'SORT_DONE', `mode=${sortResult.mode}`, `dt=${Math.round(sortDuration)}ms`);
 
@@ -1031,7 +1060,7 @@ export async function setRootItemsFromSeparated(
 /**
  * Refresh children for the node that owns the provided path without resetting navigation state.
  */
-export async function refreshChildrenForPath(path: string) {
+export async function refreshChildrenForPath(path: string, take?: number) {
 	if (!path) return;
 	llog('P2T', 'TMPC', path, 'TMPR refreshChildrenForPath entry');
 	const state = tree.get();
@@ -1047,7 +1076,7 @@ export async function refreshChildrenForPath(path: string) {
 	}
 
 	await invalidatePathCaches(entry.item?.path || path, 'refreshChildrenForPath');
-	await loadChildren(entry.uid);
+	await loadChildren(entry.uid, take && take > 0 ? { take } : {});
 }
 
 /**
@@ -1227,7 +1256,7 @@ export function updateNodeChildren(id: NodeID, children: TreeNode[]) {
  * CRITICAL: Rebuilds from raw items (like old FolderTreePanel) for proper reactivity
  * Uses chunked processing for large datasets to prevent UI freezing
  */
-export async function resortAllExpanded(sortSettings: any) {
+export async function resortAllExpanded(sortSettings: any, signal?: AbortSignal) {
 	const state = tree.get();
 
 	if (!state.root || !state.rootItems.length) return;
@@ -1244,7 +1273,7 @@ export async function resortAllExpanded(sortSettings: any) {
 	await setRootItemsFromSeparated(folders, files, {
 		...sortSettings,
 		foldersFirst: true
-	});
+	}, signal);
 }
 
 /**

@@ -3,6 +3,7 @@ FILE: src/lib/db1hub/panels/P1-Navigator.svelte
 PURPOSE: Navigator panel — connections tree + pack-specific content. Always visible.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: P1 Navigator connections tree
 	import { onMount } from 'svelte';
 	import type { ConnectionProfile, PackId } from '../types/db1hub.types';
@@ -11,7 +12,6 @@ PURPOSE: Navigator panel — connections tree + pack-specific content. Always vi
 	import AddConnectionModal from '../connection-hub/AddConnectionModal.svelte';
 	import { openCreateTableTab } from '../stores/workspace.store';
 	import { queryHistory, clearHistory } from '../stores/query-lab.store';
-	import DbTree from './db-tree.svelte';
 	import DbConnectionTreeRow from './db-connection-tree-row.svelte';
 
 	interface Props {
@@ -172,23 +172,23 @@ PURPOSE: Navigator panel — connections tree + pack-specific content. Always vi
 	<!-- Connections tree (always visible) -->
 	<div class="flex-1 overflow-hidden flex flex-col pb-1">
 		<div class="flex items-center justify-between px-2 pt-2 pb-1">
-			<span class="text-xs font-semibold opacity-50">Databases</span>
+			<span class="text-xs font-semibold opacity-50">{$uiText("ui.db1hub.databases" /* Databases */, "Databases")}</span>
 			<div class="flex items-center gap-1">
 				<!-- New Table button — enabled only when a connection is expanded/active -->
 				<button
 					class="btn btn-ghost btn-xs"
 						onclick={() => { const id = expandedConnectionId ?? $activeConnection?.id ?? null; if (id) openCreateTableTab(id); }}
 					disabled={!expandedConnectionId && !$activeConnection}
-					title="New Table"
-					aria-label="Create new table"
+					title={$uiText("ui.db1hub.new_table" /* New Table */, "New Table")}
+					aria-label={$uiText("ui.db1hub.create_new_table" /* Create new table */, "Create new table")}
 				>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 3v18M12 6v6m-3-3h6"/></svg>
 				</button>
 				<button
 					class="btn btn-ghost btn-xs"
 					onclick={() => (showAddModal = true)}
-					title="Connect"
-					aria-label="Open connect dialog"
+					title={$uiText("ui.common.connect", "Connect")}
+					aria-label={$uiText("ui.db1hub.open_connect_dialog" /* Open connect dialog */, "Open connect dialog")}
 				>🗄️+</button>
 			</div>
 		</div>
@@ -216,12 +216,18 @@ PURPOSE: Navigator panel — connections tree + pack-specific content. Always vi
 						<div class="px-1 pb-1">
 							<input
 								type="text"
-								placeholder="Filter tables…"
+								placeholder={$uiText("ui.db1hub.filter_tables" /* Filter tables… */, "Filter tables…")}
 								class="input input-xs input-ghost w-full border border-base-300 text-[11px] h-6 px-2 rounded focus:outline-none focus:border-primary/40"
 								bind:value={treeSearch}
 							/>
 						</div>
-						<DbTree connectionId={conn.id} connectionLabel={conn.label} connectionDriver={conn.driver} connectionStatus={conn.status} connectionError={conn.lastError ?? null} searchQuery={treeSearch} hideRoot={true} {bookmarkReveal} />
+						{#await import('./db-tree.svelte')}
+							<p class="text-xs" role="status">{$uiText("ui.db1hub.loading_schema_tree" /* Loading schema tree… */, "Loading schema tree…")}</p>
+						{:then { default: DbTree }}
+							<DbTree connectionId={conn.id} connectionLabel={conn.label} connectionDriver={conn.driver} connectionStatus={conn.status} connectionError={conn.lastError ?? null} searchQuery={treeSearch} hideRoot={true} {bookmarkReveal} />
+						{:catch}
+							<p class="text-xs text-error" role="alert">{$uiText("ui.db1hub.could_not_load_the_schema_tree" /* Could not load the schema tree. */, "Could not load the schema tree.")}</p>
+						{/await}
 					</div>
 				{/if}
 			</div>
@@ -230,7 +236,7 @@ PURPOSE: Navigator panel — connections tree + pack-specific content. Always vi
 
 		{#if recentNavigatorConnections.length > 0}
 			<div class="mt-1 border-t border-base-300/70 pt-1">
-				<div class="px-2 pb-1 text-[10px] font-semibold uppercase opacity-40">Recent</div>
+				<div class="px-2 pb-1 text-[10px] font-semibold uppercase opacity-40">{$uiText("recent.title", "Recent")}</div>
 				{#each recentNavigatorConnections as recent (recent.id)}
 					<div class="px-1">
 						<DbConnectionTreeRow
@@ -247,7 +253,7 @@ PURPOSE: Navigator panel — connections tree + pack-specific content. Always vi
 		{/if}
 
 		{#if $connections.length === 0 && recentNavigatorConnections.length === 0}
-			<p class="px-3 py-1 text-xs opacity-40 italic">Click Connect to add DB</p>
+			<p class="px-3 py-1 text-xs opacity-40 italic">{$uiText("ui.db1hub.click_connect_to_add_db" /* Click Connect to add DB */, "Click Connect to add DB")}</p>
 		{/if}
 	</div>
 

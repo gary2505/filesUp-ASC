@@ -1,0 +1,67 @@
+{
+  "test": [
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,798.2],"reference":[612,798],"native":[612,799]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]}
+  ],
+  "animated-skew": [
+    {"points":[792,612],"reference":[1266,979],"native":[792,612],"producer":"writer_png_Export"}
+  ],
+  "IRS": [
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]}
+  ],
+  "libreoffice-sample": [
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[792,612],"reference":[792,612],"native":[792,612]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]},
+    {"points":[612,792],"reference":[612,792],"native":[612,792]}
+  ],
+  "more-jpeg": [
+    {"points":[792,612],"reference":[792,612],"native":[792,612]}
+  ],
+  "more-outline": [
+    {"points":[792,612],"reference":[792,612],"native":[792,612]}
+  ],
+  "more-unequal": [
+    {"points":[792,612],"reference":[792,612],"native":[792,612]}
+  ],
+  "quality-dash": [
+    {"points":[792,612],"reference":[1266,979],"native":[792,612],"producer":"writer_png_Export"}
+  ],
+  "real-producer-footnotes": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-header-footer": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-hyperlinks": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-libreoffice": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-rich": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-table-list": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ],
+  "real-producer-table-merges": [
+    {"points":[595.3,841.9],"reference":[596,842],"native":[596,842]}
+  ]
+}

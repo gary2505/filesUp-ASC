@@ -1,6 +1,8 @@
 import { writable, get } from 'svelte/store';
 import { coreModule } from '$lib/settings/registry';
 import { bookmarkGroupsStore } from './bookmarks-groups-store';
+import { p3Actions, p3PreviewPath } from '$lib/P3/Preview/stores/p3.store';
+import { pathEq } from '$lib/shared/path-id';
 
 export type BookmarkIcon =
 	| 'folder'
@@ -104,6 +106,56 @@ function normalizeLoadedBookmark(item: Partial<BookmarkEntry>): BookmarkEntry | 
 const _store = writable<BookmarkEntry[]>([]);
 
 // 🔍 SEARCH: bookmarks hydration via coreModule settings
+// CRITICAL for next agent:
+// 1) Svelte fires the subscriber immediately with the default [] — that callback must
+//    never persist, or a slow load would write empty defaults over the saved file.
+// 2) persistence is enabled only after loadSettings() succeeds (hydrated = true);
+//    changes made before that are buffered (userDirty) and flushed after hydration.
+// 3) hydration merges over the current list so bookmarks added while the load was
+//    in flight are preserved, not clobbered.
+let hydrated = false; // loadSettings() succeeded → persistence enabled
+let skipInitialSub = true; // ignore the immediate first subscriber callback
+let hydrateApplying = false; // suppress persistence during the hydration set itself
+let userDirty = false; // user changed the store before hydration finished
+let lastSave: Promise<void> = Promise.resolve();
+
+function persistBookmarks(value: BookmarkEntry[]): void {
+	// Immediate save after add/edit/delete — module-settings serializes the write
+	// and llogs failures; swallow here so fire-and-forget callers stay clean.
+	lastSave = coreModule.saveSettings({ bookmarks: value }).catch(() => {});
+}
+
+_store.subscribe((value) => {
+	if (skipInitialSub) {
+		skipInitialSub = false;
+		return;
+	}
+	if (hydrateApplying) return;
+	if (!hydrated) {
+		userDirty = true;
+		return;
+	}
+	persistBookmarks(value);
+});
+
+function mergeHydratedBookmarks(
+	hydrated: BookmarkEntry[],
+	current: BookmarkEntry[]
+): BookmarkEntry[] {
+	const merged = hydrated.slice();
+	for (const bookmark of current) {
+		if (bookmark.isSeparator) {
+			merged.push(bookmark);
+			continue;
+		}
+		const key = normalizePathForCompare(bookmark.path);
+		const index = merged.findIndex((m) => !m.isSeparator && normalizePathForCompare(m.path) === key);
+		if (index >= 0) merged[index] = bookmark; // user's in-flight change wins
+		else merged.push(bookmark);
+	}
+	return merged;
+}
+
 void (async () => {
 	try {
 		const file = await coreModule.loadSettings();
@@ -121,9 +173,17 @@ void (async () => {
 				seen.add(key);
 				out.push(normalized);
 			}
-			_store.set(out);
+			hydrateApplying = true;
+			_store.update((current) => mergeHydratedBookmarks(out, current));
+			hydrateApplying = false;
 		}
-	} catch { /* keep defaults */ }
+		hydrated = true;
+		// Flush changes the user made while hydration was in flight.
+		if (userDirty) persistBookmarks(get(_store));
+	} catch {
+		// Load failed — keep in-memory state and keep persistence OFF so we never
+		// overwrite the saved file with defaults; the next load attempt retries.
+	}
 })();
 
 function getNextBarOrder(beforeId?: string): number | undefined {
@@ -155,15 +215,6 @@ function getNextBarOrder(beforeId?: string): number | undefined {
 	return (currentBookmarks.length + currentGroups.length + 1) * 100;
 }
 
-// Debounced persistence via coreModule settings
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-_store.subscribe((value) => {
-	if (saveTimer) clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		void coreModule.saveSettings({ bookmarks: value });
-	}, 250);
-});
-
 export const bookmarksStore = {
 	subscribe: _store.subscribe,
 
@@ -178,6 +229,11 @@ export const bookmarksStore = {
 		return get(_store).find((b) => !b.isSeparator && normalizePathForCompare(b.path) === key);
 	}
 };
+
+/** Await pending bookmark writes — flush before Quick Reload / app shutdown. */
+export function flushBookmarks(): Promise<void> {
+	return lastSave;
+}
 
 export function addBookmark(entry: {
 	path: string;
@@ -218,6 +274,22 @@ export function addBookmark(entry: {
 }
 
 export function removeBookmark(pathOrId: string): void {
+	// 🔍 SEARCH: "filesup remove bookmark closes preview" | "removeBookmark closePreview"
+	// CRITICAL for next agent:
+	// 1) Removing a file bookmark must close the P3 preview when that exact file is open —
+	//    the preview must not outlive the bookmark that opened it.
+	// 2) Capture the removed entry BEFORE the store update; after filtering its path is gone.
+	// 3) All removal sites (bar ✕, bar context menu, star toggle, P2/P3/P1/MyPC row menus)
+	//    funnel through here, so this is the only place the preview close is needed.
+	// 4) Folders/separators never open a preview — skip them instead of closing P3 blindly.
+	const before = get(_store);
+	const removed =
+		before.find((b) => b.id === pathOrId) ??
+		before.find(
+			(b) =>
+				!b.isSeparator &&
+				normalizePathForCompare(b.path) === normalizePathForCompare(pathOrId)
+		);
 	_store.update((current) => {
 		// Try by ID first, then by path
 		const byId = current.find((b) => b.id === pathOrId);
@@ -228,6 +300,11 @@ export function removeBookmark(pathOrId: string): void {
 			(b) => normalizePathForCompare(b.path) !== normalizePathForCompare(pathOrId)
 		);
 	});
+	if (!removed || removed.isSeparator || removed.isDir) return;
+	const previewPath = get(p3PreviewPath);
+	if (previewPath && pathEq(previewPath, removed.path)) {
+		p3Actions.closePreview();
+	}
 }
 
 export function renameBookmark(id: string, name: string): void {

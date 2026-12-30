@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import type { ViewProps, ViewEvents, FileItem } from './view.types';
 	import { formatBytes, formatDate, typeLabel } from './format';
@@ -151,7 +152,7 @@
 						: 'none'}
 					onclick={() => askSort('name')}
 				>
-					Name {#if current.key === 'name'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
+					{$uiText("sortGroup.name", "Name")} {#if current.key === 'name'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
 				</th>
 				<th
 					class="cursor-pointer select-none w-36 {paddingClass}"
@@ -163,7 +164,7 @@
 						: 'none'}
 					onclick={() => askSort('modifiedAt')}
 				>
-					Date {#if current.key === 'modifiedAt'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
+					{$uiText("ui.common.date", "Date")} {#if current.key === 'modifiedAt'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
 				</th>
 				<th
 					class="cursor-pointer select-none w-28 text-right {headerFontClass} {paddingClass}"
@@ -174,7 +175,7 @@
 						: 'none'}
 					onclick={() => askSort('size')}
 				>
-					Size {#if current.key === 'size'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
+					{$uiText("sortGroup.size", "Size")} {#if current.key === 'size'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
 				</th>
 				<th
 					class="cursor-pointer select-none w-28 {headerFontClass} {paddingClass}"
@@ -185,13 +186,13 @@
 						: 'none'}
 					onclick={() => askSort('type')}
 				>
-					Type {#if current.key === 'type'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
+					{$uiText("sortGroup.type", "Type")} {#if current.key === 'type'}{current.direction === 'asc' ? '▲' : '▼'}{/if}
 				</th>
 			</tr>
 		</thead>
 		<tbody>
 			{#if loading}
-				<tr><td colspan="5" class="p-4 text-sm opacity-70">Loading…</td></tr>
+				<tr><td colspan="5" class="p-4 text-sm opacity-70">{$uiText("diff.status.loading", "Loading…")}</td></tr>
 			{:else if items.length > 0}
 				{#if useVirtualization}
 					{@const VList = VirtualListHostCmp}

@@ -28,6 +28,83 @@ fn request(session: &OfficeSession, format: OfficeFormat, policy: SavePolicy) ->
     }
 }
 
+
+fn replace_odt_word(session: &mut OfficeSession, word: &str, replacement: &str) {
+    let p = session.read_blocks(0, 1).unwrap().remove(0);
+    let offset = p.text.find(word).unwrap();
+    session.apply(EditRequest {
+        expected_revision: session.info().revision,
+        operation_id: "replace-word".into(),
+        command: EditCommand::EditSelection {
+            selection: Selection {
+                anchor: Position { paragraph: p.id.clone(), utf8_offset: offset as u32 },
+                focus: Position { paragraph: p.id, utf8_offset: (offset + word.len()) as u32 },
+            },
+            text: replacement.into(),
+            kind: EditKind::Typing,
+        },
+    }).unwrap();
+}
+
+#[test]
+fn odt_overwrite_preserves_opaque_markup_and_whitespace() {
+    let source = fixtures::odt(false);
+    let xml = String::from_utf8(fixtures::part(&source, "content.xml")).unwrap()
+        .replace("Hello café 👩‍💻", r#"Lease<text:tab/><text:span text:style-name="T1">old</text:span><text:s text:c="2"/>term<text:line-break/>End<x:opaque x:flag="1"/>"#);
+    let bytes = fixtures::with_part(&source, "content.xml", xml.as_bytes());
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("lease.odt");
+    std::fs::write(&path, &bytes).unwrap();
+    let mut session = OfficeEngine::default().open_path(&path).unwrap();
+    replace_odt_word(&mut session, "old", "new");
+    let mut save = request(&session, OfficeFormat::Odt, SavePolicy::PreserveWhenSafe);
+    save.destination = Some(path.to_string_lossy().into_owned());
+    session.save(&save, None).unwrap();
+    let saved = std::fs::read(path).unwrap();
+    assert_eq!(fixtures::part(&saved, "content.xml"), xml.replace("old", "new").as_bytes());
+    assert_eq!(fixtures::part(&saved, "custom/opaque.bin"), fixtures::part(&bytes, "custom/opaque.bin"));
+}
+
+#[test]
+fn odt_refusal_identifies_paragraph_and_protected_boundary() {
+    let source = fixtures::odt(false);
+    let xml = String::from_utf8(fixtures::part(&source, "content.xml")).unwrap()
+        .replace("Hello café 👩‍💻", r#"old<x:opaque/>word"#);
+    let bytes = fixtures::with_part(&source, "content.xml", xml.as_bytes());
+    let mut session = OfficeEngine::default().open(bytes, "odt").unwrap();
+    replace_odt_word(&mut session, "oldword", "new");
+    let assessment = session.assess_save(&request(&session, OfficeFormat::Odt, SavePolicy::PreserveWhenSafe)).unwrap();
+    assert!(!assessment.can_save);
+    let message = &assessment.findings[0].message;
+    assert!(message.contains("Paragraph 1:") && message.contains("mapping") && message.ends_with("new"), "{message}");
+}
+
+#[test]
+fn odt_section_preserves_styled_paragraph_replacement() {
+    let source = fixtures::odt(false);
+    let xml = String::from_utf8(fixtures::part(&source, "content.xml")).unwrap()
+        .replace("<office:body>", r#"<office:automatic-styles xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"><style:style style:name="T1" style:family="text"><style:text-properties fo:font-size="18pt" fo:font-family="Arial" fo:font-weight="bold"/></style:style></office:automatic-styles><office:body>"#)
+        .replace("<text:p>Hello café 👩‍💻</text:p>", r#"<text:section text:name="Intro"><text:p><text:span text:style-name="T1">Hello</text:span></text:p></text:section>"#);
+    let bytes = fixtures::with_part(&source, "content.xml", xml.as_bytes());
+    let mut session = OfficeEngine::default().open(bytes, "odt").unwrap();
+    let p = session.read_blocks(0, 1).unwrap().remove(0);
+    session.apply(EditRequest {
+        expected_revision: session.info().revision,
+        operation_id: "replace".into(),
+        command: EditCommand::EditSelection {
+            selection: Selection {
+                anchor: Position { paragraph: p.id.clone(), utf8_offset: 0 },
+                focus: Position { paragraph: p.id, utf8_offset: p.text.len() as u32 },
+            },
+            text: "Updated".into(),
+            kind: EditKind::Typing,
+        },
+    }).unwrap();
+    let saved = session.save_bytes(&request(&session, OfficeFormat::Odt, SavePolicy::PreserveWhenSafe), None).unwrap();
+    let actual = String::from_utf8(fixtures::part(&saved.bytes, "content.xml")).unwrap();
+    assert_eq!(actual, xml.replace("Hello", "Updated"));
+}
+
 #[test]
 fn no_edit_is_byte_exact_for_both_formats() {
     for (format, source) in [

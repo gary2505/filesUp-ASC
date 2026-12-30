@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * ╔════════════════════════════════════════════════════════════════════════════════╗
  * ║ deleteWorkflow.ts - Main Delete Operation Orchestration                       ║
@@ -112,7 +113,7 @@ import { smartDeleteProgress } from '$lib/features/settings/store-settings-type'
 // ✅ Use P2's deleteSnackbar store - the global DeleteSnackbar.svelte reads from P2
 import { deleteSnackbar } from '$lib/folderTree/parts/deleteSnackbarStore';
 import { getClipboard, clearClipboard, setClipboard } from '$lib/features/clipboard/clipboard';
-import { pushHistory } from '../services/history.service';
+import { pushHistory, undoLatest } from '../services/history.service';
 import { estimateDeleteSize } from './folderSizeEstimator';
 import { deletedItems } from '$lib/shared/deletedItems.store';
 import { showTooLargeForTrashDialog } from './deleteDialogs';
@@ -404,15 +405,13 @@ export async function runDeleteWorkflow({
 	console.log('[P3 DeleteWorkflow] Checking isOperationInProgress...');
 	if (isOperationInProgress()) {
 		console.warn('[P3 DeleteWorkflow] ❌ BLOCKED by isOperationInProgress()');
-		const { showMessageToast: toastFn } = await import('$lib/features/toast/toast-center-store');
-		toastFn({ message: getOperationMessage() });
+		showMessageToast({ message: getOperationMessage() });
 		return { outcome: 'cancelled' };
 	}
 	console.log('[P3 DeleteWorkflow] Trying acquireOperationLock...');
 	if (!acquireOperationLock('delete', summary.paths[0] || '')) {
 		console.warn('[P3 DeleteWorkflow] ❌ BLOCKED by acquireOperationLock()');
-		const { showMessageToast: toastFn } = await import('$lib/features/toast/toast-center-store');
-		toastFn({ message: 'Another operation is in progress. Please wait.' });
+		showMessageToast({ message: uiMessage("ui.copy.another_operation_is_in_progress_please_wait" /* Another operation is in progress. Please wait. */, "Another operation is in progress. Please wait.") });
 		return { outcome: 'cancelled' };
 	}
 	console.log('[P3 DeleteWorkflow] ✅ Lock acquired, proceeding');
@@ -668,7 +667,7 @@ export async function runDeleteWorkflow({
 					} catch (err: any) {
 						console.error('[DeleteWorkflow] Cancel failed:', err);
 						showMessageToast({
-							message: 'Unable to cancel delete',
+							message: uiMessage("ui.copy.unable_to_cancel_delete" /* Unable to cancel delete */, "Unable to cancel delete"),
 							details: err?.message ?? String(err ?? 'Cancel failed'),
 							timeoutMs: 6000
 						});
@@ -676,7 +675,6 @@ export async function runDeleteWorkflow({
 				}
 			},
 			onUndo: async () => {
-				const { undoLatest } = await import('../services/history.service');
 				await undoLatest();
 			}
 		});
@@ -765,6 +763,11 @@ export async function runDeleteWorkflow({
 					const estimatedCurrent = Math.round(pathProgress * sizeInfo.totalItems);
 					deleteSnackbar.updateDeleting(estimatedCurrent, sizeInfo.totalItems);
 				} else if (payload.phase === 'done') {
+					// Completion is displayed only after the summary and path checks.
+					backendDoneTime = performance.now();
+					deletingAnimation?.stop();
+					return;
+				} else if (payload.phase === 'completed-by-summary') {
 					settledByEvent = true;
 					simulatingAnimation = false; // Done with any animations
 					backendDoneTime = performance.now(); // ✅ Capture real completion time for metrics
@@ -929,7 +932,6 @@ export async function runDeleteWorkflow({
 		// console.log('[DeleteWorkflow] CALLING BACKEND', { toTrash, pathCount: summary.paths.length, jobId });
 
 		let backendResult: BackendDeleteSummary;
-		let usesStagingSystem = false;
 
 		// ⏱️ Track real backend deletion time
 		const backendStartTime = performance.now();
@@ -943,9 +945,7 @@ export async function runDeleteWorkflow({
 
 		try {
 			// Use router for smart delete support
-			const deleteResult = await executeDelete(summary.paths, { forceDelete: !toTrash });
-			usesStagingSystem = deleteResult.usesStagingSystem;
-			backendResult = { deleted: summary.paths, failed: [] };
+			backendResult = await executeDelete(summary.paths, { forceDelete: !toTrash, jobId });
 		} finally {
 			// ✅ GPS: End delete operation tracking
 			gps.endProcess(deleteOpId);
@@ -956,7 +956,7 @@ export async function runDeleteWorkflow({
 			? backendDoneTime - backendStartTime 
 			: performance.now() - backendStartTime;
 		console.log(
-			`⏱️ [DeleteWorkflow] Backend deletion completed in ${backendElapsed.toFixed(0)}ms (${(backendElapsed / 1000).toFixed(1)}s) - Tier ${tier}, ${backendResult.deleted.length} items, usesStagingSystem=${usesStagingSystem}, usedDoneEvent=${!!backendDoneTime}`
+			`[DeleteWorkflow] Backend returned ${backendResult.deleted.length} deleted items in ${backendElapsed.toFixed(0)}ms`
 		);
 		mark('Backend delete complete');
 
@@ -1013,9 +1013,6 @@ export async function runDeleteWorkflow({
 		}
 
 		try {
-			if (usesStagingSystem) {
-				throw new Error('skip-verification-for-staging');
-			}
 
 			// Build a fast lookup of already-known failed paths
 			const failedSetLower = new Set(failedItems.map((f) => f.path.toLowerCase()));
@@ -1076,9 +1073,7 @@ export async function runDeleteWorkflow({
 					details:
 						failedItems.length === 1
 							? info.details
-							: `${info.details}\n\nPlus ${
-									failedItems.length - 1
-								} other items couldn't be deleted.`,
+							: uiMessage("ui.copy.plus_other_items_couldn_t_be_deleted" /* {value1} Plus {value2} other items couldn't be deleted. */, "{value1}\n\nPlus {value2} other items couldn't be deleted.", { value1: (info.details), value2: (failedItems.length - 1) }),
 					timeoutMs: 8000
 				});
 			}
@@ -1090,9 +1085,8 @@ export async function runDeleteWorkflow({
 					failed: failedItems.length
 				});
 
-				// ✅ If snackbar was already completed by event handler,
-				//    update it with partial failure count
-				if (settledByEvent) {
+				// Show the verified partial result after the backend summary arrives.
+				if (!cancelAcknowledged) {
 					const settings = get(appSettings);
 					const undoDuration = tier === 1 && deleteForever ? 1 : settings.snackbarDuration;
 
@@ -1152,7 +1146,7 @@ export async function runDeleteWorkflow({
 		}
 
 		// ✅ Wait for backend "done" event OR manually complete if no event received
-		if (!settledByEvent && showSnackbar) {
+		if (!settledByEvent && showSnackbar && !partialFailureCount) {
 			console.log('[DeleteWorkflow] ℹ️ No backend event received, manually completing');
 
 			// ✅ Only trust backend-acknowledged cancellation
@@ -1338,7 +1332,7 @@ export function deriveDeleteFailureInfo(
 		const target = fileName ?? displayPath ?? 'selected item';
 		return {
 			reason: 'not-found',
-			title: 'Cannot find the file',
+			title: uiMessage("ui.copy.cannot_find_the_file" /* Cannot find the file */, "Cannot find the file"),
 			details: `The item ${target} no longer exists.\nIt may have been deleted or moved earlier.`,
 			displayPath,
 			fileName
@@ -1349,7 +1343,7 @@ export function deriveDeleteFailureInfo(
 		const target = displayPath ?? fileName ?? 'Selected item';
 		return {
 			reason: 'access-denied',
-			title: 'Couldn’t delete the file',
+			title: uiMessage("ui.copy.couldn_t_delete_the_file" /* Couldn’t delete the file */, "Couldn’t delete the file"),
 			details: `${target} couldn’t be moved to Trash.\nThe file is open or you don’t have permission.`,
 			displayPath,
 			fileName
@@ -1359,7 +1353,7 @@ export function deriveDeleteFailureInfo(
 	const target = displayPath ?? fileName ?? 'Selected items';
 	return {
 		reason: 'unknown',
-		title: 'Couldn’t delete the file',
+		title: uiMessage("ui.copy.couldn_t_delete_the_file" /* Couldn’t delete the file */, "Couldn’t delete the file"),
 		details: `${target} couldn’t be deleted.\n${message}`.trim(),
 		displayPath,
 		fileName

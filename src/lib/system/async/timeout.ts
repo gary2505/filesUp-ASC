@@ -8,7 +8,7 @@ export async function withTimeout<T>(
 ): Promise<T> {
 	const ctl = new AbortController();
 	const signal = external ? anySignal([ctl.signal, external]) : ctl.signal;
-	const t = setTimeout(() => ctl.abort(new TimeoutError(ms)), ms);
+	const t = ms === 0 ? undefined : setTimeout(() => ctl.abort(new TimeoutError(ms)), ms);
 	try {
 		if (signal.aborted) throw signal.reason ?? new CanceledError();
 		return await new Promise<T>((res, rej) => {

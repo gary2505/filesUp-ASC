@@ -1,6 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, onMount } from 'svelte';
 	import Button from '$lib/ui/tpl/button.svelte';
 	import CodeEditor from '$lib/P3/Preview/code-editor.svelte';
@@ -35,12 +36,12 @@
 	onDestroy(() => { active = false; generation++; });
 </script>
 
-<div class="flex min-h-0 min-w-0 flex-1 flex-col" role="region" aria-label="Document source text" aria-busy={loading}>
-	{#if loading}<p class="border-b border-base-300 px-3 py-2 text-xs text-base-content/60" role="status">Extracting document text…</p>{/if}
+<div class="flex min-h-0 min-w-0 flex-1 flex-col" role="region" aria-label={$uiText("ui.office_v1_2.document_source_text" /* Document source text */, "Document source text")} aria-busy={loading}>
+	{#if loading}<p class="border-b border-base-300 px-3 py-2 text-xs text-base-content/60" role="status">{$uiText("ui.office_v1_2.extracting_document_text" /* Extracting document text… */, "Extracting document text…")}</p>{/if}
 	{#if error}
 		<div class="flex items-center gap-3 border-b border-base-300 p-3">
-			<p class="min-w-0 flex-1 text-sm text-error" role="alert">Failed to extract text: {error}</p>
-			<Button id="office-source-retry" onclick={() => { requested = ''; }}>Retry</Button>
+			<p class="min-w-0 flex-1 text-sm text-error" role="alert">{$uiText("ui.copy.failed_to_extract_text" /* Failed to extract text: {value1} */, "Failed to extract text: {value1}", { value1: (error) })}</p>
+			<Button id="office-source-retry" onclick={() => { requested = ''; }}>{$uiText("gs.ignore.retry", "Retry")}</Button>
 		</div>
 	{/if}
 	<div class="min-h-0 flex-1"><CodeEditor content={text} readOnly fileExtension="txt" fontSize={Math.round(14 * zoom)} {onSave} /></div>

@@ -56,6 +56,8 @@ pub struct SaveAssessment {
     pub policy: SavePolicy,
     pub can_save: bool,
     pub findings: Vec<Finding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_findings: Option<Vec<Finding>>,
     /// Authorizes this exact generated output and revision, never another edit.
     pub assessment_id: String,
     pub destination: Option<String>,

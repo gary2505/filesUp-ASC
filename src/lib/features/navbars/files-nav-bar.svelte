@@ -14,10 +14,10 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { onMount } from 'svelte';
 	import ClipboardMenu from '$lib/features/clipboard/clipboard-tools.svelte';
-	import BookmarksBar from '$lib/features/bookmarks/bookmarks-bar.svelte';
 	import CompareBar from '$lib/features/compare/CompareBar.svelte';
 	import { compareModeCtrl } from '$lib/features/compare/compare-mode-controller.svelte';
 	const compareModeActive = $derived(compareModeCtrl.compareModeActive);
@@ -30,9 +30,16 @@ CRITICAL:
 		p1Visible
 	} from '$lib/stores/panelVisibility.store';
 	import { p23Actions, p23ShouldShow } from '$lib/stores/p23-panel.store';
+	import { p2Visible } from '$lib/stores/panelVisibility.store';
 	import { p3Mode } from '$lib/P3/Preview/stores/p3.store';
+	import ConverterEntry from '$lib/file-converter/converter-v1-0/entry.svelte';
 
-	let { tabType, currentPath = '' }: { tabType: string; currentPath?: string } = $props();
+	let { tabType, currentPath = '', onShowSidebar }: {
+		tabType: string;
+		currentPath?: string;
+		onShowSidebar?: () => void;
+	} = $props();
+	const showSidebar = $derived(!onShowSidebar && $sidebarVisible);
 
 	// Panel visibility toggle - cycles through: both visible → sidebar hidden → both hidden → P1 visible → both visible
 	function handlePanelToggle() {
@@ -109,21 +116,21 @@ CRITICAL:
 			<!-- Panel visibility toggle button (VS Code style) -->
 			<button
 				class="btn btn-ghost btn-xs h-6 w-6 p-0 min-h-0"
-				onclick={handlePanelToggle}
-				title={$panelVisibilityState === 0 || $panelVisibilityState === 3
-					? 'Hide Sidebar'
+				onclick={onShowSidebar ?? handlePanelToggle}
+				title={onShowSidebar ? $uiText("ui.common.show_sidebar" /* Show Sidebar */, "Show Sidebar") : $panelVisibilityState === 0 || $panelVisibilityState === 3
+					? $uiText("ui.copy.hide_sidebar" /* Hide Sidebar */, "Hide Sidebar")
 					: $panelVisibilityState === 1
-						? 'Hide MyPC Panel'
-						: 'Show MyPC Panel'}
+						? $uiText("ui.copy.hide_mypc_panel" /* Hide MyPC Panel */, "Hide MyPC Panel")
+						: $uiText("ui.copy.show_mypc_panel" /* Show MyPC Panel */, "Show MyPC Panel")}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor">
-					{#if $panelVisibilityState === 0 || $panelVisibilityState === 3}
+					{#if showSidebar && $p1Visible}
 						<!-- Both visible - full sidebar icon -->
 						<path
 							d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm1 0v12h3V2H1zm4 0v12h10V2H5z"
 						/>
-					{:else if $panelVisibilityState === 1}
-						<!-- Sidebar hidden - partial sidebar icon -->
+					{:else if showSidebar || $p1Visible}
+						<!-- One side panel visible -->
 						<path
 							d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm1 0v12h14V2H1z"
 							opacity="0.5"
@@ -173,20 +180,52 @@ CRITICAL:
 			{#if compareModeActive}
 				<CompareBar />
 			{:else}
-				<BookmarksBar {currentPath} onnavigate={handleBookmarkNavigate} />
+				{#await import('$lib/features/bookmarks/bookmarks-bar.svelte')}
+					<span class="loading loading-spinner loading-xs" role="status" aria-label={$uiText("ui.navbars.loading_bookmarks" /* Loading bookmarks */, "Loading bookmarks")}></span>
+				{:then { default: BookmarksBar }}
+					<BookmarksBar {currentPath} onnavigate={handleBookmarkNavigate} />
+				{:catch}
+					<span class="text-xs text-error" role="alert">{$uiText("ui.navbars.could_not_load_bookmarks" /* Could not load bookmarks. */, "Could not load bookmarks.")}</span>
+				{/await}
 			{/if}
 		</div>
 
 		<!-- RIGHT: action tools toggle + docked clipboard toolbar -->
 		<div class="flex items-center justify-end flex-shrink-0 gap-1">
+			{#if tabType === 'explorer'}<ConverterEntry />{/if}
+			<!-- P2 Files panel toggle (re-open after context menu "Close the panel"; hidden during preview) -->
+			{#if $p3Mode !== 'preview'}
+			<button
+				class="btn btn-ghost btn-xs h-6 w-6 p-0 min-h-0"
+				class:btn-active={$p2Visible}
+				onclick={() => p2Visible.update((v) => !v)}
+				title={$p2Visible ? $uiText("ui.copy.single_panel" /* Single panel */, "Single panel") : $uiText("ui.copy.double_panel" /* Double panel */, "Double panel")}
+				aria-label={$uiText("ui.navbars.toggle_files_panel" /* Toggle Files panel */, "Toggle Files panel")}
+			>
+				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor">
+					{#if $p2Visible}
+						<!-- Files panel visible: left | right panels -->
+						<path
+							d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm1 0v12h7.5V2H1zm8.5 0v12H15V2H9.5z"
+						/>
+					{:else}
+						<!-- Files panel hidden: right panel only -->
+						<path
+							d="M0 2a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1V2zm8.5 0v12H15V2H8.5z"
+						/>
+					{/if}
+				</svg>
+			</button>
+			{/if}
+
 			<!-- P23 Actions panel toggle button (hidden during preview) -->
 			{#if $p3Mode !== 'preview'}
 			<button
 				class="btn btn-ghost btn-xs h-6 w-6 p-0 min-h-0"
 				class:btn-active={$p23ShouldShow}
 				onclick={() => p23Actions.toggle()}
-				title={$p23ShouldShow ? 'Hide Action tools' : 'Show Action tools'}
-				aria-label="Toggle Action tools panel"
+				title={$p23ShouldShow ? $uiText("ui.copy.hide_action_tools" /* Hide Action tools */, "Hide Action tools") : $uiText("ui.copy.show_action_tools" /* Show Action tools */, "Show Action tools")}
+				aria-label={$uiText("ui.navbars.toggle_action_tools_panel" /* Toggle Action tools panel */, "Toggle Action tools panel")}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="currentColor">
 					{#if $p23ShouldShow}

@@ -1,4 +1,4 @@
-@import 'tailwindcss/base';
+@tailwind base;
 /*
  * ====================================================================
  * src/app.css - Base application styles
@@ -10,15 +10,32 @@
  * ====================================================================
  */
 
-@import 'tailwindcss/components';
-@import 'tailwindcss/utilities';
+@tailwind components;
+@tailwind utilities;
+
+/* Match the SVG and spinner boxes to the P0 navigation glyph size. */
+.p0-icon-bar button {
+	@apply text-lg;
+}
+
+.p0-icon-bar button > :is(svg, .loading) {
+	width: 1em;
+	height: 1em;
+}
+
+/* App typography and the System type scale. Settings override family and scale at runtime. */
+:root {
+	--app-font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	--system-font-scale: 1;
+	--system-size-sm: calc(0.875rem * var(--system-font-scale));
+	--system-size-md: calc(clamp(0.95rem, 1.45cqi, 1.2rem) * var(--system-font-scale));
+	--system-size-lg: calc(clamp(1.15rem, 2.2cqi, 1.8rem) * var(--system-font-scale));
+	--system-size-xl: calc(clamp(1.7rem, 3.5cqi, 3.15rem) * var(--system-font-scale));
+}
 
 /* Row tokens that work with all 13 DaisyUI themes - OKLCH format for v4 compatibility */
 :root,
 [data-theme] {
-	/* Font family from user settings */
-	--app-font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-
 	/* Row backgrounds */
 	--row-bg: oklch(var(--b1));
 	--row-hover-bg: oklch(var(--b2));
@@ -150,6 +167,17 @@ body {
 	font-family: var(--app-font-family);
 }
 
+.system-ui,
+.system-dialog-title {
+	font-family: var(--app-font-family);
+}
+
+.system-ui { font-size: var(--system-size-md); }
+.system-dialog-title { font-size: var(--system-size-lg); }
+.system-ui.system-text-sm,
+.system-ui .system-text-sm { font-size: var(--system-size-sm); }
+.system-ui :is(.btn, .select, .input, .badge, .kbd, .table) { font-size: inherit; }
+
 /* Prevent text selection on navigation elements to avoid Ctrl+A selecting header text */
 .tab-bar,
 .nav-bar,
@@ -172,6 +200,12 @@ body {
 	-moz-user-select: text;
 	-ms-user-select: text;
 	user-select: text;
+}
+
+.preview-active:is(.tree-row, [role='gridcell']) {
+	--preview-row-outline: 2px solid oklch(var(--p));
+	outline: var(--preview-row-outline);
+	outline-offset: -2px;
 }
 
 /* Focus Indicator Styles - Using Row Tokens */

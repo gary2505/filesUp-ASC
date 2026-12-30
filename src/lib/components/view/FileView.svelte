@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { viewMode, iconSize } from '$lib/P2/store/view.store';
 import {
 buildViewClasses,
@@ -94,7 +95,7 @@ dispatchEvent(ev);
 {:else}
 <!-- DETAILS -->
 <div class="overflow-auto rounded-lg border border-base-300">
-<div class={cls.container} role="table" aria-label="Details">
+<div class={cls.container} role="table" aria-label={$uiText("system.details", "Details")}>
 <!-- header -->
 <div class="table-header-group bg-base-200/60 sticky top-0 z-10">
 <div class="table-row">

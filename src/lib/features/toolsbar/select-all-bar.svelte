@@ -6,6 +6,7 @@
   No runes, Svelte 5 compatible
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	let {
 		total = 0,
 		onCopy = () => {},
@@ -91,12 +92,12 @@
 	<div
 		class="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-2xl shadow-xl bg-base-200 border border-base-300 px-4 py-2 flex gap-2 items-center z-50 animate-fade-in"
 		role="toolbar"
-		aria-label="Bulk actions"
+		aria-label={$uiText("ui.toolsbar.bulk_actions" /* Bulk actions */, "Bulk actions")}
 	>
 		<!-- Selection count -->
 		<span class="opacity-70 font-semibold text-sm">
 			{total}
-			{total === 1 ? 'item' : 'items'} selected
+			{total === 1 ? $uiText("ui.copy.item" /* item */, "item") : $uiText("ui.copy.items" /* items */, "items")} selected
 		</span>
 
 		<!-- Divider -->
@@ -104,14 +105,14 @@
 
 		<!-- Action buttons -->
 		{#if showCopy}
-			<button class="btn btn-sm btn-ghost gap-1" onclick={handleCopy} title="Copy (Ctrl+C)">
-				📋 Copy
+			<button class="btn btn-sm btn-ghost gap-1" onclick={handleCopy} title={$uiText("ui.toolsbar.copy_ctrl_c" /* Copy (Ctrl+C) */, "Copy (Ctrl+C)")}>
+				{$uiText("ui.toolsbar.copy" /* 📋 Copy */, "📋 Copy")}
 			</button>
 		{/if}
 
 		{#if showCut}
-			<button class="btn btn-sm btn-ghost gap-1" onclick={handleCut} title="Cut (Ctrl+X)">
-				✂️ Cut
+			<button class="btn btn-sm btn-ghost gap-1" onclick={handleCut} title={$uiText("ui.toolsbar.cut_ctrl_x" /* Cut (Ctrl+X) */, "Cut (Ctrl+X)")}>
+				{$uiText("ui.toolsbar.cut" /* ✂️ Cut */, "✂️ Cut")}
 			</button>
 		{/if}
 
@@ -119,22 +120,22 @@
 			<button
 				class="btn btn-sm btn-error gap-1"
 				onclick={handleDelete}
-				title="Delete (Delete key)"
+				title={$uiText("ui.toolsbar.delete_delete_key" /* Delete (Delete key) */, "Delete (Delete key)")}
 				disabled={isDeleting}
 			>
 				{#if isDeleting}
 					<span class="loading loading-spinner loading-xs"></span>
-					Deleting... {deleteProgress}%
+					{$uiText("ui.copy.deleting" /* Deleting... {value1}% */, "Deleting... {value1}%", { value1: (deleteProgress) })}
 				{:else}
-					🗑️ Delete
+					{$uiText("ui.syswatch.delete" /* 🗑️ Delete */, "🗑️ Delete")}
 				{/if}
 			</button>
 		{/if}
 
 		<!-- Deselect button -->
 		<div class="divider divider-horizontal mx-0"></div>
-		<button class="btn btn-sm btn-ghost" onclick={handleDeselect} title="Deselect all (Esc)">
-			✖️ Clear
+		<button class="btn btn-sm btn-ghost" onclick={handleDeselect} title={$uiText("ui.toolsbar.deselect_all_esc" /* Deselect all (Esc) */, "Deselect all (Esc)")}>
+			{$uiText("ui.toolsbar.clear" /* ✖️ Clear */, "✖️ Clear")}
 		</button>
 	</div>
 {/if}

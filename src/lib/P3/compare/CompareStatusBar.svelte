@@ -17,6 +17,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		compareActive,
 		compareStats,
@@ -100,30 +101,30 @@ PATTERN:
 		<!-- Stats badges -->
 		{#if stats && !isLoading}
 			<div class="flex items-center gap-1.5">
-				<div class="badge badge-sm badge-ghost" title="Total items compared">
-					{stats.total} items
+				<div class="badge badge-sm badge-ghost" title={$uiText("ui.p3.total_items_compared" /* Total items compared */, "Total items compared")}>
+					{$uiText("ui.copy.items_3" /* {value1} items */, "{value1} items", { value1: (stats.total) })}
 				</div>
 
 				{#if stats.same > 0}
-					<div class="badge badge-sm badge-success badge-outline" title="Identical items">
+					<div class="badge badge-sm badge-success badge-outline" title={$uiText("ui.p3.identical_items" /* Identical items */, "Identical items")}>
 						✓ {stats.same}
 					</div>
 				{/if}
 
 				{#if stats.different > 0}
-					<div class="badge badge-sm badge-warning badge-outline" title="Different items">
+					<div class="badge badge-sm badge-warning badge-outline" title={$uiText("ui.p3.different_items" /* Different items */, "Different items")}>
 						≠ {stats.different}
 					</div>
 				{/if}
 
 				{#if stats.leftOnly > 0}
-					<div class="badge badge-sm badge-info badge-outline" title="Only in left (P2)">
+					<div class="badge badge-sm badge-info badge-outline" title={$uiText("ui.p3.only_in_left_p2" /* Only in left (P2) */, "Only in left (P2)")}>
 						← {stats.leftOnly}
 					</div>
 				{/if}
 
 				{#if stats.rightOnly > 0}
-					<div class="badge badge-sm badge-secondary badge-outline" title="Only in right (P3)">
+					<div class="badge badge-sm badge-secondary badge-outline" title={$uiText("ui.p3.only_in_right_p3" /* Only in right (P3) */, "Only in right (P3)")}>
 						→ {stats.rightOnly}
 					</div>
 				{/if}

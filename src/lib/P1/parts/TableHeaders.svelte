@@ -1,5 +1,6 @@
 <!-- use only P1 panel Table Headers - Sortable column headers for Details view -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import SortChevron from '$lib/folderTree/parts/sort-chevron.svelte';
 	import type { SortKey, SortDir } from '$lib/folderTree/sort/sortTree';
@@ -119,7 +120,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span class="flex items-center gap-1">
-					Name
+					{$uiText("sortGroup.name", "Name")}
 					<SortChevron sortKey={mappedSortKey} {sortDir} me="name" />
 				</span>
 			</div>
@@ -132,7 +133,7 @@
 				role="presentation"
 				onmousedown={(e) => startResize(e, 'name')}
 				onclick={(e) => e.stopPropagation()}
-				title="Drag to resize column"
+				title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 			></div>
 		</th>
 		<th
@@ -147,7 +148,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span class="flex items-center gap-1">
-					Date modified
+					{$uiText("sortGroup.dateModified", "Date modified")}
 					<SortChevron sortKey={mappedSortKey} {sortDir} me="date" />
 				</span>
 			</div>
@@ -160,7 +161,7 @@
 				role="presentation"
 				onmousedown={(e) => startResize(e, 'dateModified')}
 				onclick={(e) => e.stopPropagation()}
-				title="Drag to resize column"
+				title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 			></div>
 		</th>
 		<th
@@ -175,7 +176,7 @@
 		>
 			<div class="flex items-center justify-end">
 				<span class="flex items-center gap-1">
-					Size
+					{$uiText("sortGroup.size", "Size")}
 					<SortChevron sortKey={mappedSortKey} {sortDir} me="size" />
 				</span>
 			</div>
@@ -188,7 +189,7 @@
 				role="presentation"
 				onmousedown={(e) => startResize(e, 'size')}
 				onclick={(e) => e.stopPropagation()}
-				title="Drag to resize column"
+				title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 			></div>
 		</th>
 		<th
@@ -203,7 +204,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span class="flex items-center gap-1">
-					Type
+					{$uiText("sortGroup.type", "Type")}
 					<SortChevron sortKey={mappedSortKey} {sortDir} me="type" />
 				</span>
 			</div>

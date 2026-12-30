@@ -107,10 +107,6 @@ async function getPdfJs(): Promise<PdfJsModule> {
 	return pdfjsPromise;
 }
 
-// 🔍 SEARCH: "pdf worker prewarm" - call at app startup so worker is ready before first PDF open
-// CRITICAL for next agent: fire-and-forget; never await this at startup — just kicks off the dynamic import
-export function prewarmPdfWorker(): void { void getPdfJs(); }
-
 export function stripPdfViewerHash(srcUrl: string | null | undefined): string {
 	if (!srcUrl) return '';
 	return srcUrl.split('#')[0] ?? srcUrl;

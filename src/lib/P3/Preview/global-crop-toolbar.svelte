@@ -11,6 +11,7 @@
   ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { cropToolbarStore, closeCropToolbar, setCropAspectRatio, type AspectRatio } from './crop-toolbar.store';
 
@@ -58,9 +59,9 @@
 	let toolbarEl: HTMLDivElement | null = $state(null);
 
 	// ── Aspect ratio options ──────────────────────────────────────────
-	const AR_OPTIONS: { key: AspectRatio; label: string; tip: string }[] = [
-		{ key: 'free',     label: 'Free',   tip: 'No aspect ratio lock.' },
-		{ key: 'original', label: 'Orig',   tip: 'Keeps the image\u2019s original aspect ratio.' },
+	const AR_OPTIONS: { key: AspectRatio; label: string; tip: string }[] = $derived([
+		{ key: 'free',     label: $uiText("ui.copy.free_2" /* Free */, "Free"),   tip: 'No aspect ratio lock.' },
+		{ key: 'original', label: $uiText("ui.copy.orig" /* Orig */, "Orig"),   tip: 'Keeps the image\u2019s original aspect ratio.' },
 		{ key: '1:1',      label: '1:1',    tip: 'Square' },
 		{ key: '2:1',      label: '2:1',    tip: 'Twitter/X' },
 		{ key: '4:5',      label: '4:5',    tip: 'Instagram portrait' },
@@ -69,7 +70,7 @@
 		{ key: '4:3',      label: '4:3',    tip: 'Classic compact cameras' },
 		{ key: '16:9',     label: '16:9',   tip: 'Most monitors / TV / video' },
 		{ key: '9:16',     label: '9:16',   tip: 'Stories / Reels / TikTok' },
-	];
+	]);
 
 	// ── Geometry constants ────────────────────────────────────────────
 	const BTN = 28;
@@ -289,7 +290,7 @@
 		onpointermove={onToolbarPointerMove}
 		onpointerup={onToolbarPointerUp}
 		role="toolbar"
-		aria-label="Crop controls"
+		aria-label={$uiText("ui.p3.crop_controls" /* Crop controls */, "Crop controls")}
 		tabindex="-1"
 	>
 		<div
@@ -300,7 +301,7 @@
 			class:items-stretch={tbOrientation === 'v'}
 		>
 			<!-- Drag handle -->
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 cursor-move" title="Drag" aria-label="Drag toolbar"
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 cursor-move" title={$uiText("ui.p3.drag" /* Drag */, "Drag")} aria-label={$uiText("ui.p3.drag_toolbar" /* Drag toolbar */, "Drag toolbar")}
 				onpointerdown={onGripPointerDown}>
 				<svg class="w-4 h-4 opacity-70" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 					<circle cx="8" cy="7" r="1.6"/><circle cx="16" cy="7" r="1.6"/>
@@ -325,8 +326,8 @@
 			<button
 				class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0"
 				onclick={() => callbacks?.onClear()}
-				title="Clear selection"
-				aria-label="Clear selection"
+				title={$uiText("ui.common.clear_selection", "Clear selection")}
+				aria-label={$uiText("ui.common.clear_selection", "Clear selection")}
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -340,25 +341,25 @@
 				class="btn btn-xs px-1.5 min-h-7 h-7 {!applied ? 'btn-primary' : 'btn-ghost'} disabled:opacity-40"
 				onclick={() => callbacks?.onApply()}
 				disabled={applied}
-				title="Apply crop (Enter)"
-				aria-label="Apply crop"
-			>Apply</button>
+				title={$uiText("ui.p3.apply_crop_enter" /* Apply crop (Enter) */, "Apply crop (Enter)")}
+				aria-label={$uiText("ui.p3.apply_crop" /* Apply crop */, "Apply crop")}
+			>{$uiText("gs.recent.customApply", "Apply")}</button>
 
 			<!-- Undo / Cancel -->
 			{#if applied}
 				<button
 					class="btn btn-xs px-1.5 min-h-7 h-7 btn-ghost"
 					onclick={() => callbacks?.onUndo?.()}
-					title="Undo crop"
-					aria-label="Undo crop"
-				>↩ Undo</button>
+					title={$uiText("ui.p3.undo_crop" /* Undo crop */, "Undo crop")}
+					aria-label={$uiText("ui.p3.undo_crop" /* Undo crop */, "Undo crop")}
+				>{$uiText("ui.p3.undo" /* ↩ Undo */, "↩ Undo")}</button>
 			{:else}
 				<button
 					class="btn btn-xs btn-ghost px-1.5 min-h-7 h-7"
 					onclick={() => callbacks?.onCancel()}
-					title="Cancel crop (Esc)"
-					aria-label="Cancel crop"
-				>Cancel</button>
+					title={$uiText("ui.p3.cancel_crop_esc" /* Cancel crop (Esc) */, "Cancel crop (Esc)")}
+					aria-label={$uiText("ui.p3.cancel_crop" /* Cancel crop */, "Cancel crop")}
+				>{$uiText("recent.cancel", "Cancel")}</button>
 			{/if}
 		</div>
 	</div>

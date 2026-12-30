@@ -1,5 +1,6 @@
 <!-- View Mode Controls - Clean Integration -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onrefreshView, oncreateFolder }: { onrefreshView?: () => void;
 	oncreateFolder?: () => void; } = $props();
@@ -10,12 +11,12 @@
 
 	// View mode options
 	const viewModes = ['list', 'grid', 'gallery', 'details'] as const;
-	const sizeOptions = [
-		{ value: 'xlarge', label: 'XL - Extra-large' },
-		{ value: 'large', label: 'L - Large' },
-		{ value: 'medium', label: 'M - Medium' },
-		{ value: 'small', label: 'S - Small' }
-	] as const;
+	const sizeOptions = $derived([
+		{ value: 'xlarge', label: $uiText("ui.foldertree.xl_extra_large" /* XL - Extra-large */, "XL - Extra-large") },
+		{ value: 'large', label: $uiText("ui.foldertree.l_large" /* L - Large */, "L - Large") },
+		{ value: 'medium', label: $uiText("ui.foldertree.m_medium" /* M - Medium */, "M - Medium") },
+		{ value: 'small', label: $uiText("ui.foldertree.s_small" /* S - Small */, "S - Small") }
+	] as const);
 
 	function handleViewModeChange(mode: (typeof viewModes)[number]) {
 		setViewMode(mode);
@@ -54,7 +55,7 @@
 					class="btn btn-sm"
 					class:btn-active={$viewMode === mode}
 					onclick={() => handleViewModeChange(mode)}
-					title="Switch to {mode} view"
+					title={$uiText("ui.copy.switch_to_view" /* Switch to {value1} view */, "Switch to {value1} view", { value1: (mode) })}
 				>
 					{#if mode === 'list'}
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
@@ -80,7 +81,7 @@
 		<!-- Icon Size Controls (only for grid/details) -->
 		{#if $viewMode !== 'list'}
 			<div class="ml-2 flex items-center gap-2">
-				<span class="text-xs opacity-60">Size</span>
+				<span class="text-xs opacity-60">{$uiText("sortGroup.size", "Size")}</span>
 				<select
 					class="select select-xs"
 					value={$iconSize}
@@ -106,9 +107,9 @@
 		{#if hasSelection}
 			<div class="selection-info">
 				<span class="text-sm opacity-70">
-					{selectionCount} selected
+					{$uiText("ui.copy.selected_3" /* {value1} selected */, "{value1} selected", { value1: (selectionCount) })}
 				</span>
-				<button class="btn btn-ghost btn-xs" onclick={clearSelection} title="Clear selection">
+				<button class="btn btn-ghost btn-xs" onclick={clearSelection} title={$uiText("ui.common.clear_selection", "Clear selection")}>
 					✕
 				</button>
 			</div>
@@ -119,8 +120,8 @@
 			<button
 				class="btn btn-sm btn-ghost"
 				onclick={handleCreateFolder}
-				title="Create new folder"
-				aria-label="Create new folder"
+				title={$uiText("ui.common.create_folder", "Create new folder")}
+				aria-label={$uiText("ui.common.create_folder", "Create new folder")}
 			>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 					<path
@@ -133,8 +134,8 @@
 			<button
 				class="btn btn-sm btn-ghost"
 				onclick={handleRefresh}
-				title="Refresh view"
-				aria-label="Refresh view"
+				title={$uiText("ui.common.refresh_view", "Refresh view")}
+				aria-label={$uiText("ui.common.refresh_view", "Refresh view")}
 			>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 					<path

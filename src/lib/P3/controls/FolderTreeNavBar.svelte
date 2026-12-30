@@ -1,12 +1,15 @@
 <!-- FolderTreeNavBar Component - Extracted from FolderTreePanel -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick, onMount } from 'svelte';
 	import SelectAllControl from '../selection/SelectAllControl.svelte';
 	import NewItemControl from '../../folderTree/controls/NewItemControl.svelte';
 	import NewViewControl from './NewViewControl.svelte';
 	import SortGroupControl from '../../folderTree/controls/sort-group-control.svelte';
+	import { activeTabId } from '$lib/features/tabs/active-tab-store';
 	import { sortGroupStore } from '$lib/P3/store/sortGroup.store';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
 
 	const log = createDebugLogger('FolderTreeNavBar');
 	const SCOPE = 'ui' as const;
@@ -387,16 +390,6 @@
 		onnavigate?.(targetPath);
 	}
 
-	// 🔍 SEARCH: "P3 navbar close button" | "FolderTreeNavBar close panel"
-	// CRITICAL for next agent:
-	// 1) The navbar close button is intentionally scoped to panelId === 'P3' only.
-	// 2) Use setVisible(false) for deterministic close instead of toggle semantics.
-	// 3) Keep this button at the far right so it does not disrupt breadcrumb width.
-	function handleClosePanel() {
-		if (panelId !== 'P3') return;
-		p3Actions.setVisible(false);
-	}
-
 	// ===== LOGGING =====
 	$effect(() => {
 		log.debug(SCOPE, 'state', 'NavBar state', {
@@ -507,7 +500,7 @@
 <div
 	class="folder-tree-navbar bg-green-200"
 	role="banner"
-	aria-label="Folder navigation toolbar"
+	aria-label={$uiText("ui.p3.folder_navigation_toolbar" /* Folder navigation toolbar */, "Folder navigation toolbar")}
 	bind:this={navbarElement}
 >
 	<!-- Left Section: Selection + Navigation -->
@@ -537,7 +530,7 @@
 		{/if}
 
 		{#if showNavButtons}
-			<div class="navbar-section-nav nav-group" role="group" aria-label="Folder navigation">
+			<div class="navbar-section-nav nav-group" role="group" aria-label={$uiText("ui.p3.folder_navigation" /* Folder navigation */, "Folder navigation")}>
 				<!-- ✅ NEW: Unified Back/Up button (Finder-style) -->
 				<UnifiedNavButton
 					panel={panelId}
@@ -552,8 +545,8 @@
 					class:nav-button--disabled={!canGoForward}
 					disabled={!canGoForward}
 					onclick={() => onforward?.()}
-					title={canGoForward ? `Forward to ${forwardFolderName} (Alt+→)` : 'No forward history'}
-					aria-label="Go forward"
+					title={canGoForward ? $uiText("ui.copy.forward_to_alt" /* Forward to {value1} (Alt+→) */, "Forward to {value1} (Alt+→)", { value1: (forwardFolderName) }) : $uiText("ui.copy.no_forward_history" /* No forward history */, "No forward history")}
+					aria-label={$uiText("system.go_forward" /* Go forward */, "Go forward")}
 				>
 					<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -586,10 +579,10 @@
 						onkeydown={handlePathEditKeydown}
 						onblur={handlePathEditBlur}
 						onclick={(e) => e.stopPropagation()}
-						placeholder="Enter path... (Alt+D)"
+						placeholder={$uiText("ui.p3.enter_path_alt_d" /* Enter path... (Alt+D) */, "Enter path... (Alt+D)")}
 						spellcheck={false}
-						aria-label="Edit current path"
-						title={pathValidationMessage || 'Enter folder path'}
+						aria-label={$uiText("ui.p3.edit_current_path" /* Edit current path */, "Edit current path")}
+						title={pathValidationMessage || $uiText("ui.copy.enter_folder_path" /* Enter folder path */, "Enter folder path")}
 						size={Math.max(12, Math.min(editValue.length + 5, 80))}
 					/>
 					{#if pathValidationState !== 'idle'}
@@ -647,21 +640,15 @@
 		<div class="navbar-right">
 			<!-- Default: Include the complex popup components -->
 			<div class="flex items-center gap-2">
-				<NewViewControl disabled={loading} />
-				<SortGroupControl store={sortGroupStore} />
+				{#key $activeTabId}
+					<NewViewControl disabled={loading} />
+					<SortGroupControl store={sortGroupStore} />
+				{/key}
 			</div>
-			{#if panelId === 'P3'}
-				<button
-					type="button"
-					class="panel-close-button"
-					onclick={handleClosePanel}
-					title="Close panel"
-					aria-label="Close panel"
-				>
-					✕
-				</button>
-			{/if}
 		</div>
+	{/if}
+	{#if panelId === 'P3'}
+		<PanelCloseButton class="ml-auto" onclick={() => p3Actions.setVisible(false)} />
 	{/if}
 </div>
 
@@ -858,36 +845,6 @@
 		align-items: center;
 		gap: 4px;
 		flex-shrink: 0;
-	}
-
-	.panel-close-button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		margin-left: 2px;
-		border: none;
-		border-radius: 4px;
-		background: transparent;
-		color: hsl(var(--bc) / 0.65);
-		cursor: pointer;
-		font-size: 12px;
-		line-height: 1;
-		transition:
-			background-color 0.15s ease,
-			color 0.15s ease;
-	}
-
-	.panel-close-button:hover {
-		background-color: hsl(var(--bc) / 0.08);
-		color: hsl(var(--bc));
-	}
-
-	.panel-close-button:focus-visible {
-		outline: 2px solid hsl(var(--p) / 0.45);
-		outline-offset: 1px;
 	}
 
 	/* Responsive behavior */

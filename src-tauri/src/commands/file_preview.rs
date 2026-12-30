@@ -1,10 +1,13 @@
 // src-tauri/src/commands/file_preview.rs
+use super::search_ignore::{Gitignore, GITIGNORE_FILE};
+use crate::cancel::{self, OpHandle, E_CANCELED};
 use std::fs;
 use std::io::{BufReader, Read};
 use std::path::Path;
 use std::time::SystemTime;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use tauri::{command, AppHandle};
+use walkdir::WalkDir;
 
 #[derive(serde::Serialize)]
 pub struct FileInfo {
@@ -186,14 +189,166 @@ pub async fn get_file_metadata(path: String) -> Result<FileMetadata, String> {
 
 #[command]
 pub async fn read_directory(path: String) -> Result<Vec<DirectoryItem>, String> {
-    let dir_path = Path::new(&path);
+    read_directory_items(Path::new(&path))
+}
+
+#[derive(serde::Serialize)]
+pub struct PickerDirectory {
+    path: String,
+    parent: Option<String>,
+    entries: Vec<DirectoryItem>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PickerFileKind {
+    Documents,
+    Images,
+}
+
+#[command]
+pub async fn read_picker_directory(
+    path: Option<String>,
+    kind: PickerFileKind,
+    extensions: Vec<String>,
+    document_library: Option<bool>,
+    op_id: Option<String>,
+) -> Result<PickerDirectory, String> {
+    let request_id = op_id.unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+    let handle = cancel::register_op(&request_id);
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        let path = path.map(std::path::PathBuf::from)
+            .or_else(|| {
+                let default = match kind {
+                    PickerFileKind::Documents => dirs::document_dir(),
+                    PickerFileKind::Images => dirs::picture_dir(),
+                };
+                default.filter(|path| path.is_dir())
+            })
+            .or_else(dirs::home_dir)
+            .ok_or_else(|| "Could not find a starting folder".to_string())?;
+
+        let entries = picker_directory_entries(&path, kind, &extensions, document_library.unwrap_or(false), &handle)?;
+
+        Ok(PickerDirectory {
+            path: path.to_string_lossy().into_owned(),
+            parent: path.parent().map(|parent| parent.to_string_lossy().into_owned()),
+            entries,
+        })
+    })
+    .await;
+    cancel::cleanup_op(&request_id);
+    result.map_err(|error| error.to_string())?
+}
+
+fn picker_directory_entries(
+    folder: &Path,
+    kind: PickerFileKind,
+    extensions: &[String],
+    document_library: bool,
+    handle: &OpHandle,
+) -> Result<Vec<DirectoryItem>, String> {
+    if cancel::is_canceled(handle) {
+        return Err(E_CANCELED.into());
+    }
+
+    let mut rules = Vec::new();
+    if document_library {
+        rules.extend(folder.ancestors().filter_map(Gitignore::load));
+    }
+    let mut entries = Vec::new();
+    for entry in read_directory_items(folder)? {
+        if cancel::is_canceled(handle) {
+            return Err(E_CANCELED.into());
+        }
+        let path = Path::new(&entry.path);
+        let visible = if document_library && is_gitignore_file(path, entry.is_directory) {
+            true
+        } else if ignored_by(path, entry.is_directory, &rules) {
+            false
+        } else if entry.is_directory {
+            !document_library || folder_has_files(path, &rules, handle)?
+        } else {
+            match path.extension() {
+                Some(extension) => extension.to_str().is_some_and(|extension| {
+                    extensions.iter().any(|allowed| allowed.eq_ignore_ascii_case(extension))
+                }),
+                None => matches!(kind, PickerFileKind::Documents) && is_extensionless_text(path),
+            }
+        };
+        if visible {
+            entries.push(entry);
+        }
+    }
+    Ok(entries)
+}
+
+fn is_gitignore_file(path: &Path, is_dir: bool) -> bool {
+    !is_dir && path.file_name().is_some_and(|name| name.eq_ignore_ascii_case(GITIGNORE_FILE))
+}
+
+fn ignored_by(path: &Path, is_dir: bool, rules: &[Gitignore]) -> bool {
+    rules.iter().find_map(|rule| rule.decision(path, is_dir)).unwrap_or(false)
+}
+
+fn folder_has_files(folder: &Path, inherited: &[Gitignore], handle: &OpHandle) -> Result<bool, String> {
+    let mut walk = WalkDir::new(folder).min_depth(1).into_iter();
+    while let Some(entry) = walk.next() {
+        if cancel::is_canceled(handle) {
+            return Err(E_CANCELED.into());
+        }
+        let Ok(entry) = entry else {
+            // An unreadable branch is still navigable in the grid.
+            return Ok(true);
+        };
+        let path = entry.path();
+        let is_link = entry.path_is_symlink();
+        let is_dir = entry.file_type().is_dir() || (is_link && path.is_dir());
+        // A reachable nested .gitignore is itself visible, so only inherited rules
+        // are needed to decide whether this branch has any files.
+        if !is_gitignore_file(path, is_dir) && ignored_by(path, is_dir, inherited) {
+            if entry.file_type().is_dir() {
+                walk.skip_current_dir();
+            }
+        } else if entry.file_type().is_file() || (is_link && (is_dir || path.is_file())) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn is_extensionless_text(path: &Path) -> bool {
+    const SAMPLE_BYTES: usize = 4096;
+    if !path.is_file() {
+        return false;
+    }
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    let mut bytes = Vec::with_capacity(SAMPLE_BYTES);
+    if file.take(SAMPLE_BYTES as u64).read_to_end(&mut bytes).is_err()
+        || bytes.iter().any(|byte| byte.is_ascii_control() && !byte.is_ascii_whitespace())
+        || image::guess_format(&bytes).is_ok()
+        || std::str::from_utf8(&bytes).is_err_and(|error| {
+            error.error_len().is_some() || bytes.len() < SAMPLE_BYTES
+        })
+    {
+        return false;
+    }
+
+    let text = String::from_utf8_lossy(&bytes);
+    let text = text.trim_start_matches('\u{feff}').trim_start();
+    !(text.starts_with("<svg") || (text.starts_with("<?xml") && text.contains("<svg")))
+}
+
+fn read_directory_items(dir_path: &Path) -> Result<Vec<DirectoryItem>, String> {
 
     if !dir_path.exists() {
-        return Err(format!("Directory does not exist: {}", path));
+        return Err(format!("Directory does not exist: {}", dir_path.display()));
     }
 
     if !dir_path.is_dir() {
-        return Err(format!("Path is not a directory: {}", path));
+        return Err(format!("Path is not a directory: {}", dir_path.display()));
     }
 
     let entries = fs::read_dir(dir_path).map_err(|e| e.to_string())?;
@@ -233,16 +388,118 @@ pub async fn read_directory(path: String) -> Result<Vec<DirectoryItem>, String> 
     Ok(items)
 }
 
-#[command]
-pub async fn write_text_file(path: String, contents: String) -> Result<(), String> {
-    // Ensure parent directory exists
-    if let Some(parent) = Path::new(&path).parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+#[cfg(test)]
+mod picker_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn text_save_rejects_stale_and_locked_sources() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("source.rs");
+        let save = |original: Option<&str>| {
+            super::write_text_file(
+                path.to_string_lossy().into_owned(),
+                "edited".into(),
+                original.map(str::to_owned),
+                None,
+            )
+        };
+        fs::write(&path, "external").unwrap();
+        assert!(save(None).await.is_err());
+        assert!(save(Some("old")).await.is_err());
+        fs::write(dir.path().join("~$source.rs"), "owner").unwrap();
+        assert!(save(Some("external")).await.is_err());
+        assert_eq!(fs::read_to_string(&path).unwrap(), "external");
+        fs::remove_file(dir.path().join("~$source.rs")).unwrap();
+        save(Some("external")).await.unwrap();
+        assert_eq!(fs::read_to_string(path).unwrap(), "edited");
     }
-    
-    fs::write(&path, contents).map_err(|e| e.to_string())
+
+    #[test]
+    fn document_library_prunes_folders_and_applies_nested_gitignore_rules() {
+        let fixture = tempfile::tempdir().unwrap();
+        let root = fixture.path();
+        for folder in ["chain/deeper", "empty/deeper", "ignored", "ignored-files", "kept/deeper", "kept/sibling"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+        }
+        for (path, content) in [
+            (".gitignore", ".gitignore\n/ignored/\n*.log\n/kept/hidden.txt\n"),
+            ("chain/deeper/blank.txt", ""),
+            ("ignored/file.txt", "hidden"),
+            ("ignored-files/only.log", "hidden"),
+            ("root.log", "hidden"),
+            ("kept/hidden.txt", "hidden"),
+            ("kept/deeper/.gitignore", "!keep.log\n"),
+            ("kept/deeper/keep.log", ""),
+            ("kept/sibling/keep.log", "hidden"),
+        ] {
+            fs::write(root.join(path), content).unwrap();
+        }
+
+        let request_id = uuid::Uuid::new_v4().to_string();
+        let handle = cancel::register_op(&request_id);
+        let list = |folder: &Path, library| {
+            picker_directory_entries(folder, PickerFileKind::Documents, &["txt".into(), "log".into()], library, &handle)
+                .map(|entries| entries.into_iter().map(|entry| entry.name).collect::<Vec<_>>())
+        };
+        let root_entries = list(root, true);
+        let kept_entries = list(&root.join("kept"), true);
+        let nested_entries = list(&root.join("kept/deeper"), true);
+        let picker_entries = list(root, false);
+        cancel::cleanup_op(&request_id);
+
+        assert_eq!(root_entries.unwrap(), ["chain", "kept", ".gitignore"]);
+        assert_eq!(kept_entries.unwrap(), ["deeper"]);
+        assert_eq!(nested_entries.unwrap(), [".gitignore", "keep.log"]);
+        assert_eq!(picker_entries.unwrap(), ["chain", "empty", "ignored", "ignored-files", "kept", ".gitignore", "root.log"]);
+    }
 }
 
+#[command]
+pub async fn document_access(path: String) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        Ok(filesup_office::document_lock::check(Path::new(&path)).is_ok())
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[command]
+pub async fn write_text_file(
+    path: String,
+    contents: String,
+    original: Option<String>,
+    replace_internal: Option<bool>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = Path::new(&path);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        let internal = replace_internal.unwrap_or(false);
+        if internal {
+            let root = dirs::config_dir().ok_or("Missing configuration directory")?.join("filesUP");
+            let parent = path.parent().ok_or("Missing parent directory")?;
+            if !parent.canonicalize().map_err(|e| e.to_string())?
+                .starts_with(root.canonicalize().map_err(|e| e.to_string())?) {
+                return Err("Internal writes require an app data path".into());
+            }
+        }
+        let create_new = original.is_none() && !internal;
+        super::document_drafts::atomic_document_write(path, |file| {
+            std::io::Write::write_all(file, contents.as_bytes()).map_err(|e| e.to_string())
+        }, || {
+            if let Some(original) = original {
+                let mut source = fs::File::open(path).map_err(|e| e.to_string())?;
+                let mut digest = blake3::Hasher::new();
+                std::io::copy(&mut source, &mut digest).map_err(|e| e.to_string())?;
+                if digest.finalize() != blake3::hash(original.as_bytes()) {
+                    return Err("The document changed on disk. Reload it before saving.".into());
+                }
+            }
+            Ok(())
+        }, create_new)
+    }).await.map_err(|e| e.to_string())?
+}
+ 
 #[command]
 pub async fn get_app_data_dir(_app: AppHandle) -> Result<String, String> {
     dirs::config_dir()

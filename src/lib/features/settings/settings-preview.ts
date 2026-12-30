@@ -20,6 +20,9 @@ export type PreviewSettings = {
 	code: {
 		useCodeEditor: boolean;
 		wordWrap: boolean;
+		/** One-time migration marker: legacy persisted wordWrap:false was the silent old
+		 *  default; once flipped to the new ON default, deliberate OFF stays sticky. */
+		wordWrapMigrated?: boolean;
 		syntaxColors: SyntaxColorOverrides;
 	};
 	markdown: { renderInWorker: boolean };
@@ -39,7 +42,7 @@ const DEFAULTS: PreviewSettings = {
 	showSaveChangesPreviewDialog: true,
 	isUserRulesOff: false,
 	pdf: { openInIframe: true, defaultZoom: 'fit' },
-	code: { useCodeEditor: true, wordWrap: false, syntaxColors: {} },
+	code: { useCodeEditor: true, wordWrap: true, syntaxColors: {} },
 	markdown: { renderInWorker: false },
 	docView: { defaultMode: 'normal', zoom: 1, byExt: {} }
 };
@@ -133,6 +136,7 @@ function validatePreviewSettings(parsed: any): PreviewSettings {
 					typeof parsed.code?.wordWrap === 'boolean'
 						? parsed.code.wordWrap
 						: DEFAULTS.code.wordWrap,
+				wordWrapMigrated: parsed.code?.wordWrapMigrated === true,
 				syntaxColors: syntax.editorSyntaxColors
 			},
 			markdown: {
@@ -154,6 +158,14 @@ function validatePreviewSettings(parsed: any): PreviewSettings {
 				byExt: validateDocViewByExt(parsed.docView?.byExt)
 			}
 		};
+
+		// One-time migration: word wrap is ON by default now (status-bar toggle + Alt+Z).
+		// Legacy persisted `false` was the silent old default, not a choice — flip once;
+		// after this the marker keeps a deliberately toggled OFF sticky.
+		if (!validatedSettings.code.wordWrapMigrated) {
+			validatedSettings.code.wordWrap = true;
+			validatedSettings.code.wordWrapMigrated = true;
+		}
 
 		return validatedSettings;
 	} catch (error) {

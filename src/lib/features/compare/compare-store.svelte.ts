@@ -119,8 +119,6 @@ function isVisibleByFilter(filter: CompareFilter, status: NodeStatus): boolean {
 	}
 }
 
-let unlisten: null | (() => void) = null;
-
 function computeVisibleKeys(s: CompareState): string[] {
 	if (s.filter === 'all') return s.keys;
 	const out: string[] = [];
@@ -132,9 +130,11 @@ function computeVisibleKeys(s: CompareState): string[] {
 	return out;
 }
 
-function createCompareStore() {
+export function createCompareStore() {
 	let state = $state<CompareState>(freshState());
 	let recompareTimer: ReturnType<typeof setTimeout> | null = null;
+	let unlisten: (() => void) | null = null;
+	let runId = 0;
 	
 	// Auto-computed visible keys based on filter
 	let visibleKeys = $derived(computeVisibleKeys(state));
@@ -169,35 +169,66 @@ function createCompareStore() {
 		}
 	}
 
-	async function start(req: CompareRequest) {
-		if (state.active) await stop();
+	async function subscribeAndStart(req: CompareRequest, currentRun: number, accept: (ev: CompareEvent) => void) {
+		const earlyEvents: CompareEvent[] = [];
+		let sessionId: string | null = null;
+		function acceptForSession(ev: CompareEvent) {
+			if (readSessionId(ev) !== sessionId) return;
+			if (ev.type === 'Cancelled') {
+				state.active = false;
+				state.phase = 'cancelled';
+			} else if (ev.type === 'Error') {
+				state.active = false;
+				state.phase = 'error';
+				state.error = ev.data.message;
+			} else {
+				accept(ev);
+			}
+		}
+		const subscription = subscribeCompareEvents((ev) => {
+			if (sessionId) acceptForSession(ev);
+			else earlyEvents.push(ev);
+		});
+		unlisten = subscription.dispose;
+		try {
+			await subscription.ready;
+			if (currentRun !== runId) return;
+			const out = await runCompareStartFlow(req);
+			if (currentRun !== runId) {
+				await compareCancel(out.sessionId).catch(() => {});
+				return;
+			}
+			sessionId = out.sessionId;
+			state.sessionId = sessionId;
+			state.options = req.options;
+			state.active = true;
+			state.phase = 'running';
+			state.error = null;
+			for (const ev of earlyEvents) acceptForSession(ev);
+		} catch (error) {
+			if (currentRun !== runId) return;
+			unlisten?.();
+			unlisten = null;
+			state.phase = 'error';
+			state.error = String(error);
+			throw error;
+		}
+	}
 
+	async function start(req: CompareRequest) {
+		void stop();
+		const currentRun = ++runId;
 
 		// Reset to starting state
 		resetState({
+			leftPath: req.leftPath,
+			rightPath: req.rightPath,
 			options: req.options,
 			active: false,
 			phase: 'starting' as ComparePhase
 		});
 
-		// FIX: Subscribe to events BEFORE invoking the Tauri command to avoid
-		// race condition where backend completes before listener is set up.
-		// Buffer early events and replay after sessionId is known.
-		const earlyEvents: CompareEvent[] = [];
-		let sessionKnown = false;
-
-		function handleEvent(ev: CompareEvent) {
-			if (!sessionKnown) {
-				earlyEvents.push(ev);
-				return;
-			}
-			processEvent(ev);
-		}
-
 		function processEvent(ev: CompareEvent) {
-			const sid = readSessionId(ev);
-			if (state.sessionId && sid && sid !== state.sessionId) return;
-
 			switch (ev.type) {
 				case 'SessionStarted':
 					state.phase = 'running';
@@ -237,42 +268,25 @@ function createCompareStore() {
 			}
 		}
 
-		unlisten = subscribeCompareEvents(handleEvent);
-
-		const out = await runCompareStartFlow(req);
-
-		// Update to running state
-		state.active = true;
-		state.phase = 'running';
-		state.sessionId = out.sessionId;
-		state.leftPath = req.leftPath;
-		state.rightPath = req.rightPath;
-		state.options = req.options;
-		state.error = null;
-
-		// Replay any events that arrived before sessionId was set
-		sessionKnown = true;
-		if (earlyEvents.length > 0) {
-			for (const ev of earlyEvents) {
-				processEvent(ev);
-			}
-		}
-
+		await subscribeAndStart(req, currentRun, processEvent);
 	}
 
 	async function stop() {
-		if (!state.sessionId) return;
+		runId += 1;
+		if (recompareTimer) clearTimeout(recompareTimer);
+		recompareTimer = null;
+		unlisten?.();
+		unlisten = null;
+		const sessionId = state.sessionId;
+		state.sessionId = null;
+		if (state.phase !== 'idle') state.phase = 'cancelled';
+		state.active = false;
+		if (!sessionId) return;
 		try {
-			await compareCancel(state.sessionId);
+			await compareCancel(sessionId);
 		} catch (e) {
 			console.error('[compareStore] cancel error:', e);
 		}
-		if (unlisten) {
-			unlisten();
-			unlisten = null;
-		}
-		state.active = false;
-		state.phase = 'cancelled';
 	}
 
 	function setFilter(filter: CompareFilter) {
@@ -284,10 +298,7 @@ function createCompareStore() {
 	}
 
 	function reset() {
-		if (unlisten) {
-			unlisten();
-			unlisten = null;
-		}
+		void stop();
 		resetState({ filter: 'all' }); // full reset including filter
 	}
 
@@ -328,29 +339,21 @@ function createCompareStore() {
 			if (!lp || !rp) {
 				return;
 			}
+			const currentRun = ++runId;
+			unlisten?.();
+			unlisten = null;
 
 			// Cancel previous session without clearing visible data
-			if (state.sessionId) {
-				try { await compareCancel(state.sessionId); } catch (_) { /* ignore */ }
-			}
-			if (unlisten) { unlisten(); unlisten = null; }
+			const previousSession = state.sessionId;
+			state.sessionId = null;
+			if (previousSession) await compareCancel(previousSession).catch(() => {});
+			if (currentRun !== runId) return;
 
 			// Shadow collections: accumulate new results here
 			const shadowNodes = new Map<string, CompareNode>();
 			const shadowKeys: string[] = [];
 
-			const earlyEvents: CompareEvent[] = [];
-			let sessionKnown = false;
-
-			function handleEvent(ev: CompareEvent) {
-				if (!sessionKnown) { earlyEvents.push(ev); return; }
-				processEvent(ev);
-			}
-
 			function processEvent(ev: CompareEvent) {
-				const sid = readSessionId(ev);
-				if (state.sessionId && sid && sid !== state.sessionId) return;
-
 				switch (ev.type) {
 					case 'SessionStarted':
 						state.phase = 'running';
@@ -383,25 +386,13 @@ function createCompareStore() {
 				}
 			}
 
-			unlisten = subscribeCompareEvents(handleEvent);
-
 			const req: CompareRequest = {
 				mode: opts.mode ?? 'two-way',
 				leftPath: lp,
 				rightPath: rp,
 				options: opts
 			};
-			const out = await runCompareStartFlow(req);
-
-			state.sessionId = out.sessionId;
-			state.leftPath = lp;
-			state.rightPath = rp;
-			state.options = opts;
-			state.phase = 'running';
-			state.active = true;
-
-			sessionKnown = true;
-			for (const ev of earlyEvents) processEvent(ev);
+			await subscribeAndStart(req, currentRun, processEvent).catch(() => {});
 		},
 		/**
 		 * Debounced recompare — safe to call from many places; collapses rapid calls.

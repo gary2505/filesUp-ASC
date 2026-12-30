@@ -342,9 +342,51 @@ pub async fn open_in_terminal(path: String) -> Result<(), String> {
 
 /// Restore files/folders from trash/recycle bin
 #[tauri::command]
-pub async fn restore_from_trash(paths: Vec<String>) -> Result<(), String> {
+pub async fn restore_from_trash(
+    paths: Vec<String>,
+    trash_id: Option<String>,
+    capture_identity: Option<bool>,
+) -> Result<Option<String>, String> {
+    use crate::ops::preview_trash::{preview_file_identity, preview_volume_available};
+
     if paths.is_empty() {
         return Err("No paths provided".into());
+    }
+    let capture_identity = capture_identity.unwrap_or(false);
+
+    if let Some(trash_id) = trash_id {
+        return tokio::task::spawn_blocking(move || {
+            let trash_id = std::ffi::OsStr::new(&trash_id);
+            for attempt in 0..3 {
+                if attempt > 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
+                let item = list()
+                    .map_err(|error| error.to_string())?
+                    .into_iter()
+                    .find(|item| item.id == trash_id);
+                if let Some(item) = item {
+                    let original = item.original_path();
+                    restore_all([item]).map_err(|error| error.to_string())?;
+                    original
+                        .try_exists()
+                        .map_err(|error| error.to_string())?
+                        .then_some(())
+                        .ok_or_else(|| "The image could not be restored to its original folder.".to_string())?;
+                    return Ok(if capture_identity {
+                        preview_file_identity(&original).ok()
+                    } else {
+                        None
+                    });
+                }
+            }
+            if !preview_volume_available(Path::new(&paths[0])) {
+                return Err("The image's original drive is unavailable.".into());
+            }
+            Err("preview_trash_item_missing".into())
+        })
+        .await
+        .map_err(|error| error.to_string())?;
     }
     
     eprintln!("[restore_from_trash] Attempting to restore {} paths", paths.len());
@@ -433,7 +475,11 @@ pub async fn restore_from_trash(paths: Vec<String>) -> Result<(), String> {
         Ok(()) => {
             eprintln!("[restore_from_trash] ✓ Restore successful - {} items restored", paths.len());
             eprintln!("[restore_from_trash] ℹ️  Note: If folder shows 0 files in Properties, wait a few seconds for Windows to update, or refresh the folder");
-            Ok(())
+            Ok(if capture_identity {
+                preview_file_identity(&requested_paths[0]).ok()
+            } else {
+                None
+            })
         }
         Err(e) => {
             let err_msg = format!("Restore failed: {}", e);

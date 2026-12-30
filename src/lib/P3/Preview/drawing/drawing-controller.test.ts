@@ -3,6 +3,8 @@ import { DrawingController } from './drawing-controller.svelte';
 import { getSelectionHandles } from './drawing-selection';
 import { handleDrawingShortcut } from './drawing-shortcuts';
 
+const roomFaceAndEdges = ['room-face', 'room-e1', 'room-e2', 'room-e3', 'room-e4'];
+
 describe('drawing controller visibility toggles', () => {
 	it('defaults Smart Guides to enabled with snapping and 6px tolerance', () => {
 		const controller = new DrawingController();
@@ -24,22 +26,21 @@ describe('drawing controller visibility toggles', () => {
 		expect(controller.smartGuides.tolerancePx).toBe(8);
 	});
 
-	it('auto-shows rulers for large images and allows toggle off/on', () => {
+	it('keeps rulers hidden by default on large images and preserves explicit visibility', () => {
 		const controller = new DrawingController();
 		controller.setImageContext('large.png', 2200, 1200);
 
+		expect(controller.isShowRules).toBe(false);
+		expect(controller.isUserRulesOff).toBe(false);
+
+		controller.toggleRulers();
+		controller.setImageContext('another-large.png', 2600, 1600);
 		expect(controller.isShowRules).toBe(true);
 		expect(controller.isUserRulesOff).toBe(false);
 
 		controller.toggleRulers();
-
 		expect(controller.isUserRulesOff).toBe(true);
 		expect(controller.isShowRules).toBe(false);
-
-		controller.toggleRulers();
-
-		expect(controller.isUserRulesOff).toBe(false);
-		expect(controller.isShowRules).toBe(true);
 	});
 
 	it('keeps rulers auto-hidden for small images until user opens them', () => {
@@ -161,8 +162,10 @@ describe('drawing controller geometry default widths', () => {
 		controller.items = [line('base-line', 0.2, 0.2, 0.5, 0.2)];
 		controller.setTool('line');
 
-		controller.beginDraw({ x: 0.4, y: 0.2 });
-		controller.updateDraw({ x: 0.8, y: 0.2 });
+		// Alt starts a draft over the existing line body instead of moving it.
+		controller.beginDraw({ x: 0.4, y: 0.2 }, { alt: true });
+		controller.updateDraw({ x: 0.8, y: 0.2 }, { alt: true });
+		expect(controller.draftItem?.type).toBe('line');
 		controller.commitDraw();
 
 		expect(controller.items.filter((item) => item.type === 'line')).toHaveLength(1);
@@ -195,22 +198,22 @@ describe('drawing controller geometry default widths', () => {
 		expect(controller.selectedItemIds).toEqual(['base-line']);
 	});
 
-	it('keeps a near-parallel line separate when it is offset by more than 1 display pixel', () => {
+	it('keeps non-overlapping narrow parallel lines separate beyond the 1px tolerance', () => {
 		const controller = new DrawingController();
 		controller.setEnabled(true);
 		controller.displayW = 100;
 		controller.displayH = 100;
-		controller.items = [line('base-line', 0.2, 0.2, 0.8, 0.2)];
+		controller.items = [line('base-line', 0.2, 0.2, 0.8, 0.2, 1)];
 		controller.setTool('line');
+		controller.setWidthManual(1);
 
-		controller.beginDraw({ x: 0.2, y: 0.22 });
-		controller.updateDraw({ x: 0.8, y: 0.22 });
+		controller.beginDraw({ x: 0.2, y: 0.22 }, { alt: true });
+		controller.updateDraw({ x: 0.8, y: 0.22 }, { alt: true });
 		controller.commitDraw();
 
 		expect(controller.items.filter((item) => item.type === 'line')).toHaveLength(2);
-		expect(controller.selectedItem?.type).toBe('line');
-		if (!controller.selectedItem || controller.selectedItem.type !== 'line') return;
-		expect(controller.selectedItem.id).not.toBe('base-line');
+		expect(controller.items.at(-1)).toMatchObject({ type: 'line', y1: 0.22, y2: 0.22 });
+		expect(controller.selectedItemIds).toEqual([]);
 	});
 
 	it('merges thick visually overlapping partial lines into one shared edge instead of stacking bars', () => {
@@ -221,8 +224,9 @@ describe('drawing controller geometry default widths', () => {
 		controller.items = [line('base-line', 0.2, 0.2, 0.5, 0.2, 20)];
 		controller.setTool('line');
 
-		controller.beginDraw({ x: 0.4, y: 0.25 });
-		controller.updateDraw({ x: 0.8, y: 0.25 });
+		controller.beginDraw({ x: 0.4, y: 0.25 }, { alt: true });
+		controller.updateDraw({ x: 0.8, y: 0.25 }, { alt: true });
+		expect(controller.draftItem?.type).toBe('line');
 		controller.commitDraw();
 
 		expect(controller.items.filter((item) => item.type === 'line')).toHaveLength(1);
@@ -668,14 +672,14 @@ describe('drawing controller geometry default widths', () => {
 		expect(controller.getDisableAllSnap()).toBe(false);
 	});
 
-	it('preserves line snapping override after line session exists', () => {
+	it('preserves a line snapping override while switching within the line family', () => {
 		const controller = new DrawingController();
 
 		controller.setTool('line');
 		controller.setDisableAllSnap(true);
 		expect(controller.getDisableAllSnap()).toBe(true);
 
-		controller.setTool('rect');
+		controller.setTool('offset');
 		controller.setTool('line');
 
 		expect(controller.getDisableAllSnap()).toBe(true);
@@ -1030,6 +1034,8 @@ describe('drawing controller chained line edge anchoring', () => {
 		const controller = new DrawingController();
 		controller.setEnabled(true);
 		controller.setImageContext('edge-anchor-line3.png', 100, 100);
+		controller.displayW = 100;
+		controller.displayH = 100;
 		controller.setTool('line');
 		controller.setWidthManual(20);
 
@@ -1041,7 +1047,7 @@ describe('drawing controller chained line edge anchoring', () => {
 		controller.updateDraw({ x: 0.8, y: 0.7 });
 		controller.commitDraw();
 
-		const line2 = controller.selectedItem;
+		const line2 = controller.items.at(-1);
 		expect(line2?.type).toBe('line');
 		if (!line2 || line2.type !== 'line') return;
 
@@ -1061,6 +1067,8 @@ describe('drawing controller chained line edge anchoring', () => {
 		const controller = new DrawingController();
 		controller.setEnabled(true);
 		controller.setImageContext('edge-anchor-line4.png', 100, 100);
+		controller.displayW = 100;
+		controller.displayH = 100;
 		controller.setTool('line');
 		controller.setWidthManual(20);
 
@@ -1072,7 +1080,7 @@ describe('drawing controller chained line edge anchoring', () => {
 		controller.updateDraw({ x: 0.8, y: 0.7 });
 		controller.commitDraw();
 
-		const line2 = controller.selectedItem;
+		const line2 = controller.items.at(-1);
 		expect(line2?.type).toBe('line');
 		if (!line2 || line2.type !== 'line') return;
 
@@ -1080,7 +1088,7 @@ describe('drawing controller chained line edge anchoring', () => {
 		controller.updateDraw({ x: 0.2, y: line2.y2 });
 		controller.commitDraw();
 
-		const line3 = controller.selectedItem;
+		const line3 = controller.items.at(-1);
 		expect(line3?.type).toBe('line');
 		if (!line3 || line3.type !== 'line') return;
 
@@ -1698,7 +1706,7 @@ describe('drawing controller object/line click selection routing', () => {
 
 		controller.beginDraw({ x: 0.5, y: 0.5 }, { clickCount: 1 });
 
-		expect(controller.selectedItemIds).toEqual(['room-face']);
+		expect(controller.selectedItemIds).toEqual(roomFaceAndEdges);
 	});
 
 	it('object select double-click edge selects straight wall only (part)', () => {
@@ -1833,7 +1841,7 @@ describe('drawing controller object/line click selection routing', () => {
 		expect(controller.selectedItemIds).not.toContain('B4');
 	});
 
-	it('object select shift-click on B face interior does not expand when edge selection exists', () => {
+	it('object select shift-click adds the B face and its edges to the prior edge selection', () => {
 		const controller = new DrawingController();
 		seedJoinedBCRoomFaces(controller);
 		controller.setTool('select');
@@ -1842,10 +1850,9 @@ describe('drawing controller object/line click selection routing', () => {
 		expect(controller.selectedItemIds).toEqual(['B1']);
 
 		controller.beginDraw({ x: 0.25, y: 0.5 }, { clickCount: 1, shift: true });
-		expect(controller.selectedItemIds).toEqual(['B1']);
-		expect(controller.selectedItemIds).not.toContain('B2/C4');
-		expect(controller.selectedItemIds).not.toContain('B3');
-		expect(controller.selectedItemIds).not.toContain('B4');
+		expect(new Set(controller.selectedItemIds)).toEqual(
+			new Set(['B1', 'room-B-face', 'B2/C4', 'B3', 'B4'])
+		);
 	});
 
 	it('object select double-click inside room selects room + border edges (part)', () => {
@@ -2048,7 +2055,7 @@ describe('drawing controller object/line click selection routing', () => {
 		controller.commitDraw();
 
 		expect(controller.items).toHaveLength(0);
-		expect(controller.guides).toEqual([{ axis: 'y', pos: 30 }]);
+		expect(controller.guides).toEqual([{ axis: 'y', pos: 30, locked: false }]);
 		expect(controller.lastMeasureReadout?.subtool).toBe('guide-lines');
 	});
 
@@ -2085,7 +2092,7 @@ describe('drawing controller object/line click selection routing', () => {
 		controller.commitDraw();
 
 		expect(controller.items).toHaveLength(1);
-		expect(controller.guides).toEqual([{ axis: 'x', pos: 70 }]);
+		expect(controller.guides).toEqual([{ axis: 'x', pos: 70, locked: false }]);
 		expect(controller.lastMeasureReadout?.subtool).toBe('guide-lines');
 	});
 
@@ -2151,7 +2158,7 @@ describe('drawing controller object/line click selection routing', () => {
 			stopImmediatePropagation() {}
 		} as KeyboardEvent, controller)).toBe(true);
 
-		expect(controller.guides).toEqual([{ axis: 'x', pos: 55 }]);
+		expect(controller.guides).toEqual([{ axis: 'x', pos: 55, locked: false }]);
 		expect(controller.isDrawing).toBe(false);
 	});
 
@@ -2171,8 +2178,8 @@ describe('drawing controller object/line click selection routing', () => {
 
 		expect(controller.items).toHaveLength(0);
 		expect(controller.guides).toEqual([
-			{ axis: 'x', pos: 70 },
-			{ axis: 'y', pos: 60 }
+			{ axis: 'x', pos: 70, locked: false },
+			{ axis: 'y', pos: 60, locked: false }
 		]);
 		expect(controller.lastMeasureReadout?.subtool).toBe('guide-point');
 	});
@@ -2621,7 +2628,7 @@ describe('drawing controller object select tolerance settings', () => {
 		];
 	}
 
-	it('defaults to 6px and accepts valid 0..99 values', () => {
+	it('keeps click tolerance fixed at 6px and accepts valid edge tolerance', () => {
 		const controller = new DrawingController();
 
 		expect(controller.getObjectSelectClickTolerancePx()).toBe(6);
@@ -2632,7 +2639,7 @@ describe('drawing controller object select tolerance settings', () => {
 		controller.setObjectSelectClickTolerancePx(0);
 		controller.setObjectSelectEdgePriorityTolerancePx(99);
 
-		expect(controller.getObjectSelectClickTolerancePx()).toBe(0);
+		expect(controller.getObjectSelectClickTolerancePx()).toBe(6);
 		expect(controller.getObjectSelectEdgePriorityTolerancePx()).toBe(99);
 	});
 
@@ -2657,7 +2664,7 @@ describe('drawing controller object select tolerance settings', () => {
 		controller.setObjectSelectClickTolerancePx(9);
 		controller.setObjectSelectEdgePriorityTolerancePx(12);
 
-		expect(controller.getObjectSelectClickToleranceNorm()).toBeCloseTo(9 / 600, 6);
+		expect(controller.getObjectSelectClickToleranceNorm()).toBeCloseTo(6 / 600, 6);
 		expect(controller.getObjectSelectEdgePriorityToleranceNorm()).toBeCloseTo(12 / 600, 6);
 	});
 
@@ -2671,7 +2678,7 @@ describe('drawing controller object select tolerance settings', () => {
 		withoutSnap.setObjectSelectPreferEdgeOverFace(false);
 
 		withoutSnap.beginDraw({ x: 0.23, y: 0.23 }, { clickCount: 1 });
-		expect(withoutSnap.selectedItemIds).toEqual(['room-face']);
+		expect(withoutSnap.selectedItemIds).toEqual(roomFaceAndEdges);
 
 		const withSnap = new DrawingController();
 		seedRoomWithBorder(withSnap);
@@ -2692,7 +2699,7 @@ describe('drawing controller object select tolerance settings', () => {
 
 		controller.setObjectSelectEdgePriorityTolerancePx(0);
 		controller.beginDraw({ x: 0.5, y: 0.5 }, { clickCount: 1 });
-		expect(controller.selectedItemIds).toEqual(['room-face']);
+		expect(controller.selectedItemIds).toEqual(roomFaceAndEdges);
 
 		controller.setObjectSelectEdgePriorityTolerancePx(20);
 		controller.beginDraw({ x: 0.5, y: 0.5 }, { clickCount: 1 });
@@ -2708,7 +2715,7 @@ describe('drawing controller object select tolerance settings', () => {
 
 		controller.beginDraw({ x: 0.5, y: 0.5 }, { clickCount: 1 });
 
-		expect(controller.selectedItemIds).toEqual(['room-face']);
+		expect(controller.selectedItemIds).toEqual(roomFaceAndEdges);
 	});
 
 	it('keeps object select halo settings separate from selected item properties', () => {
@@ -2769,7 +2776,7 @@ describe('drawing controller object select tolerance settings', () => {
 		}
 	});
 
-	it('keeps object select halo style when switching tools before drawing a selected line', () => {
+	it('keeps object select halo style when switching tools before committing a line', () => {
 		const controller = new DrawingController();
 		controller.setEnabled(true);
 
@@ -2783,7 +2790,8 @@ describe('drawing controller object select tolerance settings', () => {
 		controller.commitDraw();
 
 		expect(controller.getObjectSelectHaloStyle()).toBe('doted');
-		expect(controller.selectedItem?.type).toBe('line');
+		expect(controller.items).toMatchObject([{ type: 'line' }]);
+		expect(controller.selectedItemIds).toEqual([]);
 	});
 });
 

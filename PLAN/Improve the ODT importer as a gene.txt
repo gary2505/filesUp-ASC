@@ -1,0 +1,13 @@
+> Improve the ODT importer as a **general-purpose system**, not as a set of fixes for one specific document. The goal is to import a broad range of valid ODT files reliably, regardless of their authoring application, structure, or use of ODF features.
+>
+> First, review the importer’s architecture and trace the full ODT processing pipeline: package reading, XML parsing, styles and inheritance, document content, tables, lists, images, sections and page layout, the document model, rendering/preview, and compatibility warnings. Identify systemic causes of incompatibility, including inconsistencies between handlers, false-positive warnings, dropped settings, and incomplete format support.
+>
+> Then make general improvements:
+> - Handle ODF features consistently across processing stages. Do not report a feature as unsupported when another importer stage already handles it correctly.
+> - Preserve document semantics and formatting as accurately as the application’s document model allows. Do not silently discard unknown or currently unsupported data.
+> - Distinguish genuine import limitations from false-positive warnings. For unsupported features, provide accurate, useful, non-duplicative warnings.
+> - Validate style references, inheritance, default values, and ODF namespaces. Do not make fixes that depend on a particular filename, document content, or feature list.
+> - Add or expand automated tests covering varied documents and edge cases, including tables, nested lists, multiple fonts, paragraph spacing, columns, page sizes and orientation, graphic objects, images, styles, and unknown extensions. Use small synthetic fixtures if representative documents are unavailable.
+> - Check backward compatibility and ensure the changes do not break ODT files that the importer already handles correctly.
+>
+> Do not limit the work to removing warnings from a single file. Do not suppress warnings without verifying that the corresponding features are actually supported. In the final report, state the systemic causes fixed, the ODF features that remain partially supported, the tests added and run, and their results. Do not claim full compatibility with all ODT files unless the tests substantiate that claim.

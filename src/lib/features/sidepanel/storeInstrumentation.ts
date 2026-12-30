@@ -16,6 +16,7 @@ CRITICAL:
 import { createDebugLogger } from '$lib/system/logging/unified-logger';
 import { runExclusive } from '$lib/system/ux-controller/race-ops';
 import { forbidRapidRepeat } from '$lib/system/ux-controller/action-gate';
+import { llog } from '$lib/system/logging/llog';
 
 const debug = createDebugLogger('StoreInstrumentation');
 
@@ -44,6 +45,8 @@ export function instrumentStoreUpdate<T extends (...args: any[]) => any>(
 				operationName,
 				args: args.length
 			});
+			// TBLK: tmp - store update DROPPED by the rapid-repeat gate (folder arg kept in context)
+			llog('SES', 'TBLK', typeof args[1] === 'string' ? args[1] : '', `dropped ${operationKey} panel=${String(args[0])}`);
 			return;
 		}
 

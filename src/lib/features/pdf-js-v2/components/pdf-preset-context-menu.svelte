@@ -10,6 +10,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { llog } from '$lib/system/logging/llog';
 	import type { PdfCarouselItem, PdfPreset } from '../presets/pdf-preset-types';
@@ -101,7 +102,7 @@ CRITICAL:
 	style="left:{menuX}px; top:{menuY}px;"
 	tabindex="-1"
 	role="menu"
-	aria-label="Preset options"
+	aria-label={$uiText("ui.pdf_js_v2.preset_options" /* Preset options */, "Preset options")}
 >
 	<!-- Add -->
 	<div class="relative">
@@ -112,7 +113,7 @@ CRITICAL:
 			role="menuitem"
 		>
 			<svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="8" y1="2" x2="8" y2="14"/><line x1="2" y1="8" x2="14" y2="8"/></svg>
-			<span class="flex-1">Add preset…</span>
+			<span class="flex-1">{$uiText("ui.pdf_js_v2.add_preset" /* Add preset… */, "Add preset…")}</span>
 			<svg class="w-3 h-3 opacity-50" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 2L8 6L4 10"/></svg>
 		</button>
 		{#if addSubOpen}
@@ -129,13 +130,13 @@ CRITICAL:
 	<!-- Edit -->
 	<button type="button" class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" onclick={doEdit} role="menuitem">
 		<svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2l3 3-8 8H3v-3z"/></svg>
-		<span>Edit…</span>
+		<span>{$uiText("ui.pdf_js_v2.edit" /* Edit… */, "Edit…")}</span>
 	</button>
 
 	<!-- Duplicate -->
 	<button type="button" class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" onclick={doDuplicate} role="menuitem">
 		<svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="8" height="9" rx="1"/><path d="M3 11V2h9"/></svg>
-		<span>Duplicate</span>
+		<span>{$uiText("ui.common.duplicate", "Duplicate")}</span>
 	</button>
 
 	<!-- Favorite -->
@@ -143,7 +144,7 @@ CRITICAL:
 		<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill={item.isFavorite ? '#F59E0B' : 'none'} stroke={item.isFavorite ? '#F59E0B' : 'currentColor'} stroke-width="1.5" aria-hidden="true">
 			<path d="M8 1.5l1.854 3.757 4.146.602-3 2.924.708 4.128L8 10.75l-3.708 2.161.708-4.128-3-2.924 4.146-.602z" stroke-linejoin="round"/>
 		</svg>
-		{item.isFavorite ? 'Remove favorite' : 'Add to favorites'}
+		{item.isFavorite ? $uiText("ui.copy.remove_favorite" /* Remove favorite */, "Remove favorite") : $uiText("ui.copy.add_to_favorites_2" /* Add to favorites */, "Add to favorites")}
 	</button>
 
 	<hr class="my-1 border-base-300/60"/>
@@ -151,7 +152,7 @@ CRITICAL:
 	<!-- Create component -->
 	<button type="button" class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" onclick={doCreateComponent} role="menuitem">
 		<svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="5" width="6" height="6" rx="1"/><rect x="9" y="5" width="6" height="6" rx="1"/><line x1="4" y1="2" x2="12" y2="2"/><line x1="4" y1="2" x2="4" y2="5"/><line x1="12" y1="2" x2="12" y2="5"/></svg>
-		<span>Create component…</span>
+		<span>{$uiText("ui.pdf_js_v2.create_component" /* Create component… */, "Create component…")}</span>
 	</button>
 
 	{#if canResetToDefault}
@@ -160,7 +161,7 @@ CRITICAL:
 		<!-- Reset to Default -->
 		<button type="button" class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" onclick={doResetToDefault} role="menuitem">
 			<svg class="w-3.5 h-3.5 shrink-0 opacity-60" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8a5.5 5.5 0 1 0 1.6-3.9"/><path d="M2.5 3.5v2.7h2.7"/></svg>
-			<span>Reset to Default</span>
+			<span>{$uiText("ui.pdf_js_v2.reset_to_default" /* Reset to Default */, "Reset to Default")}</span>
 		</button>
 	{/if}
 
@@ -177,7 +178,7 @@ CRITICAL:
 					: 'hover:bg-error/10 hover:text-error'}"
 		onclick={doDelete}
 		disabled={isLocked}
-		title={isLocked ? 'Built-in preset cannot be deleted' : confirmDelete ? 'Click again to confirm delete' : 'Delete'}
+		title={isLocked ? $uiText("ui.copy.built_in_preset_cannot_be_deleted" /* Built-in preset cannot be deleted */, "Built-in preset cannot be deleted") : confirmDelete ? $uiText("ui.copy.click_again_to_confirm_delete" /* Click again to confirm delete */, "Click again to confirm delete") : $uiText("common.delete" /* Delete */, "Delete")}
 		role="menuitem"
 	>
 		<!-- 🔍 SEARCH: "pdf-preset-context-menu delete icon" - trash icon for delete row -->
@@ -188,6 +189,6 @@ CRITICAL:
 			<path d="M6.5 6.5v4"/>
 			<path d="M9.5 6.5v4"/>
 		</svg>
-		<span>{confirmDelete ? 'Confirm delete?' : 'Delete'}</span>
+		<span>{confirmDelete ? $uiText("ui.copy.confirm_delete" /* Confirm delete? */, "Confirm delete?") : $uiText("common.delete" /* Delete */, "Delete")}</span>
 	</button>
 </div>

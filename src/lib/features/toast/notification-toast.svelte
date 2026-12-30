@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import type { ToastNotification } from '$lib/shared/core-types';
 
 	let { notifications = [], onclose }: {
@@ -73,7 +74,7 @@
 				<button
 					class="btn btn-sm btn-ghost btn-circle ml-2"
 					onclick={() => removeNotification(index)}
-					aria-label="Close notification"
+					aria-label={$uiText("ui.toast.close_notification" /* Close notification */, "Close notification")}
 				>
 					<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 						<path

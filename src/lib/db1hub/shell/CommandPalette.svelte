@@ -4,6 +4,7 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
          Keyboard-navigable with ArrowUp/Down + Enter.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { cmdOpen, cmdQuery, cmdItems, cmdCursor, closeCommandPalette, getFiltered, type CommandItem } from '../stores/command-palette.store';
 
 	// 🔍 SEARCH: CommandPalette keyboard nav + filtering
@@ -51,6 +52,12 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 	// Group items by category for display
 	type Category = 'Pack' | 'Connection' | 'Query' | 'Action';
 	const categoryOrder: Category[] = ['Pack', 'Connection', 'Query', 'Action'];
+	const categoryLabels = $derived({
+		Pack: $uiText("ui.copy.pack" /* Pack */, "Pack"),
+		Connection: $uiText("ui.common.connection" /* Connection */, "Connection"),
+		Query: $uiText("ui.copy.query" /* Query */, "Query"),
+		Action: $uiText("ui.common.action" /* Action */, "Action")
+	});
 
 	let groups = $derived(() => {
 		const map = new Map<Category, CommandItem[]>();
@@ -72,7 +79,7 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 		class="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-start justify-center pt-24"
 		role="button"
 		tabindex="-1"
-		aria-label="Close command palette"
+		aria-label={$uiText("ui.db1hub.close_command_palette" /* Close command palette */, "Close command palette")}
 		onclick={closeCommandPalette}
 		onkeydown={(e) => e.key === 'Escape' && closeCommandPalette()}
 	>
@@ -82,7 +89,7 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 			class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-xl overflow-hidden"
 			role="dialog"
 			tabindex="-1"
-			aria-label="Command palette"
+			aria-label={$uiText("ui.db1hub.command_palette" /* Command palette */, "Command palette")}
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={handleKeydown}
 		>
@@ -94,9 +101,9 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 					type="text"
 					value={query}
 					oninput={handleInput}
-					placeholder="Search packs, connections, queries, actions…"
+					placeholder={$uiText("ui.db1hub.search_packs_connections_queries_actions" /* Search packs, connections, queries, actions… */, "Search packs, connections, queries, actions…")}
 					class="flex-1 bg-transparent text-sm outline-none placeholder:opacity-30"
-					aria-label="Command search"
+					aria-label={$uiText("ui.db1hub.command_search" /* Command search */, "Command search")}
 				/>
 				<kbd class="kbd kbd-xs opacity-30">Esc</kbd>
 			</div>
@@ -104,11 +111,11 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 			<!-- Results -->
 			<div class="max-h-96 overflow-y-auto">
 				{#if flatFiltered.length === 0}
-					<div class="px-4 py-6 text-center text-sm opacity-30">No results for "{query}"</div>
+					<div class="px-4 py-6 text-center text-sm opacity-30">{$uiText("ui.copy.no_results_for" /* No results for "{value1}" */, "No results for \"{value1}\"", { value1: (query) })}</div>
 				{:else}
 					{#each groups() as group}
 						<div class="px-3 pt-2 pb-0.5 text-xs font-semibold opacity-30 uppercase tracking-widest">
-							{group.category}
+							{categoryLabels[group.category]}
 						</div>
 						{#each group.items as item}
 							{@const idx = flatFiltered.indexOf(item)}
@@ -133,9 +140,9 @@ PURPOSE: Ctrl+K command palette — search packs, connections, recent queries, a
 
 			<!-- Footer hint -->
 			<div class="flex items-center gap-3 px-4 py-2 border-t border-base-300 text-xs opacity-30">
-				<span><kbd class="kbd kbd-xs">↑↓</kbd> navigate</span>
-				<span><kbd class="kbd kbd-xs">↵</kbd> execute</span>
-				<span><kbd class="kbd kbd-xs">Esc</kbd> close</span>
+				<span><kbd class="kbd kbd-xs">↑↓</kbd> {$uiText("ui.db1hub.navigate" /* navigate */, "navigate")}</span>
+				<span><kbd class="kbd kbd-xs">↵</kbd> {$uiText("ui.db1hub.execute" /* execute */, "execute")}</span>
+				<span><kbd class="kbd kbd-xs">Esc</kbd> {$uiText("ui.db1hub.close" /* close */, "close")}</span>
 			</div>
 		</div>
 	</div>

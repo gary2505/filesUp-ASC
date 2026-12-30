@@ -3,6 +3,7 @@ export interface RecoveryShell {
 	successfulBoot(): void;
 	isFatal(): boolean;
 	readonly minimalMode: boolean;
+	setLocale?(language: string): void;
 	getCause(): { category: string } | null;
 	getBuildId(): string;
 	getSessionId(): string;

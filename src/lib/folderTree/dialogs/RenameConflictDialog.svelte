@@ -6,6 +6,7 @@
   TRIGGER: P2/P3 call openRenameConflictDialog() from store
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		renameConflictDialogStore,
 		handleRenameConflictDialogCancel,
@@ -36,24 +37,24 @@
 		>
 			<!-- Header -->
 			<h3 id="conflict-title" class="font-bold text-lg mb-4">
-				{$renameConflictDialogStore.isDirectory ? 'Folder' : 'File'} Already Exists
+				{$renameConflictDialogStore.isDirectory ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")} Already Exists
 			</h3>
 
 			<!-- Message -->
 			<div class="py-4">
 				<p class="text-base-content/90">
-					An item named <span class="font-semibold">"{$renameConflictDialogStore.itemName}"</span> already exists in this location.
+					{$uiText("ui.foldertree.an_item_named" /* An item named */, "An item named")} <span class="font-semibold">"{$renameConflictDialogStore.itemName}"</span> {$uiText("ui.foldertree.already_exists_in_this_location" /* already exists in this location. */, "already exists in this location.")}
 				</p>
-				<p class="text-base-content/70 mt-2 text-sm">Do you want to replace it?</p>
+				<p class="text-base-content/70 mt-2 text-sm">{$uiText("ui.foldertree.do_you_want_to_replace_it" /* Do you want to replace it? */, "Do you want to replace it?")}</p>
 				<p class="text-base-content/60 mt-3 text-xs">
-					Note: Clicking Replace will auto-rename to avoid overwriting.
+					{$uiText("ui.foldertree.note_clicking_replace_will_auto_rename_to_avoid_overwr" /* Note: Clicking Replace will auto-rename to avoid overwriting. */, "Note: Clicking Replace will auto-rename to avoid overwriting.")}
 				</p>
 			</div>
 
 			<!-- Actions -->
 			<div class="modal-action mt-6">
-				<button class="btn btn-ghost" onclick={handleRenameConflictDialogCancel}> Cancel </button>
-				<button class="btn btn-primary" onclick={handleRenameConflictDialogReplace}> Replace </button>
+				<button class="btn btn-ghost" onclick={handleRenameConflictDialogCancel}> {$uiText("recent.cancel", "Cancel")} </button>
+				<button class="btn btn-primary" onclick={handleRenameConflictDialogReplace}> {$uiText("cmfw.replace.placeholder", "Replace")} </button>
 			</div>
 		</div>
 	</div>

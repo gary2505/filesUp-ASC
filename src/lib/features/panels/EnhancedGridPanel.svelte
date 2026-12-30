@@ -155,6 +155,7 @@
  * ====================================================================
  -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onselect, onnavigate, onviewModeChange }: { onselect?: (detail: { items: GridItem[] }) => void;
 	onnavigate?: (detail: { path: string; item: GridItem }) => void;
@@ -455,7 +456,7 @@
 	class="grid-panel relative bg-base-100 border border-base-content/20 rounded-lg overflow-hidden focus-within:border-primary/30 shadow-sm"
 	tabindex="0"
 	role="grid"
-	aria-label="Enhanced Grid Panel with Navigation"
+	aria-label={$uiText("ui.panels.enhanced_grid_panel_with_navigation" /* Enhanced Grid Panel with Navigation */, "Enhanced Grid Panel with Navigation")}
 >
 	<!-- Search Indicator -->
 	<TypeAheadSearch searchState={$searchStateStore} position="top-right" />
@@ -472,16 +473,16 @@
 	<div class="panel-header p-3 bg-base-200 border-b border-base-content/10">
 		<div class="flex items-center justify-between">
 			<div>
-				<h3 class="text-sm font-medium text-base-content">Enhanced Grid Panel</h3>
+				<h3 class="text-sm font-medium text-base-content">{$uiText("ui.panels.enhanced_grid_panel" /* Enhanced Grid Panel */, "Enhanced Grid Panel")}</h3>
 				<p class="text-xs text-base-content/60">
-					TypeAhead Search + Grid Navigation ({items.length} items)
+					{$uiText("ui.copy.typeahead_search_grid_navigation_items" /* TypeAhead Search + Grid Navigation ({value1} items) */, "TypeAhead Search + Grid Navigation ({value1} items)", { value1: (items.length) })}
 				</p>
 			</div>
 			<div class="view-controls flex items-center gap-2">
 				<div class="badge badge-outline badge-sm">
-					{viewMode === 'grid' ? `${gridColumns} cols` : 'list'}
+					{viewMode === 'grid' ? $uiText("ui.copy.cols" /* {value1} cols */, "{value1} cols", { value1: (gridColumns) }) : $uiText("ui.copy.list" /* list */, "list")}
 				</div>
-				<div class="text-xs text-base-content/50">F4: Toggle • Ctrl+1-5: Layout</div>
+				<div class="text-xs text-base-content/50">{$uiText("ui.panels.f4_toggle_ctrl_1_5_layout" /* F4: Toggle • Ctrl+1-5: Layout */, "F4: Toggle • Ctrl+1-5: Layout")}</div>
 			</div>
 		</div>
 	</div>

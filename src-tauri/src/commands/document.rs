@@ -200,6 +200,7 @@ pub async fn open_doc_window(app: AppHandle, path: String) -> Result<String, Str
     .title(format!("{} — FilesUP", title))
     .inner_size(1100.0, 720.0)
     .center()
+    .zoom_hotkeys_enabled(false)
     .build()
     .map_err(|e| e.to_string())?;
 

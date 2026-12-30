@@ -62,7 +62,6 @@ pub struct OcrImageDetailedResult {
 #[cfg(windows)]
 fn ocr_image_data_windows(bytes: &[u8]) -> Result<OcrImageDetailedResult, String> {
     use std::io::Write;
-    use std::process::Command;
 
     let mut image_file = tempfile::Builder::new()
         .prefix("filesup-ocr-")
@@ -72,23 +71,28 @@ fn ocr_image_data_windows(bytes: &[u8]) -> Result<OcrImageDetailedResult, String
     image_file
         .write_all(bytes)
         .map_err(|e| format!("ocr_tempfile_write_failed: {}", e))?;
+    ocr_png_path_windows(image_file.path())
+}
 
-    let image_path = image_file.path().to_string_lossy().replace('"', "``\"");
-    let script = format!(
-        r#"$ErrorActionPreference = 'Stop'
+#[cfg(windows)]
+pub(crate) fn ocr_png_path_windows(image_path: &Path) -> Result<OcrImageDetailedResult, String> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Command;
+
+    let script = r#"$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 
-function Await-WinRt([object]$Operation, [Type]$ResultType) {{
+function Await-WinRt([object]$Operation, [Type]$ResultType) {
     $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() |
-        Where-Object {{ $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.IsGenericMethod }} |
+        Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.IsGenericMethod } |
         Select-Object -First 1
-    if ($null -eq $asTask) {{
+    if ($null -eq $asTask) {
         throw 'windows_ocr_astask_missing'
-    }}
+    }
     $task = $asTask.MakeGenericMethod($ResultType).Invoke($null, @($Operation))
     return $task.GetAwaiter().GetResult()
-}}
+}
 
 $null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]
 $null = [Windows.Storage.FileAccessMode, Windows.Storage, ContentType=WindowsRuntime]
@@ -97,61 +101,61 @@ $null = [Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, Cont
 $null = [Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType=WindowsRuntime]
 $null = [Windows.Media.Ocr.OcrResult, Windows.Media.Ocr, ContentType=WindowsRuntime]
 
-$file = Await-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync("{0}")) ([Windows.Storage.StorageFile])
+$file = Await-WinRt ([Windows.Storage.StorageFile]::GetFileFromPathAsync($env:FILESUP_OCR_IMAGE_PATH)) ([Windows.Storage.StorageFile])
 $stream = Await-WinRt ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])
 $decoder = Await-WinRt ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])
 $bitmap = Await-WinRt ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])
 $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if ($null -eq $engine) {{
+if ($null -eq $engine) {
     throw 'windows_ocr_engine_unavailable'
-}}
+}
 $result = Await-WinRt ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
-$lines = @($result.Lines | ForEach-Object {{
+$lines = @($result.Lines | ForEach-Object {
     $line = $_
-    $words = @($line.Words | ForEach-Object {{
+    $words = @($line.Words | ForEach-Object {
         $rect = $_.BoundingRect
-        [pscustomobject]@{{
+        [pscustomobject]@{
             text = $_.Text
             x = [double]$rect.X
             y = [double]$rect.Y
             width = [double]$rect.Width
             height = [double]$rect.Height
-        }}
-    }})
-    if ($words.Count -gt 0) {{
+        }
+    })
+    if ($words.Count -gt 0) {
         $minX = ($words | Measure-Object -Property x -Minimum).Minimum
         $minY = ($words | Measure-Object -Property y -Minimum).Minimum
-        $maxX = ($words | ForEach-Object {{ $_.x + $_.width }} | Measure-Object -Maximum).Maximum
-        $maxY = ($words | ForEach-Object {{ $_.y + $_.height }} | Measure-Object -Maximum).Maximum
-        [pscustomobject]@{{
+        $maxX = ($words | ForEach-Object { $_.x + $_.width } | Measure-Object -Maximum).Maximum
+        $maxY = ($words | ForEach-Object { $_.y + $_.height } | Measure-Object -Maximum).Maximum
+        [pscustomobject]@{
             text = $line.Text
             x = [double]$minX
             y = [double]$minY
             width = [double]($maxX - $minX)
             height = [double]($maxY - $minY)
-        }}
-    }} elseif (-not [string]::IsNullOrWhiteSpace($line.Text)) {{
-        [pscustomobject]@{{
+        }
+    } elseif (-not [string]::IsNullOrWhiteSpace($line.Text)) {
+        [pscustomobject]@{
             text = $line.Text
             x = 0.0
             y = 0.0
             width = [double]$bitmap.PixelWidth
             height = [double]$bitmap.PixelHeight
-        }}
-    }}
-}})
-$payload = [pscustomobject]@{{
+        }
+    }
+})
+$payload = [pscustomobject]@{
     text = $result.Text
     imageWidth = [int]$bitmap.PixelWidth
     imageHeight = [int]$bitmap.PixelHeight
     lines = $lines
-}}
+}
 $payload | ConvertTo-Json -Compress -Depth 6
-"#,
-        image_path
-    );
+"#;
 
     let output = Command::new("powershell")
+        .env("FILESUP_OCR_IMAGE_PATH", image_path)
+        .creation_flags(0x08000000) // CREATE_NO_WINDOW
         .args([
             "-NoProfile",
             "-NonInteractive",
@@ -159,7 +163,7 @@ $payload | ConvertTo-Json -Compress -Depth 6
             "Bypass",
             "-STA",
             "-Command",
-            &script,
+            script,
         ])
         .output()
         .map_err(|e| format!("windows_ocr_launch_failed: {}", e))?;
@@ -186,7 +190,9 @@ fn ocr_image_bytes_windows(bytes: &[u8]) -> Result<String, String> {
     ocr_image_data_windows(bytes).map(|result| result.text.trim().to_string())
 }
 
-fn seed_file_dialog_from_suggested_path(
+/// Open a picker at `suggested_path`: in that folder, or in the parent of a file with the
+/// file's name filled in. Shared by every `pick_*` command and by compare_v1.
+pub(crate) fn seed_file_dialog_from_suggested_path(
     mut dialog: rfd::FileDialog,
     suggested_path: Option<String>,
 ) -> rfd::FileDialog {
@@ -399,18 +405,15 @@ pub fn read_file_content(path: String) -> Result<String, String> {
 
 #[tauri::command]
 pub fn write_file_content(path: String, content: String) -> Result<(), String> {
-    std::fs::write(&path, content).map_err(|e| format!("Failed to write file: {}", e))
+    super::document_drafts::create_document_bytes(std::path::Path::new(&path), content.as_bytes())
 }
 
 /// Save base64-encoded bytes to a file (used by Enhance panel to export filtered PNG).
 #[tauri::command]
 pub fn save_file_base64(path: String, base64_data: String) -> Result<(), String> {
-    use std::io::Write;
     let bytes = base64_decode(&base64_data)
         .map_err(|e| format!("Bad base64: {}", e))?;
-    let mut f = std::fs::File::create(&path)
-        .map_err(|e| format!("Cannot create file: {}", e))?;
-    f.write_all(&bytes).map_err(|e| format!("Write failed: {}", e))
+    super::document_drafts::create_document_bytes(std::path::Path::new(&path), &bytes)
 }
 
 #[tauri::command]

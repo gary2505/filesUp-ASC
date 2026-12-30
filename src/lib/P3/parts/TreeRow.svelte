@@ -11,6 +11,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import ExpandButton from './ExpandButton.svelte';
 	import IconSelect from '$lib/folderTree/parts/IconSelect.svelte';
@@ -27,6 +28,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 		cancelHoverScan
 	} from '$lib/folderTree/properties/folder-stats-store';
 	import { normalizePathId } from '$lib/shared/path-id';
+	import { p3PreviewImagePath } from '$lib/P3/Preview/stores/p3.store';
 	import CompareStatusBadge from '$lib/features/compare/CompareStatusBadge.svelte';
 	import { getNodeForAbsPath } from '$lib/features/compare/compare-adapter';
 	import { dirtyFiles } from '$lib/shared/dirtyFiles.store';
@@ -124,6 +126,8 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 
 	// Normalize this row's path once (reacts when node changes)
 	let rowIdN = $derived(node?.item?.path ? normalizePathId(node.item.path) : null);
+	const isPreviewActive = $derived(!node.item.is_directory && !!$p3PreviewImagePath &&
+		normalizePathId($p3PreviewImagePath) === rowIdN);
 
 	// Debug: log when rowIdN changes (disabled for performance)
 	// $: if (rowIdN) {
@@ -642,7 +646,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 					}
 				}}
 				aria-expanded={node.expanded}
-				aria-label="Toggle group"
+				aria-label={$uiText("ui.common.toggle_group", "Toggle group")}
 			>
 				<svg
 					class="group-header-chevron"
@@ -666,6 +670,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 		class:zebra={isEven}
 		class:selected={isSelected}
 		class:focused={isFocused}
+		class:preview-active={isPreviewActive}
 		class:node-loading={node.loading}
 		style="padding-left: {level * 10}px; height: {rowHeight};"
 		role="treeitem"
@@ -741,7 +746,7 @@ onselectionChange={handleIconClick}
 				class="dirty-save-dot"
 				role="button"
 				tabindex="-1"
-				title="Unsaved changes — click to save"
+				title={$uiText("preview.toolbar.dirtyTitle", "Unsaved changes — click to save")}
 				onclick={handleDirtyDotClick}
 				ondblclick={(e) => { e.stopPropagation(); e.preventDefault(); }}
 			></span>
@@ -786,7 +791,7 @@ onselectionChange={handleIconClick}
 	/* 2. Active/keyboard focus (not selected) → b3 bg + b4 border */
 	.tree-row.focused:not(.selected) {
 		background: oklch(var(--b3)) !important;
-		outline: 2px solid oklch(var(--b4));
+		outline: var(--preview-row-outline, 2px solid oklch(var(--b4)));
 		outline-offset: -2px;
 	}
 

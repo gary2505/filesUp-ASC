@@ -6,6 +6,7 @@
   SEARCH TAGS: "more presets", "favorites", "more popup", "more filters"
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { preview } from '$lib/settings/registry';
 
@@ -222,7 +223,7 @@
 		class="absolute w-[160px] max-h-[68vh] flex flex-col bg-base-100 border border-base-300 rounded-lg shadow-2xl overflow-hidden"
 		style="left:{posX}px; top:{posY}px;"
 		role="dialog"
-		aria-label="More Filters"
+		aria-label={$uiText("ui.p3.more_filters" /* More Filters */, "More Filters")}
 		tabindex="-1"
 		onpointerdown={(e) => e.stopPropagation()}
 	>
@@ -234,13 +235,13 @@
 			onpointerup={onDragEnd}
 			onpointercancel={onDragEnd}
 		>
-			<span class="text-xs font-semibold">More Filters</span>
+			<span class="text-xs font-semibold">{$uiText("ui.p3.more_filters" /* More Filters */, "More Filters")}</span>
 			<!-- svelte-ignore a11y_consider_explicit_label -->
 			<button
 				onclick={onClose}
 				onpointerdown={(e) => e.stopPropagation()}
 				class="btn btn-xs btn-circle btn-ghost"
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>✕</button>
 		</div>
 
@@ -250,7 +251,7 @@
 			<input
 				type="text"
 				bind:value={query}
-				placeholder="Search…"
+				placeholder={$uiText("ui.p3.search" /* Search… */, "Search…")}
 				class="input input-xs flex-1 min-w-0"
 				autofocus
 			/>
@@ -259,8 +260,8 @@
 				<button
 					onclick={() => (query = '')}
 					class="btn btn-xs btn-circle btn-ghost text-base-content/50"
-					title="Clear search"
-					aria-label="Clear search"
+					title={$uiText("cmfw.clear", "Clear search")}
+					aria-label={$uiText("cmfw.clear", "Clear search")}
 				>↺</button>
 			{/if}
 		</div>
@@ -271,7 +272,7 @@
 			<!-- ── Favorites section ─────────────────────────────────── -->
 			{#if favPresets.length > 0}
 			<div class="px-2 pt-2 pb-1 shrink-0">
-				<div class="text-[9px] font-semibold uppercase tracking-widest text-base-content/40 mb-0.5 px-1">Favorites</div>
+				<div class="text-[9px] font-semibold uppercase tracking-widest text-base-content/40 mb-0.5 px-1">{$uiText("ui.p3.favorites" /* Favorites */, "Favorites")}</div>
 				{#each favPresets as p, fi (p.id)}
 					<!-- svelte-ignore a11y_click_events_have_key_events -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -287,8 +288,8 @@
 						<button
 							class="btn btn-xs btn-circle btn-ghost text-warning shrink-0"
 							onclick={(e) => toggleFavorite(p.id, e)}
-							title="Remove from favorites"
-							aria-label="Remove from favorites"
+							title={$uiText("gs.history.removeFavorite", "Remove from favorites")}
+							aria-label={$uiText("gs.history.removeFavorite", "Remove from favorites")}
 						>★</button>
 					</div>
 				{/each}
@@ -299,7 +300,7 @@
 			<!-- ── All Filters section — grouped by category ────────── -->
 			<div class="px-2 pt-1.5 pb-3">
 				{#if groupedFiltered.length === 0}
-					<p class="text-[10px] text-base-content/40 italic py-1 px-1">No matches.</p>
+					<p class="text-[10px] text-base-content/40 italic py-1 px-1">{$uiText("ui.p3.no_matches" /* No matches. */, "No matches.")}</p>
 				{:else}
 					{#each groupedFiltered as { group, items }}
 						<!-- Group heading -->
@@ -320,8 +321,8 @@
 								<button
 									class="btn btn-xs btn-circle btn-ghost shrink-0 {favoriteIds.includes(p.id) ? 'text-warning' : 'text-base-content/25 hover:text-warning'}"
 									onclick={(e) => toggleFavorite(p.id, e)}
-									title={favoriteIds.includes(p.id) ? 'Remove from favorites' : 'Add to favorites'}
-									aria-label={favoriteIds.includes(p.id) ? 'Remove from favorites' : 'Add to favorites'}
+									title={favoriteIds.includes(p.id) ? $uiText("ui.copy.remove_from_favorites_3" /* Remove from favorites */, "Remove from favorites") : $uiText("ui.copy.add_to_favorites_2" /* Add to favorites */, "Add to favorites")}
+									aria-label={favoriteIds.includes(p.id) ? $uiText("ui.copy.remove_from_favorites_3" /* Remove from favorites */, "Remove from favorites") : $uiText("ui.copy.add_to_favorites_2" /* Add to favorites */, "Add to favorites")}
 								>{favoriteIds.includes(p.id) ? '★' : '☆'}</button>
 							</div>
 						{/each}

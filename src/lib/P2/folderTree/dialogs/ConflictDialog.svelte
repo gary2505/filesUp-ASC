@@ -8,6 +8,7 @@
 </script>
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 
 	type Action = 'replace' | 'skip' | 'keep-both';
@@ -77,31 +78,30 @@
 		aria-modal="true"
 	>
 		<div class="bg-base-100 rounded-xl shadow-xl w-[720px] max-h-[80vh] overflow-auto p-4">
-			<h2 id="conflict-dialog-title" class="text-lg font-semibold mb-3">Conflicts detected</h2>
+			<h2 id="conflict-dialog-title" class="text-lg font-semibold mb-3">{$uiText("ui.p2.conflicts_detected" /* Conflicts detected */, "Conflicts detected")}</h2>
 
 			<p class="text-sm opacity-70 mb-4">
-				{conflicts.length} file{conflicts.length !== 1 ? 's' : ''} would overwrite existing files. Choose
-				how to handle each conflict:
+				{$uiText("ui.copy.file_would_overwrite_existing_files_choose_how_to_handle_each" /* {value1} file{value2} would overwrite existing files. Choose how to handle each conflict: */, "{value1} file{value2} would overwrite existing files. Choose how to handle each conflict:", { value1: (conflicts.length), value2: (conflicts.length !== 1 ? 's' : '') })}
 			</p>
 
 			<div class="flex items-center gap-3 mb-4">
-				<span class="text-sm opacity-70">Apply to all:</span>
+				<span class="text-sm opacity-70">{$uiText("ui.p2.apply_to_all" /* Apply to all: */, "Apply to all:")}</span>
 				<button class="btn btn-xs btn-warning" onclick={() => setAll('replace')}>
-					Replace all
+					{$uiText("gs.replace.all", "Replace all")}
 				</button>
 				<button class="btn btn-xs btn-info" onclick={() => setAll('keep-both')}>
-					Keep both (rename)
+					{$uiText("ui.common.keep_both", "Keep both (rename)")}
 				</button>
-				<button class="btn btn-xs btn-ghost" onclick={() => setAll('skip')}> Skip all </button>
+				<button class="btn btn-xs btn-ghost" onclick={() => setAll('skip')}> {$uiText("ui.p2.skip_all" /* Skip all */, "Skip all")} </button>
 			</div>
 
 			<div class="overflow-auto border rounded max-h-[400px]">
 				<table class="table table-zebra text-sm">
 					<thead>
 						<tr>
-							<th class="w-48">Source File</th>
-							<th>Destination</th>
-							<th class="w-40">Action</th>
+							<th class="w-48">{$uiText("ui.p2.source_file" /* Source File */, "Source File")}</th>
+							<th>{$uiText("ui.common.destination", "Destination")}</th>
+							<th class="w-40">{$uiText("ui.common.action", "Action")}</th>
 						</tr>
 					</thead>
 					<tbody>
@@ -125,9 +125,9 @@
 								</td>
 								<td>
 									<select class="select select-sm w-full" bind:value={rows[i].action}>
-										<option value="replace">Replace</option>
-										<option value="keep-both">Keep both (rename)</option>
-										<option value="skip">Skip</option>
+										<option value="replace">{$uiText("cmfw.replace.placeholder", "Replace")}</option>
+										<option value="keep-both">{$uiText("ui.common.keep_both", "Keep both (rename)")}</option>
+										<option value="skip">{$uiText("ui.p2.skip" /* Skip */, "Skip")}</option>
 									</select>
 								</td>
 							</tr>
@@ -138,14 +138,12 @@
 
 			<div class="mt-4 flex justify-between items-center">
 				<div class="text-sm opacity-70">
-					{rows.filter((r) => r.action === 'replace').length} replace,
-					{rows.filter((r) => r.action === 'keep-both').length} rename,
-					{rows.filter((r) => r.action === 'skip').length} skip
+					{$uiText("ui.copy.replace_rename_skip" /* {value1} replace, {value2} rename, {value3} skip */, "{value1} replace, {value2} rename, {value3} skip", { value1: (rows.filter((r) => r.action === 'replace').length), value2: (rows.filter((r) => r.action === 'keep-both').length), value3: (rows.filter((r) => r.action === 'skip').length) })}
 				</div>
 				<div class="flex gap-2">
-					<button class="btn btn-ghost btn-sm" onclick={cancel}> Cancel </button>
+					<button class="btn btn-ghost btn-sm" onclick={cancel}> {$uiText("recent.cancel", "Cancel")} </button>
 					<button class="btn btn-primary btn-sm" onclick={confirm}>
-						Continue ({rows.filter((r) => r.action !== 'skip').length} files)
+						{$uiText("ui.copy.continue_files" /* Continue ({value1} files) */, "Continue ({value1} files)", { value1: (rows.filter((r) => r.action !== 'skip').length) })}
 					</button>
 				</div>
 			</div>

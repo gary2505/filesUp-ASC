@@ -5,6 +5,7 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
          Displays final summary on completion or error.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepRun" | "import-export run progress step"
 	// CRITICAL for next agent:
 	// 1) state.running toggled by backend command execution (in future: safeInvoke stream)
@@ -50,7 +51,7 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
 		<!-- Error state -->
 		<div class="alert alert-error">
 			<div>
-				<p class="font-medium text-sm">Operation failed</p>
+				<p class="font-medium text-sm">{$uiText("cmsec.split.failed", "Operation failed")}</p>
 				<p class="text-xs mt-1 opacity-80">{state.runError}</p>
 			</div>
 		</div>
@@ -62,17 +63,17 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
 		</div>
 		<div class="flex gap-6 text-xs">
 			<div>
-				<span class="opacity-50">Rows processed</span>
+				<span class="opacity-50">{$uiText("ui.db1hub.rows_processed" /* Rows processed */, "Rows processed")}</span>
 				<div class="font-mono font-medium">{state.rowsProcessed.toLocaleString()}</div>
 			</div>
 			{#if state.errorCount > 0}
 				<div>
-					<span class="opacity-50">Errors / skipped</span>
+					<span class="opacity-50">{$uiText("ui.db1hub.errors_skipped" /* Errors / skipped */, "Errors / skipped")}</span>
 					<div class="font-mono text-warning">{state.errorCount}</div>
 				</div>
 			{/if}
 			<div>
-				<span class="opacity-50">Completed at</span>
+				<span class="opacity-50">{$uiText("ui.db1hub.completed_at" /* Completed at */, "Completed at")}</span>
 				<div class="font-mono">{state.completedAt ? new Date(state.completedAt).toLocaleTimeString() : '—'}</div>
 			</div>
 		</div>
@@ -94,12 +95,12 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
 			<!-- Counters -->
 			<div class="flex gap-6 text-xs">
 				<div>
-					<span class="opacity-50">{state.direction === 'import' ? 'Rows imported' : 'Rows processed'}</span>
+					<span class="opacity-50">{state.direction === 'import' ? $uiText("ui.copy.rows_imported" /* Rows imported */, "Rows imported") : $uiText("ui.db1hub.rows_processed" /* Rows processed */, "Rows processed")}</span>
 					<div class="font-mono">{state.rowsProcessed.toLocaleString()}</div>
 				</div>
 				{#if state.errorCount > 0}
 					<div>
-						<span class="opacity-50">Errors</span>
+						<span class="opacity-50">{$uiText("ui.common.errors", "Errors")}</span>
 						<div class="font-mono text-error">{state.errorCount}</div>
 					</div>
 				{/if}
@@ -112,7 +113,7 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
 				disabled={state.cancelRequested}
 				onclick={cancel}
 			>
-				{state.cancelRequested ? 'Cancelling…' : 'Cancel'}
+				{state.cancelRequested ? $uiText("ui.copy.cancelling" /* Cancelling… */, "Cancelling…") : $uiText("common.cancel" /* Cancel */, "Cancel")}
 			</button>
 		</div>
 
@@ -120,7 +121,7 @@ PURPOSE: Step 7 — Progress bar, row counter, error count, cancel button.
 		<!-- Not yet started — waiting for "Start" click in parent footer -->
 		<div class="flex flex-col items-center gap-3 py-8 opacity-50">
 			<span class="text-3xl">▷</span>
-			<p class="text-sm">Ready to run. Click <strong>Start {state.direction.charAt(0).toUpperCase() + state.direction.slice(1)}</strong> to begin.</p>
+			<p class="text-sm">{$uiText("ui.db1hub.ready_to_run_click" /* Ready to run. Click */, "Ready to run. Click")} <strong>{$uiText("ui.copy.start_2" /* Start {value1} */, "Start {value1}", { value1: (state.direction.charAt(0).toUpperCase() + state.direction.slice(1)) })}</strong> {$uiText("ui.db1hub.to_begin" /* to begin. */, "to begin.")}</p>
 		</div>
 	{/if}
 

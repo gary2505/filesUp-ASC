@@ -6,7 +6,9 @@
   view and Source layout — pagination never re-runs while zooming.
   Percentage button: left-click −10%, right-click +10%, double-click reset to 100%
   (single-click is delayed so a double-click cancels it). Ctrl± hotkeys step ±10%
-  in P3-preview.svelte. Pure presentation — state lives in P3-preview.
+  in P3-preview.svelte. Optional Fit to Width / Fit to Height icon buttons render
+  after the percentage when the parent passes onFitWidth/onFitHeight (txt doc view).
+  Pure presentation — state lives in P3-preview.
   Slider visuals: thin line (popup-slider pattern) — cyan before the dot, neutral after.
 
   USED BY: P3-preview.svelte (status bar)
@@ -14,6 +16,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import Button from '$lib/ui/tpl/button.svelte';
+	import { _ } from 'svelte-i18n';
 	import type { DocViewMode } from '$lib/features/settings/settings-preview';
 
 	let {
@@ -23,6 +26,8 @@
 		twoPagesDisabled = false,
 		fit = false,
 		onFit,
+		onFitWidth,
+		onFitHeight,
 		onSelectMode,
 		onZoom
 	}: {
@@ -34,7 +39,10 @@
 		twoPagesDisabled?: boolean;
 		fit?: boolean;
 		onFit?: () => void;
-		onSelectMode: (mode: DocViewMode) => void;
+		/** Optional fit buttons rendered after the percentage (txt doc-view system). */
+		onFitWidth?: () => void;
+		onFitHeight?: () => void;
+		onSelectMode?: (mode: DocViewMode) => void;
 		onZoom: (zoom: number) => void;
 	} = $props();
 
@@ -69,11 +77,19 @@
 		onZoom(value / 100);
 	}
 
-	const modes: { value: DocViewMode; title: string; disabled?: boolean }[] = [
-		{ value: 'normal', title: 'Normal — continuous scroll, no page boundaries' },
-		{ value: 'single', title: 'Single Page — one A4 page at a time, vertical scrolling' },
-		{ value: 'two', title: 'Two Pages — consecutive pages side by side' }
-	];
+	// Search label (tooltip): Normal — continuous scroll, no page boundaries | Single Page — one A4 page at a time, vertical scrolling | Two Pages — consecutive pages side by side
+	const MODE_TITLE_KEY: Record<DocViewMode, string> = {
+		normal: 'preview.docView.normal',
+		single: 'preview.docView.single',
+		two: 'preview.docView.two'
+	};
+	// Search label (aria-label): Normal view | Single Page view | Two Pages view
+	const MODE_ARIA_KEY: Record<DocViewMode, string> = {
+		normal: 'preview.docView.normalAria',
+		single: 'preview.docView.singleAria',
+		two: 'preview.docView.twoAria'
+	};
+	const modes: { value: DocViewMode }[] = [{ value: 'normal' }, { value: 'single' }, { value: 'two' }];
 
 	// Percentage button: single left-click zooms OUT −10%, right-click zooms IN
 	// +10%, double-click resets to 100%. The single-click action waits a beat so
@@ -111,9 +127,9 @@
 
 	onDestroy(cancelPendingPctClick);
 
-	const pctTitle = $derived(
-		`Zoom: ${Math.round(zoom * 100)}%\nLeft-click: Zoom out −10%\nRight-click: Zoom in +10%\nDouble-click: Reset to 100%`
-	);
+	const pct = $derived(Math.round(zoom * 100));
+	// Search label (tooltip, 4 lines): Zoom: {pct}% / Left-click: Zoom out −10% / Right-click: Zoom in +10% / Double-click: Reset to 100%
+	const pctTitle = $derived($_('preview.docView.pctTitle', { values: { pct } }));
 </script>
 
 <!-- Wrapper mirrors the image zoom cluster look (borderless until hover). -->
@@ -121,27 +137,29 @@
 	{#if showPages}
 		{#each modes as mode (mode.value)}
 			{#if mode.value === 'two' && twoPagesDisabled}
+				<!-- Search label: Two Pages — panel too narrow. Zoom out or widen the panel. (tooltip) | Two Pages view (panel too narrow) (aria-label) -->
 				<button
 					type="button"
 					class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300 first:border-l-0 disabled:bg-transparent"
 					disabled
-					aria-label="Two Pages view (panel too narrow)"
-					title="Two Pages — panel too narrow. Zoom out or widen the panel."
+					aria-label={$_('preview.docView.twoNarrowAria')}
+					title={$_('preview.docView.twoNarrow')}
 				>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
 						<rect x="3" y="4" width="7.5" height="14" rx="1" /><rect x="13.5" y="4" width="7.5" height="14" rx="1" />
 					</svg>
 				</button>
 			{:else}
+				<!-- Search label (aria-label): Normal view | Single Page view | Two Pages view — tooltips: see MODE_TITLE_KEY -->
 				<button
 					type="button"
 					class="btn btn-xs rounded-sm px-1.5 border-l border-base-300 first:border-l-0 {viewMode === mode.value
 						? 'btn-primary'
 						: 'btn-ghost'}"
-					onclick={() => onSelectMode(mode.value)}
+					onclick={() => onSelectMode?.(mode.value)}
 					aria-pressed={viewMode === mode.value}
-					aria-label="{mode.title.split(' — ')[0]} view"
-					title={mode.title}
+					aria-label={$_(MODE_ARIA_KEY[mode.value])}
+					title={$_(MODE_TITLE_KEY[mode.value])}
 				>
 					{#if mode.value === 'normal'}
 						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -164,15 +182,17 @@
 	{/if}
 
 	<!-- Decrease -->
+	<!-- Search label: Zoom out (Ctrl + −) -->
 	<button
 		type="button"
 		class="btn btn-xs btn-ghost rounded-sm px-2"
 		onclick={() => stepZoom(-1)}
 		disabled={zoom * 100 <= MIN_PCT}
-		title="Zoom out (Ctrl + −)">−</button>
+		title={$_('preview.docView.zoomOut')}>−</button>
 
 	<!-- Slider + snap tick marks -->
 	<div class="relative flex items-center px-1 shrink-0">
+		<!-- Search label: Document zoom (aria-label) | Zoom 50–200% — page scale in Page views, text size in Normal/Source. Release near a tick to snap. (tooltip) -->
 		<input
 			bind:this={sliderEl}
 			type="range"
@@ -184,8 +204,8 @@
 			value={Math.round(zoom * 100)}
 			oninput={onSliderInput}
 			onchange={onSliderRelease}
-			aria-label="Document zoom"
-			title="Zoom 50–200% — page scale in Page views, text size in Normal/Source. Release near a tick to snap."
+			aria-label={$_('preview.docView.zoomSliderAria')}
+			title={$_('preview.docView.zoomSlider')}
 		/>
 		<div class="absolute inset-x-1 bottom-0 h-1.5 pointer-events-none flex items-end">
 			{#each SNAPS as snap (snap)}
@@ -198,24 +218,27 @@
 	</div>
 
 	<!-- Increase -->
+	<!-- Search label: Zoom in (Ctrl + +) -->
 	<button
 		type="button"
 		class="btn btn-xs btn-ghost rounded-sm px-2"
 		onclick={() => stepZoom(1)}
 		disabled={zoom * 100 >= MAX_PCT}
-		title="Zoom in (Ctrl + +)">+</button>
+		title={$_('preview.docView.zoomIn')}>+</button>
 
 	{#if onFit}
+		<!-- Search label: Fit (caption) | Fit document to width (tooltip + aria-label) -->
 		<Button
 			id="doc-fit-width"
 			class="btn-xs rounded-sm px-1.5 {fit ? 'btn-primary' : 'btn-ghost'}"
 			aria-pressed={fit}
-			aria-label="Fit document to width"
-			title="Fit document to width"
+			aria-label={$_('preview.docView.fitTitle')}
+			title={$_('preview.docView.fitTitle')}
 			onclick={() => { cancelPendingPctClick(); onFit?.(); }}
-		>Fit</Button>
+		>{$_('preview.docView.fit')}</Button>
 	{/if}
 	<!-- Percentage — left-click −10%, right-click +10%, double-click reset 100% -->
+	<!-- Search label (aria-label): Zoom {pct} percent — left-click zoom out, right-click zoom in, double-click reset — tooltip: see pctTitle -->
 	<button
 		type="button"
 		class="btn btn-xs btn-ghost rounded-sm px-1.5 tabular-nums min-w-[2.6rem] select-none"
@@ -223,10 +246,40 @@
 		ondblclick={onPctDblClick}
 		oncontextmenu={onPctContextMenu}
 		title={pctTitle}
-		aria-label="Zoom {Math.round(zoom * 100)} percent — left-click zoom out, right-click zoom in, double-click reset"
+		aria-label={$_('preview.docView.pctAria', { values: { pct } })}
 	>
 		{Math.round(zoom * 100)}%
 	</button>
+
+	<!-- Fit to width / height (optional — txt doc-view passes handlers, office cluster doesn't) -->
+	{#if onFitWidth}
+		<!-- Search label: Fit to width (tooltip + aria-label) -->
+		<button
+			type="button"
+			class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300"
+			onclick={onFitWidth}
+			title={$_('preview.docView.fitWidth')}
+			aria-label={$_('preview.docView.fitWidth')}
+		>
+			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="4" y1="12" x2="20" y2="12" /><polyline points="7 9 4 12 7 15" /><polyline points="17 9 20 12 17 15" />
+			</svg>
+		</button>
+	{/if}
+	{#if onFitHeight}
+		<!-- Search label: Fit to height (tooltip + aria-label) -->
+		<button
+			type="button"
+			class="btn btn-xs btn-ghost rounded-sm px-1.5 {onFitWidth ? '' : 'border-l border-base-300'}"
+			onclick={onFitHeight}
+			title={$_('preview.docView.fitHeight')}
+			aria-label={$_('preview.docView.fitHeight')}
+		>
+			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+				<line x1="12" y1="4" x2="12" y2="20" /><polyline points="9 7 12 4 15 7" /><polyline points="9 17 12 20 15 17" />
+			</svg>
+		</button>
+	{/if}
 </div>
 
 <style>

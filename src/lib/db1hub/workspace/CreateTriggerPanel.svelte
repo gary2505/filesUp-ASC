@@ -4,6 +4,8 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
          Simple form + SQL body editor + live SQL preview + templates.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "CreateTriggerPanel"
 	// CRITICAL for next agent:
 	// 1) All state is local — parent provides dbId + tableName + columns + onClose + onCreated
@@ -145,7 +147,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 			onCreated();
 			onClose();
 		} else {
-			errorMsg = 'Failed to create trigger — check the SQL preview for errors.';
+			errorMsg = uiMessage("ui.copy.failed_to_create_trigger_check_the_sql_preview_for_errors" /* Failed to create trigger — check the SQL preview for errors. */, "Failed to create trigger — check the SQL preview for errors.");
 		}
 	}
 
@@ -194,7 +196,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 		role="dialog"
 		tabindex="-1"
 		aria-modal="true"
-		aria-label="Create Trigger"
+		aria-label={$uiText("ui.db1hub.create_trigger_2" /* Create Trigger */, "Create Trigger")}
 	>
 		<!-- ── Header ────────────────────────────────────────────────── -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -205,14 +207,14 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 			onpointerup={dragEnd}
 		>
 			<div>
-				<h2 class="text-sm font-semibold">Create Trigger</h2>
+				<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.create_trigger_2" /* Create Trigger */, "Create Trigger")}</h2>
 				<div class="flex items-center gap-2 mt-0.5 text-xs opacity-50">
-					<span>Table: <span class="font-mono">{tableName}</span></span>
+					<span>{$uiText("ui.db1hub.table" /* Table: */, "Table:")} <span class="font-mono">{tableName}</span></span>
 					<span>·</span>
-					<span>SQLite</span>
+					<span>{$uiText("ui.db1hub.sqlite" /* SQLite */, "SQLite")}</span>
 				</div>
 			</div>
-			<button class="btn btn-ghost btn-xs px-1" type="button" onpointerdown={stopPointerEvent} onclick={(e) => { e.stopPropagation(); onClose(); }} aria-label="Close">
+			<button class="btn btn-ghost btn-xs px-1" type="button" onpointerdown={stopPointerEvent} onclick={(e) => { e.stopPropagation(); onClose(); }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 			</button>
 		</div>
@@ -222,7 +224,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 
 			<!-- ── Trigger name ───────────────────────────────────── -->
 			<div class="space-y-1.5">
-				<label class="text-xs font-medium" for="trg-name">Trigger name</label>
+				<label class="text-xs font-medium" for="trg-name">{$uiText("ui.db1hub.trigger_name" /* Trigger name */, "Trigger name")}</label>
 				<input
 					id="trg-name"
 					class="input input-sm input-bordered w-full font-mono text-xs"
@@ -234,16 +236,16 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 					<button
 						class="text-xs text-primary hover:underline"
 						onclick={() => { nameEdited = false; triggerName = autoName; }}
-					>↩ Reset to auto-name: {autoName}</button>
+					>{$uiText("ui.copy.reset_to_auto_name" /* ↩ Reset to auto-name: {value1} */, "↩ Reset to auto-name: {value1}", { value1: (autoName) })}</button>
 				{/if}
 			</div>
 
 			<!-- ── Timing + Event ─────────────────────────────────── -->
 			<div class="space-y-2">
-				<div class="text-xs font-medium">When should it run?</div>
+				<div class="text-xs font-medium">{$uiText("ui.db1hub.when_should_it_run" /* When should it run? */, "When should it run?")}</div>
 				<div class="flex items-center gap-4 flex-wrap">
 					<div class="flex items-center gap-2">
-						<span class="text-xs opacity-60">Timing</span>
+						<span class="text-xs opacity-60">{$uiText("ui.db1hub.timing" /* Timing */, "Timing")}</span>
 						{#each TIMING_OPTIONS as t}
 							<label class="flex items-center gap-1 text-xs cursor-pointer">
 								<input
@@ -258,7 +260,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 						{/each}
 					</div>
 					<div class="flex items-center gap-2">
-						<span class="text-xs opacity-60">Event</span>
+						<span class="text-xs opacity-60">{$uiText("ui.db1hub.event" /* Event */, "Event")}</span>
 						{#each EVENT_OPTIONS as ev}
 							<label class="flex items-center gap-1 text-xs cursor-pointer">
 								<input
@@ -280,7 +282,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 				<div class="space-y-1.5">
 					<label class="flex items-center gap-2 text-xs cursor-pointer">
 						<input type="checkbox" class="checkbox checkbox-xs" bind:checked={updateOfOn} />
-						Only run when specific columns are updated
+						{$uiText("ui.db1hub.only_run_when_specific_columns_are_updated" /* Only run when specific columns are updated */, "Only run when specific columns are updated")}
 					</label>
 					{#if updateOfOn}
 						<div class="pl-5 flex flex-wrap gap-2">
@@ -297,7 +299,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 							{/each}
 						</div>
 						{#if updateCols.length === 0}
-							<p class="text-xs text-warning pl-5">Select at least one column.</p>
+							<p class="text-xs text-warning pl-5">{$uiText("ui.db1hub.select_at_least_one_column" /* Select at least one column. */, "Select at least one column.")}</p>
 						{/if}
 					{/if}
 				</div>
@@ -307,18 +309,18 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 			<div class="space-y-1.5">
 				<label class="flex items-center gap-2 text-xs cursor-pointer">
 					<input type="checkbox" class="checkbox checkbox-xs" bind:checked={whenOn} />
-					Add WHEN condition
+					{$uiText("ui.db1hub.add_when_condition" /* Add WHEN condition */, "Add WHEN condition")}
 				</label>
 				{#if whenOn}
 					<input
 						class="input input-sm input-bordered w-full font-mono text-xs"
 						type="text"
-						placeholder="e.g. NEW.email IS NOT NULL"
+						placeholder={$uiText("ui.db1hub.e_g_new_email_is_not_null" /* e.g. NEW.email IS NOT NULL */, "e.g. NEW.email IS NOT NULL")}
 						bind:value={whenExpr}
-						aria-label="WHEN condition"
+						aria-label={$uiText("ui.db1hub.when_condition" /* WHEN condition */, "WHEN condition")}
 					/>
 					{#if !whenExpr.trim()}
-						<p class="text-xs text-warning">Enter a WHEN condition.</p>
+						<p class="text-xs text-warning">{$uiText("ui.db1hub.enter_a_when_condition" /* Enter a WHEN condition. */, "Enter a WHEN condition.")}</p>
 					{/if}
 					<p class="text-xs opacity-40">{refHint}</p>
 				{/if}
@@ -326,13 +328,13 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 
 			<!-- ── Template picker ────────────────────────────────── -->
 			<div class="flex items-center gap-2">
-				<span class="text-xs opacity-60 shrink-0">Template:</span>
+				<span class="text-xs opacity-60 shrink-0">{$uiText("ui.db1hub.template" /* Template: */, "Template:")}</span>
 				<select
 					class="select select-sm select-bordered text-xs flex-1 max-w-xs"
 					bind:value={selectedTemplate}
 					onchange={() => { if (selectedTemplate) applyTemplate(selectedTemplate); }}
 				>
-					<option value="">Choose template…</option>
+					<option value="">{$uiText("ui.db1hub.choose_template" /* Choose template… */, "Choose template…")}</option>
 					{#each TEMPLATES as t}
 						<option value={t.label}>{t.label}</option>
 					{/each}
@@ -342,7 +344,7 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 			<!-- ── Trigger body ───────────────────────────────────── -->
 			<div class="space-y-1.5">
 				<div class="flex items-center justify-between">
-					<div class="text-xs font-medium">Trigger body</div>
+					<div class="text-xs font-medium">{$uiText("ui.db1hub.trigger_body" /* Trigger body */, "Trigger body")}</div>
 					<span class="text-xs opacity-40">{refHint}</span>
 				</div>
 				<textarea
@@ -350,17 +352,17 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 					rows="7"
 					spellcheck="false"
 					bind:value={body}
-					aria-label="Trigger body SQL"
+					aria-label={$uiText("ui.db1hub.trigger_body_sql" /* Trigger body SQL */, "Trigger body SQL")}
 				></textarea>
 			</div>
 
 			<!-- ── SQL Preview ────────────────────────────────────── -->
 			<div class="space-y-1.5">
-				<div class="text-xs font-medium">SQL Preview</div>
+				<div class="text-xs font-medium">{$uiText("ui.common.sql_preview", "SQL Preview")}</div>
 				{#if previewSQL}
 					<pre class="bg-base-200 rounded-lg p-3 font-mono text-xs whitespace-pre-wrap text-base-content/80 leading-relaxed">{previewSQL}</pre>
 				{:else}
-					<div class="bg-base-200 rounded-lg p-3 text-xs opacity-30 italic">Fill in the trigger name to see SQL…</div>
+					<div class="bg-base-200 rounded-lg p-3 text-xs opacity-30 italic">{$uiText("ui.db1hub.fill_in_the_trigger_name_to_see_sql" /* Fill in the trigger name to see SQL… */, "Fill in the trigger name to see SQL…")}</div>
 				{/if}
 			</div>
 
@@ -371,17 +373,17 @@ PURPOSE: Modal drawer for CREATE TRIGGER on a SQLite table.
 
 		<!-- ── Footer ───────────────────────────────────────────────── -->
 		<div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-base-300 shrink-0 bg-base-200">
-			<button class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+			<button class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 			<button
 				class="btn btn-primary btn-sm gap-1"
 				onclick={create}
 				disabled={!canCreate || creating}
-				title={canCreate ? 'Create Trigger' : 'Fill in required fields'}
+				title={canCreate ? $uiText("ui.db1hub.create_trigger_2" /* Create Trigger */, "Create Trigger") : $uiText("ui.copy.fill_in_required_fields" /* Fill in required fields */, "Fill in required fields")}
 			>
 				{#if creating}
-					<span class="loading loading-spinner loading-xs"></span> Creating…
+					<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.db1hub.creating" /* Creating… */, "Creating…")}
 				{:else}
-					Create Trigger
+					{$uiText("ui.db1hub.create_trigger_2" /* Create Trigger */, "Create Trigger")}
 				{/if}
 			</button>
 		</div>

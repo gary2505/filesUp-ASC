@@ -30,6 +30,7 @@ CRITICAL:
 </script>
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 		import ThumbTile from './thumb-tile.svelte';
 	import {
@@ -39,7 +40,7 @@ CRITICAL:
 		DEBUG_THUMBS
 	} from '$lib/folderTree/thumbnail/thumbnail.types';
 	import { thumbnailQueue } from '$lib/folderTree/thumbnail/thumbnail.queue';
-	import { VirtualListHost } from '$lib/components'; // ✅ Virtual scrolling for large grids
+	import VirtualListHost from '$lib/components/virtual-list-host.svelte';
 	import {
 		isEmptyListSpace,
 		detectEmptySpaceAction,
@@ -47,6 +48,7 @@ CRITICAL:
 		type EmptyClickStamp
 	} from '$lib/shared/empty-space-detector';
 	import { parentOf } from '$lib/P2/NavigationHistory/pathUtils';
+	import { normalizePathId } from '$lib/shared/path-id';
 
 	// --- Local, cheap log gates (no-ops when DEBUG_THUMBS is false) ---
 	const glog = (...args: any[]) => {
@@ -72,6 +74,7 @@ CRITICAL:
 		ariaLabel = 'Thumbnail grid',
 		minColWidth = undefined as string | undefined,
 		currentPath = '',
+		previewPath = null,
 		onGoUp = null as (() => void) | null,
 		onselect,
 		onopen,
@@ -79,6 +82,7 @@ CRITICAL:
 		oncontextmenu,
 		onkeyopen,
 		onkeyselect,
+		onverticalfocus,
 		ondragstart,
 		ondrop,
 		onsubmitRename,
@@ -98,6 +102,7 @@ CRITICAL:
 		ariaLabel?: string;
 		minColWidth?: string | undefined;
 		currentPath?: string;
+		previewPath?: string | null;
 		onGoUp?: (() => void) | null;
 		onselect?: (detail: any) => void;
 		onopen?: (detail: any) => void;
@@ -105,6 +110,7 @@ CRITICAL:
 		oncontextmenu?: (detail: { path: string; event: MouseEvent }) => void;
 		onkeyopen?: (detail: { path: string }) => void;
 		onkeyselect?: (detail: { path: string }) => void;
+		onverticalfocus?: (path: string) => void;
 		ondragstart?: (detail: { event: DragEvent; path: string; selected: boolean }) => void;
 		ondrop?: (detail: { event: DragEvent; targetPath: string }) => void;
 		onsubmitRename?: (detail: { newName: string; path: string }) => void;
@@ -153,14 +159,7 @@ CRITICAL:
 			return;
 		}
 
-		// ✅ RESPONSIVE: Calculate columns based on container width (use CSS tileSize, not backend thumbnailSize)
-		const tileSizePx = parseFloat(cfg.tileSize) * 16; // Convert rem to px (1rem = 16px)
-		const gapPx = size === 'S' ? 4 : size === 'M' ? 8 : 12; // gap-1=4px, gap-2=8px, gap-3=12px
-
-		// ✅ Conservative calculation: subtract safety margin to prevent overflow
-		// (accounts for scrollbar, rounding, and browser layout quirks)
-		const safeWidth = containerWidth - 32; // 32px safety margin (very conservative)
-		const columns = Math.max(1, Math.floor(safeWidth / (tileSizePx + gapPx)));
+		const columns = virtualColumns;
 		const firstItemIdx = currentFirstIndex * columns;
 		const lastItemIdx = Math.min(
 			items.length - 1,
@@ -355,6 +354,29 @@ CRITICAL:
 
 	let cfg = $derived(GRID_SIZE_CONFIG[size] as GridSizeConfig);
 	let resolvedMinWidth = $derived(minColWidth ?? cfg.minColWidth ?? cfg.tileSize);
+	const virtualColumns = $derived.by(() => {
+		const tileSizePx = parseFloat(cfg.tileSize) * 16;
+		const gapPx = size === 'S' ? 4 : size === 'M' ? 8 : 12;
+		return Math.max(1, Math.floor((containerWidth - 32) / (tileSizePx + gapPx)));
+	});
+	let virtualList = $state<VirtualListHost>();
+	const previewIndex = $derived.by(() => {
+		if (!previewPath) return -1;
+		const id = normalizePathId(previewPath);
+		return items.findIndex((item) => normalizePathId(item.path) === id);
+	});
+	$effect(() => {
+		const index = previewIndex;
+		if (index < 0) return;
+		const list = virtualList;
+		const row = Math.floor(index / virtualColumns);
+		const tile = list ? null : tileEls[index];
+		const frame = requestAnimationFrame(() => {
+			if (list) list.scrollToIndex(row, 'nearest');
+			else tile?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		});
+		return () => cancelAnimationFrame(frame);
+	});
 
 	// Debug grid configuration - silent (too verbose)
 	// Only enabled for specific debugging sessions
@@ -385,15 +407,11 @@ CRITICAL:
 	}
 
 	function moveFocus(fromIdx: number, delta: number) {
-		const maxIdx = items.length - 1;
-		let toIdx = Math.min(Math.max(0, fromIdx + delta), maxIdx);
-
-		// Clamp and focus (no selection, just focus border)
-		toIdx = Math.min(Math.max(0, toIdx), maxIdx);
+		const toIdx = Math.min(Math.max(0, fromIdx + delta), items.length - 1);
 		const el = tileEls[toIdx];
-		if (el) {
-			el.focus();
-		}
+		if (!el) return;
+		el.focus();
+		return items[toIdx]?.path;
 	}
 
 	function handleGridKeydown(e: KeyboardEvent) {
@@ -416,15 +434,13 @@ CRITICAL:
 				moveFocus(idx, -1);
 				break;
 			case 'ArrowDown':
+			case 'ArrowUp': {
 				e.preventDefault();
 				e.stopPropagation();
-				moveFocus(idx, cols);
+				const path = moveFocus(idx, e.key === 'ArrowDown' ? cols : -cols);
+				if (path && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) onverticalfocus?.(path);
 				break;
-			case 'ArrowUp':
-				e.preventDefault();
-				e.stopPropagation();
-				moveFocus(idx, -cols);
-				break;
+			}
 			case 'Home':
 				e.preventDefault();
 				e.stopPropagation();
@@ -563,13 +579,7 @@ CRITICAL:
   </div> -->
 	<!-- ✅ Virtual scrolling for large grids (>50 items) -->
 	<!-- ✅ RESPONSIVE: Calculate columns based on container width (like Windows 11 Explorer) -->
-	{@const tileSizePx = parseFloat(cfg.tileSize) * 16}
-	<!-- Convert rem to px -->
-	{@const gapPx = size === 'S' ? 4 : size === 'M' ? 8 : 12}
-	<!-- gap-1=4px, gap-2=8px, gap-3=12px -->
-	{@const safeWidth = containerWidth - 32}
-	<!-- 32px safety margin (very conservative) -->
-	{@const columns = Math.max(1, Math.floor(safeWidth / (tileSizePx + gapPx)))}
+	{@const columns = virtualColumns}
 	{@const gridRows = Math.ceil(items.length / columns)}
 	{@const rowsData = Array.from({ length: gridRows }, (_, i) =>
 		items.slice(i * columns, (i + 1) * columns)
@@ -579,6 +589,7 @@ CRITICAL:
 	<div bind:this={virtualContainerEl} class="w-full h-full">
 		<!-- ✅ VirtualListHost will reactively update when rowsData or rowHeight changes -->
 		<VirtualListHost
+			bind:this={virtualList}
 			items={rowsData}
 			rowHeight={GRID_ROW_HEIGHT[size]}
 			overscanScreens={0.75}
@@ -609,7 +620,7 @@ CRITICAL:
 			>
 				{#if loading}
 					<div class="col-span-full py-8 text-center" role="status" aria-live="polite">
-						<div class="text-sm opacity-70">Loading…</div>
+						<div class="text-sm opacity-70">{$uiText("diff.status.loading", "Loading…")}</div>
 					</div>
 				{:else if error}
 					<div class="col-span-full py-8 text-center text-error" role="alert">
@@ -624,6 +635,7 @@ CRITICAL:
 									role="gridcell"
 									tabindex="0"
 									class="outline-none focus:ring-2 focus:ring-primary rounded-lg tile-{size.toLowerCase()}"
+									class:preview-active={i === previewIndex}
 									style="content-visibility:auto; contain-intrinsic-size: var(--tile-h) var(--tile-w);"
 									bind:this={tileEls[i]}
 								onclick={(e: any) => {
@@ -662,8 +674,8 @@ CRITICAL:
 											onnavigate?.(detail);
 										}}
 										oncontextmenu={(e: any) => oncontextmenu?.(e.detail)}
-										ondragstart={(e: any) => ondragstart?.(e.detail)}
-										ondrop={(e: any) => ondrop?.(e.detail)}
+										ondragstart={ondragstart}
+										ondrop={ondrop}
 										onsubmitRename={(detail: any) =>
 											onsubmitRename?.({ ...detail, path: it.path })}
 										oncancelRename={(detail: any) =>
@@ -699,7 +711,7 @@ CRITICAL:
 	>
 		{#if loading}
 			<div class="col-span-full py-8 text-center" role="status" aria-live="polite">
-				<div class="text-sm opacity-70">Loading…</div>
+				<div class="text-sm opacity-70">{$uiText("diff.status.loading", "Loading…")}</div>
 			</div>
 		{:else if error}
 			<div class="col-span-full py-8 text-center text-error" role="alert">
@@ -707,7 +719,7 @@ CRITICAL:
 			</div>
 		{:else if items.length === 0}
 			<div class="col-span-full py-8 text-center opacity-70">
-				No items
+				{$uiText("ui.foldertree.no_items" /* No items */, "No items")}
 			</div>
 		{:else}
 			{#each items as it, i (getKey(it))}
@@ -716,6 +728,7 @@ CRITICAL:
 					role="gridcell"
 					tabindex="0"
 					class="outline-none focus:ring-2 focus:ring-primary rounded-lg tile-{size.toLowerCase()}"
+					class:preview-active={i === previewIndex}
 					style="content-visibility:auto; contain-intrinsic-size: var(--tile-h) var(--tile-w);"
 					bind:this={tileEls[i]}
 					onclick={(e: any) => {
@@ -755,8 +768,8 @@ CRITICAL:
 							onnavigate?.(detail);
 						}}
 						oncontextmenu={(e: any) => oncontextmenu?.(e.detail)}
-						ondragstart={(e: any) => ondragstart?.(e.detail)}
-						ondrop={(e: any) => ondrop?.(e.detail)}
+						ondragstart={ondragstart}
+						ondrop={ondrop}
 						onsubmitRename={(detail: any) => onsubmitRename?.({ ...detail, path: it.path })}
 						oncancelRename={(detail: any) => oncancelRename?.({ ...detail, path: it.path })}
 						onrequestRename={(detail: any) => {

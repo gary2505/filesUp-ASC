@@ -14,6 +14,7 @@ USED BY:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { ComparisonState, ChangeEntry, ChangeSet } from './registry.types';
 
 	// Props
@@ -143,21 +144,21 @@ USED BY:
 	<!-- Header with breadcrumb -->
 	<div class="flex items-center justify-between p-3 border-b border-base-300 bg-base-200">
 		<div class="flex items-center gap-2">
-			<button class="btn btn-ghost btn-sm" onclick={onBack}> ← Back </button>
+			<button class="btn btn-ghost btn-sm" onclick={onBack}> {$uiText("ui.common.back_arrow", "← Back")} </button>
 			<span class="text-base-content/50">/</span>
 			<span class="font-semibold">
-				{comparison.newSnapshot.label} vs {comparison.oldSnapshot.label}
+				{$uiText("ui.copy.vs_2" /* {value1} vs {value2} */, "{value1} vs {value2}", { value1: (comparison.newSnapshot.label), value2: (comparison.oldSnapshot.label) })}
 			</span>
 		</div>
 
 		{#if !cleanupMode}
 			<button class="btn btn-sm btn-outline" onclick={() => (cleanupMode = true)}>
-				🧹 Cleanup Mode
+				{$uiText("ui.syswatch.cleanup_mode" /* 🧹 Cleanup Mode */, "🧹 Cleanup Mode")}
 			</button>
 		{:else}
 			<div class="flex gap-2">
 				<span class="text-sm text-base-content/70">
-					{selectedChanges.size} selected
+					{$uiText("ui.copy.selected_3" /* {value1} selected */, "{value1} selected", { value1: (selectedChanges.size) })}
 				</span>
 				<button
 					class="btn btn-sm btn-ghost"
@@ -166,14 +167,14 @@ USED BY:
 						clearSelection();
 					}}
 				>
-					Cancel
+					{$uiText("recent.cancel", "Cancel")}
 				</button>
 				<button
 					class="btn btn-sm btn-error"
 					disabled={selectedChanges.size === 0}
 					onclick={() => alert('Cleanup not yet implemented')}
 				>
-					Remove Selected
+					{$uiText("ui.syswatch.remove_selected" /* Remove Selected */, "Remove Selected")}
 				</button>
 			</div>
 		{/if}
@@ -184,31 +185,31 @@ USED BY:
 		<div class="flex-1 flex items-center justify-center">
 			<div class="text-center">
 				<span class="loading loading-spinner loading-lg"></span>
-				<p class="mt-4 text-base-content/70">Computing differences...</p>
+				<p class="mt-4 text-base-content/70">{$uiText("ui.syswatch.computing_differences" /* Computing differences... */, "Computing differences...")}</p>
 			</div>
 		</div>
 	{:else if changeSet}
 		<!-- Summary cards -->
 		<div class="grid grid-cols-3 gap-3 p-3 border-b border-base-300">
 			<div class="stat bg-success/10 rounded-lg p-3">
-				<div class="stat-title text-success">Added</div>
+				<div class="stat-title text-success">{$uiText("system.added", "Added")}</div>
 				<div class="stat-value text-success text-2xl">+{changeSet.summary.added}</div>
 			</div>
 			<div class="stat bg-warning/10 rounded-lg p-3">
-				<div class="stat-title text-warning">Modified</div>
+				<div class="stat-title text-warning">{$uiText("ui.syswatch.modified" /* Modified */, "Modified")}</div>
 				<div class="stat-value text-warning text-2xl">~{changeSet.summary.modified}</div>
 			</div>
 			<div class="stat bg-error/10 rounded-lg p-3">
-				<div class="stat-title text-error">Removed</div>
+				<div class="stat-title text-error">{$uiText("ui.syswatch.removed" /* Removed */, "Removed")}</div>
 				<div class="stat-value text-error text-2xl">-{changeSet.summary.removed}</div>
 			</div>
 		</div>
 
 		<!-- Safety summary -->
 		<div class="flex gap-2 px-3 py-2 border-b border-base-300 bg-base-200/50">
-			<span class="badge badge-success gap-1">✅ {safeChanges.length} Safe</span>
-			<span class="badge badge-warning gap-1">⚠️ {reviewChanges.length} Review</span>
-			<span class="badge badge-error gap-1">🧨 {nuclearChanges.length} Nuclear</span>
+			<span class="badge badge-success gap-1">{$uiText("ui.copy.safe" /* ✅ {value1} Safe */, "✅ {value1} Safe", { value1: (safeChanges.length) })}</span>
+			<span class="badge badge-warning gap-1">{$uiText("ui.copy.review" /* ⚠️ {value1} Review */, "⚠️ {value1} Review", { value1: (reviewChanges.length) })}</span>
+			<span class="badge badge-error gap-1">{$uiText("ui.copy.nuclear" /* 🧨 {value1} Nuclear */, "🧨 {value1} Nuclear", { value1: (nuclearChanges.length) })}</span>
 		</div>
 
 		<!-- Tabs -->
@@ -218,42 +219,42 @@ USED BY:
 				class:tab-active={activeTab === 'summary'}
 				onclick={() => (activeTab = 'summary')}
 			>
-				Summary
+				{$uiText("ui.syswatch.summary" /* Summary */, "Summary")}
 			</button>
 			<button
 				class="tab"
 				class:tab-active={activeTab === 'startup'}
 				onclick={() => (activeTab = 'startup')}
 			>
-				Startup ({startupChanges.length})
+				{$uiText("ui.copy.startup" /* Startup ({value1}) */, "Startup ({value1})", { value1: (startupChanges.length) })}
 			</button>
 			<button
 				class="tab"
 				class:tab-active={activeTab === 'services'}
 				onclick={() => (activeTab = 'services')}
 			>
-				Services ({serviceChanges.length})
+				{$uiText("ui.copy.services" /* Services ({value1}) */, "Services ({value1})", { value1: (serviceChanges.length) })}
 			</button>
 			<button
 				class="tab"
 				class:tab-active={activeTab === 'com'}
 				onclick={() => (activeTab = 'com')}
 			>
-				COM ({comChanges.length})
+				{$uiText("ui.copy.com" /* COM ({value1}) */, "COM ({value1})", { value1: (comChanges.length) })}
 			</button>
 			<button
 				class="tab"
 				class:tab-active={activeTab === 'uninstall'}
 				onclick={() => (activeTab = 'uninstall')}
 			>
-				Uninstall ({uninstallChanges.length})
+				{$uiText("ui.copy.uninstall" /* Uninstall ({value1}) */, "Uninstall ({value1})", { value1: (uninstallChanges.length) })}
 			</button>
 			<button
 				class="tab"
 				class:tab-active={activeTab === 'raw'}
 				onclick={() => (activeTab = 'raw')}
 			>
-				Raw ({changes.length})
+				{$uiText("ui.copy.raw" /* Raw ({value1}) */, "Raw ({value1})", { value1: (changes.length) })}
 			</button>
 		</div>
 
@@ -266,7 +267,7 @@ USED BY:
 						<div class="card bg-base-200">
 							<div class="card-body p-3">
 								<h3 class="font-semibold flex items-center gap-2">
-									🚀 Startup Programs
+									{$uiText("ui.syswatch.startup_programs" /* 🚀 Startup Programs */, "🚀 Startup Programs")}
 									<span class="badge badge-sm">{startupChanges.length}</span>
 								</h3>
 								<ul class="text-sm space-y-1 mt-2">
@@ -277,7 +278,7 @@ USED BY:
 										</li>
 									{/each}
 									{#if startupChanges.length > 5}
-										<li class="text-base-content/50">...and {startupChanges.length - 5} more</li>
+										<li class="text-base-content/50">{$uiText("ui.copy.and_more" /* ...and {value1} more */, "...and {value1} more", { value1: (startupChanges.length - 5) })}</li>
 									{/if}
 								</ul>
 							</div>
@@ -288,7 +289,7 @@ USED BY:
 						<div class="card bg-base-200">
 							<div class="card-body p-3">
 								<h3 class="font-semibold flex items-center gap-2">
-									⚙️ Services
+									{$uiText("ui.syswatch.services" /* ⚙️ Services */, "⚙️ Services")}
 									<span class="badge badge-sm">{serviceChanges.length}</span>
 								</h3>
 								<ul class="text-sm space-y-1 mt-2">
@@ -299,7 +300,7 @@ USED BY:
 										</li>
 									{/each}
 									{#if serviceChanges.length > 5}
-										<li class="text-base-content/50">...and {serviceChanges.length - 5} more</li>
+										<li class="text-base-content/50">{$uiText("ui.copy.and_more" /* ...and {value1} more */, "...and {value1} more", { value1: (serviceChanges.length - 5) })}</li>
 									{/if}
 								</ul>
 							</div>
@@ -310,7 +311,7 @@ USED BY:
 						<div class="card bg-base-200">
 							<div class="card-body p-3">
 								<h3 class="font-semibold flex items-center gap-2">
-									📦 Uninstall Registry
+									{$uiText("ui.syswatch.uninstall_registry" /* 📦 Uninstall Registry */, "📦 Uninstall Registry")}
 									<span class="badge badge-sm">{uninstallChanges.length}</span>
 								</h3>
 								<ul class="text-sm space-y-1 mt-2">
@@ -321,7 +322,7 @@ USED BY:
 										</li>
 									{/each}
 									{#if uninstallChanges.length > 5}
-										<li class="text-base-content/50">...and {uninstallChanges.length - 5} more</li>
+										<li class="text-base-content/50">{$uiText("ui.copy.and_more" /* ...and {value1} more */, "...and {value1} more", { value1: (uninstallChanges.length - 5) })}</li>
 									{/if}
 								</ul>
 							</div>
@@ -332,7 +333,7 @@ USED BY:
 						<div class="card bg-base-200">
 							<div class="card-body p-3">
 								<h3 class="font-semibold flex items-center gap-2">
-									🔌 COM/Shell Extensions
+									{$uiText("ui.syswatch.com_shell_extensions" /* 🔌 COM/Shell Extensions */, "🔌 COM/Shell Extensions")}
 									<span class="badge badge-sm">{comChanges.length}</span>
 								</h3>
 								<ul class="text-sm space-y-1 mt-2">
@@ -343,7 +344,7 @@ USED BY:
 										</li>
 									{/each}
 									{#if comChanges.length > 5}
-										<li class="text-base-content/50">...and {comChanges.length - 5} more</li>
+										<li class="text-base-content/50">{$uiText("ui.copy.and_more" /* ...and {value1} more */, "...and {value1} more", { value1: (comChanges.length - 5) })}</li>
 									{/if}
 								</ul>
 							</div>
@@ -353,7 +354,7 @@ USED BY:
 					{#if changes.length === 0}
 						<div class="text-center py-8 text-base-content/50">
 							<span class="text-4xl mb-2">✨</span>
-							<p>No changes detected between these snapshots.</p>
+							<p>{$uiText("ui.syswatch.no_changes_detected_between_these_snapshots" /* No changes detected between these snapshots. */, "No changes detected between these snapshots.")}</p>
 						</div>
 					{/if}
 				</div>
@@ -363,7 +364,7 @@ USED BY:
 
 				{#if tabChanges.length === 0}
 					<div class="text-center py-8 text-base-content/50">
-						<p>No changes in this category.</p>
+						<p>{$uiText("ui.syswatch.no_changes_in_this_category" /* No changes in this category. */, "No changes in this category.")}</p>
 					</div>
 				{:else}
 					<div class="space-y-1">

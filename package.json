@@ -7,8 +7,10 @@
 	"scripts": {
 		"dev": "vite dev",
 		"tauri:dev": "tauri dev",
+		"autotest": "cargo test --manifest-path tools/autotest/Cargo.toml --target-dir src-tauri/target/autotest --test autotest autotest -- --exact --ignored --nocapture",
 		"build": "npm run validate:settings && vite build",
 		"preview": "vite preview",
+		"idx": "node tools/idx/index.mjs",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"validate:settings": "node tools/validate-settings-schema.cjs",

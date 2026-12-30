@@ -1,6 +1,12 @@
 // Commands module - Enhanced file operations
 pub mod basic;
 pub mod document;
+#[path = "document-files.rs"]
+pub mod document_files;
+#[path = "document-drafts.rs"]
+pub mod document_drafts;
+#[path = "document-text.rs"]
+pub mod document_text;
 pub mod file_preview;
 pub mod fs;
 pub mod fs_classify;
@@ -23,6 +29,9 @@ pub mod crop; // ✂️ Image crop with backup + atomic overwrite
 pub mod rotate; // 🔄 Image rotate with backup + atomic overwrite
 pub mod resize; // ↔️ Image resize + format conversion for Resize popup
 pub mod pdf; // 📄 PDF info + page operations
+pub mod search; // 🔍 Global Search (global-search-v1): names/text/largest/recent
+pub mod search_ignore; // 🔍 Global Search: ignore rules store + root .ignore (matcher + editor commands)
+pub mod terminal;
 
 // Re-export all commands for convenience
 pub use basic::*;

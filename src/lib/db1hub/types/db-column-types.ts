@@ -22,6 +22,7 @@ export interface SizeRule {
 	min?: number;
 	max?: number;
 	errorMsg: string;
+	errorMsgKey?: string;
 }
 
 /** A single selectable column type for the UI */
@@ -32,6 +33,7 @@ export interface DbColumnType {
 	sqlToken: string;
 	/** Hint shown in column properties panel */
 	description?: string;
+	descriptionKey?: string;
 	/**
 	 * Canonical storage affinity — used for AUTOINCREMENT validation etc.
 	 * SQLite: 'integer' | 'real' | 'text' | 'blob' | 'numeric'
@@ -59,6 +61,7 @@ export interface DbColumnType {
 /** A named group of types (rendered as <optgroup> in the type selector) */
 export interface DbColumnTypeGroup {
 	groupLabel: string;
+	groupLabelKey?: string;
 	types: DbColumnType[];
 }
 
@@ -95,6 +98,7 @@ export interface DbAdvancedOption {
 	key: string;
 	label: string;
 	description?: string;
+	descriptionKey?: string;
 }
 
 // ── Driver registry ────────────────────────────────────────────────────

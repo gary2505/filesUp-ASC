@@ -19,6 +19,8 @@ UX FLOW:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		regProgress,
@@ -58,6 +60,8 @@ UX FLOW:
 	} from './registry.api';
 	import type { SnapshotMeta, DiffSummary } from './registry.types';
 	import SnapshotReport from './snapshot-report.svelte';
+	import { p2ModeActions } from '$lib/stores/p2Mode.store';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
 
 	// ============================================================================
 	// State
@@ -195,7 +199,7 @@ UX FLOW:
 	}
 
 	async function handleDelete(snapshot: SnapshotMeta) {
-		if (!confirm(`Delete "${snapshot.label}"? This cannot be undone.`)) return;
+		if (!confirm(uiMessage("ui.copy.delete_this_cannot_be_undone" /* Delete "{value1}"? This cannot be undone. */, "Delete \"{value1}\"? This cannot be undone.", { value1: (snapshot.label) }))) return;
 
 		try {
 			await deleteSnapshot(snapshot.snapshot_id);
@@ -243,6 +247,11 @@ UX FLOW:
 	function getSnapshotIndex(snapshot: SnapshotMeta): number {
 		return $snapshots.findIndex((s) => s.snapshot_id === snapshot.snapshot_id) + 1;
 	}
+
+	// ✕ Close SysWatch: back to the Files view (same as the sidebar toggle's second click).
+	function closeSysWatch() {
+		p2ModeActions.setFilesMode();
+	}
 </script>
 
 <!-- Main container -->
@@ -255,8 +264,8 @@ UX FLOW:
 		<!-- Header -->
 		<div class="flex items-center justify-between p-3 border-b border-base-300">
 			<div class="flex items-center gap-2">
-				<span class="text-lg font-semibold">🛡️ SysWatch</span>
-				<span class="badge badge-sm badge-ghost">{$snapshotCount} snapshots</span>
+				<span class="text-lg font-semibold">{$uiText("ui.syswatch.syswatch" /* 🛡️ SysWatch */, "🛡️ SysWatch")}</span>
+				<span class="badge badge-sm badge-ghost">{$uiText("ui.copy.snapshots" /* {value1} snapshots */, "{value1} snapshots", { value1: ($snapshotCount) })}</span>
 			</div>
 
 			<div class="flex items-center gap-2">
@@ -272,7 +281,7 @@ UX FLOW:
 						{:else}
 							<span>📸</span>
 						{/if}
-						Take Snapshot
+						{$uiText("ui.syswatch.take_snapshot" /* Take Snapshot */, "Take Snapshot")}
 					</button>
 
 					<!-- Type selector dropdown trigger -->
@@ -280,7 +289,7 @@ UX FLOW:
 						class="btn btn-primary btn-sm btn-square"
 						disabled={snapshotInProgress || $regBusy}
 						onclick={() => (showTypeDropdown = !showTypeDropdown)}
-						aria-label="Snapshot options"
+						aria-label={$uiText("ui.syswatch.snapshot_options" /* Snapshot options */, "Snapshot options")}
 					>
 						▼
 					</button>
@@ -289,14 +298,14 @@ UX FLOW:
 						<ul class="dropdown-content menu p-2 shadow bg-base-200 rounded-box w-52 z-50 mt-1">
 							<li>
 								<button onclick={() => handleTakeSnapshot('quick')}>
-									<span>⚡</span> Quick Snapshot
+									<span>⚡</span> {$uiText("ui.syswatch.quick_snapshot" /* Quick Snapshot */, "Quick Snapshot")}
 									<span class="badge badge-xs">~2s</span>
 								</button>
 							</li>
 							<li>
 								<button onclick={() => handleTakeSnapshot('full')}>
-									<span>🔍</span> Full Snapshot
-									<span class="badge badge-xs badge-warning">slower</span>
+									<span>🔍</span> {$uiText("ui.syswatch.full_snapshot" /* Full Snapshot */, "Full Snapshot")}
+									<span class="badge badge-xs badge-warning">{$uiText("ui.syswatch.slower" /* slower */, "slower")}</span>
 								</button>
 							</li>
 						</ul>
@@ -304,8 +313,10 @@ UX FLOW:
 				</div>
 
 				{#if snapshotInProgress}
-					<button class="btn btn-ghost btn-sm" onclick={handleCancel}> Cancel </button>
+					<button class="btn btn-ghost btn-sm" onclick={handleCancel}> {$uiText("recent.cancel", "Cancel")} </button>
 				{/if}
+
+				<PanelCloseButton onclick={closeSysWatch} />
 			</div>
 		</div>
 
@@ -332,17 +343,16 @@ UX FLOW:
 				<!-- Empty state -->
 				<div class="flex flex-col items-center justify-center h-full text-center">
 					<span class="text-5xl mb-4">📸</span>
-					<h3 class="text-lg font-semibold mb-2">No snapshots yet</h3>
+					<h3 class="text-lg font-semibold mb-2">{$uiText("ui.syswatch.no_snapshots_yet" /* No snapshots yet */, "No snapshots yet")}</h3>
 					<p class="text-base-content/60 mb-4 max-w-sm">
-						Take a snapshot anytime to capture your registry state. Compare snapshots to see what
-						changed.
+						{$uiText("ui.syswatch.take_a_snapshot_anytime_to_capture_your_registry_state" /* Take a snapshot anytime to capture your registry state. Compare snapshots to see what changed. */, "Take a snapshot anytime to capture your registry state. Compare snapshots to see what changed.")}
 					</p>
 					<button
 						class="btn btn-primary"
 						onclick={() => handleTakeSnapshot('quick')}
 						disabled={snapshotInProgress}
 					>
-						📸 Take First Snapshot
+						{$uiText("ui.syswatch.take_first_snapshot" /* 📸 Take First Snapshot */, "📸 Take First Snapshot")}
 					</button>
 				</div>
 			{:else}
@@ -352,11 +362,11 @@ UX FLOW:
 						<thead>
 							<tr>
 								<th class="w-8">#</th>
-								<th>Name</th>
-								<th>Date/Time</th>
-								<th>Type</th>
-								<th>Changes vs Prev</th>
-								<th class="text-right">Actions</th>
+								<th>{$uiText("sortGroup.name", "Name")}</th>
+								<th>{$uiText("ui.syswatch.date_time" /* Date/Time */, "Date/Time")}</th>
+								<th>{$uiText("sortGroup.type", "Type")}</th>
+								<th>{$uiText("ui.syswatch.changes_vs_prev" /* Changes vs Prev */, "Changes vs Prev")}</th>
+								<th class="text-right">{$uiText("ui.syswatch.actions" /* Actions */, "Actions")}</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -368,7 +378,7 @@ UX FLOW:
 									<td>
 										<div class="flex items-center gap-2">
 											{#if snapshot.is_baseline}
-												<span class="text-warning" title="Baseline">⭐</span>
+												<span class="text-warning" title={$uiText("ui.syswatch.baseline" /* Baseline */, "Baseline")}>⭐</span>
 											{/if}
 
 											{#if editingLabel === snapshot.snapshot_id}
@@ -386,7 +396,7 @@ UX FLOW:
 												<button
 													class="text-left hover:underline"
 													onclick={() => startEditLabel(snapshot)}
-													title="Click to edit"
+													title={$uiText("ui.syswatch.click_to_edit" /* Click to edit */, "Click to edit")}
 												>
 													{snapshot.label}
 												</button>
@@ -421,7 +431,7 @@ UX FLOW:
 													>
 													<span class="text-error">-{snapshot.prev_diff_summary.removed}</span>
 												{:else}
-													<span class="text-base-content/40">No changes</span>
+													<span class="text-base-content/40">{$uiText("ui.syswatch.no_changes" /* No changes */, "No changes")}</span>
 												{/if}
 											</span>
 										{:else}
@@ -434,9 +444,9 @@ UX FLOW:
 												<button
 													class="btn btn-xs btn-ghost"
 													onclick={() => handleCompare(snapshot)}
-													title="Compare to previous"
+													title={$uiText("ui.syswatch.compare_to_previous" /* Compare to previous */, "Compare to previous")}
 												>
-													Compare
+													{$uiText("diff.sidebar.label", "Compare")}
 												</button>
 											{/if}
 
@@ -444,14 +454,14 @@ UX FLOW:
 												<button
 													class="btn btn-xs btn-ghost"
 													onclick={() => handleCompareToBaseline(snapshot)}
-													title="Compare to baseline"
+													title={$uiText("ui.syswatch.compare_to_baseline" /* Compare to baseline */, "Compare to baseline")}
 												>
-													vs ⭐
+													{$uiText("ui.syswatch.vs" /* vs ⭐ */, "vs ⭐")}
 												</button>
 											{/if}
 
 											<div class="dropdown dropdown-end">
-												<button class="btn btn-xs btn-ghost btn-square" aria-label="More actions"
+												<button class="btn btn-xs btn-ghost btn-square" aria-label={$uiText("ui.common.more_actions", "More actions")}
 													>⋯</button
 												>
 												<ul
@@ -459,15 +469,15 @@ UX FLOW:
 												>
 													<li>
 														<button onclick={() => handleToggleBaseline(snapshot)}>
-															{snapshot.is_baseline ? '⭐ Unpin Baseline' : '⭐ Pin as Baseline'}
+															{snapshot.is_baseline ? $uiText("ui.copy.unpin_baseline" /* ⭐ Unpin Baseline */, "⭐ Unpin Baseline") : $uiText("ui.copy.pin_as_baseline" /* ⭐ Pin as Baseline */, "⭐ Pin as Baseline")}
 														</button>
 													</li>
 													<li>
-														<button onclick={() => startEditLabel(snapshot)}> ✏️ Rename </button>
+														<button onclick={() => startEditLabel(snapshot)}> {$uiText("ui.syswatch.rename" /* ✏️ Rename */, "✏️ Rename")} </button>
 													</li>
 													<li>
 														<button class="text-error" onclick={() => handleDelete(snapshot)}>
-															🗑️ Delete
+															{$uiText("ui.syswatch.delete" /* 🗑️ Delete */, "🗑️ Delete")}
 														</button>
 													</li>
 												</ul>
@@ -501,7 +511,7 @@ UX FLOW:
 				<div>
 					<span class="text-xl">✅</span>
 					<div>
-						<h4 class="font-semibold">Snapshot saved</h4>
+						<h4 class="font-semibold">{$uiText("ui.syswatch.snapshot_saved" /* Snapshot saved */, "Snapshot saved")}</h4>
 						<p class="text-sm text-base-content/70">
 							{$activeToast.snapshot.label} ({formatTime($activeToast.snapshot.created_at_iso)})
 						</p>
@@ -510,15 +520,15 @@ UX FLOW:
 								<span class="text-success">+{$activeToast.prevDiff.added}</span>
 								<span class="text-warning mx-1">~{$activeToast.prevDiff.modified}</span>
 								<span class="text-error">-{$activeToast.prevDiff.removed}</span>
-								vs previous
+								{$uiText("ui.syswatch.vs_previous" /* vs previous */, "vs previous")}
 							</p>
 						{/if}
 					</div>
 				</div>
 				<div class="flex gap-2">
-					<button class="btn btn-sm btn-ghost" onclick={hideToast}> Close </button>
+					<button class="btn btn-sm btn-ghost" onclick={hideToast}> {$uiText("gs.close" /* Close */, "Close")} </button>
 					{#if $activeToast.prevDiff && hasChanges($activeToast.prevDiff)}
-						<button class="btn btn-sm btn-primary" onclick={handleToastCompare}> Compare </button>
+						<button class="btn btn-sm btn-primary" onclick={handleToastCompare}> {$uiText("diff.sidebar.label", "Compare")} </button>
 					{/if}
 				</div>
 			</div>

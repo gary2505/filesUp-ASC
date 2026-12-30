@@ -4,6 +4,7 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
          Phase 3 skeleton: mock data, real interactivity.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '../system/logger';
 
 	const log = createDebugLogger('MigrationStudio');
@@ -116,8 +117,8 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 
 	<!-- Header -->
 	<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<span class="text-sm font-semibold opacity-70">Migration Studio</span>
-		<span class="badge badge-outline badge-xs ml-1">Phase 3</span>
+		<span class="text-sm font-semibold opacity-70">{$uiText("ui.db1hub.migration_studio" /* Migration Studio */, "Migration Studio")}</span>
+		<span class="badge badge-outline badge-xs ml-1">{$uiText("ui.db1hub.phase_3" /* Phase 3 */, "Phase 3")}</span>
 		<div class="flex-1"></div>
 		<!-- Tabs -->
 		<div class="tabs tabs-boxed tabs-xs bg-transparent gap-1">
@@ -125,7 +126,7 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 				<button
 					class="tab tab-sm {activeTab === t ? 'tab-active' : ''}"
 					onclick={() => (activeTab = t)}
-				>{t === 'migrations' ? 'Migrations' : t === 'new' ? '+ New' : 'History'}</button>
+				>{t === 'migrations' ? $uiText("ui.copy.migrations" /* Migrations */, "Migrations") : t === 'new' ? $uiText("ui.copy.new" /* + New */, "+ New") : $uiText("ui.copy.history" /* History */, "History")}</button>
 			{/each}
 		</div>
 	</div>
@@ -163,13 +164,13 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 					<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-100 flex-shrink-0">
 						<span class="font-mono text-sm font-semibold">{selected.name}</span>
 						<span class="badge badge-xs {statusColors[selected.status]}">{selected.status}</span>
-						<span class="text-xs opacity-40">by {selected.author}</span>
+						<span class="text-xs opacity-40">{$uiText("ui.copy.by" /* by {value1} */, "by {value1}", { value1: (selected.author) })}</span>
 						<div class="flex-1"></div>
 						<button
 							class="btn btn-ghost btn-xs"
 							onclick={() => runDryRun(selected!)}
 							disabled={running}
-						>Dry Run</button>
+						>{$uiText("ui.db1hub.dry_run" /* Dry Run */, "Dry Run")}</button>
 						<button
 							class="btn btn-primary btn-xs"
 							onclick={() => applyMigration(selected!)}
@@ -178,7 +179,7 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 							{#if running}
 								<span class="loading loading-spinner loading-xs"></span>
 							{:else}
-								Apply
+								{$uiText("gs.recent.customApply" /* Apply */, "Apply")}
 							{/if}
 						</button>
 					</div>
@@ -190,14 +191,14 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 						<!-- Dry run log -->
 						{#if dryRunLog.length > 0}
 							<div class="mt-3">
-								<div class="text-xs font-semibold opacity-60 mb-1">Dry Run Output</div>
+								<div class="text-xs font-semibold opacity-60 mb-1">{$uiText("ui.db1hub.dry_run_output" /* Dry Run Output */, "Dry Run Output")}</div>
 								<pre class="text-xs font-mono bg-base-300/50 rounded p-3 overflow-auto whitespace-pre-wrap text-success">{dryRunLog.join('\n')}</pre>
 							</div>
 						{/if}
 					</div>
 				{:else}
 					<div class="flex-1 flex items-center justify-center text-base-content/30 text-sm">
-						Select a migration to inspect
+						{$uiText("ui.db1hub.select_a_migration_to_inspect" /* Select a migration to inspect */, "Select a migration to inspect")}
 					</div>
 				{/if}
 			</div>
@@ -206,20 +207,20 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 	{:else if activeTab === 'new'}
 		<div class="flex-1 overflow-y-auto p-5">
 			<div class="max-w-lg flex flex-col gap-4">
-				<div class="text-sm font-semibold opacity-70">New Migration</div>
+				<div class="text-sm font-semibold opacity-70">{$uiText("ui.db1hub.new_migration" /* New Migration */, "New Migration")}</div>
 
 				<label class="form-control w-full">
-					<span class="label-text text-xs mb-1">Name</span>
+					<span class="label-text text-xs mb-1">{$uiText("sortGroup.name", "Name")}</span>
 					<input
 						type="text"
 						class="input input-sm input-bordered w-full font-mono"
-						placeholder="e.g. 006_add_payments_table"
+						placeholder={$uiText("ui.db1hub.e_g_006_add_payments_table" /* e.g. 006_add_payments_table */, "e.g. 006_add_payments_table")}
 						bind:value={newName}
 					/>
 				</label>
 
 				<label class="form-control w-full">
-					<span class="label-text text-xs mb-1">Type</span>
+					<span class="label-text text-xs mb-1">{$uiText("sortGroup.type", "Type")}</span>
 					<select class="select select-sm select-bordered" bind:value={newType}>
 						{#each (['DDL', 'DML', 'Data', 'Index'] as MigType[]) as t}
 							<option value={t}>{t}</option>
@@ -231,7 +232,7 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 					<span class="label-text text-xs mb-1">SQL</span>
 					<textarea
 						class="textarea textarea-bordered textarea-sm font-mono text-xs h-40 resize-y"
-						placeholder="-- Enter migration SQL here"
+						placeholder={$uiText("ui.db1hub.enter_migration_sql_here" /* -- Enter migration SQL here */, "-- Enter migration SQL here")}
 						bind:value={newSQL}
 					></textarea>
 				</label>
@@ -240,21 +241,21 @@ PURPOSE: Migration Studio — plan, dry-run, execute, and track schema/data migr
 					class="btn btn-primary btn-sm self-start"
 					disabled={!newName.trim() || !newSQL.trim()}
 					onclick={() => { newName = ''; newSQL = ''; activeTab = 'migrations'; }}
-				>Save Migration</button>
+				>{$uiText("ui.db1hub.save_migration" /* Save Migration */, "Save Migration")}</button>
 			</div>
 		</div>
 
 	{:else if activeTab === 'history'}
 		<div class="flex-1 overflow-y-auto p-4">
-			<div class="text-xs font-semibold opacity-50 mb-3">Applied Migrations</div>
+			<div class="text-xs font-semibold opacity-50 mb-3">{$uiText("ui.db1hub.applied_migrations" /* Applied Migrations */, "Applied Migrations")}</div>
 			<table class="table table-xs w-full">
 				<thead>
 					<tr>
-						<th>Name</th>
-						<th>Type</th>
-						<th>Status</th>
-						<th>Applied</th>
-						<th>Author</th>
+						<th>{$uiText("sortGroup.name", "Name")}</th>
+						<th>{$uiText("sortGroup.type", "Type")}</th>
+						<th>{$uiText("ui.db1hub.status" /* Status */, "Status")}</th>
+						<th>{$uiText("ui.db1hub.applied" /* Applied */, "Applied")}</th>
+						<th>{$uiText("ui.db1hub.author" /* Author */, "Author")}</th>
 					</tr>
 				</thead>
 				<tbody>

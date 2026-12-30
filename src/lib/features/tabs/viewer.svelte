@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { activeTab } from '$lib/features/tabs/active-tab-store';
 
 	// Get the current tab's layout type
@@ -18,7 +19,7 @@
 				<div class="h-full flex items-center justify-center text-base-content/50">
 					<div class="text-center">
 						<div class="text-4xl mb-4">�</div>
-						<p>Main content area</p>
+						<p>{$uiText("ui.tabs.main_content_area" /* Main content area */, "Main content area")}</p>
 					</div>
 				</div>
 			</div>
@@ -27,36 +28,36 @@
 		<!-- Commander Tab content -->
 		<div class="flex-1 bg-base-100 p-4 overflow-auto">
 			<div class="flex-1 bg-base-200 rounded p-4">
-				<p class="text-base-content/70">File transfer interface goes here...</p>
+				<p class="text-base-content/70">{$uiText("ui.tabs.file_transfer_interface_goes_here" /* File transfer interface goes here... */, "File transfer interface goes here...")}</p>
 			</div>
 		</div>
 	{:else if layoutType === 'fileDiff'}
 		<!-- Diff Tab content -->
 		<div class="flex-1 bg-base-100 p-4 overflow-auto">
 			<div class="flex-1 bg-base-200 rounded p-4">
-				<p class="text-base-content/70">File diff viewer goes here...</p>
+				<p class="text-base-content/70">{$uiText("ui.tabs.file_diff_viewer_goes_here" /* File diff viewer goes here... */, "File diff viewer goes here...")}</p>
 			</div>
 		</div>
 	{:else if layoutType === 'clear'}
 		<!-- Cleaner Tab content -->
 		<div class="flex-1 bg-base-100 p-4 overflow-auto">
 			<div class="flex-1 bg-base-200 rounded p-4">
-				<p class="text-base-content/70">System cleaning tools go here...</p>
+				<p class="text-base-content/70">{$uiText("ui.tabs.system_cleaning_tools_go_here" /* System cleaning tools go here... */, "System cleaning tools go here...")}</p>
 			</div>
 		</div>
 	{:else if layoutType === 'logging'}
 		<!-- Logging Tab content -->
 		<div class="flex-1 bg-base-100 p-4 overflow-auto">
 			<div class="flex-1 bg-base-200 rounded p-4">
-				<p class="text-base-content/70">System logs and monitoring goes here...</p>
+				<p class="text-base-content/70">{$uiText("ui.tabs.system_logs_and_monitoring_goes_here" /* System logs and monitoring goes here... */, "System logs and monitoring goes here...")}</p>
 			</div>
 		</div>
 	{:else}
 		<!-- Default/fallback content -->
 		<div class="flex items-center justify-center h-full bg-base-200">
 			<div class="text-center">
-				<h2 class="text-2xl font-bold mb-4">Welcome to FilesUP</h2>
-				<p class="text-base-content/70">Select a tab to begin working with files</p>
+				<h2 class="text-2xl font-bold mb-4">{$uiText("ui.tabs.welcome_to_filesup" /* Welcome to FilesUP */, "Welcome to FilesUP")}</h2>
+				<p class="text-base-content/70">{$uiText("ui.tabs.select_a_tab_to_begin_working_with_files" /* Select a tab to begin working with files */, "Select a tab to begin working with files")}</p>
 				<!-- Keep slot for demo content from parent -->
 				<!-- svelte-ignore slot_element_deprecated -->
 				<slot />

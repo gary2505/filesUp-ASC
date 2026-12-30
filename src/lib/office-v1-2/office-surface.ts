@@ -74,7 +74,7 @@ export function officeSurface(root: HTMLElement, initial: OfficeSurfaceOptions) 
 		pendingPoint = null;
 		if (!point || disposed || !options.enabled) return;
 		dragRunning = true;
-		const viewport = root.closest('#office-page-scroll') ?? root.querySelector('#office-page-scroll');
+		const viewport = root.querySelector('[id^=office-page-scroll]');
 		if (viewport instanceof HTMLElement) {
 			const box = viewport.getBoundingClientRect();
 			const delta = point.y < box.top + 28 ? -24 : point.y > box.bottom - 28 ? 24 : 0;
@@ -89,7 +89,7 @@ export function officeSurface(root: HTMLElement, initial: OfficeSurfaceOptions) 
 		if (pendingPoint && !disposed) dragFrame = requestAnimationFrame(() => { void dragPoint(); });
 	}
 	function pointerDown(event: PointerEvent) {
-		if (event.button !== 0 || composing) return;
+		if (event.button !== 0 || composing || (event.target instanceof Element && event.target.closest('button'))) return;
 		if (!options.enabled) { root.focus({ preventScroll: true }); return; }
 		if (!pageAt(event.clientX, event.clientY)) return;
 		event.preventDefault();
@@ -140,7 +140,7 @@ export function officeSurface(root: HTMLElement, initial: OfficeSurfaceOptions) 
 	function keydown(event: KeyboardEvent) {
 		if (!options.enabled) return;
 		// Let the host's window handler implement Ctrl+S.
-		if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') return;
+		if (event.key === 'F7' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's')) return;
 		event.stopPropagation();
 		if (composing || event.isComposing || event.keyCode === 229) return;
 		suppressComposition = '';

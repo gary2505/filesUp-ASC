@@ -2,7 +2,7 @@
  * FILE: src/lib/features/pdf-js-v2/presets/pdf-preset-storage.ts
  * PURPOSE: Tauri-backed load/save for pdf-settings.json and pdf-session.json.
  * CRITICAL:
- *   1) Atomic write: write to .tmp first, then rename — never partial writes.
+ *   1) Atomic write: use the desktop atomic writer — never partial writes.
  *   2) Corrupt / invalid file: backup as .bak-{timestamp}, then seed defaults.
  *   3) Save errors are non-fatal — log via llog, keep in-memory state.
  *   4) Path resolution is memoized per session.
@@ -62,10 +62,10 @@ function buildDefaultSession(): PdfSessionFile {
 async function backupCorrupt(path: string): Promise<void> {
 	try {
 		const ts = new Date().toISOString().replace(/[:.]/g, '-');
-		await invoke('write_text_file', { path: `${path}.bak-${ts}`, contents: '' });
+		await invoke('write_text_file', { replaceInternal: true, path: `${path}.bak-${ts}`, contents: '' });
 		// copy original → backup by reading then writing
 		const raw = await invoke<string>('read_text_file', { path }).catch(() => '');
-		if (raw) await invoke('write_text_file', { path: `${path}.bak-${ts}`, contents: raw });
+		if (raw) await invoke('write_text_file', { replaceInternal: true, path: `${path}.bak-${ts}`, contents: raw });
 	} catch {
 		// backup failure is non-fatal
 	}
@@ -113,14 +113,10 @@ export async function loadSettings(): Promise<PdfSettingsFile> {
 export async function saveSettings(data: PdfSettingsFile): Promise<void> {
 	try {
 		const path = await getSettingsPath();
-		const tmp  = path + '.tmp';
 		const contents = JSON.stringify(data, null, 2);
-		await invoke('write_text_file', { path: tmp, contents });
-		await invoke('rename_file', { from: tmp, to: path }).catch(async () => {
-			// rename_file may not be available; fall back to direct write
-			await invoke('write_text_file', { path, contents });
-		});
-	} catch (err) {
+		await invoke('write_text_file', { replaceInternal: true, path, contents });
+	
+		} catch (err) {
 		llog('PdfPresetStorage', 'SETTINGS_SAVE_ERR', String(err), 'in-memory state kept');
 	}
 }
@@ -156,7 +152,7 @@ export async function saveSession(data: PdfSessionFile): Promise<void> {
 	try {
 		const path = await getSessionPath();
 		const contents = JSON.stringify(data, null, 2);
-		await invoke('write_text_file', { path, contents });
+		await invoke('write_text_file', { replaceInternal: true, path, contents });
 	} catch (err) {
 		llog('PdfPresetStorage', 'SESSION_SAVE_ERR', String(err), 'ignored');
 	}

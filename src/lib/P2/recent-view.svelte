@@ -24,7 +24,7 @@ CRITICAL: Everything here edits the Recent LISTS only — no file/folder on disk
 	import { _ } from 'svelte-i18n';
 	import Input from '$lib/ui/tpl/input.svelte';
 	import Button from '$lib/ui/tpl/button.svelte';
-	import IconButton from '$lib/ui/tpl/icon-btn.svelte';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
 	import {
 		recentFolders,
 		recentFiles,
@@ -310,21 +310,7 @@ CRITICAL: Everything here edits the Recent LISTS only — no file/folder on disk
 				>
 					{$_('recent.clearAll')}
 				</Button>
-				<IconButton
-					id="recent-close"
-					label={$_('recent.close')}
-					title={$_('recent.close')}
-					class="shrink-0"
-					onclick={onClose}
-				>
-					<svg class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-						<path
-							fill-rule="evenodd"
-							d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-							clip-rule="evenodd"
-						/>
-					</svg>
-				</IconButton>
+				<PanelCloseButton id="recent-close" label={$_('recent.close')} onclick={onClose} />
 			</div>
 		</div>
 

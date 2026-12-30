@@ -1,5 +1,6 @@
 <!-- HeaderChevronMenu.svelte - Dropdown menu for column grouping -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { fade, scale } from 'svelte/transition';
 	import { clickOutside } from '$lib/shared/clickOutside';
@@ -199,8 +200,8 @@
 		class="chevron-button"
 		class:has-active={checkedBuckets.size > 0 && !dropdownOpen}
 		onclick={toggleMenu}
-		aria-label="Group by {column}"
-		title="Group by {column}"
+		aria-label={$uiText("ui.copy.group_by" /* Group by {value1} */, "Group by {value1}", { value1: (column) })}
+		title={$uiText("ui.copy.group_by" /* Group by {value1} */, "Group by {value1}", { value1: (column) })}
 		type="button"
 	>
 		<svg
@@ -253,7 +254,7 @@
 							{:else if triState === 'mixed'}
 								<span class="text-warning">–</span>
 							{:else}
-								<span class="sr-only">None selected</span>
+								<span class="sr-only">{$uiText("ui.common.none_selected", "None selected")}</span>
 							{/if}
 						</div>
 					</button>
@@ -262,8 +263,8 @@
 					<button
 						class="only-files-toggle flex-1"
 						class:active={isOnlyFiles}
-						title={isOnlyFiles ? 'Showing only files' : 'Showing all items'}
-						aria-label="Toggle only files filter"
+						title={isOnlyFiles ? $uiText("ui.copy.showing_only_files" /* Showing only files */, "Showing only files") : $uiText("ui.copy.showing_all_items" /* Showing all items */, "Showing all items")}
+						aria-label={$uiText("ui.p3.toggle_only_files_filter" /* Toggle only files filter */, "Toggle only files filter")}
 						type="button"
 						onclick={() => {
 							isOnlyFiles = !isOnlyFiles;
@@ -276,7 +277,7 @@
 							}, 300);
 						}}
 					>
-						<span class="text-xs font-medium">Only Files</span>
+						<span class="text-xs font-medium">{$uiText("ui.common.only_files", "Only Files")}</span>
 						<svg
 							class="w-4 h-4 ml-1"
 							fill="none"
@@ -294,8 +295,8 @@
 					<!-- Right: X close button -->
 					<button
 						class="btn btn-sm btn-ghost w-5 h-5 p-0 min-h-0 hover:bg-transparent flex-shrink-0"
-						title="Close"
-						aria-label="Close menu"
+						title={$uiText("gs.close" /* Close */, "Close")}
+						aria-label={$uiText("ui.common.close_menu", "Close menu")}
 						type="button"
 						onclick={closeMenu}
 					>
@@ -315,7 +316,7 @@
 			<!-- Bucket List -->
 			<div class="py-1">
 				{#if buckets.length === 0}
-					<div class="px-3 py-2 text-sm text-base-content/50">No groups available</div>
+					<div class="px-3 py-2 text-sm text-base-content/50">{$uiText("ui.p3.no_groups_available" /* No groups available */, "No groups available")}</div>
 				{:else}
 					{#each buckets as bucket (bucket.id)}
 						<label

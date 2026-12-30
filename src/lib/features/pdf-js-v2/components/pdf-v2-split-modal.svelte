@@ -12,6 +12,9 @@ LAYOUT:
   Footer: [Create 2 PDF Files]  [Cancel]
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { invoke } from '@tauri-apps/api/core';
 import { llog } from '$lib/system/logging/llog';
 import { validatePortableName } from '$lib/shared/namePolicy';
@@ -157,10 +160,10 @@ async function handleCreate() {
 		await invoke('pdf_extract_pages', { path: filePath, pageNumbers: range2, destPath: destPath2 });
 		void addRecentFolder(saveFolder);
 		llog('SPL', 'SPLIT_OK', filePath, `splitPage=${splitPage} f1=${destPath1} f2=${destPath2}`);
-		showSnackbar({ message: 'Split into 2 PDF files', kind: 'success', timeoutMs: 3500 });
+		showSnackbar({ message: uiMessage("ui.copy.split_into_2_pdf_files" /* Split into 2 PDF files */, "Split into 2 PDF files"), kind: 'success', timeoutMs: 3500 });
 		onclose?.();
 	} catch (e: any) {
-		saveError = e?.message ?? 'Split failed';
+		saveError = appNativeMessage(e?.message) || uiMessage("ui.copy.split_failed" /* Split failed */, "Split failed");
 		llog('SPL', 'SPLIT_ERR', filePath, saveError ?? '');
 	} finally {
 		isSaving = false;
@@ -195,12 +198,12 @@ function handleCancel() { onclose?.(); }
 			class="px-4 pt-3 pb-2 font-semibold text-base border-b border-base-300 flex items-center justify-between cursor-move select-none"
 			onpointerdown={handleDragDown}
 		>
-			<span>Split PDF</span>
+			<span>{$uiText("ui.pdf_js_v2.split_pdf" /* Split PDF */, "Split PDF")}</span>
 			<button
 				class="btn btn-ghost btn-xs btn-circle -mr-1"
 				onclick={handleCancel}
 				onpointerdown={(e) => e.stopPropagation()}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
@@ -211,14 +214,14 @@ function handleCancel() { onclose?.(); }
 		<div class="px-4 py-3 flex flex-col gap-3">
 			<!-- Info text -->
 			<p class="text-sm text-base-content/70 leading-relaxed">
-				This will create two PDF files.<br>
-				PDF 1: will include all pages before page <strong class="text-base-content">{splitPage}</strong>. PDF 2: all remaining pages.
+				{$uiText("ui.pdf_js_v2.this_will_create_two_pdf_files" /* This will create two PDF files. */, "This will create two PDF files.")}<br>
+				{$uiText("ui.pdf_js_v2.pdf_1_will_include_all_pages_before_page" /* PDF 1: will include all pages before page */, "PDF 1: will include all pages before page")} <strong class="text-base-content">{splitPage}</strong>{$uiText("ui.pdf_js_v2.pdf_2_all_remaining_pages" /* . PDF 2: all remaining pages. */, ". PDF 2: all remaining pages.")}
 			</p>
 
 			<!-- Save copy as (file 1) -->
 			<div class="flex flex-col gap-1">
 				<label class="text-xs text-base-content/60 font-medium" for="sp-name1">
-					Save copy as — pages 1–{lastBefore}:
+					{$uiText("ui.copy.save_copy_as_pages_1" /* Save copy as — pages 1–{value1}: */, "Save copy as — pages 1–{value1}:", { value1: (lastBefore) })}
 				</label>
 				<div class="relative flex items-center gap-1">
 					<input
@@ -228,7 +231,7 @@ function handleCancel() { onclose?.(); }
 						bind:value={name1}
 						disabled={nameChecking}
 					/>
-					<span class="text-xs text-base-content/40 shrink-0">.pdf</span>
+					<span class="text-xs text-base-content/40 shrink-0">{$uiText("ui.pdf_js_v2.pdf" /* .pdf */, ".pdf")}</span>
 				</div>
 				{#if nameError1}
 					<p class="text-xs text-error mt-0.5">{nameError1}</p>
@@ -238,7 +241,7 @@ function handleCancel() { onclose?.(); }
 			<!-- Save copy as (file 2) -->
 			<div class="flex flex-col gap-1">
 				<label class="text-xs text-base-content/60 font-medium" for="sp-name2">
-					Save copy as — pages {firstAfter}–{numPages}:
+					{$uiText("ui.copy.save_copy_as_pages" /* Save copy as — pages {value1}–{value2}: */, "Save copy as — pages {value1}–{value2}:", { value1: (firstAfter), value2: (numPages) })}
 				</label>
 				<div class="relative flex items-center gap-1">
 					<input
@@ -248,7 +251,7 @@ function handleCancel() { onclose?.(); }
 						bind:value={name2}
 						disabled={nameChecking}
 					/>
-					<span class="text-xs text-base-content/40 shrink-0">.pdf</span>
+					<span class="text-xs text-base-content/40 shrink-0">{$uiText("ui.pdf_js_v2.pdf" /* .pdf */, ".pdf")}</span>
 				</div>
 				{#if nameError2}
 					<p class="text-xs text-error mt-0.5">{nameError2}</p>
@@ -257,12 +260,12 @@ function handleCancel() { onclose?.(); }
 
 			<!-- Save to folder -->
 			<div class="flex flex-col gap-1 relative">
-				<span class="text-xs text-base-content/60 font-medium">Save to</span>
+				<span class="text-xs text-base-content/60 font-medium">{$uiText("cmsec.split.saveTo", "Save to")}</span>
 				<button
 					class="btn btn-sm btn-outline w-full justify-between"
 					onclick={(e) => { e.stopPropagation(); folderListOpen = !folderListOpen; }}
 				>
-					<span class="truncate max-w-[320px] text-left">{saveFolder || 'Original folder'}</span>
+					<span class="truncate max-w-[320px] text-left">{saveFolder || $uiText("ui.copy.original_folder" /* Original folder */, "Original folder")}</span>
 					<svg class="w-3 h-3 shrink-0" viewBox="0 0 12 12" fill="currentColor">
 						<path d="M2 4l4 4 4-4"/>
 					</svg>
@@ -271,7 +274,7 @@ function handleCancel() { onclose?.(); }
 				{#if folderListOpen}
 				<div class="absolute top-full left-0 right-0 mt-1 z-10 bg-base-100 border border-base-300 rounded-lg shadow-xl py-1 max-h-60 overflow-y-auto">
 					{#if recentFolders.length}
-						<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">Recent</div>
+						<div class="px-3 py-1 text-[10px] text-base-content/40 uppercase tracking-wider">{$uiText("recent.title", "Recent")}</div>
 						{#each recentFolders as f}
 							<button
 								class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200 truncate"
@@ -281,7 +284,7 @@ function handleCancel() { onclose?.(); }
 						<div class="my-1 border-t border-base-300"></div>
 					{/if}
 					<button class="w-full px-3 py-1.5 text-left text-xs hover:bg-base-200" onclick={() => selectFolder(origFolder)}>
-						Original folder
+						{$uiText("cmsec.split.originalFolder", "Original folder")}
 					</button>
 					{#if knownFolders.length}
 						<div class="my-1 border-t border-base-300"></div>
@@ -299,7 +302,7 @@ function handleCancel() { onclose?.(); }
 						<svg class="w-3 h-3" fill="none" viewBox="0 0 16 16" stroke="currentColor">
 							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 3v10m-5-5h10"/>
 						</svg>
-						Choose folder…
+						{$uiText("cmsec.split.chooseFolder", "Choose folder…")}
 					</button>
 				</div>
 				{/if}
@@ -312,7 +315,7 @@ function handleCancel() { onclose?.(); }
 				<p class="text-xs text-error">{saveError}</p>
 			{/if}
 			<div class="flex justify-end gap-2">
-				<button class="btn btn-sm btn-ghost" onclick={handleCancel}>Cancel</button>
+				<button class="btn btn-sm btn-ghost" onclick={handleCancel}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button
 					class="btn btn-sm btn-primary"
 					disabled={!!nameError1 || !!nameError2 || !saveFolder || isSaving || nameChecking}
@@ -321,7 +324,7 @@ function handleCancel() { onclose?.(); }
 					{#if isSaving}
 						<span class="loading loading-spinner loading-xs"></span>
 					{/if}
-					Create 2 PDF Files
+					{$uiText("ui.pdf_js_v2.create_2_pdf_files" /* Create 2 PDF Files */, "Create 2 PDF Files")}
 				</button>
 			</div>
 		</div>

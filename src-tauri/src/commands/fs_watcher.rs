@@ -1,5 +1,6 @@
 // src-tauri/src/commands/fs_watcher.rs
 // File system watcher using notify crate - debounced directory change detection
+use notify::event::{EventKind, ModifyKind};
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
@@ -11,6 +12,41 @@ use tauri::{AppHandle, Emitter};
 // Global watcher registry: path -> WatcherHandle
 static WATCHERS: Lazy<Mutex<HashMap<String, WatchHandle>>> =
     Lazy::new(|| Mutex::new(HashMap::new()));
+
+// 🔍 SEARCH: "watcher noise filter" - only item-list-affecting events reach the frontend.
+// CRITICAL for next agent:
+// 1) Drive roots (C:\) never go quiet on Windows: pagefile.sys rewrites, $RECYCLE.BIN and
+//    System Volume Information churn. Unfiltered, every event re-triggered a panel refresh
+//    loop (~every 2s). This filter is what makes auto-refresh safe to re-enable.
+// 2) Only Create/Remove/Rename kinds matter for the item list. Content/metadata Modify
+//    events (size/date columns) are deliberately ignored to keep watched roots quiet.
+// 3) The rename-to-recycle-bin case (C:\foo.txt -> C:\$RECYCLE.BIN\S-...\foo.txt) must still
+//    emit: its event carries BOTH paths, and the clean source path passes the noise check.
+fn is_item_list_event(ev: &Event) -> bool {
+    let list_relevant = matches!(
+        ev.kind,
+        EventKind::Create(_) | EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(_))
+    );
+    if !list_relevant {
+        return false;
+    }
+    const NOISE: [&str; 7] = [
+        "pagefile.sys",
+        "hiberfil.sys",
+        "swapfile.sys",
+        "dumpstack.log",
+        "dumpstack.log.tmp",
+        "$recycle.bin",
+        "system volume information",
+    ];
+    ev.paths.iter().any(|p| match p.file_name().and_then(|n| n.to_str()) {
+        Some(name) => {
+            let lower = name.to_ascii_lowercase();
+            !NOISE.contains(&lower.as_str())
+        }
+        None => false,
+    })
+}
 
 struct WatchHandle {
     _watcher: RecommendedWatcher,     // Keep alive to prevent drop
@@ -59,7 +95,12 @@ pub async fn watch_directory(path: String, app: AppHandle) -> Result<(), String>
             match rx.recv() {
                 Ok(res) => {
                     match res {
-                        Ok(_event) => {
+                        Ok(ev) => {
+                // 🔍 Noise gate (see is_item_list_event): OS churn never resets the
+                // debounce window and never emits, so quiet folders stay quiet.
+                if !is_item_list_event(&ev) {
+                    continue;
+                }
                 // Check if enough time has passed since last event
                 let mut last = last_clone.lock().unwrap();
                 if last.elapsed() < debounce {
@@ -94,8 +135,18 @@ pub async fn watch_directory(path: String, app: AppHandle) -> Result<(), String>
                 let _ = app.emit("directory-changed", &path_clone);
                         }
                         Err(_e) => {
-                            // ✅ Don't break - keep watching even after errors
-                            // Folder might be temporarily unavailable (deleted then restored)
+                            // 🔍 SEARCH: "dead watcher detection" - deleting the watched folder
+                            // itself invalidates the OS handle and notify reports an error (NOT
+                            // a Remove event), so without this check the panels would never learn
+                            // the folder died. Emit once (the frontend's path_exists check turns
+                            // it into filesup:folder-deleted → panels navigate up), then stop.
+                            if !std::path::Path::new(&path_clone).exists() {
+                                let _ = app.emit("directory-changed", &path_clone);
+                                WATCHERS.lock().unwrap().remove(&path_clone);
+                                return;
+                            }
+                            // ✅ Still exists - keep watching (transient error; folder may
+                            // have been temporarily unavailable, deleted then restored)
                         }
                     }
                 }

@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * Drag-and-Drop Actions for FolderTreePanel
  *
@@ -13,8 +14,9 @@
 import type { TreeNode } from '$lib/shared/core-types';
 import { toast } from '$lib/shared/toast';
 import { get } from 'svelte/store';
-import { globalClipboard } from '$lib/features/clipboard/clipboard.store';
+import { globalClipboard, setClipboard } from '$lib/features/clipboard/clipboard.store';
 import { notifyHint } from '$lib/shared/ui/notify';
+import { announceDropFolders } from '$lib/folderTree/parts/drag-drop';
 
 export interface DragDropContext {
 	clipboardActions: {
@@ -61,11 +63,10 @@ export function createDragDropActions(context: DragDropContext) {
 
 	/**
 	 * Handle drag start from grid tiles - set drag data
+	 * (ThumbGrid forwards the tile's detail object itself, not a DOM CustomEvent)
 	 */
-	async function handleGridDragStart(
-		e: CustomEvent<{ event: DragEvent; path: string; selected: boolean }>
-	) {
-		const { event, path, selected } = e.detail;
+	async function handleGridDragStart(detail: { event: DragEvent; path: string; selected: boolean }) {
+		const { event, path, selected } = detail;
 
 		logger.info(logScope, 'grid-drag-start', '🎯 DRAG START TRIGGERED', {
 			path,
@@ -99,8 +100,8 @@ export function createDragDropActions(context: DragDropContext) {
 	/**
 	 * Handle drop on grid tile - extract paths and delegate to handleDropItems
 	 */
-	async function handleGridDrop(e: CustomEvent<{ event: DragEvent; targetPath: string }>) {
-		const { event, targetPath } = e.detail;
+	async function handleGridDrop(detail: { event: DragEvent; targetPath: string }) {
+		const { event, targetPath } = detail;
 
 		logger.info(logScope, 'grid-drop', '🎯 DROP TRIGGERED', {
 			targetPath,
@@ -160,15 +161,13 @@ export function createDragDropActions(context: DragDropContext) {
 
 		if (validSources.length === 0) {
 			logger.warn(logScope, 'drop-items.invalid', '❌ No valid source paths for drop');
-			toast.warn('Cannot drop items into themselves');
+			toast.warn(uiMessage("ui.copy.cannot_drop_items_into_themselves" /* Cannot drop items into themselves */, "Cannot drop items into themselves"));
 			return;
 		}
 
 		// Use clipboard paste action which has full tier system implementation
 		// Set up a mock clipboard state for drag-and-drop
 		logger.info(logScope, 'drop-items', '📋 Setting up clipboard for paste operation...');
-		const { setClipboard } = await import('$lib/features/clipboard/clipboard.store');
-
 		// Store current clipboard state to restore after
 		const previousClipboard = get(globalClipboard);
 		logger.info(logScope, 'drop-items', '💾 Stored previous clipboard', {
@@ -194,7 +193,18 @@ export function createDragDropActions(context: DragDropContext) {
 			};
 
 			logger.info(logScope, 'drop-items', '📥 Calling clipboard paste action', { mockHit });
-			await clipboardActions.handlePasteAction(mockHit as any, mockHit as any, 'keyboard');
+			const pasted = await clipboardActions.handlePasteAction(
+				mockHit as any,
+				mockHit as any,
+				'keyboard'
+			);
+
+			// The paste already reloaded this panel's view of the target; the event reloads every
+			// other view of the folders the items left (this listing, the other panel).
+			// handlePasteAction returns false when the user cancelled or nothing was pasted.
+			if (pasted) {
+				announceDropFolders({ sourcePaths: validSources, targetPath, operation }, 'P2', false);
+			}
 
 			logger.info(logScope, 'drop-items.success', '✅ Drop operation completed');
 		} catch (error: any) {

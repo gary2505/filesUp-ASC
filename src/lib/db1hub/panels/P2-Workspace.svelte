@@ -5,6 +5,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
          Tab identity follows WorkspaceTabId (workspace.store.ts).
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "P2 workspace tab bar"
 	// CRITICAL for next agent:
 	// 1) All tab state lives in workspace.store — do NOT duplicate in local state
@@ -14,15 +15,12 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 	import type { WorkspaceTab } from '../types/db1hub.types';
 	import RoleDashboard from '../dashboard/RoleDashboard.svelte';
 	import QueryLab from '../query-lab/QueryLab.svelte';
-	import WorkspaceQueryPanel from '../workspace/WorkspaceQueryPanel.svelte';
-	import WorkspaceSpPanel from '../workspace/WorkspaceSpPanel.svelte';
 	import SchemaInspector from '../schema/SchemaInspector.svelte';
 	import SettingsPanel from '../settings/SettingsPanel.svelte';
 	import MigrationStudio from '../migration/MigrationStudio.svelte';
 	import ClusterManager from '../cluster/ClusterManager.svelte';
 	import InfraMonitor from '../infra/InfraMonitor.svelte';
 	import AIWorkspace from '../ai/AIWorkspace.svelte';
-	import WorkspaceDataPanel from '../workspace/WorkspaceDataPanel.svelte';
 	import WorkspaceStructurePanel from '../workspace/WorkspaceStructurePanel.svelte';
 	import WorkspaceIndexesPanel from '../workspace/WorkspaceIndexesPanel.svelte';
 	import WorkspaceTriggersPanel from '../workspace/WorkspaceTriggersPanel.svelte';
@@ -147,16 +145,16 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 
 	// 🔍 SEARCH: "P2 tab visibility" — local UI state, does NOT affect the store
 	// CRITICAL for next agent: hiddenViews resets on tableCtxName change; visibleTabs drives the tab bar loop
-	const TABLE_CTX_VIEWS: { view: string; label: string }[] = [
-		{ view: 'structure', label: 'Structure' },
-		{ view: 'data',      label: 'Data'      },
-		{ view: 'indexes',   label: 'Indexes'   },
-		{ view: 'triggers',  label: 'Triggers'  },
+	const TABLE_CTX_VIEWS: { view: string; label: string }[] = $derived([
+		{ view: 'structure', label: $uiText("ui.db1hub.structure" /* Structure */, "Structure") },
+		{ view: 'data',      label: $uiText("ui.copy.data" /* Data */, "Data")      },
+		{ view: 'indexes',   label: $uiText("ui.common.indexes" /* Indexes */, "Indexes")   },
+		{ view: 'triggers',  label: $uiText("ui.db1hub.triggers" /* Triggers */, "Triggers")  },
 		{ view: 'ddl',       label: 'SQL'       },
-		{ view: 'query',     label: 'Queries'   },
-		{ view: 'sp',        label: 'SP'        },
-		{ view: 'test-data', label: 'Test Data' },
-	];
+		{ view: 'query',     label: $uiText("ui.copy.queries" /* Queries */, "Queries")   },
+		{ view: 'sp',        label: $uiText("ui.copy.sp" /* SP */, "SP")        },
+		{ view: 'test-data', label: $uiText("ui.copy.test_data" /* Test Data */, "Test Data") },
+	]);
 	// 🔍 SEARCH: "P2 sqlite hide sp view" | "visible table context views"
 	// CRITICAL for next agent:
 	// 1) This only affects the P2 table-context view picker UI; actual tab creation is gated in workspace.store.ts.
@@ -294,8 +292,8 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 					<button
 						class="btn btn-ghost btn-xs px-0.5 opacity-0 group-hover/tblhdr:opacity-60 hover:!opacity-100 transition-opacity"
 						onclick={openTabMenu}
-						title="Show/hide tabs"
-						aria-label="Toggle tab visibility"
+						title={$uiText("ui.db1hub.show_hide_tabs" /* Show/hide tabs */, "Show/hide tabs")}
+						aria-label={$uiText("ui.db1hub.toggle_tab_visibility" /* Toggle tab visibility */, "Toggle tab visibility")}
 					>
 						<svg class="w-3.5 h-3.5 transition-transform {showTabMenu ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
 					</button>
@@ -308,11 +306,11 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 						>
 						<!-- 🔍 SEARCH: "P2 chevron menu list" -->
 						<div class="flex items-center justify-between px-3 py-1.5 border-b border-base-300 mb-0.5">
-							<span class="text-xs font-medium opacity-50">Views</span>
+							<span class="text-xs font-medium opacity-50">{$uiText("ui.db1hub.views" /* Views */, "Views")}</span>
 							<button
 								class="btn btn-ghost btn-xs px-1 opacity-30 hover:opacity-100"
 								onclick={() => (showTabMenu = false)}
-								aria-label="Close menu"
+								aria-label={$uiText("ui.common.close_menu", "Close menu")}
 							>
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 							</button>
@@ -377,8 +375,8 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 					<button
 						class="shrink-0 px-1 opacity-50 hover:opacity-100 hover:text-primary"
 						onclick={() => window.dispatchEvent(new CustomEvent('db1hub:run-query-current'))}
-						aria-label="Run query"
-						title="Ctrl+Enter · Ctrl+⇧+Enter for all"
+						aria-label={$uiText("ui.db1hub.run_query" /* Run query */, "Run query")}
+						title={$uiText("ui.db1hub.ctrl_enter_ctrl_enter_for_all" /* Ctrl+Enter · Ctrl+⇧+Enter for all */, "Ctrl+Enter · Ctrl+⇧+Enter for all")}
 					>
 						<svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
 					</button>
@@ -388,8 +386,8 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 							<button
 								class="px-0.5 opacity-50 hover:opacity-100 hover:text-primary leading-none"
 								onclick={openRunTabDrop}
-								aria-label="More run options"
-								title="More run options"
+								aria-label={$uiText("ui.db1hub.more_run_options" /* More run options */, "More run options")}
+								title={$uiText("ui.db1hub.more_run_options" /* More run options */, "More run options")}
 							>
 								<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg>
 							</button>
@@ -409,7 +407,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				{#if tableCtxName && tab.view === 'sp'}
 					<button
 						class="flex items-center justify-center w-5 h-5 self-center ml-0 shrink-0 rounded opacity-40 hover:opacity-100 hover:bg-base-300 text-base-content transition-opacity"
-						title="New SP"
+						title={$uiText("ui.db1hub.new_sp" /* New SP */, "New SP")}
 						onclick={() => openCreateSpTab(activeTab!.dbId, activeTab!.objectSchema, activeTab!.objectSqlSchema)}
 					>
 						<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -426,10 +424,10 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 							? 'bg-base-100 border-base-300 text-base-content'
 							: 'bg-base-200 border-transparent text-base-content/40 hover:bg-base-300 hover:text-base-content'}"
 					onclick={() => openHelpTab(activeTab.dbId)}
-					title="Help for this database"
+					title={$uiText("ui.db1hub.help_for_this_database" /* Help for this database */, "Help for this database")}
 				>
 					<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></svg>
-					Help
+					{$uiText("ui.db1hub.help" /* Help */, "Help")}
 				</button>
 			{/if}
 		</div>
@@ -459,14 +457,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 			2) Keep objectName populated so the panel seeds procedure naming/context for edits.
 			3) Do-not-break rule: preserve activeTab.tabId identity; only swap rendered component. -->
 			{#key `${activeTab.tabId}:${activeTab.spInitKey ?? ''}`}
-			<WorkspaceSpPanel
-				dbId={activeTab.dbId}
-				objectName={activeTab.objectName}
-				databaseContext={activeTab.objectSchema}
-				objectSqlSchema={activeTab.objectSqlSchema}
-				initialTemplateId={activeTab.initialSpTemplateId}
-				existingSp={true}
-			/>
+				{@render procedurePanel(activeTab, true)}
 			{/key}
 		{:else if activeTab.kind === 'create-table'}
 				<!-- 🔍 SEARCH: "P2 create-table render guard" | "kind before view"
@@ -579,7 +570,13 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				1) objectSchema = MSSQL database name; objectSqlSchema = TABLE_SCHEMA (for example dbo).
 				2) WorkspaceDataPanel needs both values to load PK metadata and generate schema-qualified SQL.
 				3) do-not-break rule: other drivers still ignore these props and use the shared panel unchanged. -->
-				<WorkspaceDataPanel dbId={activeTab.dbId} objectName={activeTab.objectName} objectKind={activeTab.kind === 'view' ? 'view' : 'table'} driver={$connections.find((c) => c.id === activeTab.dbId)?.driver ?? 'sqlite'} databaseContext={activeTab.objectSchema} objectSqlSchema={activeTab.objectSqlSchema} />
+				{#await import('../workspace/WorkspaceDataPanel.svelte')}
+					{@render panelLoading()}
+				{:then { default: WorkspaceDataPanel }}
+					<WorkspaceDataPanel dbId={activeTab.dbId} objectName={activeTab.objectName} objectKind={activeTab.kind === 'view' ? 'view' : 'table'} driver={$connections.find((c) => c.id === activeTab.dbId)?.driver ?? 'sqlite'} databaseContext={activeTab.objectSchema} objectSqlSchema={activeTab.objectSqlSchema} />
+				{:catch}
+					{@render panelLoadError()}
+				{/await}
 			<!-- 🔍 SEARCH: "P2 structure branch" — table+structure renders EditTablePanel (full edit), others use WorkspaceStructurePanel -->
 			{:else if activeTab.view === 'structure'}
 				{#if activeTab.kind === 'table'}
@@ -611,19 +608,19 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				<!-- 🔍 SEARCH: "P2 query tab dbId" — WorkspaceQueryPanel: inline editor + multi-result panel -->
 				<!-- {#key} forces remount when switching between different table query tabs so initialSql is re-applied -->
 				{#key activeTab.tabId}
-				<WorkspaceQueryPanel dbId={activeTab.dbId} initialSql={activeTab.objectName
-					? buildInitialSql($connections.find((c) => c.id === activeTab.dbId)?.driver ?? 'sqlite', activeTab.objectName, activeTab.objectSchema, activeTab.objectSqlSchema)
-					: ''} databaseContext={activeTab.objectSchema} />
+					{#await import('../workspace/WorkspaceQueryPanel.svelte')}
+						{@render panelLoading()}
+					{:then { default: WorkspaceQueryPanel }}
+						<WorkspaceQueryPanel dbId={activeTab.dbId} initialSql={activeTab.objectName
+							? buildInitialSql($connections.find((c) => c.id === activeTab.dbId)?.driver ?? 'sqlite', activeTab.objectName, activeTab.objectSchema, activeTab.objectSqlSchema)
+							: ''} databaseContext={activeTab.objectSchema} />
+					{:catch}
+						{@render panelLoadError()}
+					{/await}
 				{/key}
 			{:else if activeTab.view === 'sp'}
 				{#key `${activeTab.tabId}:${activeTab.spInitKey ?? ''}`}
-				<WorkspaceSpPanel
-					dbId={activeTab.dbId}
-					objectName={activeTab.objectName}
-					databaseContext={activeTab.objectSchema}
-					objectSqlSchema={activeTab.objectSqlSchema}
-					initialTemplateId={activeTab.initialSpTemplateId}
-				/>
+					{@render procedurePanel(activeTab, false)}
 				{/key}
 			{/if}
 		{:else}
@@ -631,6 +628,29 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 			{@render packContent()}
 		{/if}
 	</div>
+
+	{#snippet panelLoading()}
+		<p class="p-4 text-sm" role="status">{$uiText("ui.db1hub.loading_workspace_panel" /* Loading workspace panel… */, "Loading workspace panel…")}</p>
+	{/snippet}
+	{#snippet panelLoadError()}
+		<p class="p-4 text-sm text-error" role="alert">{$uiText("ui.db1hub.could_not_load_the_workspace_panel" /* Could not load the workspace panel. */, "Could not load the workspace panel.")}</p>
+	{/snippet}
+	{#snippet procedurePanel(tab: WorkspaceTab, existingSp: boolean)}
+		{#await import('../workspace/WorkspaceSpPanel.svelte')}
+			{@render panelLoading()}
+		{:then { default: WorkspaceSpPanel }}
+			<WorkspaceSpPanel
+				dbId={tab.dbId}
+				objectName={tab.objectName}
+				databaseContext={tab.objectSchema}
+				objectSqlSchema={tab.objectSqlSchema}
+				initialTemplateId={tab.initialSpTemplateId}
+				{existingSp}
+			/>
+		{:catch}
+			{@render panelLoadError()}
+		{/await}
+	{/snippet}
 
 	<!-- 🔍 SEARCH: "P2 tab right-click menu" — fixed positioned, closes on click-outside / Esc -->
 	{#if showTabCtxMenu && tableCtxName}
@@ -646,7 +666,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				role="menuitem"
 			>
 				<svg class="w-3.5 h-3.5 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
-				Close
+				{$uiText("gs.close" /* Close */, "Close")}
 			</button>
 			<button
 				class="w-full flex items-center gap-2 px-3 py-1.5 text-xs hover:bg-base-200 text-left"
@@ -654,7 +674,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				role="menuitem"
 			>
 				<svg class="w-3.5 h-3.5 opacity-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h10M3 18h6"/></svg>
-				Close Others
+				{$uiText("ui.db1hub.close_others" /* Close Others */, "Close Others")}
 			</button>
 			<div class="border-t border-base-300 my-1"></div>
 			<button
@@ -663,7 +683,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 				role="menuitem"
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-				Close All
+				{$uiText("ui.db1hub.close_all" /* Close All */, "Close All")}
 			</button>
 		</div>
 	{/if}
@@ -679,23 +699,23 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" role="menuitem"
 				onclick={() => { showRunTabDrop = false; window.dispatchEvent(new CustomEvent('db1hub:run-query-current')); }}>
 				<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="5,3 19,12 5,21"/></svg>
-				Run Current
+				{$uiText("ui.db1hub.run_current" /* Run Current */, "Run Current")}
 			</button>
 			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" role="menuitem"
 				onclick={() => { showRunTabDrop = false; window.dispatchEvent(new CustomEvent('db1hub:run-query-selection')); }}>
 				<svg class="w-3 h-3 shrink-0 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h10"/></svg>
-				Run Selection
+				{$uiText("ui.db1hub.run_selection" /* Run Selection */, "Run Selection")}
 			</button>
 			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200 flex items-center gap-2" role="menuitem"
 				onclick={() => { showRunTabDrop = false; window.dispatchEvent(new CustomEvent('db1hub:run-query-all')); }}>
 				<svg class="w-3 h-3 shrink-0 opacity-60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
-				Run All
+				{$uiText("ui.db1hub.run_all" /* Run All */, "Run All")}
 			</button>
 			<div class="border-t border-base-300 my-1"></div>
 			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200 opacity-60 hover:opacity-100 flex items-center gap-2" role="menuitem"
 				onclick={() => { showRunTabDrop = false; window.dispatchEvent(new CustomEvent('db1hub:clear-query-results')); }}>
 				<svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-				Clear Results
+				{$uiText("ui.db1hub.clear_results" /* Clear Results */, "Clear Results")}
 			</button>
 		</div>
 	{/if}
@@ -722,7 +742,7 @@ PURPOSE: Primary work area — tab bar at top, content panel below.
 		<div class="flex-1 flex flex-col items-center justify-center gap-2 text-base-content/30">
 			<span class="text-2xl opacity-20">⬡</span>
 			<span class="text-sm font-medium">{activePack}</span>
-			<span class="text-xs opacity-50">not yet implemented</span>
+			<span class="text-xs opacity-50">{$uiText("ui.db1hub.not_yet_implemented" /* not yet implemented */, "not yet implemented")}</span>
 		</div>
 	{/if}
 {/snippet}

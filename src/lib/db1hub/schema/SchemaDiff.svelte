@@ -4,6 +4,7 @@ PURPOSE: P3 context panel for schema pack — compare current schema against a s
          Phase 3 skeleton: mock diff data, real interactivity.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '../system/logger';
 
 	const log = createDebugLogger('SchemaDiff');
@@ -63,7 +64,7 @@ PURPOSE: P3 context panel for schema pack — compare current schema against a s
 
 	<!-- Header -->
 	<div class="flex items-center gap-2 px-3 py-1.5 border-b border-base-300 flex-shrink-0">
-		<span class="text-xs font-semibold opacity-60">Schema Diff</span>
+		<span class="text-xs font-semibold opacity-60">{$uiText("ui.db1hub.schema_diff" /* Schema Diff */, "Schema Diff")}</span>
 		<div class="flex-1"></div>
 		<!-- Snapshot selector -->
 		<select
@@ -85,7 +86,7 @@ PURPOSE: P3 context panel for schema pack — compare current schema against a s
 				onclick={() => (filter = f)}
 			>
 				{#if f === 'all'}
-					All ({mockDiff.length})
+					{$uiText("ui.copy.all" /* All ({value1}) */, "All ({value1})", { value1: (mockDiff.length) })}
 				{:else if f === 'added'}
 					<span class="text-success">+{mockDiff.filter((d) => d.op === 'added').length}</span>
 				{:else if f === 'removed'}
@@ -96,13 +97,13 @@ PURPOSE: P3 context panel for schema pack — compare current schema against a s
 			</button>
 		{/each}
 		<div class="flex-1"></div>
-		<span class="text-xs opacity-40">vs {baseSnapshot}</span>
+		<span class="text-xs opacity-40">{$uiText("ui.copy.vs" /* vs {value1} */, "vs {value1}", { value1: (baseSnapshot) })}</span>
 	</div>
 
 	<!-- Diff list -->
 	<div class="flex-1 overflow-y-auto">
 		{#if filtered.length === 0}
-			<div class="flex h-full items-center justify-center text-xs opacity-30">No changes</div>
+			<div class="flex h-full items-center justify-center text-xs opacity-30">{$uiText("ui.db1hub.no_changes" /* No changes */, "No changes")}</div>
 		{:else}
 			{#each filtered as item}
 				<div class="flex items-start gap-2 px-3 py-2 border-b border-base-300/50 hover:bg-base-300/30 transition-colors">

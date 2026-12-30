@@ -11,6 +11,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { getSetting, setSetting } from '$lib/features/settings/settings';
 
@@ -266,21 +267,21 @@ CRITICAL:
 		onpointermove={onMove}
 		onpointerup={onUp}
 		role="dialog"
-		aria-label="{title} palette"
+		aria-label={$uiText("ui.copy.palette" /* {value1} palette */, "{value1} palette", { value1: (title) })}
 		tabindex="0"
 	>
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="mb-2 flex items-center justify-between cursor-grab active:cursor-grabbing" onpointerdown={onGripDown}>
 			<div class="text-[11px] font-semibold opacity-80">{title}</div>
-			<button class="btn btn-ghost btn-xs h-5 min-h-5 w-5 rounded-[3px] p-0" onpointerdown={(e) => e.stopPropagation()} onclick={onclose} aria-label="Close {title}">×</button>
+			<button class="btn btn-ghost btn-xs h-5 min-h-5 w-5 rounded-[3px] p-0" onpointerdown={(e) => e.stopPropagation()} onclick={onclose} aria-label={$uiText("ui.copy.close" /* Close {value1} */, "Close {value1}", { value1: (title) })}>×</button>
 		</div>
 
 		<!-- Row 1: transparent (optional) + grays -->
 		<div class="grid grid-cols-7 gap-1">
 			<button
 				class="fill-swatch-transparent h-5 rounded border border-base-300"
-				title="Transparent"
-				aria-label="Transparent"
+				title={$uiText("ui.common.transparent", "Transparent")}
+				aria-label={$uiText("ui.common.transparent", "Transparent")}
 				onclick={() => onchange(FIRST_ROW_TRANSPARENT)}
 			></button>
 			{#each GRAY_COLORS as color}
@@ -299,22 +300,22 @@ CRITICAL:
 		<div class="mt-2 grid grid-cols-7 gap-1">
 			{#each Array(MY_COLOR_SLOTS) as _, idx}
 				{#if myColors[idx]}
-					<button class={`h-5 rounded border ${selectedIdx === idx ? 'border-primary ring-1 ring-primary/50' : 'border-base-300'}`} style={`background:${myColors[idx]};`} title={myColors[idx]} aria-label={`My color ${myColors[idx]}`} onclick={() => {
+					<button class={`h-5 rounded border ${selectedIdx === idx ? 'border-primary ring-1 ring-primary/50' : 'border-base-300'}`} style={`background:${myColors[idx]};`} title={myColors[idx]} aria-label={$uiText("ui.copy.my_color" /* My color {value1} */, "My color {value1}", { value1: (myColors[idx]) })} onclick={() => {
 						selectedIdx = idx;
 						onchange(myColors[idx]);
 					}}></button>
 				{:else}
 					<button class={`h-5 rounded border border-dashed ${selectedIdx === idx ? 'border-primary ring-1 ring-primary/50' : 'border-base-300'} bg-base-200/40`} onclick={() => {
 						selectedIdx = idx;
-					}} aria-label={`Empty slot ${idx + 1}`}></button>
+					}} aria-label={$uiText("ui.copy.empty_slot" /* Empty slot {value1} */, "Empty slot {value1}", { value1: (idx + 1) })}></button>
 				{/if}
 			{/each}
 		</div>
 
 		<!-- Buttons -->
 		<div class="mt-2 flex gap-1">
-			<button class={`btn btn-ghost btn-xs h-6 min-h-6 flex-1 rounded-[4px] ${nativePickerActive ? 'opacity-100' : 'opacity-70'}`} onclick={addCurrentToMyColors} disabled={!nativePickerActive} aria-label="Save color" title="Add this color to My Colors">Save</button>
-			<button class="btn btn-ghost btn-xs h-6 min-h-6 flex-1 rounded-[4px]" bind:this={moreBtnEl} onclick={openNativePicker} aria-label="Open color picker" title="Pick a custom color">More...</button>
+			<button class={`btn btn-ghost btn-xs h-6 min-h-6 flex-1 rounded-[4px] ${nativePickerActive ? 'opacity-100' : 'opacity-70'}`} onclick={addCurrentToMyColors} disabled={!nativePickerActive} aria-label={$uiText("ui.common.save_color", "Save color")} title={$uiText("ui.pdf_workspace.add_this_color_to_my_colors" /* Add this color to My Colors */, "Add this color to My Colors")}>{$uiText("diff.toolbar.save", "Save")}</button>
+			<button class="btn btn-ghost btn-xs h-6 min-h-6 flex-1 rounded-[4px]" bind:this={moreBtnEl} onclick={openNativePicker} aria-label={$uiText("ui.common.open_color_picker", "Open color picker")} title={$uiText("ui.pdf_workspace.pick_a_custom_color" /* Pick a custom color */, "Pick a custom color")}>{$uiText("ui.pdf_workspace.more" /* More... */, "More...")}</button>
 			<input bind:this={pickerEl} class="pointer-events-none fixed h-4 w-4 opacity-0" style={`left:${nativeAnchorX}px; top:${nativeAnchorY}px; z-index:${zIndex};`} type="color" value={currentColor.slice(0, 7)} oninput={(e) => onchange((e.target as HTMLInputElement).value)} onchange={() => {
 				setTimeout(() => {
 					nativePickerActive = false;

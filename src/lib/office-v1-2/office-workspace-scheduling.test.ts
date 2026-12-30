@@ -12,17 +12,21 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ onCloseReq
 vi.mock('./office-client', () => ({
 	OfficeClientError: class extends Error {}, isStaleOfficeRevision: () => false,
 	OfficeClient: class {
-		text = 'Original'; revision = 0; selection = { anchor: { paragraph: 'p1', utf8Offset: 8 }, focus: { paragraph: 'p1', utf8Offset: 8 } };
+		bold = false; text = 'Original'; revision = 0; selection = { anchor: { paragraph: 'p1', utf8Offset: 8 }, focus: { paragraph: 'p1', utf8Offset: 8 } };
 		async open() { return { info: await this.info() }; }
 		async info() {
 			mocks.info();
-			return { revision: String(this.revision), paragraphCount: 1, format: 'docx', modified: this.revision > 0, exactSourceEligible: this.revision === 0 };
+			return { revision: String(this.revision), capabilities: { editText: true, inlineFormat: true }, paragraphCount: 1, format: 'docx', modified: this.revision > 0, exactSourceEligible: this.revision === 0 };
 		}
-		async blocks() { return [{ id: 'p1', text: this.text }]; }
+		async blocks() { return [{ id: 'p1', text: this.text, bold: this.bold }]; }
 		async paragraphs() { return this.blocks(); }
 		async apply(revision: string, command: any) {
 			mocks.apply(command);
 			expect(revision).toBe(String(this.revision));
+			if (['set-inline-format', 'undo', 'redo'].includes(command.type)) {
+				this.bold = command.type !== 'undo';
+				return { revision: String(++this.revision), changedNodes: ['p1'], selection: this.selection };
+			}
 			const bytes = new TextEncoder().encode(this.text);
 			const start = Math.min(command.selection.anchor.utf8Offset, command.selection.focus.utf8Offset);
 			const end = Math.max(command.selection.anchor.utf8Offset, command.selection.focus.utf8Offset);
@@ -105,4 +109,22 @@ it('does no document refresh, layout, rendering or editing for caret navigation'
 	await workspace.interact({ type: 'hit-test', page: 0, x: 10, y: 10, clicks: 1, extend: false });
 	for (const spy of [mocks.apply, mocks.layout, mocks.page, mocks.info]) expect(spy).not.toHaveBeenCalled();
 	expect(get(workspace.state).info!.revision).toBe('0');
+});
+
+it('preserves a reversed selection through formatting and uses workspace undo and redo', async () => {
+	const workspace = await opened('helper-history.docx');
+	const start = { paragraph: 'p1', utf8Offset: 0 };
+	const end = { paragraph: 'p1', utf8Offset: 8 };
+	const selection = { anchor: end, focus: start };
+	const surface = await workspace.interact({ type: 'selection', selection });
+	await workspace.selectionAction(surface, 'bold', { start, end }, true);
+	expect(get(workspace.state).surface?.selection).toEqual(selection);
+	expect(mocks.apply).toHaveBeenLastCalledWith({ type: 'set-inline-format', range: { start, end }, format: { bold: true, italic: null } });
+	await workspace.selectionAction(surface, 'delete', { start, end }, false);
+	expect(get(workspace.state).paragraphs[0].text).toBe('Original');
+	await workspace.history('undo');
+	expect(get(workspace.state).paragraphs[0]).toMatchObject({ bold: false });
+	await workspace.history('redo');
+	expect(get(workspace.state).paragraphs[0]).toMatchObject({ bold: true });
+	releaseOfficeWorkspace(workspace);
 });

@@ -1,5 +1,6 @@
 <!-- Details View - Table with sortable headers (P2 version) -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import { onMount, onDestroy } from 'svelte';
 	import { llog } from '$lib/system/logging/llog';
@@ -203,7 +204,7 @@
 {:else}
 	<div class="flex items-center justify-center h-32 text-base-content/60">
 		<div class="text-center">
-			<div class="text-sm">Loading components...</div>
+			<div class="text-sm">{$uiText("ui.p2.loading_components" /* Loading components... */, "Loading components...")}</div>
 		</div>
 	</div>
 {/if}

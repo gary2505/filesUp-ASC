@@ -1,0 +1,394 @@
+file-comparation-v1.txt
+How open files for comparation? 
+Variants:
+1. P2 and P3 panels - checked file then right click and select compare if the files compatible. 
+Validation: files must be the same extension.
+ If more than one file is selected in either panel, display this message:
+
+“Multiple files selected in the [right/left] panel. Please select only one file.”
+2. On home page add  Compare files link, that open empty P2 and P3 panels  with icons on the middle Select a file -OS file selection appear. Also (opinional)  show P1 panel where user can secelt a file, first click or double click open the file in left panel, second in right panel, also right click -contex menu- open in left/right panel.
+- Drag and drop from bookmark bar to the empty placeholder.
+3. User open any file in P3, right click on text- context menu Compare with - open OS select file to open file in P2.
+4. P2 panel with folder tree right click on file -select compare with - open OS file selection to open in P2 and P3 these files.
+5. Here your advice how open the file compare
+
+GPT-6.2 answer:
+# **FilesUp — Open files for comparison**
+
+I recommend supporting multiple entry points into the same comparison workspace. Users should be able to start comparing files from anywhere without navigating to a dedicated comparison page first.
+
+**Default panel assignment:**
+
+- **P1:** File Explorer (optional).
+- **P2:** Left comparison file.
+- **P3:** Right comparison file.
+
+## **1. Compare selected files in P2 and P3**
+
+When P2 and P3 display file or folder lists:
+
+- User checks one file in P2 and one file in P3.
+- Right-clicks either file.
+- Selects **Compare Files** from the context menu.
+- P2 and P3 switch to comparison mode.
+
+P2 — Left panel
+
+&#x20;search.ts
+
+&#x20;app.ts
+
+&#x20;utils.ts
+
+P3 — Right panel
+
+&#x20;search.ts
+
+&#x20;app.ts
+
+&#x20;utils.ts
+
+&#x20;Open
+
+&#x20;**Compare Files**
+
+&#x20;Copy
+
+&#x20;Copy Path
+
+### **Validation**
+
+| Condition                     | Message                                                           |
+| ----------------------------- | ----------------------------------------------------------------- |
+| Multiple files selected in P2 | Multiple files selected in the left panel. Select only one file.  |
+| Multiple files selected in P3 | Multiple files selected in the right panel. Select only one file. |
+| Multiple files in both panels | Select only one file in each panel.                               |
+| No file selected in P2        | Select a file in the left panel.                                  |
+| No file selected in P3        | Select a file in the right panel.                                 |
+| Different extensions          | Select files with the same extension.                             |
+| Same file path                | Select two different files.                                       |
+| Unsupported format            | This file type is not supported for comparison.                   |
+| File unavailable              | Cannot open the selected file.                                    |
+
+**Improvement:** I would not permanently restrict comparison to identical extensions. For example, `.txt` and `.md`, or `.js` and `.ts`, can be compared as plain text. The real requirement should be compatible content types.
+
+For V1, however, using your same-extension rule is acceptable as a simpler implementation.
+
+## **2. Open comparison from the Home page**
+
+Add a **Compare Files** link to the Home page.
+
+Clicking it opens an empty comparison workspace.
+
+**Compare Files**
+
+Left file · P2
+
+**Select a file**
+
+or drop a file here
+
+Right file · P3
+
+**Select a file**
+
+or drop a file here
+
+Select two files to start comparing.
+
+### **Supported ways to select files**
+
+- Click **Select a file** to open the native OS file picker.
+- Drag and drop a file from Windows File Explorer.
+- Drag and drop a file from the FilesUp bookmark bar.
+- Drag and drop a file from P1.
+- Select a file using the P1 context menu.
+- Paste a file path from the clipboard.
+
+Comparison starts automatically when both files are loaded. No additional Compare button is necessary.
+
+### **Optional P1 panel**
+
+Keep P1 available but collapsible. Remember its last visibility setting.
+
+**Compare Files**
+
+P1 — Explorer
+
+Project
+
+app.ts
+
+search.ts
+
+Open on Left
+
+Open on Right
+
+P2 — Left
+
+Select a file
+
+P3 — Right
+
+Select a file
+
+I recommend the following behavior:
+
+| User action in P1                          | Result                              |
+| ------------------------------------------ | ----------------------------------- |
+| Single-click                               | Select file only                    |
+| First double-click                         | Open file in P2                     |
+| Second double-click                        | Open file in P3                     |
+| Double-click when both panels are occupied | Open in the active comparison panel |
+| Right-click → Open on Left                 | Open in P2                          |
+| Right-click → Open on Right                | Open in P3                          |
+| Drag and drop                              | Open in the destination panel       |
+
+Do not use single-click to open files. Users may simply want to select, rename or drag a file.
+
+## **3. Compare from an opened file in P3**
+
+When a file is already open in the P3 editor or preview:
+
+Right-click anywhere inside the editor and select **Compare with…**
+
+**search.ts**
+
+1　function searchFiles() {
+
+2　　return results;
+
+3　}
+
+&#x20;Copy
+
+&#x20;Find
+
+&#x20;**Compare with…**
+
+The native OS file picker opens in the current file's parent folder, with compatible file types preselected.
+
+The existing file remains in P3. The newly selected file opens in P2.
+
+Also add **Compare with…** to the file header or tab context menu for better discoverability.
+
+## **4. Compare from the P2 folder tree**
+
+When the user right-clicks a file in the P2 folder tree, show **Compare with…**
+
+After selecting another file in the native OS file picker:
+
+- Original file opens in P2.
+- Newly selected file opens in P3.
+- Comparison starts automatically.
+
+This action should also be available from P1, bookmarks, recent files and Global Search results.
+
+## **5. Additional ways to open file comparison**
+
+### **A. Select two files in the same panel**
+
+This is an essential feature. Users often have two versions of a file in the same folder.
+
+**D:/Projects/Backup**
+
+&#x20;search-old.ts
+
+&#x20;search-new\.ts
+
+&#x20;app.ts
+
+&#x20;**Compare Selected Files**
+
+Allow exactly two files selected in P1, P2 or P3.
+
+Open them in the left and right comparison panels. Use the selection order when available; otherwise, use the displayed list order.
+
+Provide a **Swap Files** action so users can easily reverse the comparison.
+
+### **B. Select for Compare**
+
+This is especially useful when files are located in different folders or drives.
+
+Step 1 — First file
+
+&#x20;app.ts
+
+Select for Compare
+
+Step 2 — Second file
+
+&#x20;app.ts
+
+Compare with Selected
+
+The user selects the first file, navigates anywhere in FilesUp, and then selects the second file.
+
+Remember the first file until the comparison starts, the user clears it or selects a different file for comparison.
+
+### **C. Drag and drop two files simultaneously**
+
+Allow users to drag two compatible files from Windows Explorer, P1 or another file list directly into the empty comparison workspace.
+
+Automatically assign one file to P2 and the other to P3.
+
+### **D. Replace a file during comparison**
+
+Users should not need to close the comparison workspace to compare another version.
+
+**search-old.ts**
+
+D:/backup/
+
+**search.ts**
+
+D:/project/src/
+
+Swap Files
+
+| Icon | Tooltip             |
+| ---- | ------------------- |
+|      | Select Another File |
+|      | Close File          |
+|      | Swap Files          |
+|      | Recompare Files     |
+
+Also allow dropping a new file directly onto either comparison panel. If there are unsaved changes, ask the user before replacing or closing that file.
+
+### **E. Recent comparisons**
+
+Remember the last 20 comparison sessions, including file paths, comparison filters and view settings.
+
+**Compare Files**
+
+&#x20;New Comparison
+
+&#x20;Last Comparison
+
+Recent comparisons
+
+&#x20;search-old.ts ↔ search.ts
+
+&#x20;config.json ↔ config.json
+
+&#x20;app.ts ↔ app-backup.ts
+
+&#x20;Clear History
+
+Similar to the Global Search workflow, users should be able to quickly reopen their previous comparison without selecting both files again.
+
+## **6. Context menu rules**
+
+Show only relevant comparison actions depending on the current selection.
+
+| Current state                    | Context menu                       |
+| -------------------------------- | ---------------------------------- |
+| One file selected                | Compare with…                      |
+| One file selected                | Select for Compare                 |
+| First comparison file remembered | Compare with Selected              |
+| Two files selected in one panel  | Compare Selected Files             |
+| One checked file in each panel   | Compare Files                      |
+| Comparison mode active           | Open on Left                       |
+| Comparison mode active           | Open on Right                      |
+| Unsupported file type            | Hide or disable comparison actions |
+| More than two files selected     | Disable comparison action          |
+
+The ellipsis in **Compare with…** indicates that another dialog or user input is required.
+
+## **7. General behavior rules**
+
+- Automatically compare when both compatible files are loaded.
+- Remember the last folder used by the file picker.
+- Initially open both files in read-only mode.
+- Preserve previous panel state when entering comparison mode.
+- Restore the previous panel state when exiting comparison mode.
+- Never overwrite files automatically.
+- Cancel an unfinished comparison when a new file is selected.
+- Preserve comparison filters when replacing either file.
+- Show full file paths in filename tooltips.
+- Revalidate files when reopening a previous comparison.
+
+## **8. Implementation priorities**
+
+**V1 — Essential**
+
+Compare one checked file from each panel
+
+Compare two selected files from the same panel
+
+Home page → Compare Files
+
+Empty file placeholders with OS file picker
+
+Compare with… context menu
+
+Drag and drop files
+
+Replace either comparison file
+
+Swap files
+
+File validation and error messages
+
+Restore previous panel state
+
+**V2 — Convenience**
+
+Optional P1 file selection
+
+Select for Compare / Compare with Selected
+
+Recent comparisons
+
+Restore last comparison
+
+Compare from Global Search results
+
+Windows Explorer context menu integration
+
+Compare with clipboard content
+
+## **9. Architecture recommendation**
+
+All entry points should use one shared comparison service instead of implementing separate comparison logic for P1, P2, P3, bookmarks and Home.
+
+Home page
+
+P1 Explorer
+
+P2 / P3
+
+Bookmarks
+
+Drag & Drop
+
+Global Search
+
+**Comparison Service**
+
+Resolve paths · Validate · Manage session
+
+**Comparison Workspace**
+
+P2 + P3 · Optional P1
+
+**Comparison Engine**
+
+Rust + CodeMirror 6
+
+Suggested shared API:
+
+```
+openComparison(leftPath?, rightPath?)
+setComparisonFile(side, path)
+selectForCompare(path)
+compareWithSelected(path)
+swapComparisonFiles()
+closeComparison()
+restoreLastComparison()
+```
+
+This is a proposed architecture, not an assessment of the existing source code.
+
+**The most important design rule:** users should never need to think about how to enter comparison mode. They select two files from anywhere in FilesUp, and FilesUp automatically opens the same comparison workspace.

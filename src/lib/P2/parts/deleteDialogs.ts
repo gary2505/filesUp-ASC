@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * deleteDialogs.ts
  *
@@ -44,18 +45,18 @@ export async function showTooLargeForTrashDialog(
 		}
 
 		const toastId = showMessageToast({
-			message: '⚠️ Too large for Recycle Bin',
-			details: `${itemDescription} exceeds the Recycle Bin limit on ${drive} (${quotaStr}).\nIt must be deleted permanently and cannot be restored.\nTo move it to the Recycle Bin, empty the Recycle Bin and try again.`,
+			message: uiMessage("ui.copy.too_large_for_recycle_bin" /* ⚠️ Too large for Recycle Bin */, "⚠️ Too large for Recycle Bin"),
+			details: uiMessage("ui.copy.exceeds_the_recycle_bin_limit_on_it_must_be_deleted" /* {value1} exceeds the Recycle Bin limit on {value2} ({value3}). It must be deleted permanently and cannot be restored. To move it to the Recycle Bin, empty the Recycle Bin and try again. */, "{value1} exceeds the Recycle Bin limit on {value2} ({value3}).\nIt must be deleted permanently and cannot be restored.\nTo move it to the Recycle Bin, empty the Recycle Bin and try again.", { value1: (itemDescription), value2: (drive), value3: (quotaStr) }),
 			actions: [
 				{
-					label: 'Cancel',
+					label: uiMessage("common.cancel" /* Cancel */, "Cancel"),
 					intent: 'neutral',
 					onClick: () => {					
 						resolve(false);
 					}
 				},
 				{
-					label: 'Delete Permanently',
+					label: uiMessage("ui.foldertree.delete_permanently" /* Delete Permanently */, "Delete Permanently"),
 					intent: 'danger',
 					onClick: () => {					
 						resolve(true);

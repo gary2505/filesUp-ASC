@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { isAbsolutePath } from '$lib/shared/path-id';
 import type { FilesUpDocument } from './document-model';
 import { migrateDocument } from './document-migrations';
 
@@ -6,10 +7,6 @@ export const FILESUP_PROJECT_EXTENSION = 'flsup';
 
 function cloneJson<T>(value: T): T {
 	return JSON.parse(JSON.stringify(value)) as T;
-}
-
-function isAbsolutePath(path: string): boolean {
-	return /^[a-zA-Z]:[\\/]/.test(path) || path.startsWith('\\\\') || path.startsWith('/');
 }
 
 function splitPathSegments(path: string): string[] {
@@ -128,14 +125,13 @@ export function parseFilesUpDocument(raw: string): FilesUpDocument {
 	return migrateDocument(JSON.parse(raw));
 }
 
-export async function loadFilesUpDocument(path: string): Promise<FilesUpDocument> {
+export async function loadFilesUpDocument(path: string) {
 	const raw = await invoke<string>('read_file_content', { path });
-	return parseFilesUpDocument(raw);
+	return { doc: parseFilesUpDocument(raw), raw };
 }
 
-export async function saveFilesUpDocument(path: string, doc: FilesUpDocument): Promise<void> {
-	await invoke('write_text_file', {
-		path,
-		contents: serializeFilesUpDocument(doc)
-	});
+export async function saveFilesUpDocument(path: string, doc: FilesUpDocument, original?: string): Promise<string> {
+	const contents = serializeFilesUpDocument(doc);
+	await invoke('write_text_file', { path, contents, original });
+	return contents;
 }

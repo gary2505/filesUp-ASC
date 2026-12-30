@@ -11,6 +11,7 @@
  */
 
 import { createSortGroupStore } from '$lib/P2/store/sortGroup.store';
+export { applySortGroupSelection } from '$lib/P2/store/sortGroup.store';
 
 // Re-export shared types
 export type {

@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { createReporter } from '../../../crash-reporting/core';
 import {
 	createTauriDiagnostics,
@@ -10,7 +11,6 @@ export async function writeBundle(md: string): Promise<BundleWriteResult> {
 		return { ok: false, path: null, bytes: 0, error: 'report-byte-limit', reportId: null };
 	}
 	try {
-		const { invoke } = await import('@tauri-apps/api/core');
 		const storage = createTauriDiagnostics(invoke);
 		let json = md;
 		let isSnapshot = false;

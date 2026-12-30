@@ -25,18 +25,21 @@ vi.mock('./office-client', () => ({
 	},
 	isStaleOfficeRevision: () => false,
 	OfficeClient: class {
-		async open() {
-			return { info: await this.info() };
+		async open(path: string) {
+			return { info: { ...await this.info(), format: path.endsWith('.odt') ? 'odt' : 'docx' } };
 		}
 		async info() {
 			return {
 				revision: '1',
 				format: 'docx',
+				capabilities: { editText: true },
 				paragraphCount: 1,
 				modified: calls.modified,
 				exactSourceEligible: !calls.modified
 			};
 		}
+		async surface() { return { selectedText: 'Original' }; }
+		async apply() { throw new Error('Unexpected edit'); }
 		async blocks() {
 			return [{ id: 'p1', text: 'Original' }];
 		}
@@ -64,6 +67,21 @@ afterEach(() => {
 	calls.save.mockReset();
 	calls.modified = false;
 	calls.canSave = true;
+});
+
+it('defers moving ODT pages until paste and leaves the source untouched on clipboard failure', async () => {
+	const workspace = new OfficeWorkspace('cut.odt');
+	await workspace.ready;
+	const apply = vi.spyOn(workspace.client, 'apply');
+	const surface = vi.spyOn(workspace.client, 'surface');
+	const epoch = get(workspace.state).epoch;
+	surface.mockRejectedValueOnce(new Error('Clipboard unavailable'));
+	await expect(workspace.pageAction('cut', [0], '1', epoch)).rejects.toThrow('Clipboard unavailable');
+	expect(get(workspace.pageClipboard)).toBeNull();
+	await workspace.pageAction('cut', [0], '1', epoch);
+	expect(surface).toHaveBeenLastCalledWith('1', { type: 'copy-pages', pages: [0], cut: true });
+	expect(get(workspace.pageClipboard)?.kind).toBe('cut');
+	expect(apply).not.toHaveBeenCalled();
 });
 
 it('uses the same preserving policy for an edited DOCX original and copy', async () => {

@@ -10,7 +10,7 @@ import { viewMode as p2ViewMode, setViewMode as setP2ViewMode } from '$lib/P2/st
 import { viewMode as p3ViewModeStore, setViewMode as setP3ViewMode } from '$lib/P3/store/view.store';
 import { compareStore } from './compare-store.svelte';
 import { p23Actions, p23Visible } from '$lib/stores/p23-panel.store';
-import { panelVisibilityState, panelVisibilityActions } from '$lib/stores/panelVisibility.store';
+import { panelVisibilityState, panelVisibilityActions, type PanelVisibilityState } from '$lib/stores/panelVisibility.store';
 import type { CompareNode, NodeStatus } from './compare-types';
 import { llog } from '$lib/system/logging/llog';
 
@@ -31,7 +31,13 @@ export interface UnifiedRow {
 }
 
 // ─── Compare mode reactive state (class pattern – Svelte 5 requirement) ───
-class CompareModeCtrl {
+export class CompareModeCtrl {
+	private readonly comparison: typeof compareStore;
+
+	constructor(comparison = compareStore) {
+		this.comparison = comparison;
+	}
+
 	compareModeOn = $state(false);
 
 	/** Shared expansion state for compare mode — both panels read this */
@@ -41,20 +47,20 @@ class CompareModeCtrl {
 	private _lastPhase = 'idle';
 
 	compareModeActive = $derived.by(() => {
-		const active = compareStore.active || compareStore.phase === 'completed';
-		if (active !== this._lastActiveState || compareStore.phase !== this._lastPhase) {
+		const active = this.comparison.active || this.comparison.phase === 'completed';
+		if (active !== this._lastActiveState || this.comparison.phase !== this._lastPhase) {
 			this._lastActiveState = active;
-			this._lastPhase = compareStore.phase;
+			this._lastPhase = this.comparison.phase;
 		}
 		return active;
 	});
 
 	unifiedRows = $derived.by(() => {
-		if (!compareStore.active && compareStore.phase !== 'completed') return [];
+		if (!this.comparison.active && this.comparison.phase !== 'completed') return [];
 
 		const rows: UnifiedRow[] = [];
-		for (const key of compareStore.keys) {
-			const node = compareStore.nodes.get(key);
+		for (const key of this.comparison.keys) {
+			const node = this.comparison.nodes.get(key);
 			if (!node) continue;
 			rows.push({
 				key,
@@ -92,9 +98,9 @@ class CompareModeCtrl {
 	});
 
 	filteredUnifiedRows = $derived.by(() => {
-		if (compareStore.filter === 'all') return this.unifiedRows;
+		if (this.comparison.filter === 'all') return this.unifiedRows;
 		return this.unifiedRows.filter((r) => {
-			switch (compareStore.filter) {
+			switch (this.comparison.filter) {
 				case 'diffs':
 					return r.status === 'diff' || r.status === 'left-only' || r.status === 'right-only' || r.status === 'type-mismatch' || r.status === 'error' || r.status === 'conflict';
 				case 'same':
@@ -174,7 +180,7 @@ export const compareModeCtrl = new CompareModeCtrl();
 let savedP2ViewMode: string | null = null;
 let savedP3ViewMode: string | null = null;
 // Panel visibility state saved before compare mode (so X-close P23 restores correctly)
-let savedPanelVisState: 0 | 1 | 2 | 3 = 0;
+let savedPanelVisState: PanelVisibilityState = 0;
 
 // ─── Rescan flag ───
 // Set before exitCompareMode so p23-actions-panel auto-opens Compare block
@@ -202,7 +208,7 @@ export function enterCompareMode() {
 	// Properly close P23 — this restores sidebar/P1 from P23 auto-hide
 	p23Actions.hide();
 	// Save the restored panel visibility so exitCompareMode can re-establish it
-	savedPanelVisState = get(panelVisibilityState) as 0 | 1 | 2 | 3;
+	savedPanelVisState = get(panelVisibilityState);
 	// Now hide all panels for compare mode
 	panelVisibilityActions.hideAll();
 

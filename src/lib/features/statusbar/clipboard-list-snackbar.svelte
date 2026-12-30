@@ -6,6 +6,7 @@ TRIGGER: Global store (clipboardListSnackbarStore) - mounted in Tab1Layout
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		globalClipboard,
@@ -217,11 +218,11 @@ TRIGGER: Global store (clipboardListSnackbarStore) - mounted in Tab1Layout
 	>
 		<!-- Header -->
 		<div class="card-title bg-base-200 px-3 py-2 text-sm font-medium flex justify-between">
-			<span>Clipboard has {items.length} item{items.length !== 1 ? 's' : ''}</span>
+			<span>{$uiText("ui.copy.clipboard_has_item" /* Clipboard has {value1} item{value2} */, "Clipboard has {value1} item{value2}", { value1: (items.length), value2: (items.length !== 1 ? 's' : '') })}</span>
 			<div class="flex gap-1">
 				<button
 					class="btn btn-ghost btn-xs btn-square"
-					title="Clear clipboard"
+					title={$uiText("gs.results.clear", "Clear clipboard")}
 					onclick={(e) => { e.stopPropagation(); handleClear(); }}
 				>
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -235,7 +236,7 @@ TRIGGER: Global store (clipboardListSnackbarStore) - mounted in Tab1Layout
 				</button>
 				<button
 					class="btn btn-ghost btn-xs btn-square"
-					title="Close (Esc)"
+					title={$uiText("cmfw.close", "Close (Esc)")}
 					onclick={(e) => { e.stopPropagation(); close(); }}
 				>
 					✕
@@ -259,7 +260,7 @@ TRIGGER: Global store (clipboardListSnackbarStore) - mounted in Tab1Layout
 						{#if stats && (stats.files > 0 || stats.folders > 0)}
 							<span
 								class="text-xs opacity-50 shrink-0 font-mono tabular-nums"
-								title="{stats.files} files, {stats.folders} folders"
+								title={$uiText("ui.copy.files_folders" /* {value1} files, {value2} folders */, "{value1} files, {value2} folders", { value1: (stats.files), value2: (stats.folders) })}
 							>
 								📄{formatCount(stats.files)} 📁{formatCount(stats.folders)}
 							</span>
@@ -267,14 +268,14 @@ TRIGGER: Global store (clipboardListSnackbarStore) - mounted in Tab1Layout
 						{#if items.length > 1}
 							<button
 								class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 hover:text-error"
-								title="Remove from clipboard"
+								title={$uiText("ui.statusbar.remove_from_clipboard" /* Remove from clipboard */, "Remove from clipboard")}
 								onclick={(e) => { e.stopPropagation(); handleRemoveItem(item.path); }}>✕</button
 							>
 						{/if}
 					</div>
 				</li>
 			{:else}
-				<li class="text-center opacity-50 py-4 text-xs">Clipboard is empty</li>
+				<li class="text-center opacity-50 py-4 text-xs">{$uiText("ui.statusbar.clipboard_is_empty" /* Clipboard is empty */, "Clipboard is empty")}</li>
 			{/each}
 		</ul>
 	</div>

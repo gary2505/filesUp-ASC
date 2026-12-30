@@ -35,6 +35,8 @@ impl OpenDocBackend {
             .collect()
     }
     pub(super) fn paragraph_view(&self, p: &Paragraph) -> ParagraphView {
+        #[cfg(feature = "page-rendering")]
+        let cascade = casual_doc_layout::cascade::StyleCascade::new(self.artifact.document.definitions());
         let runs = p
             .inlines
             .iter()
@@ -42,7 +44,14 @@ impl OpenDocBackend {
                 let InlineNode::Run(run) = inline else {
                     return None;
                 };
+                #[cfg(feature = "page-rendering")]
+                let properties = cascade.resolve_run(cascade.paragraph_style(&p.properties), &run.properties);
+                #[cfg(not(feature = "page-rendering"))]
+                let properties = &run.properties;
                 Some(TextRun {
+                    effective_bold: properties.bold.unwrap_or(false),
+                    // Match the layout engine’s 11 pt default when no size is specified.
+                    size_half_points: Some(properties.size_half_points.unwrap_or(22)),
                     text: run.text.clone(),
                     format: InlineFormat {
                         bold: run.properties.bold,
@@ -61,8 +70,7 @@ impl OpenDocBackend {
                     .map(|s| (s, &self.originals[*index]))
             })
             .is_some_and(|(s, original)| {
-                s.patch.is_some()
-                    || (s.text == original.text && s.docx.as_ref().is_some_and(|m| m.available()))
+                s.text == original.text && s.mapping.as_ref().is_some_and(|m| m.available())
             });
         ParagraphView {
             id,

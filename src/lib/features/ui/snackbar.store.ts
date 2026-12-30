@@ -9,6 +9,7 @@ export interface SnackbarOptions {
 	actionLabel?: string;
 	timeoutMs?: number; // 0 or undefined => default; <0 => no auto-hide
 	onAction?: () => void | Promise<void>;
+	secondaryAction?: { label: string; run: () => void | Promise<void> };
 }
 
 export interface SnackbarState extends SnackbarOptions {
@@ -59,7 +60,8 @@ export function showSnackbar(opts: SnackbarOptions) {
 		timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT,
 		message: opts.message,
 		actionLabel: opts.actionLabel,
-		onAction: opts.onAction
+		onAction: opts.onAction,
+		secondaryAction: opts.secondaryAction
 	};
 
 	const $current = get(current);
@@ -90,17 +92,18 @@ export function dismiss(id?: number) {
  * Call from UI when user clicks "Undo" (or any primary action).
  * Fires at most once, then closes the snackbar.
  */
-export async function performSnackbarAction() {
+export async function performSnackbarAction(secondary = false) {
 	const $current = get(current);
 	if (!$current || actionLock) return;
 
 	actionLock = true;
 	try {
-		await $current.onAction?.();
+		await (secondary ? $current.secondaryAction?.run : $current.onAction)?.();
 	} catch (err) {
 		console.error('[Snackbar] action callback failed', err);
 	} finally {
-		dismiss($current.id);
+		if (get(current)?.id === $current.id && $current.secondaryAction) actionLock = false;
+		else dismiss($current.id);
 	}
 }
 

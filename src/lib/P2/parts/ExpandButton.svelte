@@ -1,5 +1,6 @@
 <!-- Pure Expand/Collapse Button Component - Simplified Production Version -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import { onMount, onDestroy } from 'svelte';
 
@@ -168,11 +169,11 @@
 		data-is-folder={node.item.is_directory}
 		aria-expanded={node?.expanded}
 		aria-busy={spinning}
-		aria-label={node.expanded ? 'Collapse' : 'Expand'}
+		aria-label={node.expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 		onclick={onClick}
 		onkeydown={onKeydown}
 		{disabled}
-		title={node?.expanded ? 'Collapse' : 'Expand'}
+		title={node?.expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 	>
 		<!-- ✅ PHASE 1: Always show chevron, never show spinner (optimistic UI) -->
 		<!-- 🚨 IF YOU SEE A SPINNING ANIMATION, YOUR BROWSER CACHED THE OLD CODE! -->

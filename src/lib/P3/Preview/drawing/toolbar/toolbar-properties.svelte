@@ -11,6 +11,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from '../drawing-controller.svelte';
 	import { getToolById, type ToolPropertyKey } from '../tools/tool-registry';
 
@@ -46,7 +47,7 @@ CRITICAL:
 		<!-- Width: number input + Enter to apply and focus opacity -->
 		{#if has('size')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0">{(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size' : 'Width'}</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0">{(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? $uiText("ui.settings.field.sortBy.option.size" /* Size */, "Size") : $uiText("ui.copy.width" /* Width */, "Width")}</span>
 				<input
 					type="number"
 				class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -63,14 +64,14 @@ CRITICAL:
 							opacityInputEl?.focus();
 						}
 					}}
-					title={(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size (px). Press Enter to move to Opacity.' : 'Stroke width (px). Press Enter to move to Opacity.'}
+					title={(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? $uiText("ui.copy.size_px_press_enter_to_move_to_opacity" /* Size (px). Press Enter to move to Opacity. */, "Size (px). Press Enter to move to Opacity.") : $uiText("ui.copy.stroke_width_px_press_enter_to_move_to_opacity" /* Stroke width (px). Press Enter to move to Opacity. */, "Stroke width (px). Press Enter to move to Opacity.")}
 				/>
 			</div>
 		{/if}
 
 		{#if controller.is3DViewing && has('size') && controller.hasSelectedFlatDepthControl}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0">Depth</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.depth" /* Depth */, "Depth")}</span>
 				<input
 					type="range"
 					class="flex-1 min-w-0"
@@ -79,7 +80,7 @@ CRITICAL:
 					step="0.0005"
 					value={controller.selectedFlatDepth ?? 0}
 					oninput={(e) => controller.setSelectedFlatDepth(Number((e.target as HTMLInputElement).value))}
-					title="3D depth"
+					title={$uiText("ui.p3.3d_depth" /* 3D depth */, "3D depth")}
 				/>
 				<input
 					type="number"
@@ -89,7 +90,7 @@ CRITICAL:
 					step="0.001"
 					value={controller.selectedFlatDepth ?? 0}
 					oninput={(e) => controller.setSelectedFlatDepth(Number((e.target as HTMLInputElement).value))}
-					title="3D depth"
+					title={$uiText("ui.p3.3d_depth" /* 3D depth */, "3D depth")}
 				/>
 			</div>
 		{/if}
@@ -97,7 +98,7 @@ CRITICAL:
 		<!-- Hardness: brush/pen only (Shift+[ / Shift+] to adjust) -->
 		{#if has('hardness')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0">Hard</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.hard" /* Hard */, "Hard")}</span>
 				<input
 					type="number"
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -108,7 +109,7 @@ CRITICAL:
 						const v = Number((e.target as HTMLInputElement).value);
 						if (v >= 5 && v <= 100) controller.setBrushHardness(v / 100);
 					}}
-					title="Brush hardness 5–100%. Shift+[ to decrease, Shift+] to increase."
+					title={$uiText("ui.p3.brush_hardness_5_100_shift_to_decrease_shift_to_increa" /* Brush hardness 5–100%. Shift+[ to decrease, Shift+] to increase. */, "Brush hardness 5–100%. Shift+[ to decrease, Shift+] to increase.")}
 				/>
 				<span class="text-[10px] opacity-50">%</span>
 			</div>
@@ -117,7 +118,7 @@ CRITICAL:
 		<!-- Font size: number input (text tool) -->
 		{#if has('fontSize')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0">Size</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 				<input
 					type="number"
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -128,7 +129,7 @@ CRITICAL:
 						const v = Number((e.target as HTMLInputElement).value);
 						if (v >= 6) controller.setFontSize(v);
 					}}
-					title="Font size (px)"
+					title={$uiText("ui.p3.font_size_px" /* Font size (px) */, "Font size (px)")}
 				/>
 			</div>
 		{/if}
@@ -137,7 +138,7 @@ CRITICAL:
 		{#if has('opacity')}
 			<div class="flex flex-col gap-0.5">
 				<div class="flex items-center gap-1">
-					<span class="text-[10px] opacity-60 w-7 shrink-0">Opacity</span>
+					<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 					<input
 						bind:this={opacityInputEl}
 						type="number"
@@ -150,11 +151,11 @@ CRITICAL:
 							opacityError = v > 100;
 							if (v >= 1 && v <= 100) controller.setOpacity(v / 100);
 						}}
-						title="Opacity 1–100%"
+						title={$uiText("ui.p3.opacity_1_100" /* Opacity 1–100% */, "Opacity 1–100%")}
 					/>
 				</div>
 				{#if opacityError}
-					<span class="text-[10px] text-error pl-11">Maximum: 100%</span>
+					<span class="text-[10px] text-error pl-11">{$uiText("ui.p3.maximum_100" /* Maximum: 100% */, "Maximum: 100%")}</span>
 				{/if}
 			</div>
 		{/if}
@@ -164,8 +165,8 @@ CRITICAL:
 		<!-- Fill Tolerance: Low / Medium / High dropdown (fill-bucket) -->
 		{#if has('fillTolerance') && (controller.fillMode === 'bucket' || controller.fillMode === 'smart')}
 			<div class="flex items-center gap-0.5">
-				<div class="tooltip tooltip-right shrink-0" data-tip="Tolerance: controls how similar a color must be to the clicked color. Higher = fills a wider range of similar shades.">
-					<span class="text-[10px] opacity-60 w-6 block cursor-help">Tol.</span>
+				<div class="tooltip tooltip-right shrink-0" data-tip={$uiText("ui.p3.tolerance_controls_how_similar_a_color_must_be_to_the" /* Tolerance: controls how similar a color must be to the clicked color. Higher = fills a wider range of similar shades. */, "Tolerance: controls how similar a color must be to the clicked color. Higher = fills a wider range of similar shades.")}>
+					<span class="text-[10px] opacity-60 w-6 block cursor-help">{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 				</div>
 				<select
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
@@ -175,9 +176,9 @@ CRITICAL:
 						controller.setFillTolerance(v === 'low' ? 16 : v === 'high' ? 72 : 40);
 					}}
 				>
-					<option value="low">Low</option>
-					<option value="medium">Medium</option>
-					<option value="high">High</option>
+					<option value="low">{$uiText("system.low", "Low")}</option>
+					<option value="medium">{$uiText("system.medium", "Medium")}</option>
+					<option value="high">{$uiText("system.high", "High")}</option>
 				</select>
 			</div>
 		{/if}
@@ -185,8 +186,8 @@ CRITICAL:
 		<!-- Contiguous fill mode toggle (fill-bucket) -->
 		{#if has('fillContiguous') && controller.fillMode === 'bucket'}
 			<div class="flex items-center gap-1">
-				<div class="tooltip tooltip-right shrink-0" data-tip="Contiguous: On = fill only connected items near the click. Off = fill all matching colors across the image.">
-					<span class="text-[10px] opacity-60 w-7 block cursor-help">Cont.</span>
+				<div class="tooltip tooltip-right shrink-0" data-tip={$uiText("ui.p3.contiguous_on_fill_only_connected_items_near_the_click" /* Contiguous: On = fill only connected items near the click. Off = fill all matching colors across the image. */, "Contiguous: On = fill only connected items near the click. Off = fill all matching colors across the image.")}>
+					<span class="text-[10px] opacity-60 w-7 block cursor-help">{$uiText("ui.p3.cont" /* Cont. */, "Cont.")}</span>
 				</div>
 				<label class="label cursor-pointer justify-start items-center py-0 gap-2">
 					<input
@@ -201,30 +202,30 @@ CRITICAL:
 
 		{#if controller.activeTool === 'fill-bucket' && (controller.fillMode === 'bucket' || controller.fillMode === 'smart')}
 			<div class="grid grid-cols-2 gap-1">
-				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title="Use visible colors from all layers/items when detecting fill targets.">
+				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.use_visible_colors_from_all_layers_items_when_detectin" /* Use visible colors from all layers/items when detecting fill targets. */, "Use visible colors from all layers/items when detecting fill targets.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAllLayers} onchange={(e) => controller.setFillAllLayers((e.target as HTMLInputElement).checked)} />
-					<span>All Layers</span>
+					<span>{$uiText("ui.p3.all_layers_2" /* All Layers */, "All Layers")}</span>
 				</label>
-				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title="Allow fill spread through diagonal connections.">
+				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.allow_fill_spread_through_diagonal_connections" /* Allow fill spread through diagonal connections. */, "Allow fill spread through diagonal connections.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillDiagonalNeighbors} onchange={(e) => controller.setFillDiagonalNeighbors((e.target as HTMLInputElement).checked)} />
-					<span>Diagonal</span>
+					<span>{$uiText("ui.p3.diagonal" /* Diagonal */, "Diagonal")}</span>
 				</label>
-				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title="Respect transparency when matching and applying fill.">
+				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.respect_transparency_when_matching_and_applying_fill" /* Respect transparency when matching and applying fill. */, "Respect transparency when matching and applying fill.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAlphaAware} onchange={(e) => controller.setFillAlphaAware((e.target as HTMLInputElement).checked)} />
-					<span>Alpha-aware</span>
+					<span>{$uiText("ui.p3.alpha_aware" /* Alpha-aware */, "Alpha-aware")}</span>
 				</label>
-				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title="Show fill preview before commit. Click again to apply.">
+				<label class="flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.show_fill_preview_before_commit_click_again_to_apply" /* Show fill preview before commit. Click again to apply. */, "Show fill preview before commit. Click again to apply.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillPreviewEnabled} onchange={(e) => controller.setFillPreviewEnabled((e.target as HTMLInputElement).checked)} />
-					<span>Preview</span>
+					<span>{$uiText("gs.preview.title" /* Preview */, "Preview")}</span>
 				</label>
-				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title="Restrict fill to current selection when selection exists.">
+				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.restrict_fill_to_current_selection_when_selection_exis" /* Restrict fill to current selection when selection exists. */, "Restrict fill to current selection when selection exists.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillSelectionOnly} onchange={(e) => controller.setFillSelectionOnly((e.target as HTMLInputElement).checked)} />
-					<span>Selection only</span>
+					<span>{$uiText("ui.p3.selection_only" /* Selection only */, "Selection only")}</span>
 				</label>
 				{#if controller.fillMode === 'smart'}
 					<div class="col-span-2 border-t border-base-300/50 mt-0.5 pt-1 grid grid-cols-2 gap-1">
-						<div class="flex items-center gap-1 col-span-1" title="Higher strength expands smart region matching around the clicked area.">
-							<span class="text-[10px] opacity-60 w-7 shrink-0">Str</span>
+						<div class="flex items-center gap-1 col-span-1" title={$uiText("ui.p3.higher_strength_expands_smart_region_matching_around_t" /* Higher strength expands smart region matching around the clicked area. */, "Higher strength expands smart region matching around the clicked area.")}>
+							<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.str" /* Str */, "Str")}</span>
 							<input
 								type="number"
 								class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -234,8 +235,8 @@ CRITICAL:
 								oninput={(e) => controller.setSmartFillStrength(Number((e.target as HTMLInputElement).value) / 100)}
 							/>
 						</div>
-						<div class="flex items-center gap-1 col-span-1" title="Feather softens/expands candidate search region.">
-							<span class="text-[10px] opacity-60 w-7 shrink-0">Fth</span>
+						<div class="flex items-center gap-1 col-span-1" title={$uiText("ui.p3.feather_softens_expands_candidate_search_region" /* Feather softens/expands candidate search region. */, "Feather softens/expands candidate search region.")}>
+							<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.fth" /* Fth */, "Fth")}</span>
 							<input
 								type="number"
 								class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -245,9 +246,9 @@ CRITICAL:
 								oninput={(e) => controller.setSmartFillFeather(Number((e.target as HTMLInputElement).value) / 100)}
 							/>
 						</div>
-						<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title="Keep stronger boundaries while expanding smart fill regions.">
+						<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.keep_stronger_boundaries_while_expanding_smart_fill_re" /* Keep stronger boundaries while expanding smart fill regions. */, "Keep stronger boundaries while expanding smart fill regions.")}>
 							<input type="checkbox" class="checkbox checkbox-xs" checked={controller.smartFillPreserveEdges} onchange={(e) => controller.setSmartFillPreserveEdges((e.target as HTMLInputElement).checked)} />
-							<span>Preserve edges</span>
+							<span>{$uiText("ui.p3.preserve_edges" /* Preserve edges */, "Preserve edges")}</span>
 						</label>
 					</div>
 				{/if}
@@ -257,7 +258,7 @@ CRITICAL:
 		{#if controller.activeTool === 'fill-bucket' && controller.fillMode === 'gradient'}
 			<div class="grid grid-cols-2 gap-1">
 				<div class="flex items-center gap-1 col-span-1">
-					<span class="text-[10px] opacity-60 w-7 shrink-0">Angle</span>
+					<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.angle" /* Angle */, "Angle")}</span>
 					<input
 						type="number"
 						class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -266,7 +267,7 @@ CRITICAL:
 					/>
 				</div>
 				<div class="flex items-center gap-1 col-span-1">
-					<span class="text-[10px] opacity-60 w-7 shrink-0">Len</span>
+					<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.len" /* Len */, "Len")}</span>
 					<input
 						type="number"
 						class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -275,21 +276,21 @@ CRITICAL:
 					/>
 				</div>
 				<div class="flex items-center gap-1 col-span-1">
-					<span class="text-[10px] opacity-60 w-7 shrink-0">Type</span>
+					<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("sortGroup.type", "Type")}</span>
 					<select
 						class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
 						value={controller.gradientType}
 						onchange={(e) => controller.setGradientType((e.target as HTMLSelectElement).value as any)}
 					>
-						<option value="linear">Linear</option>
-						<option value="radial">Radial</option>
-						<option value="angle">Angle</option>
-						<option value="reflected">Reflected</option>
-						<option value="diamond">Diamond</option>
+						<option value="linear">{$uiText("ui.p3.linear" /* Linear */, "Linear")}</option>
+						<option value="radial">{$uiText("ui.p3.radial" /* Radial */, "Radial")}</option>
+						<option value="angle">{$uiText("ui.p3.angle" /* Angle */, "Angle")}</option>
+						<option value="reflected">{$uiText("ui.p3.reflected" /* Reflected */, "Reflected")}</option>
+						<option value="diamond">{$uiText("ui.p3.diamond" /* Diamond */, "Diamond")}</option>
 					</select>
 				</div>
 				<div class="flex items-center gap-1 col-span-1">
-					<span class="text-[10px] opacity-60 w-7 shrink-0">Preset</span>
+					<span class="text-[10px] opacity-60 w-7 shrink-0">{$uiText("ui.p3.preset" /* Preset */, "Preset")}</span>
 					<select
 						class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
 						onchange={(e) => controller.applyGradientPreset((e.target as HTMLSelectElement).value as any)}
@@ -299,13 +300,13 @@ CRITICAL:
 						{/each}
 					</select>
 				</div>
-				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title="Reduce visible banding in gradients.">
+				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.reduce_visible_banding_in_gradients" /* Reduce visible banding in gradients. */, "Reduce visible banding in gradients.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.gradientDither} onchange={(e) => controller.setGradientDither((e.target as HTMLInputElement).checked)} />
-					<span>Dither</span>
+					<span>{$uiText("ui.p3.dither" /* Dither */, "Dither")}</span>
 				</label>
-				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title="Restrict fill to current selection when selection exists.">
+				<label class="col-span-2 flex items-center gap-1 text-[10px] cursor-pointer" title={$uiText("ui.p3.restrict_fill_to_current_selection_when_selection_exis" /* Restrict fill to current selection when selection exists. */, "Restrict fill to current selection when selection exists.")}>
 					<input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillSelectionOnly} onchange={(e) => controller.setFillSelectionOnly((e.target as HTMLInputElement).checked)} />
-					<span>Selection only</span>
+					<span>{$uiText("ui.p3.selection_only" /* Selection only */, "Selection only")}</span>
 				</label>
 			</div>
 		{/if}
@@ -313,14 +314,14 @@ CRITICAL:
 		<!-- Angle Snap: Line / Arrow tools only -->
 		{#if has('angleSnap')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0" title="Snap lines to 0°, N°, 90° and related angles. Shift always applies snap as a live modifier.">Snap</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0" title={$uiText("ui.p3.snap_lines_to_0_n_90_and_related_angles_shift_always_a" /* Snap lines to 0°, N°, 90° and related angles. Shift always applies snap as a live modifier. */, "Snap lines to 0°, N°, 90° and related angles. Shift always applies snap as a live modifier.")}>{$uiText("ui.p3.snap" /* Snap */, "Snap")}</span>
 				<select
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
 					value={controller.angleSnapStep}
 					onchange={(e) => controller.setAngleSnapStep(Number((e.target as HTMLSelectElement).value) as 0|15|30|45|60|90)}
-					title="Snap lines to 0°, N°, 90° and related angles. Off: hold Shift to snap temporarily."
+					title={$uiText("ui.p3.snap_lines_to_0_n_90_and_related_angles_off_hold_shift" /* Snap lines to 0°, N°, 90° and related angles. Off: hold Shift to snap temporarily. */, "Snap lines to 0°, N°, 90° and related angles. Off: hold Shift to snap temporarily.")}
 				>
-					<option value={0}>Off</option>
+					<option value={0}>{$uiText("diff.common.off", "Off")}</option>
 					<option value={15}>15°</option>
 					<option value={30}>30°</option>
 					<option value={45}>45°</option>
@@ -333,14 +334,14 @@ CRITICAL:
 		<!-- Length Snap: soft magnetic snap to common lengths (screen px) -->
 		{#if has('lengthSnap')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0" title="Magnetically snap line length to common values (±6 px tolerance). Hold Alt while drawing to bypass.">Len</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0" title={$uiText("ui.p3.magnetically_snap_line_length_to_common_values_6_px_to" /* Magnetically snap line length to common values (±6 px tolerance). Hold Alt while drawing to bypass. */, "Magnetically snap line length to common values (±6 px tolerance). Hold Alt while drawing to bypass.")}>{$uiText("ui.p3.len" /* Len */, "Len")}</span>
 				<select
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
 					value={controller.lengthSnapStep}
 					onchange={(e) => controller.setLengthSnapStep(Number((e.target as HTMLSelectElement).value) as 0|50|100|200)}
-					title="Soft snap to multiples of this length. Off = no length snapping. Hold Alt to bypass while drawing."
+					title={$uiText("ui.p3.soft_snap_to_multiples_of_this_length_off_no_length_sn" /* Soft snap to multiples of this length. Off = no length snapping. Hold Alt to bypass while drawing. */, "Soft snap to multiples of this length. Off = no length snapping. Hold Alt to bypass while drawing.")}
 				>
-					<option value={0}>Off</option>
+					<option value={0}>{$uiText("diff.common.off", "Off")}</option>
 					<option value={50}>50 px</option>
 					<option value={100}>100 px</option>
 					<option value={200}>200 px</option>
@@ -350,7 +351,7 @@ CRITICAL:
 
 		{#if has('lineTolerance')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0" title="Endpoint snap distance in screen px for continue/close behavior.">Tol</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0" title={$uiText("ui.p3.endpoint_snap_distance_in_screen_px_for_continue_close" /* Endpoint snap distance in screen px for continue/close behavior. */, "Endpoint snap distance in screen px for continue/close behavior.")}>{$uiText("ui.p3.tol_2" /* Tol */, "Tol")}</span>
 				<input
 					type="number"
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 text-center flex-1 min-w-0"
@@ -361,7 +362,7 @@ CRITICAL:
 						const v = Number((e.target as HTMLInputElement).value);
 						if (Number.isFinite(v)) controller.setLineEndpointTolerancePx(v);
 					}}
-					title="Endpoint snap distance in screen px for continue and loop close behavior."
+					title={$uiText("ui.p3.endpoint_snap_distance_in_screen_px_for_continue_and_l" /* Endpoint snap distance in screen px for continue and loop close behavior. */, "Endpoint snap distance in screen px for continue and loop close behavior.")}
 				/>
 			</div>
 		{/if}
@@ -376,7 +377,7 @@ CRITICAL:
 					checked={controller.fillEnabled}
 					onchange={(e) => controller.setFillEnabled((e.target as HTMLInputElement).checked)}
 				/>
-				<span class="text-[10px]">Fill</span>
+				<span class="text-[10px]">{$uiText("ui.common.fill", "Fill")}</span>
 			</label>
 		{/if}
 
@@ -389,7 +390,7 @@ CRITICAL:
 					checked={controller.arrowHead}
 					onchange={(e) => (controller.arrowHead = (e.target as HTMLInputElement).checked)}
 				/>
-				<span class="text-[10px]">Arrowhead</span>
+				<span class="text-[10px]">{$uiText("ui.p3.arrowhead" /* Arrowhead */, "Arrowhead")}</span>
 			</label>
 		{/if}
 	</div>

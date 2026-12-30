@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * Used by: FolderTreePanel.svelte
  * Purpose: Provides error handling and validation utilities for new folder/file creation operations
@@ -8,7 +9,7 @@
 
 import type { NewItemCreateResult } from '$lib/services/NewItemService';
 export function alertMissingSelection(): void {
-	window.alert('Select a folder before creating new items.');
+	window.alert(uiMessage("ui.copy.select_a_folder_before_creating_new_items" /* Select a folder before creating new items. */, "Select a folder before creating new items."));
 }
 
 export function handleCreationResult(
@@ -16,7 +17,7 @@ export function handleCreationResult(
 	context: 'folder' | 'file'
 ): NewItemCreateResult | null {
 	if (!result) {
-		window.alert(`Could not create ${context === 'folder' ? 'folder' : 'file'}.`);
+		window.alert(uiMessage("ui.copy.could_not_create" /* Could not create {value1}. */, "Could not create {value1}.", { value1: (context === 'folder' ? 'folder' : 'file') }));
 		return null;
 	}
 
@@ -25,13 +26,13 @@ export function handleCreationResult(
 		if (message) {
 			window.alert(message);
 		} else {
-			window.alert(`Could not create ${context === 'folder' ? 'folder' : 'file'}.`);
+			window.alert(uiMessage("ui.copy.could_not_create" /* Could not create {value1}. */, "Could not create {value1}.", { value1: (context === 'folder' ? 'folder' : 'file') }));
 		}
 		return null;
 	}
 
 	if (!result.path) {
-		window.alert('Creation succeeded but returned no path.');
+		window.alert(uiMessage("ui.copy.creation_succeeded_but_returned_no_path" /* Creation succeeded but returned no path. */, "Creation succeeded but returned no path."));
 		return null;
 	}
 

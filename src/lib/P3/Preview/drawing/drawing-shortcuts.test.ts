@@ -1,25 +1,18 @@
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { handleDrawingShortcut } from './drawing-shortcuts';
 import { DrawingController } from './drawing-controller.svelte';
+import * as libraryAssetService from './library-assets/library-asset-service';
 
-type MockCtl = {
-	isEnabled: boolean;
-	isTextEditing: boolean;
-	isDrawing: boolean;
-	selectedItemIds: string[];
-	selectionAreaSelected: boolean;
-	selectionArea: { minX: number; minY: number; maxX: number; maxY: number } | null;
-	strokeWidth: number;
-	activeTool?: string;
-	setWidth: (v: number) => void;
-	swapColors: () => void;
-	undo: () => void;
-	redo: () => void;
-	nudgeSelected: (dx: number, dy: number) => boolean;
-	setTool: (t: string) => void;
-	setEraserMode?: (mode: 'smart' | 'object' | 'background' | 'magic' | 'segment' | 'point') => void;
-	cancelText: () => void;
-};
+afterEach(() => {
+	vi.restoreAllMocks();
+});
+
+function makeController() {
+	const controller = new DrawingController();
+	controller.setEnabled(true);
+	return controller;
+}
 
 function makeKeyEvent(key: string, opts: Partial<KeyboardEvent> = {}): KeyboardEvent {
 	const ev = {
@@ -39,26 +32,11 @@ function makeKeyEvent(key: string, opts: Partial<KeyboardEvent> = {}): KeyboardE
 
 describe('drawing shortcuts', () => {
 	it('maps number key to width presets', () => {
-		let width = 4;
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: false,
-			isDrawing: false,
-			selectedItemIds: [],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: width,
-			setWidth: (v) => { width = v; ctl.strokeWidth = v; },
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => false),
-			setTool: vi.fn(),
-			cancelText: vi.fn()
-		};
-		const handled = handleDrawingShortcut(makeKeyEvent('9'), ctl as any);
-		expect(handled).toBe(true);
-		expect(width).toBe(24);
+		const controller = makeController();
+		controller.setTool('line');
+
+		expect(handleDrawingShortcut(makeKeyEvent('9'), controller)).toBe(true);
+		expect(controller.strokeWidth).toBe(24);
 	});
 
 	it('routes numeric typing to an active measure preview before generic width presets', () => {
@@ -72,8 +50,8 @@ describe('drawing shortcuts', () => {
 		controller.beginDraw({ x: 0.2, y: 0.2 }, { clickCount: 1 });
 		controller.commitDraw();
 
-		expect(handleDrawingShortcut(makeKeyEvent('1'), controller as any)).toBe(true);
-		expect(handleDrawingShortcut(makeKeyEvent('0'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('1'), controller)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('0'), controller)).toBe(true);
 		expect(controller.strokeWidth).toBe(4);
 		expect(controller.draftItem?.type).toBe('measure');
 		const draft = controller.draftItem;
@@ -81,7 +59,7 @@ describe('drawing shortcuts', () => {
 		expect(draft.x2).toBeCloseTo(0.3, 6);
 		expect(draft.y2).toBeCloseTo(0.2, 6);
 
-		expect(handleDrawingShortcut(makeKeyEvent('Enter'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('Enter'), controller)).toBe(true);
 		expect(controller.isDrawing).toBe(false);
 		expect(controller.items).toHaveLength(0);
 		expect(controller.lastMeasureReadout?.subtool).toBe('measure');
@@ -89,25 +67,11 @@ describe('drawing shortcuts', () => {
 	});
 
 	it('supports redo with Ctrl+Y alias', () => {
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: false,
-			isDrawing: false,
-			selectedItemIds: [],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: 4,
-			setWidth: vi.fn(),
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => false),
-			setTool: vi.fn(),
-			cancelText: vi.fn()
-		};
-		const handled = handleDrawingShortcut(makeKeyEvent('y', { ctrlKey: true }), ctl as any);
-		expect(handled).toBe(true);
-		expect(ctl.redo).toHaveBeenCalledTimes(1);
+		const controller = makeController();
+		const redo = vi.spyOn(controller, 'redo');
+
+		expect(handleDrawingShortcut(makeKeyEvent('y', { ctrlKey: true }), controller)).toBe(true);
+		expect(redo).toHaveBeenCalledTimes(1);
 	});
 
 	it('D activates the Dimension subtool instead of toggling default colors', () => {
@@ -118,7 +82,7 @@ describe('drawing shortcuts', () => {
 		controller.setFillColor('#00ff00');
 		controller.setWidth(8);
 
-		const handled = handleDrawingShortcut(makeKeyEvent('d'), controller as any);
+		const handled = handleDrawingShortcut(makeKeyEvent('d'), controller);
 
 		expect(handled).toBe(true);
 		expect(controller.activeTool).toBe('tape-measure');
@@ -139,13 +103,13 @@ describe('drawing shortcuts', () => {
 		];
 		controller.setMeasureSubtool('dimension');
 
-		const invalidStartHandled = handleDrawingShortcut(makeKeyEvent('d'), controller as any);
+		const invalidStartHandled = handleDrawingShortcut(makeKeyEvent('d'), controller);
 		void invalidStartHandled;
 		controller.beginDraw({ x: 0.05, y: 0.05 }, { clickCount: 1 });
 		expect(controller.dimensionStartHintVisible).toBe(true);
 		expect(controller.isDrawing).toBe(false);
 
-		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller)).toBe(true);
 		expect(controller.dimensionStartHintVisible).toBe(false);
 		expect(controller.isDrawing).toBe(false);
 		expect(controller.draftItem).toBeNull();
@@ -155,7 +119,7 @@ describe('drawing shortcuts', () => {
 		expect(controller.dimensionPlacementMode).toBe('pick-end');
 		expect(controller.isDrawing).toBe(true);
 
-		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller)).toBe(true);
 		expect(controller.dimensionPlacementMode).toBeNull();
 		expect(controller.dimensionStartHintVisible).toBe(false);
 		expect(controller.isDrawing).toBe(false);
@@ -163,6 +127,7 @@ describe('drawing shortcuts', () => {
 	});
 
 	it('Escape cancels armed library asset placement without clearing the existing selection', async () => {
+		vi.spyOn(libraryAssetService, 'saveDrawingLibraryState').mockImplementationOnce(async (state) => state);
 		const controller = new DrawingController();
 		controller.setEnabled(true);
 		controller.setImageContext('library-placement-escape.png', 100, 100);
@@ -181,7 +146,7 @@ describe('drawing shortcuts', () => {
 		expect(controller.startDrawingLibraryAssetPlacement(assetId!)).toBe(true);
 		expect(controller.hasPendingLibraryAssetPlacement).toBe(true);
 
-		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller)).toBe(true);
 		expect(controller.hasPendingLibraryAssetPlacement).toBe(false);
 		expect(controller.selectedItemIds).toEqual(['seed-line']);
 	});
@@ -200,117 +165,55 @@ describe('drawing shortcuts', () => {
 		controller.commitDraw();
 		expect(controller.selectedItemIds).toEqual(['line-1']);
 
-		expect(handleDrawingShortcut(makeKeyEvent('Enter'), controller as any)).toBe(true);
+		expect(handleDrawingShortcut(makeKeyEvent('Enter'), controller)).toBe(true);
 		expect(controller.selectedItemIds).toEqual([]);
 		expect(controller.selectionInteraction.mode).toBe('none');
 		expect(controller.isDrawing).toBe(false);
 	});
 
 	it('blocks tool switching while text editing except Escape cancel', () => {
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: true,
-			isDrawing: false,
-			selectedItemIds: [],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: 4,
-			setWidth: vi.fn(),
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => false),
-			setTool: vi.fn(),
-			cancelText: vi.fn()
-		};
-		const blocked = handleDrawingShortcut(makeKeyEvent('b'), ctl as any);
-		expect(blocked).toBe(false);
-		expect(ctl.setTool).not.toHaveBeenCalled();
+		const controller = makeController();
+		controller.setTool('text');
+		controller.beginDraw({ x: 0.2, y: 0.2 });
+		expect(controller.isTextEditing).toBe(true);
 
-		const escHandled = handleDrawingShortcut(makeKeyEvent('Escape'), ctl as any);
-		expect(escHandled).toBe(true);
-		expect(ctl.cancelText).toHaveBeenCalledTimes(1);
+		expect(handleDrawingShortcut(makeKeyEvent('b'), controller)).toBe(false);
+		expect(controller.activeTool).toBe('text');
+
+		expect(handleDrawingShortcut(makeKeyEvent('Escape'), controller)).toBe(true);
+		expect(controller.isTextEditing).toBe(false);
 	});
 
 	it('allows ArrowLeft nudge when editable target is focused and a line is selected', () => {
-		const editableTarget = {
-			tagName: 'INPUT',
-			isContentEditable: false
-		} as unknown as HTMLElement;
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: false,
-			isDrawing: false,
-			selectedItemIds: ['line-1'],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: 4,
-			setWidth: vi.fn(),
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => true),
-			setTool: vi.fn(),
-			cancelText: vi.fn()
-		};
+		const target = document.createElement('input');
+		const controller = makeController();
+		controller.setImageContext('nudge.png', 100, 100);
+		controller.items = [
+			{ id: 'line-1', type: 'line', color: '#111111', width: 2, opacity: 1, createdAt: 1, x1: 0.2, y1: 0.2, x2: 0.8, y2: 0.2 }
+		];
+		controller.selectItemById('line-1');
 
-		const handled = handleDrawingShortcut(makeKeyEvent('ArrowLeft', { target: editableTarget }), ctl as any);
-		expect(handled).toBe(true);
-		expect(ctl.nudgeSelected).toHaveBeenCalledWith(-0.002, 0);
+		expect(handleDrawingShortcut(makeKeyEvent('ArrowLeft', { target }), controller)).toBe(true);
+		expect(controller.selectedItem).toMatchObject({ x1: 0.19, x2: 0.79 });
 	});
 
 	it('allows tool switch hotkey from focused input while eraser is active', () => {
-		const editableTarget = typeof document !== 'undefined' ? document.createElement('input') : null;
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: false,
-			isDrawing: false,
-			selectedItemIds: [],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: 4,
-			activeTool: 'eraser',
-			setWidth: vi.fn(),
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => false),
-			setTool: vi.fn(),
-			cancelText: vi.fn()
-		};
+		const target = document.createElement('input');
+		const controller = makeController();
+		controller.setTool('eraser');
 
-		const handled = handleDrawingShortcut(makeKeyEvent('l', { target: editableTarget }), ctl as any);
-		expect(handled).toBe(true);
-		expect(ctl.setTool).toHaveBeenCalledWith('line');
+		expect(handleDrawingShortcut(makeKeyEvent('l', { target }), controller)).toBe(true);
+		expect(controller.activeTool).toBe('line');
 	});
 
 	it('switches eraser mode to segment/point with Shift+E and Shift+Alt+E', () => {
-		const setEraserMode = vi.fn();
-		const ctl: MockCtl = {
-			isEnabled: true,
-			isTextEditing: false,
-			isDrawing: false,
-			selectedItemIds: [],
-			selectionAreaSelected: false,
-			selectionArea: null,
-			strokeWidth: 4,
-			activeTool: 'eraser',
-			setWidth: vi.fn(),
-			swapColors: vi.fn(),
-			undo: vi.fn(),
-			redo: vi.fn(),
-			nudgeSelected: vi.fn(() => false),
-			setTool: vi.fn(),
-			setEraserMode,
-			cancelText: vi.fn()
-		};
+		const controller = makeController();
+		controller.setTool('eraser');
 
-		const segmentHandled = handleDrawingShortcut(makeKeyEvent('e', { shiftKey: true }), ctl as any);
-		expect(segmentHandled).toBe(true);
-		expect(setEraserMode).toHaveBeenCalledWith('segment');
+		expect(handleDrawingShortcut(makeKeyEvent('e', { shiftKey: true }), controller)).toBe(true);
+		expect(controller.eraserMode).toBe('segment');
 
-		const pointHandled = handleDrawingShortcut(makeKeyEvent('e', { shiftKey: true, altKey: true }), ctl as any);
-		expect(pointHandled).toBe(true);
-		expect(setEraserMode).toHaveBeenCalledWith('point');
+		expect(handleDrawingShortcut(makeKeyEvent('e', { shiftKey: true, altKey: true }), controller)).toBe(true);
+		expect(controller.eraserMode).toBe('point');
 	});
 });

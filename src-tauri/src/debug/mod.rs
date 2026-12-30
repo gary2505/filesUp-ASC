@@ -25,11 +25,6 @@ pub mod debug_bundle {
         llog_file::init();
     }
 
-    /// Dev/tests read llog.md; crash reports use `get_native_diagnostic_tail` instead.
-    pub fn read_all() -> Option<String> {
-        llog_file::read_all()
-    }
-
     /// Dual channel clear: native events-current.jsonl + llog.md truncate.
     pub fn clear_for_refresh() -> Result<(), String> {
         native::clear_for_refresh()?;

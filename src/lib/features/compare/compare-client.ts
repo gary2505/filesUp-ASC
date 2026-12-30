@@ -12,7 +12,7 @@
  */
 
 import { listen } from '@tauri-apps/api/event';
-import { invoke } from '@tauri-apps/api/core';
+import { invokeOp } from '$lib/tauri/invoke-op';
 import type { CompareRequest } from './compare-types';
 
 export type CompareEvent =
@@ -20,32 +20,35 @@ export type CompareEvent =
 	| { type: 'Progress'; data: any }
 	| { type: 'NodeBatchUpsert'; data: any }
 	| { type: 'Completed'; data: any }
-	| { type: 'Cancelled'; data: any }
-	| { type: 'Error'; data: { message: string } };
+	| { type: 'Cancelled'; data: { sessionId: string } }
+	| { type: 'Error'; data: { sessionId: string; message: string } };
 
 export async function compareStart(req: CompareRequest): Promise<{ sessionId: string }> {
-	const id = await invoke<string>('compare_start', { request: req });
+	const id = await invokeOp<string>(
+		'compare_start', { request: req }, { opName: 'compare.start', panel: 'GLOBAL' }
+	).promise;
 	return { sessionId: id };
 }
 
 export async function compareCancel(sessionId: string): Promise<void> {
-	await invoke('compare_cancel', { sessionId });
+	await invokeOp<void>(
+		'compare_cancel', { sessionId }, { opName: 'compare.cancel', panel: 'GLOBAL' }
+	).promise;
 }
 
-export function subscribeCompareEvents(handler: (ev: CompareEvent) => void): () => void {
+export function subscribeCompareEvents(handler: (ev: CompareEvent) => void) {
 	let disposed = false;
 
 	// 🔍 SEARCH: "compare event subscription" - single channel for all compare events
 	const unlistenP = listen<CompareEvent>('fileUp://compare', (event) => {
-		if (disposed) return;
-		const payload = event.payload;
-		import('$lib/system/logging/llog').then(({ llog }) => {
-		});
-		handler(payload);
+		if (!disposed) handler(event.payload);
 	});
 
-	return () => {
-		disposed = true;
-		unlistenP.then((unlisten) => unlisten()).catch(() => {});
+	return {
+		ready: unlistenP,
+		dispose() {
+			disposed = true;
+			void unlistenP.then((unlisten) => unlisten()).catch(() => {});
+		}
 	};
 }

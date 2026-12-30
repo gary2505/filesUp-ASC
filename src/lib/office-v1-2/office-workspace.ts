@@ -1,3 +1,5 @@
+import { uiMessage } from '$lib/features/languages/i18n';
+import { watchDocumentLock } from '$lib/shared/document-lock';
 import { writable } from 'svelte/store';
 import { dirtyFiles } from '$lib/shared/dirtyFiles.store';
 import { showErrorModal } from '$lib/features/ui/ErrorModal.svelte';
@@ -11,6 +13,7 @@ import type {
 	SaveRequest,
 	SessionInfo,
 	EditKind,
+	PasteFormat,
 	EditResult,
 	NavigationDirection,
 	Selection,
@@ -20,8 +23,13 @@ import type {
 	Revision
 } from './office-types';
 
+export type PageAction = 'copy' | 'cut' | 'delete' | 'split' | 'paste-before' | 'paste-after';
+
 export interface OfficeSnapshot {
+	readOnly?: 'libreOffice' | 'possible';
+	cleanupToken?: string;
 	info: SessionInfo | null;
+	originalFindingCount: number;
 	paragraphs: ParagraphView[];
 	selected: string;
 	draft: string;
@@ -43,7 +51,7 @@ function installCloseGuard(): void {
 				if (!dirty.length) return;
 				event.preventDefault();
 				showErrorModal({
-					title: 'Unsaved Office documents',
+					title: uiMessage("ui.copy.unsaved_office_documents" /* Unsaved Office documents */, "Unsaved Office documents"),
 					message: 'Save or explicitly discard Office edits before closing this window.',
 					details: dirty.map((workspace) => workspace.path).join('\n')
 				});
@@ -58,6 +66,7 @@ export class OfficeWorkspace {
 	client = new OfficeClient();
 	readonly state = writable<OfficeSnapshot>({
 		info: null,
+		originalFindingCount: 0,
 		paragraphs: [],
 		selected: '',
 		draft: '',
@@ -69,6 +78,7 @@ export class OfficeWorkspace {
 		surface: null
 	});
 	private value: OfficeSnapshot;
+	private findingsEpoch = -1;
 	private managed = false;
 	private queue: Promise<unknown> = Promise.resolve();
 	private presentationQueue: Promise<unknown> = Promise.resolve();
@@ -79,11 +89,15 @@ export class OfficeWorkspace {
 	private editsPending = 0;
 	private renderGeneration = 0;
 	leases = 0;
+	draftBoundary = false;
 	readonly ready: Promise<void>;
+	sourceStamp?: string;
+	private readonly opening = new AbortController();
 
-	constructor(readonly path: string) {
+	constructor(readonly path: string, private readonly isUntitled = false, private readonly comparison = false, readonly docxAsOdt = false) {
 		this.value = {
 			info: null,
+			originalFindingCount: 0,
 			paragraphs: [],
 			selected: '',
 			draft: '',
@@ -111,6 +125,7 @@ export class OfficeWorkspace {
 
 	private publish(): void {
 		this.state.set({ ...this.value });
+		if (this.isUntitled || this.comparison) return;
 		if (this.isDirty && !this.managed) {
 			this.managed = true;
 			dirtyFiles.markManaged(this.path, async () => {
@@ -143,9 +158,22 @@ export class OfficeWorkspace {
 		this.publish();
 	}
 	private async open(): Promise<void> {
-		installCloseGuard();
+		if (!this.isUntitled && !this.comparison) installCloseGuard();
 		try {
-			const opened = await this.client.open(this.path);
+			const signal = this.opening.signal;
+			let pdfImport;
+			if (this.comparison && /\.pdf$/i.test(this.path)) {
+				const { preparePdfImport } = await import('$lib/file-converter/converter-v1-0/service');
+				const { converter } = await import('$lib/file-converter/converter-v1-0/store.svelte');
+				converter.start();
+				pdfImport = await preparePdfImport(this.path, { ...converter.addons }, signal);
+			}
+			signal.throwIfAborted();
+			const opened = await this.client.open(this.path, pdfImport, signal, this.comparison, this.docxAsOdt);
+			this.sourceStamp = opened.sourceStamp;
+			this.value.readOnly = opened.readOnly;
+			this.value.cleanupToken = opened.cleanupToken;
+			if (opened.readOnly && !this.comparison) this.watchLock();
 			this.value.info = opened.info;
 			this.value.epoch++;
 			await this.refresh();
@@ -158,9 +186,45 @@ export class OfficeWorkspace {
 			this.publish();
 		}
 	}
+	private stopWatching?: () => void;
+
+	private watchLock(): void {
+		this.stopWatching?.();
+		const client = this.client;
+		const signal = this.opening.signal;
+		let changed: boolean | null = null;
+		this.stopWatching = watchDocumentLock(async () => {
+			if (signal.aborted || client !== this.client) return true;
+			if (this.isActive || this.isDirty) return false;
+			changed ??= await client.recheck();
+			if (changed === null) return false;
+			if (signal.aborted || client !== this.client) return true;
+			if (changed) {
+				this.renderGeneration++;
+				this.value.epoch++;
+				this.value.offset = 0;
+				this.value.surface = null;
+				this.value.selected = '';
+				this.value.draft = '';
+				await this.refresh();
+			} else {
+				this.value.info = await client.info();
+			}
+			if (signal.aborted || client !== this.client) return true;
+			this.value.readOnly = undefined;
+			this.value.cleanupToken = undefined;
+			this.publish();
+			return true;
+		});
+	}
+
 	private async refresh(changedNodes?: string[], update?: EditResult): Promise<void> {
 		const previousCount = this.value.info?.paragraphCount;
 		this.value.info = update?.info ?? await this.client.info();
+		if (this.findingsEpoch !== this.value.epoch) {
+			this.findingsEpoch = this.value.epoch;
+			this.value.originalFindingCount = this.value.info.findings?.length ?? 0;
+		}
 		if (changedNodes && previousCount === this.value.info.paragraphCount) {
 			const visible = new Set(this.value.paragraphs.map((paragraph) => paragraph.id));
 			const ids = changedNodes.filter((id) => visible.has(id));
@@ -251,18 +315,27 @@ export class OfficeWorkspace {
 	isCurrentRevision(epoch: number, revision: Revision): boolean {
 		return !this.value.busy && this.editsPending === 0 && epoch === this.value.epoch && revision === this.value.info?.revision;
 	}
+	readDocument(epoch: number, revision: Revision): Promise<ParagraphView[] | null> {
+		const { info, paragraphs, offset } = this.value;
+		if (!info || !this.isCurrentRevision(epoch, revision)) return Promise.resolve(null);
+		if (offset === 0 && paragraphs.length === info.paragraphCount) return Promise.resolve(paragraphs);
+		return this.readAtRevision(epoch, revision, (client) =>
+			client.readParagraphs(info.paragraphCount, () => this.isCurrentRevision(epoch, revision)), 'document');
+	}
 	layoutPages(epoch: number, revision: Revision): Promise<PageInfo[] | null> {
 		return this.readAtRevision(epoch, revision, (client) => client.layout(revision), 'layout');
 	}
 	renderPage(epoch: number, revision: Revision, page: number): Promise<ArrayBuffer | null> {
-		return this.readAtRevision(epoch, revision, (client) => client.page(revision, page), `render:${page}`);
+		return this.readAtRevision(epoch, revision, (client) => client.page(revision, page, 144), `render:${page}`);
 	}
-	private async applySurfaceText(text: string, kind: EditKind, selection?: Selection, generation = this.renderGeneration): Promise<void> {
+	private async applySurfaceText(text: string, kind: EditKind, selection?: Selection, generation = this.renderGeneration, formats?: PasteFormat[]): Promise<void> {
 		const info = this.value.info;
 		const current = selection ?? this.value.surface?.selection;
 		if (!info || !current) throw new Error('Click in the document to start editing');
 		if (!text && current.anchor.paragraph === current.focus.paragraph && current.anchor.utf8Offset === current.focus.utf8Offset) return;
-		const result = await this.client.apply(info.revision, { type: 'edit-selection', selection: current, text, kind });
+		const result = await this.client.apply(info.revision, formats?.length
+			? { type: 'paste-formatted', selection: current, text, formats }
+			: { type: 'edit-selection', selection: current, text, kind });
 		await this.refresh(result.changedNodes, result);
 		// CRITICAL for future agents: preserve native undo boundaries at spaces.
 		// While input is queued, present at most once per frame, then always present
@@ -275,7 +348,7 @@ export class OfficeWorkspace {
 		this.lastSurfaceAt = performance.now();
 		officeTracePoint('TCOM', 'edit-frame', this.path, `rev=${result.revision} gen=${generation}`); // T:TYP
 	}
-	editText(text: string, kind: EditKind = 'typing', selection?: Selection): Promise<void> {
+	editText(text: string, kind: EditKind = 'typing', selection?: Selection, formats?: PasteFormat[]): Promise<void> {
 		this.renderGeneration++;
 		officeTracePoint('TINQ', 'input-queued', this.path, `gen=${this.renderGeneration}`); // T:TYP
 		const mergeable = kind === 'typing' && !selection && !/[ \r\n\t]/.test(text);
@@ -289,12 +362,30 @@ export class OfficeWorkspace {
 		const batch = { text, generation: this.renderGeneration, promise: Promise.resolve() };
 		batch.promise = this.job(async () => {
 			if (this.typingBatch === batch) this.typingBatch = null;
-			try { await this.applySurfaceText(batch.text, kind, selection, batch.generation); }
+			try {
+				this.draftBoundary = /[\s\p{P}]$/u.test(batch.text);
+				await this.applySurfaceText(batch.text, kind, selection, batch.generation, formats);
+			}
 			finally { this.editsPending--; }
 		}, null, true, `edit:${kind}`);
 		if (mergeable) this.typingBatch = batch;
 		return batch.promise;
 	}
+	async selectionAction(expected: SurfaceState, action: 'delete' | 'bold' | 'italic', range: import('./office-types').TextRange, enabled: boolean) {
+		await this.job(async () => {
+			const { info, surface, readOnly } = this.value;
+			if (surface !== expected || !surface.selection || readOnly || !info?.capabilities.editText) return;
+			if (action === 'delete') return this.applySurfaceText('', 'delete', surface.selection);
+			if (!info.capabilities.inlineFormat) return;
+			const result = await this.client.apply(info.revision, {
+				type: 'set-inline-format', range,
+				format: { bold: null, italic: null, [action]: enabled }
+			});
+			await this.refresh(result.changedNodes, result);
+			this.value.surface = await this.client.surface(result.revision, { type: 'selection', selection: surface.selection });
+		}, null, true, 'smart-helper');
+	}
+
 	async deleteText(direction: NavigationDirection): Promise<void> {
 		this.renderGeneration++;
 		const generation = this.renderGeneration;
@@ -302,6 +393,7 @@ export class OfficeWorkspace {
 		this.editsPending++;
 		if (!this.value.busy) this.value.status = '';
 		await this.job(async () => {
+			this.draftBoundary = false;
 			try {
 				const info = this.value.info;
 				let selection = this.value.surface?.selection;
@@ -357,10 +449,42 @@ export class OfficeWorkspace {
 			await this.refresh();
 		});
 	}
+	readonly pageClipboard = writable<{ kind: 'copy' | 'cut'; pages: number[]; revision: Revision; epoch: number } | null>(null);
+
+	async pageAction(action: PageAction, pages: number[], revision: Revision, epoch: number) {
+		return this.job(async () => {
+			if (epoch !== this.value.epoch || revision !== this.value.info?.revision || this.hasDraft) {
+				throw new Error(uiMessage('office.pages.changed', 'The document changed. Select the pages again.'));
+			}
+			if (action === 'split') {
+				const paths = await this.client.splitOdt(revision, pages[0]);
+				this.value.status = paths.join(' · ');
+				return;
+			}
+			if (action !== 'copy' && (this.value.readOnly || !this.value.info.capabilities.editText)) {
+				throw new Error(uiMessage('office.pages.readOnly', 'Read-only document'));
+			}
+			if (action === 'copy' || action === 'cut') {
+				await this.client.surface(revision, { type: 'copy-pages', pages, cut: action === 'cut' });
+				this.pageClipboard.set({ kind: action, pages, revision, epoch });
+				return;
+			}
+			this.renderGeneration++;
+			const result = await this.client.apply(revision, action === 'delete'
+				? { type: 'delete-pages', pages }
+				: { type: 'paste-pages', page: pages[0], after: action === 'paste-after' });
+			this.pageClipboard.update(clip => clip?.kind === 'copy' ? clip : null);
+			this.value.offset = 0;
+			await this.refresh(undefined, result);
+			this.value.surface = await this.client.surface(result.revision, { type: 'selection', selection: result.selection });
+		});
+	}
+
 	async history(type: 'undo' | 'redo'): Promise<void> {
 		this.renderGeneration++;
 		if (!this.value.busy) this.value.status = '';
 		await this.job(async () => {
+			this.draftBoundary = false;
 			if (this.hasDraft && type === 'undo') {
 				this.value.draft = this.selectedParagraph?.text ?? '';
 				return;
@@ -368,6 +492,7 @@ export class OfficeWorkspace {
 			await this.flushDraft();
 			if (!this.value.info) return;
 			const result = await this.client.apply(this.value.info.revision, { type });
+			this.pageClipboard.set(null);
 			await this.refresh(result.changedNodes, result);
 			if (this.value.surface) this.value.surface = await this.client.surface(result.revision, { type: 'selection', selection: result.selection });
 		}, null, true, type);
@@ -388,8 +513,37 @@ export class OfficeWorkspace {
 				throw new OfficeClientError({ code: 'preservation-risk', message: assessment.findings.map((f) => f.message).join('\n'), assessment });
 			await this.client.save(request);
 			await this.refresh();
+			if (assessment.currentFindings && this.value.info) {
+				this.value.info = { ...this.value.info, findings: assessment.currentFindings };
+			}
 			this.value.status = 'Saved';
 		}, 'Saving…');
+	}
+	async saveDraftCopy(destination: string, format?: OfficeFormat, generated = false): Promise<void> {
+		await this.job(async () => {
+			await this.flushDraft();
+			const info = this.value.info;
+			if (!info) throw new Error('Document is not open');
+			const request: SaveRequest = {
+				expectedRevision: info.revision,
+				format: format ?? info.format,
+				policy: info.exactSourceEligible && (!format || format === info.format) ? 'exact-if-unchanged'
+					: generated ? 'semantic' : 'preserve-when-safe',
+				destination
+			};
+			const assessment = await this.client.assess(request);
+			// Blank drafts use this editor's text operations on generated packages.
+			// The same authorization does not apply to a user-supplied template.
+			const knownLosses = assessment.findings.filter(({ kind }) => kind === 'known-loss');
+			const acceptKnownLosses = generated && knownLosses.every(({ code }) => code === 'semantic-regeneration');
+			if (!assessment.canSave || (knownLosses.length > 0 && !acceptKnownLosses)) {
+				throw new OfficeClientError({
+					code: 'preservation-risk', assessment,
+					message: assessment.findings.map(({ message }) => message).join('\n')
+				});
+			}
+			await this.client.save(request, { assessmentId: assessment.assessmentId, acceptKnownLosses });
+		}, null, false, 'draft-save');
 	}
 	async assessCopy(
 		destination: string,
@@ -424,6 +578,7 @@ export class OfficeWorkspace {
 		}, 'Saving copy…');
 	}
 	async discard(): Promise<void> {
+		this.stopWatching?.();
 		this.renderGeneration++;
 		await this.job(async () => {
 			await this.client.close();
@@ -434,6 +589,9 @@ export class OfficeWorkspace {
 			this.value.surface = null;
 			this.publish();
 			const opened = await this.client.open(this.path);
+			this.value.readOnly = opened.readOnly;
+			this.value.cleanupToken = opened.cleanupToken;
+			if (opened.readOnly) this.watchLock();
 			this.value.info = opened.info;
 			this.value.epoch++;
 			this.value.offset = 0;
@@ -442,7 +600,12 @@ export class OfficeWorkspace {
 		}, 'Discarding edits…');
 	}
 	async close(): Promise<void> {
+		this.stopWatching?.();
+		this.opening.abort();
 		await this.client.close();
+	}
+	whenEditsSettled(): Promise<unknown> {
+		return this.queue;
 	}
 }
 

@@ -16,6 +16,7 @@
 	export let policyVersion = 0;
 	export let canReturnFocus: () => boolean = () => true;
 	export let recipient = '';
+	export let translate: (key: string, fallback: string) => string = (_key, fallback) => fallback;
 	let snapshot: ReportSnapshot | null = null;
 	let comment = '';
 	let reviewed = false;
@@ -49,7 +50,8 @@
 				}
 			}
 		},
-		isCurrent
+		isCurrent,
+		(key, fallback) => translate(key, fallback)
 	);
 	$: if (open && !wasOpen) begin();
 	$: if (!open && wasOpen) finish();
@@ -57,7 +59,7 @@
 	$: if (policyVersion && snapshot && !isCurrent(snapshot)) {
 		snapshot = null;
 		reviewed = false;
-		status = 'Privacy settings changed. Close and reopen to capture a new report.';
+		status = translate("ui.recovery.report.privacy_settings_changed_close_and_reopen_to_capture_a_new" /* Privacy settings changed. Close and reopen to capture a new report. */, "Privacy settings changed. Close and reopen to capture a new report.");
 	}
 	async function begin() {
 		wasOpen = true;
@@ -65,9 +67,9 @@
 		previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 		try {
 			snapshot = capture();
-			status = 'Review the minimized report before copying, saving or sharing.';
+			status = translate("ui.recovery.report.review_the_minimized_report_before_copying_saving_or_sharing" /* Review the minimized report before copying, saving or sharing. */, "Review the minimized report before copying, saving or sharing.");
 		} catch {
-			status = 'Report capture is unavailable. Dismiss this dialog or reload the application.';
+			status = translate("ui.recovery.report.report_capture_is_unavailable_dismiss_this_dialog_or_reload_the" /* Report capture is unavailable. Dismiss this dialog or reload the application. */, "Report capture is unavailable. Dismiss this dialog or reload the application.");
 		}
 		await tick();
 		if (open) dialog?.focus();
@@ -89,10 +91,10 @@
 		try {
 			snapshot = review(snapshot, comment);
 			reviewed = true;
-			status = 'Review complete. The preview is the full report used by every action.';
+			status = translate("ui.recovery.report.review_complete_the_preview_is_the_full_report_used_by" /* Review complete. The preview is the full report used by every action. */, "Review complete. The preview is the full report used by every action.");
 		} catch {
 			status =
-				'Review failed. Close and reopen to capture a report under the current privacy settings.';
+				translate("ui.recovery.report.review_failed_close_and_reopen_to_capture_a_report_under" /* Review failed. Close and reopen to capture a report under the current privacy settings. */, "Review failed. Close and reopen to capture a report under the current privacy settings.");
 		}
 	}
 	async function run(kind: 'copy' | 'download' | 'email' | 'save') {
@@ -107,7 +109,7 @@
 						: await actions[kind](snapshot);
 			status = result.message;
 		} catch {
-			status = 'Action failed. The full report is still available in its preview.';
+			status = translate("ui.recovery.report.action_failed_the_full_report_is_still_available_in_its" /* Action failed. The full report is still available in its preview. */, "Action failed. The full report is still available in its preview.");
 		} finally {
 			busy = false;
 		}
@@ -121,10 +123,10 @@
 			if (generation !== currentGeneration || !open) return;
 			snapshot = updated;
 			reviewed = false;
-			status = 'Native evidence added. Review the changed report before exporting.';
+			status = translate("ui.recovery.report.native_evidence_added_review_the_changed_report_before_exporting" /* Native evidence added. Review the changed report before exporting. */, "Native evidence added. Review the changed report before exporting.");
 		} catch {
 			if (generation === currentGeneration)
-				status = 'Native evidence is unavailable. The existing report remains available.';
+				status = translate("ui.recovery.report.native_evidence_is_unavailable_the_existing_report_remains_available" /* Native evidence is unavailable. The existing report remains available. */, "Native evidence is unavailable. The existing report remains available.");
 		} finally {
 			if (generation === currentGeneration) busy = false;
 		}
@@ -176,16 +178,14 @@
 			bind:this={dialog}
 			on:keydown={keydown}
 		>
-			<h2 id="runtime-report-title" class="font-bold text-lg">Review error report</h2>
+			<h2 id="runtime-report-title" class="font-bold text-lg">{translate("ui.recovery.report.review_error_report" /* Review error report */, "Review error report")}</h2>
 			<p id="runtime-report-privacy" class="my-3 text-sm">
-				Privacy settings control captured evidence. Local reports use bounded application-data
-				storage. Copy, download and email require your action. Avoid private information in
-				comments.
+				{translate("ui.recovery.report.privacy_settings_control_captured_evidence_local_reports_use_bounded_application" /* Privacy settings control captured evidence. Local reports use bounded application-data storage. Copy, download and email require your action. Avoid private information in comments. */, "Privacy settings control captured evidence. Local reports use bounded application-data storage. Copy, download and email require your action. Avoid private information in comments.")}
 			</p>
 			{#if !allowReport}<p class="alert">
-					Reports are disabled in Privacy &amp; Diagnostics settings.
+					{translate("ui.recovery.report.reports_are_disabled_in_privacy_diagnostics_settings" /* Reports are disabled in Privacy & Diagnostics settings. */, "Reports are disabled in Privacy & Diagnostics settings.")}
 				</p>{/if}
-			<label class="label" for="runtime-report-comment">Optional comment</label>
+			<label class="label" for="runtime-report-comment">{translate("ui.recovery.report.optional_comment" /* Optional comment */, "Optional comment")}</label>
 			<textarea
 				id="runtime-report-comment"
 				class="textarea textarea-bordered w-full"
@@ -194,18 +194,18 @@
 				bind:value={comment}
 				on:input={() => {
 					reviewed = false;
-					status = 'Comment changed. Review the report again.';
+					status = translate("ui.recovery.report.comment_changed_review_the_report_again" /* Comment changed. Review the report again. */, "Comment changed. Review the report again.");
 				}}
 			></textarea>
 			{#if !allowComments}<p class="text-sm opacity-70">
-					Comments are omitted by the current privacy policy.
+					{translate("ui.recovery.report.comments_are_omitted_by_the_current_privacy_policy" /* Comments are omitted by the current privacy policy. */, "Comments are omitted by the current privacy policy.")}
 				</p>{/if}
 			{#if allowNative && includeNative}<button
 					class="btn btn-sm my-2"
 					disabled={busy}
-					on:click={nativeReview}>Include and review previous native evidence</button
+					on:click={nativeReview}>{translate("ui.recovery.report.include_and_review_previous_native_evidence" /* Include and review previous native evidence */, "Include and review previous native evidence")}</button
 				>{/if}
-			<label class="label" for="runtime-report-preview">Full report preview</label>
+			<label class="label" for="runtime-report-preview">{translate("ui.recovery.report.full_report_preview" /* Full report preview */, "Full report preview")}</label>
 			<textarea
 				id="runtime-report-preview"
 				class="textarea textarea-bordered font-mono text-xs w-full h-48"
@@ -217,21 +217,21 @@
 				<button
 					class="btn btn-sm btn-primary"
 					disabled={!snapshot || busy || !allowReport}
-					on:click={reviewReport}>Review report</button
+					on:click={reviewReport}>{translate("ui.recovery.report.review_report" /* Review report */, "Review report")}</button
 				>
 				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('copy')}
-					>Copy full report</button
+					>{translate("ui.recovery.report.copy_full_report" /* Copy full report */, "Copy full report")}</button
 				>
 				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('download')}
-					>Download full report</button
+					>{translate("ui.recovery.report.download_full_report" /* Download full report */, "Download full report")}</button
 				>
 				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('save')}
-					>Save locally</button
+					>{translate("ui.recovery.report.save_locally" /* Save locally */, "Save locally")}</button
 				>
 				<button class="btn btn-sm" disabled={!canExport || busy} on:click={() => run('email')}
-					>Open email draft</button
+					>{translate("ui.recovery.report.open_email_draft" /* Open email draft */, "Open email draft")}</button
 				>
-				<button class="btn btn-sm btn-ghost" on:click={() => (open = false)}>Dismiss</button>
+				<button class="btn btn-sm btn-ghost" on:click={() => (open = false)}>{translate("ui.recovery.report.dismiss" /* Dismiss */, "Dismiss")}</button>
 			</div>
 		</div>
 	</div>

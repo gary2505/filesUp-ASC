@@ -4,7 +4,7 @@ FILE: src/lib/features/navbars/top-nav-bar.svelte
 LINES: 742
 USED BY: src/lib/features/navbars/cleaner-nav-bar.svelte, src/lib/features/navbars/commander-nav-bar.svelte, src/lib/features/navbars/diff-nav-bar.svelte, src/lib/features/navbars/explorer-nav-bar.svelte, src/lib/features/navbars/logging-nav-bar.svelte
 PURPOSE: Base navigation bar component providing common UI elements like title, path navigation, theme/language switchers, and notifications for file management panels
-TRIGGER: Imported by specialized navbar components, mounted when those components are used in Tab1Layout/Tab2Layout/Tab3Layout/ServicesTabLayout
+TRIGGER: Imported by specialized navbar components
 EVENT FLOW: UI → User interactions → dispatch events → Parent navbar components → Tab layouts → Panel state updates
 FUNCTIONS: formatPathForDisplay, parseDisplayPathToRaw, showError, showSuccess, showInfo, handleBackClick, handleForwardClick, handleUpClick, submitPathEdit
 CRITICAL:
@@ -398,9 +398,9 @@ CRITICAL:
 			<button
 				class="btn btn-sm btn-secondary"
 				onclick={() => console.log('Test button clicked!')}
-				title="Test button"
+				title={$tFallback("ui.navbars.test_button" /* Test button */, "Test button")}
 			>
-				Test
+				{$tFallback("ui.navbars.test" /* Test */, "Test")}
 			</button>
 		</div>
 	</div>
@@ -419,8 +419,8 @@ CRITICAL:
 						class:nav-button--disabled={!canGoBack}
 						disabled={!canGoBack}
 						onclick={handleBackClick}
-						title={canGoBack ? 'Go back (Alt+←)' : 'Go back (no previous location)'}
-						aria-label="Go back"
+						title={canGoBack ? $tFallback("ui.copy.go_back_alt" /* Go back (Alt+←) */, "Go back (Alt+←)") : $tFallback("ui.copy.go_back_no_previous_location" /* Go back (no previous location) */, "Go back (no previous location)")}
+						aria-label={$tFallback("system.go_back" /* Go back */, "Go back")}
 					>
 						<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path
@@ -438,8 +438,8 @@ CRITICAL:
 						class:nav-button--disabled={!canGoForward}
 						disabled={!canGoForward}
 						onclick={handleForwardClick}
-						title={canGoForward ? 'Go forward (Alt+→)' : 'Go forward (no forward location)'}
-						aria-label="Go forward"
+						title={canGoForward ? $tFallback("ui.copy.go_forward_alt" /* Go forward (Alt+→) */, "Go forward (Alt+→)") : $tFallback("ui.copy.go_forward_no_forward_location" /* Go forward (no forward location) */, "Go forward (no forward location)")}
+						aria-label={$tFallback("system.go_forward" /* Go forward */, "Go forward")}
 					>
 						<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path
@@ -457,8 +457,8 @@ CRITICAL:
 						class:nav-button--disabled={!canGoUp}
 						disabled={!canGoUp}
 						onclick={handleUpClick}
-						title={canGoUp ? 'Go up one level (Alt+↑)' : 'Go up (at root level)'}
-						aria-label="Go up one level"
+						title={canGoUp ? $tFallback("ui.copy.go_up_one_level_alt" /* Go up one level (Alt+↑) */, "Go up one level (Alt+↑)") : $tFallback("ui.copy.go_up_at_root_level" /* Go up (at root level) */, "Go up (at root level)")}
+						aria-label={$tFallback("ui.navbars.go_up_one_level" /* Go up one level */, "Go up one level")}
 					>
 						<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 							<path
@@ -482,7 +482,7 @@ CRITICAL:
 							bind:this={pathInputElement}
 							onkeydown={handlePathInputKeydown}
 							onblur={cancelPathEdit}
-							placeholder="Enter path..."
+							placeholder={$tFallback("ui.navbars.enter_path" /* Enter path... */, "Enter path...")}
 							spellcheck={false}
 						/>
 					{:else}
@@ -493,10 +493,10 @@ CRITICAL:
 							tabindex="0"
 							onclick={startPathEdit}
 							onkeydown={(e) => (e.key === 'Enter' || e.key === ' ' ? startPathEdit() : null)}
-							title="Click to edit path: {currentPath}"
+							title={$tFallback("ui.copy.click_to_edit_path" /* Click to edit path: {value1} */, "Click to edit path: {value1}", { value1: (currentPath) })}
 						>
 							<span class="path-text">
-								{formatPathForDisplay(currentPath) || 'Click to navigate...'}
+								{formatPathForDisplay(currentPath) || $tFallback("ui.copy.click_to_navigate" /* Click to navigate... */, "Click to navigate...")}
 							</span>
 						</div>
 					{/if}
@@ -541,7 +541,7 @@ CRITICAL:
 				<button
 					class="error-dialog-close"
 					onclick={closeErrorDialog}
-					aria-label="Close error dialog"
+					aria-label={$tFallback("ui.navbars.close_error_dialog" /* Close error dialog */, "Close error dialog")}
 				>
 					<svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -564,7 +564,7 @@ CRITICAL:
 
 			<!-- Dialog Footer -->
 			<div class="error-dialog-footer">
-				<button class="error-dialog-button" onclick={closeErrorDialog}> OK </button>
+				<button class="error-dialog-button" onclick={closeErrorDialog}> {$tFallback("ui.common.ok", "OK")} </button>
 			</div>
 		</div>
 	</div>

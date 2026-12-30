@@ -10,6 +10,8 @@
   - 'osRestricted': Name contains characters not allowed by the operating system
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		renameErrorDialogStore,
 		closeRenameErrorDialog
@@ -63,11 +65,11 @@
 	let dialogConfig = $derived(
 		$renameErrorDialogStore.errorType === 'duplicate'
 			? {
-					title: 'Name already exists',
+					title: uiMessage("ui.copy.name_already_exists" /* Name already exists */, "Name already exists"),
 					message: `A folder with the name "${$renameErrorDialogStore.itemName}" already exists in this location. Please choose a different name.`
 				}
 			: {
-					title: 'Name not allowed',
+					title: uiMessage("ui.copy.name_not_allowed" /* Name not allowed */, "Name not allowed"),
 					message: `The name "${$renameErrorDialogStore.itemName}" contains characters that are not allowed by the operating system. Please use a different name.`
 				}
 	);
@@ -114,7 +116,7 @@
 
 			<!-- Actions -->
 			<div class="modal-action mt-6">
-				<button class="btn btn-primary" onclick={handleClose}> Close </button>
+				<button class="btn btn-primary" onclick={handleClose}> {$uiText("gs.close" /* Close */, "Close")} </button>
 			</div>
 		</div>
 	</div>

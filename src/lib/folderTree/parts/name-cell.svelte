@@ -11,6 +11,8 @@ CRITICAL: Handles inline rename, toolbar, legacy only, not used in P2/P3
 ====================================================================
 -->
 <script lang="ts">
+	import { rowToolbarButtons as baseOverflowButtons, hideRowToolbarButton as hideOverflowButton } from '$lib/folderTree/parts/row-toolbar-buttons';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import { tick, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
@@ -47,15 +49,7 @@ CRITICAL: Handles inline rename, toolbar, legacy only, not used in P2/P3
 	type ToolbarAction = InlineToolbarAction;
 	type OverflowAction = ToolbarAction | 'hide';
 
-	const baseOverflowButtons: Array<{ action: OverflowAction; icon: string; label: string }> = [
-		{ action: 'copy', icon: '📋', label: 'Copy' },
-		{ action: 'cut', icon: '✂️', label: 'Cut' },
-		{ action: 'rename', icon: '✏️', label: 'Rename' },
-		{ action: 'delete', icon: '🗑️', label: 'Delete' },
-		{ action: 'bookmark', icon: '⭐', label: 'Add to Bookmarks' }
-	];
 
-	const hideOverflowButton = { action: 'hide' as const, icon: 'x', label: 'Hide primary icon' };
 
 	let isRenaming = $state(false);
 	let newName = $state('');
@@ -526,21 +520,22 @@ CRITICAL: Handles inline rename, toolbar, legacy only, not used in P2/P3
 						onclick={(e) => { e.stopPropagation(); toggleMenu(e); }}
 						aria-haspopup="true"
 						aria-expanded={menuOpen}
-						title="More actions"
-						aria-label="More actions"
+						title={$uiText("ui.common.more_actions", "More actions")}
+						aria-label={$uiText("ui.common.more_actions", "More actions")}
 					>
 						⋮
 					</button>
 					{#if menuOpen}
 						<div class="row-mini-toolbar" role="menu">
 							{#each overflowButtons as item (item.action)}
+								{@const actionLabel = $uiText(item.labelKey, item.label)}
 								<button
 									type="button"
 									class="row-mini-toolbar-btn"
 									class:danger={item.action === 'delete'}
 									onclick={(e) => { e.stopPropagation(); handleOverflowAction(item.action); }}
-									title={item.label}
-									aria-label={item.label}
+									title={actionLabel}
+									aria-label={actionLabel}
 									role="menuitem"
 								>
 									{item.icon}

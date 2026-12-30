@@ -206,7 +206,10 @@
  * ====================================================================
  -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
+	import PanelCloseButton from './panel-close-button.svelte';
 	import { invoke } from '$lib/tauri/ipc';
 	import { globalIsTauri } from '$lib/stores/platform-store';
 	import type { FileItem } from '$lib/shared/core-types';
@@ -218,7 +221,7 @@
 	import { createSelectionController } from '$lib/P3/Preview/selectionController';
 	import { panelStateActions, P3_State } from '$lib/features/sidepanel/side-panel-store';
 	import IconForFileSVG from '$lib/components/Icon-for-file-SVG.svelte';
-	import { VirtualListHost } from '$lib/components'; // ✅ Virtual scrolling for large folders
+	import VirtualListHost from '$lib/components/virtual-list-host.svelte';
 	import { WorkGate } from '$lib/shared/work-gate'; // ✅ Prevent pointerup freeze
 	import { start, end, cancelAll } from '$lib/features/panels/gps-lite'; // ⚡ GPS for cancellation
 	import { safeInvoke } from '$lib/services/safeInvoke'; // ⚡ Safe IPC with cancellation
@@ -230,6 +233,7 @@
 		viewType = 'explorer',
 		folderPath = '',
 		folderName = '',
+		onClose,
 		onfolderNavigate = undefined as ((detail: { path: string; name: string }) => void) | undefined,
 		onselectionChange = undefined as ((detail: { selectedCount: number; selectedPaths: string[] }) => void) | undefined,
 		onfileOpen,
@@ -237,10 +241,12 @@
 		viewType?: string;
 		folderPath?: string;
 		folderName?: string;
+		onClose?: () => void;
 		onfolderNavigate?: (detail: { path: string; name: string }) => void;
 		onselectionChange?: (detail: { selectedCount: number; selectedPaths: string[] }) => void;
 		onfileOpen?: (detail: { path: string; name: string }) => void;
 	} = $props();
+	const showFolderHeader = $derived(!!folderPath && folderPath !== 'This PC');
 
 	// Component state
 	let containerRef: HTMLElement;
@@ -541,7 +547,7 @@
 					}
 
 					console.error('📦 [NavigableFileViewPanel] ❌ Stream ERROR:', err);
-					error = `Failed to load "${path}": ${err}`;
+					error = uiMessage("ui.copy.failed_to_load" /* Failed to load "{value1}": {value2} */, "Failed to load \"{value1}\": {value2}", { value1: (path), value2: (err) });
 					loading = false;
 					files = [];
 					end('P3:load-dir', proc.id);
@@ -554,7 +560,7 @@
 			console.log('📦 [NavigableFileViewPanel] 📡 Stream initiated, waiting for chunks...');
 		} catch (err) {
 			console.error('📦 [NavigableFileViewPanel] ❌ Failed to start stream:', err);
-			error = `Failed to load "${path}": ${err}`;
+			error = uiMessage("ui.copy.failed_to_load" /* Failed to load "{value1}": {value2} */, "Failed to load \"{value1}\": {value2}", { value1: (path), value2: (err) });
 			files = [];
 			loading = false;
 			end('P3:load-dir', proc.id);
@@ -778,7 +784,7 @@
 	bind:this={containerRef}
 	class="navigable-fileview-panel h-full bg-base-100"
 	role="grid"
-	aria-label="File View Panel"
+	aria-label={$uiText("ui.panels.file_view_panel" /* File View Panel */, "File View Panel")}
 	aria-multiselectable="true"
 	tabindex="0"
 	onfocus={handleFocus}
@@ -789,23 +795,27 @@
 	onpointerup={handlePointerUp}
 	onmouseleave={handleMouseLeave}
 >
-	<!-- Panel Header - only show when there's actual content -->
-	{#if folderPath && folderPath !== '' && folderPath !== 'This PC'}
+	{#if showFolderHeader || onClose}
 		<div class="panel-header p-2 border-b border-base-content/10">
-			<h3 class="text-sm font-semibold">
-				{#if viewType === 'explorer'}
-					File Explorer - {folderName || 'Folder'}
-				{:else if viewType === 'commander-left'}
-					Commander - Left Pane
-				{:else if viewType === 'commander-right'}
-					Commander - Right Pane
-				{:else if viewType === 'diff'}
-					File Comparison
-				{:else}
-					File View
+			<div class="flex items-center gap-2">
+				{#if showFolderHeader}
+					<h3 class="min-w-0 truncate text-sm font-semibold">
+						{#if viewType === 'explorer'}
+							File Explorer - {folderName || $uiText("ui.copy.folder" /* Folder */, "Folder")}
+						{:else if viewType === 'commander-left'}
+							{$uiText("ui.panels.commander_left_pane" /* Commander - Left Pane */, "Commander - Left Pane")}
+						{:else if viewType === 'commander-right'}
+							{$uiText("ui.panels.commander_right_pane" /* Commander - Right Pane */, "Commander - Right Pane")}
+						{:else if viewType === 'diff'}
+							{$uiText("ui.layout.file_comparison" /* File Comparison */, "File Comparison")}
+						{:else}
+							{$uiText("ui.panels.file_view" /* File View */, "File View")}
+						{/if}
+					</h3>
 				{/if}
-			</h3>
-			{#if folderPath && folderPath !== 'This PC'}
+				{#if onClose}<PanelCloseButton class="ml-auto" onclick={onClose} />{/if}
+			</div>
+			{#if showFolderHeader}
 				<div class="text-xs text-base-content/50">{folderPath}</div>
 			{/if}
 		</div>
@@ -816,11 +826,11 @@
 		{#if loading}
 			<div class="loading-state flex items-center justify-center h-32">
 				<div class="loading loading-spinner loading-md"></div>
-				<span class="ml-2">Loading...</span>
+				<span class="ml-2">{$uiText("ui.common.loading", "Loading...")}</span>
 			</div>
 		{:else if error}
 			<div class="error-state p-4 text-error">
-				<div class="font-semibold">Error</div>
+				<div class="font-semibold">{$uiText("compare.folder.status.error", "Error")}</div>
 				<div class="text-sm">{error}</div>
 			</div>
 		{:else if !folderPath || folderPath === ''}
@@ -829,14 +839,14 @@
 			<div class="empty-state flex items-center justify-center h-32 text-base-content/50">
 				<div class="text-center">
 					<div class="text-xs mb-2">💻</div>
-					<div>Select a file to preview.</div>
+					<div>{$uiText("ui.panels.select_a_file_to_preview" /* Select a file to preview. */, "Select a file to preview.")}</div>
 				</div>
 			</div>
 		{:else if files.length === 0}
 			<div class="empty-state flex items-center justify-center h-32 text-base-content/50">
 				<div class="text-center">
 					<div class="text-lg mb-2">📂</div>
-					<div>This folder is empty</div>
+					<div>{$uiText("ui.panels.this_folder_is_empty" /* This folder is empty */, "This folder is empty")}</div>
 				</div>
 			</div>
 		{:else}

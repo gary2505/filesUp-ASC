@@ -1,7 +1,7 @@
-// 🔍 SEARCH: "editor theme" | "live syntax recolor" | "appearance slot" - VS Code Dark/Light Modern theme
+// 🔍 SEARCH: "editor theme" | "live syntax recolor" | "appearance slot" | "selection colors" - VS Code Dark/Light Modern theme
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, type Extension } from '@codemirror/state';
-import { EditorView, ViewPlugin } from '@codemirror/view';
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import { tags, type Tag } from '@lezer/highlight';
 import { get } from 'svelte/store';
 import {
@@ -9,6 +9,7 @@ import {
 	syntaxPresets,
 	syntaxSettings,
 	type SyntaxColor,
+	type SyntaxPalette,
 	type SyntaxSettings
 } from './syntax-colors';
 
@@ -39,16 +40,24 @@ const editorLayout = EditorView.theme({
 	}
 });
 
-function paletteSurface(dark: boolean): Extension {
+/** The editor surface colors of one palette (the same hexes paletteSurface paints):
+ *  shared so feature chrome around an editor (Global Search preview) can match it. */
+export function cmSurfaceColors(palette: SyntaxPalette): { background: string; foreground: string; border: string } {
 	// CRITICAL: Dark Modern uses #1a2026 for both the editor and gutter.
-	const background = dark ? '#1a2026' : '#ffffff';
-	const foreground = dark ? '#cccccc' : '#3b3b3b';
-	const border = dark ? '#2b2b2b' : '#e5e5e5';
-	const activeLine = dark ? '#282828' : '#f5f5f5';
+	return palette === 'dark-modern'
+		? { background: '#1a2026', foreground: '#cccccc', border: '#2b2b2b' }
+		: { background: '#ffffff', foreground: '#3b3b3b', border: '#e5e5e5' };
+}
+
+function paletteSurface(dark: boolean): Extension {
+	const { background, foreground, border } = cmSurfaceColors(dark ? 'dark-modern' : 'light-modern');
+	// Translucent so CodeMirror's .cm-selectionLayer (behind .cm-content) stays visible on the active line.
+	const activeLine = 'oklch(var(--bc) / 0.06)';
 	const selection = dark ? '#264f78' : '#add6ff';
-	// Find-widget match colors (VS Code Dark+/Light+): muted brown others, amber current.
-	const match = dark ? '#62331588' : '#ffe770aa';
-	const matchSelected = dark ? '#9e6a03' : '#f8e3a1';
+	// Find-widget non-active match colors (same pale-yellow in both themes); active match uses DaisyUI info (cyan) below.
+	// Dark ink on the pale-yellow bg so matches stay readable in dark theme (light theme already uses this as foreground).
+	const match = dark ? '#faeb9c' : '#ffe770aa';
+	const matchText = dark ? '#3b3b3b' : foreground;
 	return EditorView.theme(
 		{
 			'&': {
@@ -59,19 +68,48 @@ function paletteSurface(dark: boolean): Extension {
 				'--cm-gutter-selected': selection
 			},
 			'.cm-gutters': { backgroundColor: background, color: '#6e7681', borderRight: `1px solid ${border}` },
-			'.cm-activeLine, .cm-activeLineGutter': { backgroundColor: activeLine },
+			// '&.cm-editor' (0,3,0+) outranks @codemirror/view & @codemirror/search &light/&dark baseTheme rules.
+			'&.cm-editor .cm-activeLine, &.cm-editor .cm-activeLineGutter': { backgroundColor: activeLine },
 			'.cm-activeLineGutter': { color: foreground },
-			'.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
-				{ backgroundColor: selection },
-			'.cm-content ::selection, .cm-content::selection': { backgroundColor: selection },
+			// Double-click / text selection: solid DaisyUI cyan (info); (0,6,0) beats CM baseTheme focused selection.
+			'&.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, &.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
+				{ backgroundColor: 'oklch(var(--in))' },
+			'.cm-content ::selection, .cm-content::selection': { backgroundColor: 'oklch(var(--in))' },
+			// Selected text ink (cm-selectedText mark from cursorWordHighlighter): info-content, like the
+			// active search match — the dark-theme foreground and syntax colors are low-contrast on solid cyan.
+			'&.cm-editor .cm-selectedText, &.cm-editor .cm-selectedText *': { color: 'oklch(var(--inc))' },
+			// Other occurrences of the selected text (CM highlightSelectionMatches): light 70% cyan instead of
+			// CM's stock green. Inside a find match the pale-yellow search match keeps showing (ties the
+			// (0,3,0) CM rule above, so the transparency is restated at (0,4,0)).
+			'&.cm-editor .cm-selectionMatch': { backgroundColor: 'oklch(var(--in) / 0.7)' },
+			'&.cm-editor .cm-searchMatch .cm-selectionMatch': { backgroundColor: 'transparent' },
 			'.cm-cursor': { borderLeftColor: foreground },
-			'.cm-searchMatch': { backgroundColor: match },
-			'.cm-searchMatch-selected': { backgroundColor: matchSelected, outline: `1px solid ${matchSelected}` },
-			// Current-match ROW band (cm-search.ts currentMatchLineHighlighter): DaisyUI base
-			// tint — base-300 → base-200 (--b3/--b2, DaisyUI 4 naming) with a fixed fallback,
-			// same caveat as --cm-gutter-selected above.
-			'.cm-searchMatchLine': {
-				backgroundColor: `var(--b3, var(--b2, ${dark ? '#2b333b' : '#e2e8f0'}))`
+			// Current-match ROW band (cm-search.ts): subtle DaisyUI base-300 tint behind the match mark.
+			'&.cm-editor .cm-line.cm-searchMatchLine': {
+				backgroundColor: 'oklch(var(--b3) / 0.55)'
+			},
+			// Find-in-Selection scope boundary: subtle tint distinct from search matches.
+			'&.cm-editor .cm-searchScope': {
+				backgroundColor: 'oklch(var(--p) / 0.14)'
+			},
+			'&.cm-editor .cm-searchMatch': { backgroundColor: match, color: matchText },
+			// Active searched word: solid DaisyUI info (cyan) bg + info-content text above the active row.
+			'&.cm-editor .cm-searchMatch.cm-searchMatch-selected': {
+				position: 'relative',
+				zIndex: '2',
+				backgroundColor: 'oklch(var(--in))',
+				color: 'oklch(var(--inc))',
+				outline: '1px solid oklch(var(--in))',
+				borderRadius: '2px'
+			},
+			'&.cm-editor .cm-searchMatch.cm-searchMatch-selected *': {
+				color: 'oklch(var(--inc))'
+			},
+			// Focused single-click caret-on-word highlight: soft selection bg so focus + cursor stand out
+			// while keeping normal caret placement intact.
+			'&.cm-editor.cm-focused .cm-cursorWord': {
+				backgroundColor: selection,
+				borderRadius: '2px'
 			}
 		},
 		{ dark }
@@ -113,6 +151,42 @@ const liveAppearance = ViewPlugin.define((view) => {
 	return { destroy: unsubscribe };
 });
 
+const cursorWordMark = Decoration.mark({ class: 'cm-cursorWord' });
+const selectedTextMark = Decoration.mark({ class: 'cm-selectedText' });
+
+// Highlights the word under an empty caret while the editor has focus so the user can
+// immediately see where focus + cursor are without altering caret placement or selection.
+// A non-empty selection is marked cm-selectedText instead (paletteSurface inks it).
+const cursorWordHighlighter = ViewPlugin.fromClass(
+	class {
+		decorations: DecorationSet;
+		constructor(view: EditorView) {
+			this.decorations = this.highlight(view);
+		}
+		update(update: ViewUpdate) {
+			if (update.docChanged || update.selectionSet || update.focusChanged) {
+				this.decorations = this.highlight(update.view);
+			}
+		}
+		highlight(view: EditorView): DecorationSet {
+			const { main, ranges } = view.state.selection;
+			// Any non-empty range (main or a secondary cursor) is selected text.
+			const selected = ranges.filter((range) => !range.empty);
+			if (selected.length) {
+				return Decoration.set(
+					selected.map((range) => selectedTextMark.range(range.from, range.to)),
+					true
+				);
+			}
+			if (!view.hasFocus) return Decoration.none;
+			const word = view.state.wordAt(main.head);
+			if (!word) return Decoration.none;
+			return Decoration.set([cursorWordMark.range(word.from, word.to)]);
+		}
+	},
+	{ decorations: (plugin) => plugin.decorations }
+);
+
 export function codeEditorTheme(): Extension {
-	return [editorLayout, appearanceSlot.of(editorAppearance(get(syntaxSettings))), liveAppearance];
+	return [editorLayout, appearanceSlot.of(editorAppearance(get(syntaxSettings))), liveAppearance, cursorWordHighlighter];
 }

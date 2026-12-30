@@ -1,5 +1,6 @@
 <!-- Table Headers - Sortable column headers for Details view (P2 version) -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	import { columnWidthsStore } from '../store/columnWidths.store';
 	import HeaderChevronMenu from './HeaderChevronMenu.svelte';
@@ -158,7 +159,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span>
-					Name <span class:active={current.key === 'name'}
+					{$uiText("sortGroup.name", "Name")} <span class:active={current.key === 'name'}
 						>{(columnDirections.name || 'asc') === 'asc' ? '▲' : '▼'}</span
 					>
 				</span>
@@ -181,7 +182,7 @@
 				role="presentation"
 			onmousedown={(e) => startResize(e, 'name')}
 			onclick={(e) => e.stopPropagation()}
-				title="Drag to resize column"
+				title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 			></div>
 		</th>
 		{#if !hideDateColumn}
@@ -197,7 +198,7 @@
 			>
 				<div class="flex items-center justify-between">
 					<span>
-						Date <span class:active={current.key === 'dateModified'}
+						{$uiText("ui.common.date", "Date")} <span class:active={current.key === 'dateModified'}
 							>{(columnDirections.dateModified || 'asc') === 'asc' ? '▲' : '▼'}</span
 						>
 					</span>
@@ -220,7 +221,7 @@
 					role="presentation"
 				onmousedown={(e) => startResize(e, 'dateModified')}
 				onclick={(e) => e.stopPropagation()}
-					title="Drag to resize column"
+					title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 				></div>
 			</th>
 		{/if}
@@ -236,7 +237,7 @@
 		>
 			<div class="flex items-center justify-center">
 				<span>
-					Size <span class:active={current.key === 'size'}
+					{$uiText("sortGroup.size", "Size")} <span class:active={current.key === 'size'}
 						>{(columnDirections.size || 'asc') === 'asc' ? '▲' : '▼'}</span
 					>
 				</span>
@@ -259,7 +260,7 @@
 				role="presentation"
 			onmousedown={(e) => startResize(e, 'size')}
 			onclick={(e) => e.stopPropagation()}
-				title="Drag to resize column"
+				title={$uiText("ui.common.drag_to_resize_column", "Drag to resize column")}
 			></div>
 		</th>
 		<th
@@ -274,7 +275,7 @@
 		>
 			<div class="flex items-center justify-between">
 				<span>
-					Type <span class:active={current.key === 'type'}
+					{$uiText("sortGroup.type", "Type")} <span class:active={current.key === 'type'}
 						>{(columnDirections.type || 'asc') === 'asc' ? '▲' : '▼'}</span
 					>
 				</span>
@@ -294,7 +295,7 @@
 		<th
 			class="select-none py-2 px-1 text-center"
 			style="width: 60px; min-width: 60px; max-width: 60px; border-left: 1px solid oklch(var(--bc) / 0.2);"
-			title="Comparison status"
+			title={$uiText("compare.folder.status", "Comparison status")}
 		>
 			<div style="display: flex; justify-content: center; align-items: center;"><span>Δ</span></div>
 		</th>

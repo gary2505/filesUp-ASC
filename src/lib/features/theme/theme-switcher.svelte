@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 	import { logEx } from '$lib/system/logging/logger-tauri';
 	import { llog } from '$lib/system/logging/llog';
@@ -183,7 +184,7 @@
 	<button
 		bind:this={buttonRef}
 		class="btn btn-ghost btn-sm flex items-center gap-2 border border-base-300 rounded-full p-1"
-		aria-label="Change theme"
+		aria-label={$uiText("ui.theme.change_theme" /* Change theme */, "Change theme")}
 		onclick={(e) => { e.stopPropagation();
 			console.log('🎨 [ThemeSwitcher] Button clicked!', { event: e, currentTheme, showPopup });
 			handleThemeClick();

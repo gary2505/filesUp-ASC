@@ -5,6 +5,8 @@ PURPOSE: P2 tab — Data view for a table or view.
          Filter, Review SQL dialog, safe-key check.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace data panel"
 	// CRITICAL for next agent:
 	// 1) Editing is only enabled when a PK column is detected (safeKey check)
@@ -1415,7 +1417,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 			durationMs = raw.duration_ms;
 			if (!filterCol && columns.length > 0) filterCol = columns[0];
 		} else {
-			error = 'Query failed — check connection.';
+			error = uiMessage("ui.copy.query_failed_check_connection" /* Query failed — check connection. */, "Query failed — check connection.");
 		}
 		loading = false;
 	}
@@ -1498,11 +1500,11 @@ PURPOSE: P2 tab — Data view for a table or view.
 			<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>
 		</svg>
 		<span class="text-sm font-medium">{objectName}</span>
-		<span class="text-xs opacity-40">· {pageSize} rows/page</span>
+		<span class="text-xs opacity-40">{$uiText("ui.copy.rows_page" /* · {value1} rows/page */, "· {value1} rows/page", { value1: (pageSize) })}</span>
 		{#if activeWhere}
 			<span class="badge badge-warning badge-xs gap-1">
-				filter
-				<button onclick={clearFilter} aria-label="Clear filter" class="opacity-70 hover:opacity-100 ml-0.5">×</button>
+				{$uiText("ui.db1hub.filter" /* filter */, "filter")}
+				<button onclick={clearFilter} aria-label={$uiText("ui.db1hub.clear_filter" /* Clear filter */, "Clear filter")} class="opacity-70 hover:opacity-100 ml-0.5">×</button>
 			</span>
 		{/if}
 
@@ -1510,39 +1512,39 @@ PURPOSE: P2 tab — Data view for a table or view.
 			<button
 				class="btn btn-ghost btn-xs gap-1 {showFilter ? 'btn-active' : ''}"
 				onclick={() => (showFilter = !showFilter)}
-				title="Filter"
+				title={$uiText("system.filter", "Filter")}
 			>
 				<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg>
-				Filter
+				{$uiText("system.filter", "Filter")}
 			</button>
 			{#if canEdit}
-				<button class="btn btn-ghost btn-xs gap-1" onclick={addRow} title="Add row">
+				<button class="btn btn-ghost btn-xs gap-1" onclick={addRow} title={$uiText("ui.db1hub.add_row" /* Add row */, "Add row")}>
 					<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-					Row
+					{$uiText("ui.db1hub.row" /* Row */, "Row")}
 				</button>
 			{/if}
 			<button
 				class="btn btn-ghost btn-xs"
 				onclick={() => { dataGridScrollTop = 0; void reloadData(dbId, objectName, page); }}
-				disabled={loading} title="Refresh" aria-label="Refresh"
+				disabled={loading} title={$uiText("system.refresh", "Refresh")} aria-label={$uiText("system.refresh", "Refresh")}
 			>⟳</button>
 			<button
 				class="btn btn-ghost btn-xs {showDetails ? 'btn-active' : ''}"
 				onclick={() => { showDetails = !showDetails; if (showDetails === false) closeLargeTextEditor(); }}
-				title="Row details" aria-label="Toggle row details"
+				title={$uiText("ui.db1hub.row_details" /* Row details */, "Row details")} aria-label={$uiText("ui.db1hub.toggle_row_details" /* Toggle row details */, "Toggle row details")}
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/></svg>
 			</button>
 		</div>
 		<span class="text-xs opacity-40 w-full text-right -mt-0.5">
 			{#if loading}
-				loading…
+				{$uiText("ui.db1hub.loading" /* loading… */, "loading…")}
 			{:else if error}
-				<span class="text-error">error</span>
+				<span class="text-error">{$uiText("ui.db1hub.error" /* error */, "error")}</span>
 			{:else if countLoading && !totalCountReady}
-				counting rows… · {durationMs}ms
+				{$uiText("ui.copy.counting_rows_ms" /* counting rows… · {value1}ms */, "counting rows… · {value1}ms", { value1: (durationMs) })}
 			{:else}
-				{totalCount.toLocaleString()} rows · {durationMs}ms
+				{$uiText("ui.copy.rows_ms" /* {value1} rows · {value2}ms */, "{value1} rows · {value2}ms", { value1: (totalCount.toLocaleString()), value2: (durationMs) })}
 			{/if}
 		</span>
 	</div>
@@ -1552,7 +1554,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 		<div class="px-3 py-2 border-b border-base-300 bg-base-200/60 shrink-0 space-y-1.5">
 			<label class="flex items-center gap-1.5 text-xs cursor-pointer">
 				<input type="checkbox" class="checkbox checkbox-xs" bind:checked={filterAdvanced} />
-				Advanced WHERE
+				{$uiText("ui.db1hub.advanced_where" /* Advanced WHERE */, "Advanced WHERE")}
 			</label>
 			{#if filterAdvanced}
 				<input
@@ -1560,29 +1562,29 @@ PURPOSE: P2 tab — Data view for a table or view.
 					type="text"
 					placeholder="e.g. active = 1 AND created_at >= '2026-01-01'"
 					bind:value={filterWhere}
-					aria-label="WHERE clause"
+					aria-label={$uiText("ui.db1hub.where_clause" /* WHERE clause */, "WHERE clause")}
 				/>
 			{:else}
 				<div class="flex items-center gap-2 flex-wrap">
-					<select class="select select-xs select-bordered text-xs" bind:value={filterCol} aria-label="Column">
+					<select class="select select-xs select-bordered text-xs" bind:value={filterCol} aria-label={$uiText("ui.common.column", "Column")}>
 						{#each columns as col}<option value={col}>{col}</option>{/each}
 					</select>
-					<select class="select select-xs select-bordered text-xs" bind:value={filterOp} aria-label="Operator">
+					<select class="select select-xs select-bordered text-xs" bind:value={filterOp} aria-label={$uiText("ui.db1hub.operator" /* Operator */, "Operator")}>
 						{#each FILTER_OPS as op}<option value={op}>{op}</option>{/each}
 					</select>
 					{#if filterOp !== 'is null' && filterOp !== 'is not null'}
 						<input
 							class="input input-xs input-bordered text-xs w-40"
-							type="text" placeholder="value"
+							type="text" placeholder={$uiText("ui.db1hub.value_2" /* value */, "value")}
 							bind:value={filterVal}
-							aria-label="Filter value"
+							aria-label={$uiText("ui.db1hub.filter_value" /* Filter value */, "Filter value")}
 						/>
 					{/if}
 				</div>
 			{/if}
 			<div class="flex items-center gap-2">
-				<button class="btn btn-primary btn-xs" onclick={applyFilter}>Apply</button>
-				{#if activeWhere}<button class="btn btn-ghost btn-xs" onclick={clearFilter}>Clear</button>{/if}
+				<button class="btn btn-primary btn-xs" onclick={applyFilter}>{$uiText("gs.recent.customApply", "Apply")}</button>
+				{#if activeWhere}<button class="btn btn-ghost btn-xs" onclick={clearFilter}>{$uiText("ui.common.clear", "Clear")}</button>{/if}
 			</div>
 		</div>
 	{/if}
@@ -1594,17 +1596,17 @@ PURPOSE: P2 tab — Data view for a table or view.
 		<div class="flex-1 flex flex-col overflow-hidden">
 			{#if loading}
 				<div class="flex flex-1 items-center gap-2 p-4 text-xs opacity-50">
-					<span class="loading loading-spinner loading-xs"></span><span>Loading…</span>
+					<span class="loading loading-spinner loading-xs"></span><span>{$uiText("diff.status.loading", "Loading…")}</span>
 				</div>
 			{:else if error}
 				<p class="flex-1 p-4 text-xs text-error">{error}</p>
 			{:else if columns.length === 0}
-				<p class="flex-1 p-4 text-xs opacity-40 italic">No rows returned.</p>
+				<p class="flex-1 p-4 text-xs opacity-40 italic">{$uiText("ui.db1hub.no_rows_returned" /* No rows returned. */, "No rows returned.")}</p>
 			{:else}
 				{#if !canEdit && objectKind === 'table'}
 					<!-- 🔍 SEARCH: "no safe key warning" -->
 					<div class="mx-3 mt-2 p-2.5 text-xs bg-warning/10 border border-warning/30 rounded-lg shrink-0">
-						<strong>Read-only:</strong> This table has no primary key. Editing is disabled because rows cannot be safely identified.
+						<strong>{$uiText("ui.db1hub.read_only_2" /* Read-only: */, "Read-only:")}</strong> {$uiText("ui.db1hub.this_table_has_no_primary_key_editing_is_disabled_beca" /* This table has no primary key. Editing is disabled because rows cannot be safely identified. */, "This table has no primary key. Editing is disabled because rows cannot be safely identified.")}
 					</div>
 				{/if}
 				<!-- 🔍 SEARCH: "data tab page-local virtualization" | "virtual spacer rows" -->
@@ -1694,7 +1696,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 															{#if displayVal === null}
 																<span class="opacity-30 italic">NULL</span>
 															{:else if displayText === ''}
-																<span class="opacity-30 italic">Enter or paste long Unicode text...</span>
+																<span class="opacity-30 italic">{$uiText("ui.db1hub.enter_or_paste_long_unicode_text" /* Enter or paste long Unicode text... */, "Enter or paste long Unicode text...")}</span>
 															{:else}{largeTextPreview(displayVal)}{/if}
 														</div>
 														<div class="mt-1 text-[10px] opacity-50 truncate" title={LARGE_TEXT_TOOLTIP}>{largeTextSummary(col, displayVal)}</div>
@@ -1702,8 +1704,8 @@ PURPOSE: P2 tab — Data view for a table or view.
 													<button
 														class="btn btn-ghost btn-xs h-6 min-h-6 px-2 shrink-0"
 														onclick={(e) => { e.stopPropagation(); openLargeTextEditorForRow(i, col); }}
-														title={displayText ? 'Edit large text' : 'Open large text editor'}
-													>{canEdit && !deleted ? (displayText ? 'Edit' : 'Open') : 'Open'}</button>
+														title={displayText ? $uiText("ui.copy.edit_large_text" /* Edit large text */, "Edit large text") : $uiText("ui.copy.open_large_text_editor" /* Open large text editor */, "Open large text editor")}
+													>{canEdit && !deleted ? (displayText ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.copy.open" /* Open */, "Open")) : $uiText("ui.copy.open" /* Open */, "Open")}</button>
 												</div>
 											{:else}
 												<div class="px-2 py-1 truncate">
@@ -1719,7 +1721,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 											<button
 												class="btn btn-ghost btn-xs px-1 opacity-0 hover:opacity-100 {deleted ? 'text-success' : 'text-error'}"
 												onclick={(e) => { e.stopPropagation(); markDelete(i); }}
-												title={deleted ? 'Unmark delete' : 'Delete row'}
+												title={deleted ? $uiText("ui.copy.unmark_delete" /* Unmark delete */, "Unmark delete") : $uiText("ui.copy.delete_row" /* Delete row */, "Delete row")}
 											>{deleted ? '↩' : '✕'}</button>
 										</td>
 									{/if}
@@ -1755,7 +1757,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 													}}
 												/>
 											{:else if isIdentityPkIns}
-												<div class="px-2 py-1 truncate opacity-50 italic bg-base-200/60" title="Identity primary key is generated by SQL Server on insert.">IDENTITY</div>
+												<div class="px-2 py-1 truncate opacity-50 italic bg-base-200/60" title={$uiText("ui.db1hub.identity_primary_key_is_generated_by_sql_server_on_ins" /* Identity primary key is generated by SQL Server on insert. */, "Identity primary key is generated by SQL Server on insert.")}>IDENTITY</div>
 											{:else if isLargeTextIns}
 												<div class="px-2 py-1.5 flex items-start gap-2 min-w-0">
 													<div class="min-w-0 flex-1 cursor-pointer" ondblclick={() => startInsertEdit(ii, col)} role="button" tabindex="0" onkeydown={(e) => { if (e.key === 'Enter') startInsertEdit(ii, col); }}>
@@ -1763,12 +1765,12 @@ PURPOSE: P2 tab — Data view for a table or view.
 															{#if ins[col] === null}
 																<span class="opacity-30 italic">NULL</span>
 															{:else if insertText === ''}
-																<span class="opacity-30 italic">Enter or paste long Unicode text...</span>
+																<span class="opacity-30 italic">{$uiText("ui.db1hub.enter_or_paste_long_unicode_text" /* Enter or paste long Unicode text... */, "Enter or paste long Unicode text...")}</span>
 															{:else}{largeTextPreview(ins[col])}{/if}
 														</div>
 														<div class="mt-1 text-[10px] opacity-50 truncate" title={LARGE_TEXT_TOOLTIP}>{largeTextSummary(col, ins[col])}</div>
 													</div>
-													<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2 shrink-0" onclick={(e) => { e.stopPropagation(); openLargeTextEditorForInsert(ii, col); }}>{insertText ? 'Edit' : 'Open'}</button>
+													<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2 shrink-0" onclick={(e) => { e.stopPropagation(); openLargeTextEditorForInsert(ii, col); }}>{insertText ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.copy.open" /* Open */, "Open")}</button>
 												</div>
 											{:else}
 												<div
@@ -1793,7 +1795,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 												else if (selectedInsertIdx !== null && selectedInsertIdx > ii) { selectedInsertIdx -= 1; }
 												pendingInserts = pendingInserts.filter((_, idx) => idx !== ii);
 											}}
-											aria-label="Remove new row"
+											aria-label={$uiText("ui.db1hub.remove_new_row" /* Remove new row */, "Remove new row")}
 										>✕</button>
 									</td>
 								</tr>
@@ -1811,14 +1813,14 @@ PURPOSE: P2 tab — Data view for a table or view.
 				<div class="flex items-center justify-between px-3 py-2 border-b border-base-300 bg-base-200 shrink-0">
 					<span class="text-xs font-semibold">
 						{#if largeTextEditor}
-							{largeTextEditor.mode === 'insert' || canEdit ? 'Edit' : 'View'} {largeTextEditor.col}
-						{:else}{selectedInsertData !== null ? 'New Row' : 'Row Details'}{/if}
+							{largeTextEditor.mode === 'insert' || canEdit ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.db1hub.view" /* View */, "View")} {largeTextEditor.col}
+						{:else}{selectedInsertData !== null ? $uiText("ui.copy.new_row" /* New Row */, "New Row") : $uiText("ui.copy.row_details" /* Row Details */, "Row Details")}{/if}
 					</span>
 					<div class="flex items-center gap-1">
 						{#if !largeTextEditor && canEdit && selectedRowIdx !== null && (pendingEdits.has(selectedRowIdx) || pendingDeletes.has(selectedRowIdx))}
-							<button class="btn btn-ghost btn-xs text-xs" onclick={() => revertRow(selectedRowIdx!)}>Revert</button>
+							<button class="btn btn-ghost btn-xs text-xs" onclick={() => revertRow(selectedRowIdx!)}>{$uiText("ui.db1hub.revert" /* Revert */, "Revert")}</button>
 						{/if}
-						<button class="btn btn-ghost btn-xs px-1" onclick={() => { closeLargeTextEditor(); showDetails = false; }} aria-label="Close details">
+						<button class="btn btn-ghost btn-xs px-1" onclick={() => { closeLargeTextEditor(); showDetails = false; }} aria-label={$uiText("ui.db1hub.close_details" /* Close details */, "Close details")}>
 							<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 						</button>
 					</div>
@@ -1827,31 +1829,31 @@ PURPOSE: P2 tab — Data view for a table or view.
 					{#if largeTextEditor}
 						<div class="space-y-3 h-full flex flex-col">
 							<div class="space-y-1">
-								<div class="text-sm font-semibold">{largeTextEditor.mode === 'insert' || canEdit ? 'Edit' : 'View'} {largeTextEditor.col}</div>
-								<div class="text-xs opacity-60" title={LARGE_TEXT_TOOLTIP}>{largeTextTypeLabel(largeTextEditor.col)} · Unicode text · up to 2 GB</div>
+								<div class="text-sm font-semibold">{largeTextEditor.mode === 'insert' || canEdit ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.db1hub.view" /* View */, "View")} {largeTextEditor.col}</div>
+								<div class="text-xs opacity-60" title={LARGE_TEXT_TOOLTIP}>{$uiText("ui.copy.unicode_text_up_to_2_gb" /* {value1} · Unicode text · up to 2 GB */, "{value1} · Unicode text · up to 2 GB", { value1: (largeTextTypeLabel(largeTextEditor.col)) })}</div>
 							</div>
 							<div class="flex flex-wrap items-center gap-1.5">
-								<button class="btn btn-ghost btn-xs" onclick={copyLargeTextValue}>Copy</button>
-								<button class="btn btn-ghost btn-xs" onclick={() => void pasteLargeTextValue()} disabled={largeTextEditor.mode === 'row' && !canEdit}>Paste</button>
-								<button class="btn btn-ghost btn-xs" onclick={clearLargeTextValue} disabled={largeTextEditor.mode === 'row' && !canEdit}>Clear</button>
+								<button class="btn btn-ghost btn-xs" onclick={copyLargeTextValue}>{$uiText("gs.menu.copy" /* Copy */, "Copy")}</button>
+								<button class="btn btn-ghost btn-xs" onclick={() => void pasteLargeTextValue()} disabled={largeTextEditor.mode === 'row' && !canEdit}>{$uiText("gs.menu.paste" /* Paste */, "Paste")}</button>
+								<button class="btn btn-ghost btn-xs" onclick={clearLargeTextValue} disabled={largeTextEditor.mode === 'row' && !canEdit}>{$uiText("ui.common.clear", "Clear")}</button>
 								{#if looksLikeJson(largeTextEditor.value)}
-									<button class="btn btn-ghost btn-xs" onclick={formatLargeTextJson} disabled={largeTextEditor.mode === 'row' && !canEdit}>Format JSON</button>
+									<button class="btn btn-ghost btn-xs" onclick={formatLargeTextJson} disabled={largeTextEditor.mode === 'row' && !canEdit}>{$uiText("ui.db1hub.format_json" /* Format JSON */, "Format JSON")}</button>
 								{/if}
 								<label class="btn btn-ghost btn-xs gap-1 cursor-pointer">
 									<input type="checkbox" class="checkbox checkbox-xs" bind:checked={largeTextWrap} />
-									Wrap text {largeTextWrap ? 'ON' : 'OFF'}
+									{$uiText("ui.copy.wrap_text" /* Wrap text {value1} */, "Wrap text {value1}", { value1: (largeTextWrap ? 'ON' : 'OFF') })}
 								</label>
 							</div>
 							<div class="flex flex-wrap items-center gap-2">
 								<input
 									class="input input-xs input-bordered flex-1 min-w-40"
 									type="text"
-									placeholder="Find inside text"
+									placeholder={$uiText("ui.db1hub.find_inside_text" /* Find inside text */, "Find inside text")}
 									bind:value={largeTextFind}
 									oninput={() => { largeTextSearchCursor = 0; largeTextNotice = null; }}
 								/>
-								<button class="btn btn-ghost btn-xs" onclick={() => void findNextLargeTextMatch()} disabled={!largeTextFind.trim()}>Find</button>
-								<span class="text-[11px] opacity-50">{largeTextFindMatches} match{largeTextFindMatches === 1 ? '' : 'es'}</span>
+								<button class="btn btn-ghost btn-xs" onclick={() => void findNextLargeTextMatch()} disabled={!largeTextFind.trim()}>{$uiText("gs.findPlaceholder" /* Find */, "Find")}</button>
+								<span class="text-[11px] opacity-50">{$uiText("ui.copy.match" /* {value1} match{value2} */, "{value1} match{value2}", { value1: (largeTextFindMatches), value2: (largeTextFindMatches === 1 ? '' : 'es') })}</span>
 							</div>
 							{#if largeTextNotice}
 								<div class="alert alert-info text-xs py-2">{largeTextNotice}</div>
@@ -1860,7 +1862,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 								bind:this={largeTextTextarea}
 								class="textarea textarea-bordered w-full flex-1 min-h-[18rem] font-mono text-xs leading-relaxed"
 								wrap={largeTextWrap ? 'soft' : 'off'}
-								placeholder="Enter or paste long Unicode text..."
+								placeholder={$uiText("ui.db1hub.enter_or_paste_long_unicode_text" /* Enter or paste long Unicode text... */, "Enter or paste long Unicode text...")}
 								spellcheck="false"
 								readonly={largeTextEditor.mode === 'row' && !canEdit}
 								value={largeTextEditor.value}
@@ -1870,12 +1872,12 @@ PURPOSE: P2 tab — Data view for a table or view.
 								}}
 							></textarea>
 							<div class="flex items-center justify-between text-[11px] opacity-60 gap-3 flex-wrap">
-								<span>Characters: {largeTextCharCount.toLocaleString()}</span>
-								<span>Size: ~{formatByteSize(largeTextApproxBytes)}</span>
+								<span>{$uiText("ui.copy.characters_2" /* Characters: {value1} */, "Characters: {value1}", { value1: (largeTextCharCount.toLocaleString()) })}</span>
+								<span>{$uiText("ui.copy.size_2" /* Size: ~{value1} */, "Size: ~{value1}", { value1: (formatByteSize(largeTextApproxBytes)) })}</span>
 							</div>
 							<div class="flex items-center justify-end gap-2 pt-1">
-								<button class="btn btn-ghost btn-sm" onclick={closeLargeTextEditor}>Cancel</button>
-								<button class="btn btn-primary btn-sm" onclick={saveLargeTextEditor} disabled={(largeTextEditor.mode === 'row' && !canEdit) || !largeTextDirty}>Save</button>
+								<button class="btn btn-ghost btn-sm" onclick={closeLargeTextEditor}>{$uiText("recent.cancel", "Cancel")}</button>
+								<button class="btn btn-primary btn-sm" onclick={saveLargeTextEditor} disabled={(largeTextEditor.mode === 'row' && !canEdit) || !largeTextDirty}>{$uiText("diff.toolbar.save", "Save")}</button>
 							</div>
 						</div>
 					{:else if selectedInsertData !== null}
@@ -1904,7 +1906,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 												
 											{:else}{largeTextPreview(selectedInsertData[col], 160)}{/if}
 										</div>
-										<button class="btn btn-ghost btn-xs" data-insert-focus-key={insertFocusKey} onclick={() => openLargeTextEditorForInsert(selectedInsertIdx!, col)}>{displayString(selectedInsertData[col]) ? 'Edit' : 'Open'} large text editor</button>
+										<button class="btn btn-ghost btn-xs" data-insert-focus-key={insertFocusKey} onclick={() => openLargeTextEditorForInsert(selectedInsertIdx!, col)}>{displayString(selectedInsertData[col]) ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.copy.open" /* Open */, "Open")} large text editor</button>
 									</div>
 								{:else if isForeignKeyColumn(col)}
 									{@const fkInfo = getForeignKeyInfo(col)}
@@ -1922,11 +1924,17 @@ PURPOSE: P2 tab — Data view for a table or view.
 										{#if currentFkValue && !fkOptions.some((option) => option.value === currentFkValue)}
 											<option value={currentFkValue}>{currentFkValue}</option>
 										{/if}
-										<option value="">{fkLoading ? 'Loading list…' : fkLoadFailed ? 'Failed to load list' : fkOptions.length === 0 ? 'No items' : `Select ${humanizeIdentifier(fkInfo?.tableName ?? col)}`}</option>
+										<option value="">{fkLoading
+											? $uiText('ui.db1hub.loading_foreign_key_list' /* Loading list… */, 'Loading list…')
+											: fkLoadFailed
+												? $uiText('ui.db1hub.foreign_key_list_failed' /* Failed to load list */, 'Failed to load list')
+												: fkOptions.length === 0
+													? $uiText('ui.foldertree.no_items' /* No items */, 'No items')
+													: $uiText('ui.db1hub.select_foreign_key' /* Select {table} */, 'Select {table}', { table: humanizeIdentifier(fkInfo?.tableName ?? col) })}</option>
 										{#each fkOptions as option}
 											<option value={option.value}>{option.label}</option>
 										{/each}
-										<option value="__fk_add_new__">+ Add new item</option>
+										<option value="__fk_add_new__">{$uiText("ui.db1hub.add_new_item_2" /* + Add new item */, "+ Add new item")}</option>
 									</select>
 									{#if isInlineForeignKeyAddOpen(col)}
 										<div class="mt-2 rounded-lg border border-base-300 bg-base-200/30 p-2 space-y-2">
@@ -1949,10 +1957,10 @@ PURPOSE: P2 tab — Data view for a table or view.
 												<div class="text-[11px] text-error">{foreignKeyInlineAdd.error}</div>
 											{/if}
 											<div class="flex items-center justify-end gap-2">
-												<button class="btn btn-ghost btn-xs" onclick={() => clearForeignKeyAddUi(col)} disabled={foreignKeyInlineAdd?.sourceCol === col && foreignKeyInlineAdd.saving}>Cancel</button>
+												<button class="btn btn-ghost btn-xs" onclick={() => clearForeignKeyAddUi(col)} disabled={foreignKeyInlineAdd?.sourceCol === col && foreignKeyInlineAdd.saving}>{$uiText("recent.cancel", "Cancel")}</button>
 												<button class="btn btn-primary btn-xs" onclick={() => void saveInlineForeignKeyItem(col)} disabled={foreignKeyInlineAdd?.sourceCol === col && foreignKeyInlineAdd.saving}>
 													{#if foreignKeyInlineAdd?.sourceCol === col && foreignKeyInlineAdd.saving}<span class="loading loading-spinner loading-xs"></span>{/if}
-													Add
+													{$uiText("ui.db1hub.add" /* Add */, "Add")}
 												</button>
 											</div>
 										</div>
@@ -1984,10 +1992,10 @@ PURPOSE: P2 tab — Data view for a table or view.
 											{#if rawVal === null}
 												<span class="opacity-30 italic">NULL</span>
 											{:else if displayString(rawVal) === ''}
-												<span class="opacity-30 italic">Enter or paste long Unicode text...</span>
+												<span class="opacity-30 italic">{$uiText("ui.db1hub.enter_or_paste_long_unicode_text" /* Enter or paste long Unicode text... */, "Enter or paste long Unicode text...")}</span>
 											{:else}{largeTextPreview(rawVal, 160)}{/if}
 										</div>
-										<button class="btn btn-ghost btn-xs" onclick={() => openLargeTextEditorForRow(selectedRowIdx!, col)}>{canEdit ? (displayString(rawVal) ? 'Edit' : 'Open') : 'Open'} large text editor</button>
+										<button class="btn btn-ghost btn-xs" onclick={() => openLargeTextEditorForRow(selectedRowIdx!, col)}>{canEdit ? (displayString(rawVal) ? $uiText("menu.edit" /* Edit */, "Edit") : $uiText("ui.copy.open" /* Open */, "Open")) : $uiText("ui.copy.open" /* Open */, "Open")} large text editor</button>
 									</div>
 								{:else if canEdit && selectedRowIdx !== null}
 									<input
@@ -2014,7 +2022,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 	<!-- 🔍 SEARCH: "pending changes bar" -->
 	<div class="flex items-center gap-2 px-3 py-2 border-t border-warning/40 bg-warning/5 shrink-0 text-xs">
 		<span class="font-medium text-warning-content opacity-80">
-			{pendingCount} unsaved {pendingCount === 1 ? 'change' : 'changes'}
+			{pendingCount} unsaved {pendingCount === 1 ? $uiText("ui.copy.change" /* change */, "change") : $uiText("ui.copy.changes" /* changes */, "changes")}
 		</span>
 		<div class="ml-auto flex items-center gap-1.5">
 			{#if saveError}
@@ -2024,17 +2032,17 @@ PURPOSE: P2 tab — Data view for a table or view.
 						<p class="text-[11px] text-error/80 mt-1">{saveError.detail}</p>
 					{/if}
 					<div class="flex flex-wrap items-center gap-1.5 mt-2">
-						<button class="btn btn-ghost btn-xs" onclick={() => (showReview = true)}>Review SQL</button>
-						<button class="btn btn-ghost btn-xs" onclick={saveChanges} disabled={saving || !hasPendingChanges}>Retry save</button>
-						<button class="btn btn-ghost btn-xs" onclick={() => void copySaveErrorSql()}>{saveErrorSqlCopied ? 'Copied SQL' : 'Copy SQL'}</button>
-						<button class="btn btn-ghost btn-xs text-warning" onclick={() => void reloadAfterSaveError()}>Reload data (discard edits)</button>
+						<button class="btn btn-ghost btn-xs" onclick={() => (showReview = true)}>{$uiText("ui.db1hub.review_sql" /* Review SQL */, "Review SQL")}</button>
+						<button class="btn btn-ghost btn-xs" onclick={saveChanges} disabled={saving || !hasPendingChanges}>{$uiText("ui.db1hub.retry_save" /* Retry save */, "Retry save")}</button>
+						<button class="btn btn-ghost btn-xs" onclick={() => void copySaveErrorSql()}>{saveErrorSqlCopied ? $uiText("ui.copy.copied_sql" /* Copied SQL */, "Copied SQL") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}</button>
+						<button class="btn btn-ghost btn-xs text-warning" onclick={() => void reloadAfterSaveError()}>{$uiText("ui.db1hub.reload_data_discard_edits" /* Reload data (discard edits) */, "Reload data (discard edits)")}</button>
 					</div>
 				</div>
 			{/if}
-			<button class="btn btn-ghost btn-xs" onclick={() => (showReview = true)} disabled={!hasPendingChanges}>Review SQL</button>
+			<button class="btn btn-ghost btn-xs" onclick={() => (showReview = true)} disabled={!hasPendingChanges}>{$uiText("ui.db1hub.review_sql" /* Review SQL */, "Review SQL")}</button>
 			<button class="btn btn-primary btn-xs gap-1" onclick={saveChanges} disabled={saving || !hasPendingChanges}>
 				{#if saving}<span class="loading loading-spinner loading-xs"></span>{/if}
-				Save Changes
+				{$uiText("ui.db1hub.save_changes" /* Save Changes */, "Save Changes")}
 			</button>
 		</div>
 	</div>
@@ -2043,12 +2051,12 @@ PURPOSE: P2 tab — Data view for a table or view.
 	{#if !loading && !error && columns.length > 0}
 		<div class="flex items-center gap-2 px-3 py-1.5 border-t border-base-300 shrink-0 bg-base-200 text-xs flex-wrap">
 			<label class="flex items-center gap-1.5">
-				<span class="opacity-60">Rows per page</span>
+				<span class="opacity-60">{$uiText("ui.db1hub.rows_per_page" /* Rows per page */, "Rows per page")}</span>
 				<select
 					class="select select-xs select-bordered text-xs"
 					value={String(pageSize)}
 					onchange={(e) => changePageSize(Number((e.target as HTMLSelectElement).value))}
-					aria-label="Rows per page"
+					aria-label={$uiText("ui.db1hub.rows_per_page" /* Rows per page */, "Rows per page")}
 				>
 					{#each PAGE_SIZE_OPTIONS as option}
 						<option value={option}>{option}</option>
@@ -2056,21 +2064,21 @@ PURPOSE: P2 tab — Data view for a table or view.
 				</select>
 			</label>
 			<div class="flex items-center gap-1 ml-auto flex-wrap justify-end">
-				<button class="btn btn-ghost btn-xs px-1.5" onclick={goFirst} disabled={!hasPrev || loading} aria-label="First page">&lt;&lt;</button>
-				<button class="btn btn-ghost btn-xs px-1.5" onclick={goPrev} disabled={!hasPrev || loading} aria-label="Previous page">&lt;</button>
+				<button class="btn btn-ghost btn-xs px-1.5" onclick={goFirst} disabled={!hasPrev || loading} aria-label={$uiText("ui.db1hub.first_page" /* First page */, "First page")}>&lt;&lt;</button>
+				<button class="btn btn-ghost btn-xs px-1.5" onclick={goPrev} disabled={!hasPrev || loading} aria-label={$uiText("ui.common.previous_page", "Previous page")}>&lt;</button>
 				{#each visiblePageNumbers as pageNumber}
 					<button class="btn btn-xs px-2 {pageNumber === page + 1 ? 'btn-primary' : 'btn-ghost'}" onclick={() => goToPage(pageNumber - 1)}>{pageNumber}</button>
 				{/each}
-				<button class="btn btn-ghost btn-xs px-1.5" onclick={goNext} disabled={!hasNext || loading} aria-label="Next page">&gt;</button>
-				<button class="btn btn-ghost btn-xs px-1.5" onclick={goLast} disabled={!totalCountReady || totalPages <= 1 || loading} aria-label="Last page">&gt;&gt;</button>
+				<button class="btn btn-ghost btn-xs px-1.5" onclick={goNext} disabled={!hasNext || loading} aria-label={$uiText("ui.common.next_page", "Next page")}>&gt;</button>
+				<button class="btn btn-ghost btn-xs px-1.5" onclick={goLast} disabled={!totalCountReady || totalPages <= 1 || loading} aria-label={$uiText("ui.db1hub.last_page" /* Last page */, "Last page")}>&gt;&gt;</button>
 			</div>
 			<span class="opacity-50">
 				{#if pageEnd > 0}
-					{pageStart}–{pageEnd} of {#if totalCountReady}{totalCount.toLocaleString()}{:else}…{/if}
+					{$uiText("ui.copy.of" /* {value1}–{value2} of */, "{value1}–{value2} of", { value1: (pageStart), value2: (pageEnd) })} {#if totalCountReady}{totalCount.toLocaleString()}{:else}…{/if}
 				{:else if countLoading && !totalCountReady}
-					0 rows loaded · counting total…
+					{$uiText("ui.db1hub.0_rows_loaded_counting_total" /* 0 rows loaded · counting total… */, "0 rows loaded · counting total…")}
 				{:else}
-					0 rows
+					{$uiText("ui.db1hub.0_rows" /* 0 rows */, "0 rows")}
 				{/if}
 			</span>
 		</div>
@@ -2087,9 +2095,9 @@ PURPOSE: P2 tab — Data view for a table or view.
 		data-ctx-menu
 		role="menu"
 	>
-		<button class="w-full text-left px-3 py-1.5 hover:bg-base-200" onclick={ctxCopy} role="menuitem">Copy value</button>
+		<button class="w-full text-left px-3 py-1.5 hover:bg-base-200" onclick={ctxCopy} role="menuitem">{$uiText("ui.db1hub.copy_value" /* Copy value */, "Copy value")}</button>
 		{#if canEdit}
-			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200" onclick={ctxSetNull} role="menuitem">Set NULL</button>
+			<button class="w-full text-left px-3 py-1.5 hover:bg-base-200" onclick={ctxSetNull} role="menuitem">{$uiText("ui.db1hub.set_null" /* Set NULL */, "Set NULL")}</button>
 		{/if}
 	</div>
 {/if}
@@ -2105,10 +2113,10 @@ PURPOSE: P2 tab — Data view for a table or view.
 		<div class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden">
 			<div class="flex items-center justify-between px-5 pt-4 pb-2 border-b border-base-300 shrink-0">
 				<div>
-					<h2 class="text-sm font-semibold">Review Changes</h2>
-					<p class="text-xs opacity-50 mt-0.5">{pendingCount} statement{pendingCount !== 1 ? 's' : ''} to execute</p>
+					<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.review_changes" /* Review Changes */, "Review Changes")}</h2>
+					<p class="text-xs opacity-50 mt-0.5">{$uiText("ui.copy.statement_to_execute" /* {value1} statement{value2} to execute */, "{value1} statement{value2} to execute", { value1: (pendingCount), value2: (pendingCount !== 1 ? 's' : '') })}</p>
 				</div>
-				<button class="btn btn-ghost btn-xs px-1" onclick={() => (showReview = false)} aria-label="Close">
+				<button class="btn btn-ghost btn-xs px-1" onclick={() => (showReview = false)} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 				</button>
 			</div>
@@ -2121,7 +2129,7 @@ PURPOSE: P2 tab — Data view for a table or view.
 							{#if saveError.detail}<p class="mt-1">{saveError.detail}</p>{/if}
 							{#if saveError.actions.length > 0}
 								<div class="mt-2">
-									<p class="font-medium">What to do:</p>
+									<p class="font-medium">{$uiText("ui.db1hub.what_to_do" /* What to do: */, "What to do:")}</p>
 									<ul class="list-disc pl-4 mt-1 space-y-1">
 										{#each saveError.actions as action}
 											<li>{action}</li>
@@ -2130,18 +2138,18 @@ PURPOSE: P2 tab — Data view for a table or view.
 								</div>
 							{/if}
 							<div class="flex flex-wrap gap-2 mt-3">
-								<button class="btn btn-ghost btn-xs" onclick={saveChanges} disabled={saving || !hasPendingChanges}>Retry save</button>
-								<button class="btn btn-ghost btn-xs" onclick={() => void copySaveErrorSql()}>{saveErrorSqlCopied ? 'Copied SQL' : 'Copy SQL'}</button>
-								<button class="btn btn-ghost btn-xs text-warning" onclick={() => void reloadAfterSaveError()}>Reload data (discard edits)</button>
+								<button class="btn btn-ghost btn-xs" onclick={saveChanges} disabled={saving || !hasPendingChanges}>{$uiText("ui.db1hub.retry_save" /* Retry save */, "Retry save")}</button>
+								<button class="btn btn-ghost btn-xs" onclick={() => void copySaveErrorSql()}>{saveErrorSqlCopied ? $uiText("ui.copy.copied_sql" /* Copied SQL */, "Copied SQL") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}</button>
+								<button class="btn btn-ghost btn-xs text-warning" onclick={() => void reloadAfterSaveError()}>{$uiText("ui.db1hub.reload_data_discard_edits" /* Reload data (discard edits) */, "Reload data (discard edits)")}</button>
 							</div>
 						</div>
 					</div>
 				{/if}
 			</div>
 			<div class="flex items-center justify-end gap-2 px-5 py-3 border-t border-base-300 shrink-0 bg-base-200">
-				<button class="btn btn-ghost btn-sm" onclick={() => (showReview = false)}>Cancel</button>
+				<button class="btn btn-ghost btn-sm" onclick={() => (showReview = false)}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button class="btn btn-primary btn-sm gap-1" onclick={saveChanges} disabled={saving}>
-					{#if saving}<span class="loading loading-spinner loading-xs"></span> Saving…{:else}Save Changes{/if}
+					{#if saving}<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.p3.saving" /* Saving… */, "Saving…")}{:else}{$uiText("ui.db1hub.save_changes" /* Save Changes */, "Save Changes")}{/if}
 				</button>
 			</div>
 		</div>
@@ -2162,10 +2170,10 @@ PURPOSE: P2 tab — Data view for a table or view.
 		<div class="bg-base-100 border border-base-300 rounded-xl shadow-2xl w-full max-w-md max-h-[80vh] flex flex-col overflow-hidden">
 			<div class="flex items-center justify-between px-4 py-3 border-b border-base-300 bg-base-200 shrink-0">
 				<div>
-					<h2 class="text-sm font-semibold">Add new item</h2>
-					<p class="text-xs opacity-50 mt-0.5">Fill the required fields for this list item.</p>
+					<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.add_new_item" /* Add new item */, "Add new item")}</h2>
+					<p class="text-xs opacity-50 mt-0.5">{$uiText("ui.db1hub.fill_the_required_fields_for_this_list_item" /* Fill the required fields for this list item. */, "Fill the required fields for this list item.")}</p>
 				</div>
-				<button class="btn btn-ghost btn-xs px-1" onclick={() => (foreignKeyModalAdd = null)} aria-label="Close">
+				<button class="btn btn-ghost btn-xs px-1" onclick={() => (foreignKeyModalAdd = null)} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 				</button>
 			</div>
@@ -2187,10 +2195,10 @@ PURPOSE: P2 tab — Data view for a table or view.
 				{/if}
 			</div>
 			<div class="flex items-center justify-end gap-2 px-4 py-3 border-t border-base-300 bg-base-200 shrink-0">
-				<button class="btn btn-ghost btn-sm" onclick={() => (foreignKeyModalAdd = null)} disabled={foreignKeyModalAdd.saving}>Cancel</button>
+				<button class="btn btn-ghost btn-sm" onclick={() => (foreignKeyModalAdd = null)} disabled={foreignKeyModalAdd.saving}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button class="btn btn-primary btn-sm" onclick={() => void saveModalForeignKeyItem()} disabled={foreignKeyModalAdd.saving}>
 					{#if foreignKeyModalAdd.saving}<span class="loading loading-spinner loading-xs"></span>{/if}
-					Add item
+					{$uiText("ui.db1hub.add_item" /* Add item */, "Add item")}
 				</button>
 			</div>
 		</div>

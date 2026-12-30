@@ -3,6 +3,7 @@
   Matches DeleteSnackbar design with 2-phase flow (copying → completed)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { pasteSnackbar } from './pasteSnackbarStore';
 	import { fade, scale } from 'svelte/transition';
 	import { quintOut } from 'svelte/easing';
@@ -109,7 +110,7 @@
 			: `left: ${positionX}px; top: ${positionY}px;`}
 			transition:fade={{ duration: 200 }}
 		role="dialog"
-		aria-label="Paste progress"
+		aria-label={$uiText("ui.p2.paste_progress" /* Paste progress */, "Paste progress")}
 	>
 		<!-- Tier 1: Compact card -->
 		{#if $pasteSnackbar.tier === 1}
@@ -128,7 +129,7 @@
 					</div>
 
 					{#if $pasteSnackbar.phase === 'completed'}
-						<button class="btn btn-ghost btn-sm btn-circle" onclick={handleClose} aria-label="Close">
+						<button class="btn btn-ghost btn-sm btn-circle" onclick={handleClose} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 							<svg
 								xmlns="http://www.w3.org/2000/svg"
 								class="h-4 w-4"
@@ -141,7 +142,7 @@
 							</svg>
 						</button>
 						{#if $pasteSnackbar.canUndo}
-							<button class="btn btn-primary btn-sm" onclick={handleUndo}> Undo </button>
+							<button class="btn btn-primary btn-sm" onclick={handleUndo}> {$uiText("recent.undo", "Undo")} </button>
 						{/if}
 					{/if}
 				</div>
@@ -154,7 +155,7 @@
 							checked={!currentSettingValue}
 							onchange={handleDontShowAgain}
 						/>
-						<span class="label-text text-xs opacity-70">Do not show it again</span>
+						<span class="label-text text-xs opacity-70">{$uiText("ui.common.do_not_show_again", "Do not show it again")}</span>
 					</label>
 				{/if}
 			</div>
@@ -173,10 +174,10 @@
 					onmousedown={handleDragStart}
 					role="button"
 					tabindex="0"
-					aria-label="Drag to move"
+					aria-label={$uiText("ui.common.drag_to_move", "Drag to move")}
 				>
 					<h3 class="font-semibold text-sm">
-						{$pasteSnackbar.phase === 'completed' ? 'Complete' : $titleText}
+						{$pasteSnackbar.phase === 'completed' ? $uiText("ui.copy.complete" /* Complete */, "Complete") : $titleText}
 					</h3>
 				</div>
 
@@ -215,7 +216,7 @@
 									</div>
 									<!-- Time remaining - always show line -->
 									<div class="text-sm opacity-70">
-										Time remaining: {$timeRemainingText || 'Calculating...'}
+										Time remaining: {$timeRemainingText || $uiText("ui.foldertree.calculating" /* Calculating... */, "Calculating...")}
 									</div>
 									<!-- Subtitle: From source → destination -->
 									<div class="text-sm opacity-70">
@@ -262,7 +263,7 @@
 										checked={!currentSettingValue}
 										onchange={handleDontShowAgain}
 									/>
-									<span class="label-text text-xs opacity-70">Do not show it again</span>
+									<span class="label-text text-xs opacity-70">{$uiText("ui.common.do_not_show_again", "Do not show it again")}</span>
 								</label>
 							</div>
 						{/if}
@@ -277,14 +278,14 @@
 									class:btn-disabled={isCancelling}
 									disabled={isCancelling}
 									onclick={handleCancel}
-									title="Cancel the operation"
+									title={$uiText("ui.p2.cancel_the_operation" /* Cancel the operation */, "Cancel the operation")}
 								>
-									{isCancelling ? 'Cancelling...' : 'Cancel'}
+									{isCancelling ? $uiText("ui.ui.cancelling" /* Cancelling... */, "Cancelling...") : $uiText("common.cancel" /* Cancel */, "Cancel")}
 								</button>
 							{:else if $pasteSnackbar.phase === 'completed'}
 								{#if $pasteSnackbar.canUndo}
 									<button type="button" class="btn btn-sm btn-primary" onclick={handleUndo}>
-										Undo
+										{$uiText("recent.undo", "Undo")}
 									</button>
 								{/if}
 							{:else}
@@ -292,7 +293,7 @@
 									type="button"
 									class="btn btn-sm btn-ghost btn-circle"
 									onclick={handleClose}
-									aria-label="Close"
+									aria-label={$uiText("gs.close" /* Close */, "Close")}
 								>
 									<svg
 										xmlns="http://www.w3.org/2000/svg"

@@ -5,7 +5,7 @@ use super::{
     source_xml::SourceParagraph,
 };
 use crate::*;
-use casual_doc_model::v1::BlockNode;
+use casual_doc_model::v1::{BlockNode, InlineNode, SharedRunProperties};
 use std::ops::Range;
 
 const WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -27,11 +27,99 @@ pub(super) struct TextMapping {
     boundaries: Vec<usize>,
     texts: Option<Vec<String>>,
     reason: Option<String>,
+    styles: Vec<SharedRunProperties>,
+    odt_protected: Option<Vec<usize>>,
 }
 
 impl TextMapping {
+    pub fn odt(nodes: Vec<(Range<usize>, String)>, protected: Vec<usize>, boundaries: Vec<usize>) -> Self {
+        let nodes: Vec<_> = nodes.into_iter().map(|(range, text)| TextNode {
+            opening_end: range.start,
+            closing_start: range.end,
+            range,
+            space: None,
+            empty: false,
+            qname: String::new(),
+            text,
+        }).collect();
+        Self {
+            texts: Some(nodes.iter().map(|node| node.text.clone()).collect()),
+            nodes, boundaries, reason: None, styles: Vec::new(), odt_protected: Some(protected),
+        }
+    }
+
     pub fn available(&self) -> bool {
         self.reason.is_none() && self.texts.is_some()
+    }
+
+    // A native run can cover more than one XML node. Only bind nodes that
+    // fall entirely within a run, and leave protected boundaries untouched.
+    pub fn bind_styles(&mut self, inlines: &[InlineNode]) {
+        if !self.boundaries.is_empty() || self.nodes.len() < 2
+            || self.odt_protected.as_ref().is_some_and(|indices| !indices.is_empty())
+        {
+            return;
+        }
+        let mut nodes = self.nodes.iter().peekable();
+        let mut styles = Vec::new();
+        for inline in inlines {
+            let InlineNode::Run(run) = inline else { return };
+            let mut rest = run.text.as_str();
+            while !rest.is_empty() {
+                let Some(node) = nodes.next() else { return };
+                let Some(suffix) = rest.strip_prefix(&node.text) else { return };
+                rest = suffix;
+                styles.push(run.properties.clone());
+            }
+        }
+        if nodes.next().is_none() {
+            self.styles = styles;
+        }
+    }
+
+    // The native affinity can select the right XML node at a shared offset.
+    // Preserve the original node split unless its style disagrees with the
+    // edited run. Never move text across a protected source boundary.
+    pub fn align_styles(&mut self, inlines: &[InlineNode]) {
+        if self.styles.is_empty() { return; }
+        let Some(texts) = self.texts.as_mut() else { return };
+        let mut first = 0;
+        for inline in inlines {
+            let InlineNode::Run(run) = inline else { return };
+            let Some(relative) = self.styles[first..].iter().position(|s| s == &run.properties) else { return };
+            let index = first + relative;
+            let mut last = index + 1;
+            while last < self.styles.len() && self.styles[last] == run.properties {
+                last += 1;
+            }
+            for text in &mut texts[first..index] { text.clear(); }
+            if texts[index..last].concat() != run.text {
+                let mut rest = run.text.as_str();
+                for text in &mut texts[index..last - 1] {
+                    let prefix = rest.strip_prefix(text.as_str());
+                    if let Some(suffix) = prefix {
+                        rest = suffix;
+                    } else {
+                        text.clear();
+                    }
+                }
+                texts[last - 1] = rest.into();
+            }
+            first = last;
+        }
+        for text in &mut texts[first..] { text.clear(); }
+    }
+
+    pub fn odt_patches(&self, expected: &str) -> OfficeResult<Vec<(Range<usize>, String)>> {
+        let texts = self.texts.as_ref().filter(|texts| texts.concat() == expected)
+            .ok_or_else(|| risk("ODT source text mapping differs from the edited paragraph"))?;
+        if self.odt_protected.as_ref().is_some_and(|indices| indices.iter().any(|&i| self.nodes[i].text != texts[i])) {
+            return Err(risk("The edit would change a protected ODT space, tab or line break"));
+        }
+        Ok(self.nodes.iter().zip(texts)
+            .filter(|(node, text)| node.text != **text)
+            .map(|(node, text)| (node.range.clone(), text.clone()))
+            .collect())
     }
 
     pub fn update(&mut self, before: &str, after: &str, edits: &[(Range<usize>, String)]) {
@@ -90,7 +178,7 @@ impl TextMapping {
         };
         // CRITICAL for future agents: native text/revision is authoritative. A stale
         // mapping is invalidated, never guessed or sent to the semantic exporter.
-        if texts.concat() != before || after.contains(['\n', '\r', '\t']) {
+        if texts.concat() != before || self.odt_protected.is_none() && after.contains(['\n', '\r', '\t']) {
             self.texts = None;
             return;
         }
@@ -129,7 +217,9 @@ impl TextMapping {
         let mut target = None;
         for (i, text) in texts.iter_mut().enumerate() {
             let next = offset + text.len();
-            if target.is_none() && prefix >= offset && prefix <= next {
+            if target.is_none() && prefix >= offset && prefix <= next
+                && !self.odt_protected.as_ref().is_some_and(|indices| indices.contains(&i))
+            {
                 target = Some(i);
             }
             let from = prefix.saturating_sub(offset).min(text.len());
@@ -224,7 +314,7 @@ pub(super) fn inspect(
     });
     paragraphs
         .map(|paragraph| {
-            let mut mapping = TextMapping { nodes: Vec::new(), boundaries: Vec::new(), texts: None, reason: None };
+            let mut mapping = TextMapping { nodes: Vec::new(), boundaries: Vec::new(), texts: None, reason: None, styles: Vec::new(), odt_protected: None };
             if source.signed || source.protected || source.tracking || paragraph.ancestors().any(|n| n.has_tag_name((WORD, "sdt"))) {
                 mapping.reason = Some("Signed/protected packages, active change tracking and content-control text are not admitted for source-preserving edits".into());
             }
@@ -237,7 +327,7 @@ pub(super) fn inspect(
             let texts: Vec<_> = mapping.nodes.iter().map(|n| n.text.clone()).collect();
             let text = texts.concat();
             mapping.texts = Some(texts);
-            Ok(SourceParagraph { text, patch: None, preserves_spaces: true, docx: Some(mapping) })
+            Ok(SourceParagraph { text, mapping: Some(mapping) })
         }).collect()
 }
 

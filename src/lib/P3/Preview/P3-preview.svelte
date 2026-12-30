@@ -25,35 +25,42 @@ Logic is split across smaller files:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script module lang="ts">
+	import { appNativeMessage } from "../../../system-v1-0/native-messages";
 	// Shared across every mounted P3-preview (P3 panel, floating preview windows,
 	// FileViewPreview) — all live in one window, so svelte:window keydown fires in
 	// each instance. The last preview the user interacted with owns the Ctrl± zoom
 	// hotkeys; no other instance reacts to the same keypress (TXT steps docZoom,
 	// image kinds keep the fine zoom below).
 	let zoomOwnerEl: HTMLElement | null = null;
+	let handledPreviewFocusTick = 0;
+	// 🔍 SEARCH: "space full screen open request" - shared consumption counter for
+	// previewFullModeTick (p3.store): whichever mounted instance shows the p3 panel's
+	// previewPath claims the tick, same one-instance-wins rule as handledPreviewFocusTick.
+	let handledFullModeTick = 0;
 	function ownsZoom(el: HTMLElement | null): boolean {
 		return zoomOwnerEl === null || zoomOwnerEl === el;
 	}
 </script>
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { fileUrl } from './url';
 	import { kindOf, extOf, SAVE_FORMAT_EXTS, ALPHA_EXTS, CANVAS_NATIVE_EXTS } from './filetypes';
 	import { previewSettings } from '$lib/features/settings/settings-preview';
 	import { preview } from '$lib/settings/registry';
 	import { LRU } from './cache';
 	import { invoke } from '@tauri-apps/api/core';
+	import { invokeOp } from '$lib/tauri/invoke-op';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import CodeEditor from './code-editor.svelte';
-	import { dirtyFiles } from '$lib/shared/dirtyFiles.store';
-	import QuickDocx from './quickview/previewers/QuickDocx.svelte';
-	import OfficePreview from '$lib/office-v1-2/office-preview.svelte';
-	import OfficeCompatButton from '$lib/office-v1-2/office-compat-button.svelte';
-	import OfficeStatus from '$lib/office-v1-2/office-status.svelte';
+	import { defaultFontPx, fontFamily } from '$lib/office-v1-2/font-defaults';
+	import SectionsPanel from './sections-panel.svelte';
+	import { dirtyFiles, savedText } from '$lib/shared/dirtyFiles.store';
 	import type { OfficeStatusBarState, OfficeToolbarActions } from '$lib/office-v1-2/office-types';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
-	import { p3Actions, p3PdfViewer, previewFocusTick } from '$lib/P3/Preview/stores/p3.store';
-	import PdfV2Workspace from '$lib/features/pdf-js-v2/components/pdf-v2-workspace.svelte';
-	import { pdfFullModeStore, closePdfFullMode } from '$lib/features/pdf-js-v2/stores/pdf-full-mode.store';
+	import { p2PreviewImages, p3Actions, p3PdfCommandDraft, p3PdfViewer, p3PreviewPath, previewFocusTick, previewFullModeTick, selectFileAfterDelete, type PreviewNeighbors } from '$lib/P3/Preview/stores/p3.store';
+	import { currentPanelFocus } from '$lib/features/tabs/active-panel-store';
+	import { pdfFullModeStore, closePdfFullMode, openPdfFullMode, togglePdfFullMode } from '$lib/features/pdf-js-v2/stores/pdf-full-mode.store';
 	import { llog } from '$lib/system/logging/llog';
 	import NavigatorOverlay from '$lib/P3/Preview/navigator-overlay.svelte';
 	import CropOverlay from '$lib/P3/Preview/crop-overlay.svelte';
@@ -68,24 +75,39 @@ Logic is split across smaller files:
 	import { listDir } from '$lib/tauri/fs';
 	import { suppressWatcherRefresh } from '$lib/services/fsWatcher';
 	import { validatePortableName } from '$lib/shared/namePolicy';
+	import LockStatus from '$lib/office-v1-2/lock-status.svelte';
+	import { documentAccess, isDocumentArtifact } from '$lib/shared/document-lock';
 	import { isFile } from '$lib/shared/fs.wrapped';
 	import { deletedItems } from '$lib/shared/deletedItems.store';
-	import PdfWorkspace from '$lib/features/pdf-workspace/pdf-workspace.svelte';
+	import { isAbsolutePath } from '$lib/shared/path-id';
+	import { naturalCompare } from '$lib/folderTree/sort/buckets';
+	import { imageParentFolder, imageTrashBusy, redoImageTrash, trashImage, undoImageTrash } from './image-trash';
+	import ImageTrashButton from './image-trash-button.svelte';
+	import ImagePreviewError from './image-preview-error.svelte';
+	import ImageTrashHistoryButtons from './image-trash-history-buttons.svelte';
 	import { ZoomController } from './use-zoom.svelte';
 	import { TransformController } from './use-transform.svelte';
 	import PreviewToolbar from './preview-toolbar.svelte';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
+	import ArrowBtn from '$lib/ui/tpl/arrow-btn.svelte';
 	import RenderModeToggle from './render-mode-toggle.svelte';
 	import RenderedPreview from './rendered-preview.svelte';
 	import DocViewControls from './doc-view-controls.svelte';
+	import DocZoomDock from './doc-zoom-dock.svelte';
 	import Resizer from '$lib/features/resizer/resizer.svelte';
 	import { renderMarkdown } from './render-markdown';
 	import { fileUrlSlashed } from './url';
-	import { PAGE_W, PAGE_GAP } from './doc-pagination';
+	import { PAGE_W, PAGE_H, PAGE_GAP } from './doc-pagination';
 	import type { DocViewMode } from '$lib/features/settings/settings-preview';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import SaveDialog from '$lib/ui/tpl/save-dialog.svelte';
 	import NewFileDialog from './new-file-dialog.svelte';
+	import TextSaveCopy from './text-save-copy.svelte';
+	import DrawingSaveCopy from './drawing-save-copy.svelte';
 	import StraightenRuler from './straighten-ruler.svelte';
 	import PreviewContextMenu from './preview-context-menu.svelte';
+	import ConverterEntry from '$lib/file-converter/converter-v1-0/entry.svelte';
+	import { converter } from '$lib/file-converter/converter-v1-0/store.svelte';
 	import { openEnhancePanel } from './enhance-panel.store';
 	import { PdfZoomController } from './use-pdf-zoom.svelte.ts';
 	import { onMount } from 'svelte';
@@ -98,28 +120,24 @@ Logic is split across smaller files:
 	import { getDefaultFilesUpProjectName, getDocumentBaseContentSavePath, isFilesUpProjectPath, loadFilesUpDocument, resolveDocumentBaseContentCandidates, resolveDocumentBaseContentPath, saveFilesUpDocument } from './drawing/document-io';
 	import { createEmptyDocument, type FilesUpDocument } from './drawing/document-model';
 	import { hasUnsavedDrawingProjectChanges } from './drawing/project-preview-state';
-	import DrawingCanvas from './drawing/drawing-canvas.svelte';
-	import DrawingToolbarV2 from './drawing/drawing-toolbar-v2.svelte';
-	import DrawingObjectsPanel from './drawing/drawing-objects-panel.svelte';
 	import WorkspaceRulers from './drawing/workspace-rulers.svelte';
 	import WorkspaceGrid from './drawing/workspace-grid.svelte';
 	import WorkspaceGuides from './drawing/workspace-guides.svelte';
 	import { applyBitmapEraseOpsToContext } from './drawing/tools/bitmap-erase';
 	import { treeSelection } from '$lib/P2/store/selection.store';
 
-	// 🔍 SEARCH: "drawing canvas prop shim" | "panActive prop compatibility" - local component alias that keeps VS Code's transient prop diagnostics from rejecting new optional props.
-	// CRITICAL for next agent:
-	// 1) Runtime component is still the same DrawingCanvas implementation.
-	// 2) This shim is intentionally local to the preview until the editor/language-service cache picks up the updated child prop contract consistently.
-	// 3) do-not-break rule: preserve the exact prop names passed below, especially `panActive` for grab/grabbing cursor state.
-	const DrawingCanvasCompat: any = DrawingCanvas;
-
 	const WORKSPACE_RULER_SIZE = 20;
 
 	const log = createDebugLogger('P3Preview');
 	const SCOPE = 'ui' as const;
 
-	let { path = null }: { path?: string | null } = $props();
+	let { path = null, suspended = false, fromDocuments = false, showCloseButton = true,
+		imageTrashEnabled = false, imagePreviewEmpty = false, onclose, onback }: {
+		path?: string | null; suspended?: boolean; fromDocuments?: boolean; showCloseButton?: boolean;
+		imageTrashEnabled?: boolean; imagePreviewEmpty?: boolean;
+		onclose?: () => void; onback?: () => void;
+	} = $props();
+	const instanceId = $props.id();
 
 	// 🔍 SEARCH: "pdf compare other panel candidate" - resolves the focused PDF in P2 so PdfWorkspace can compare against the other panel without extra global lookups.
 	// CRITICAL for next agent:
@@ -165,20 +183,60 @@ Logic is split across smaller files:
 	let useCodeEditor = $state(false);
 	// CodeEditor instance (bind:this) — lets the toolbar Find button open its find popup.
 	let codeEditorRef: {
-		openFindWidget(withReplace?: boolean): void;
+		openFindWidget(withReplace?: boolean): boolean;
 		toggleFindWidget(): void;
 		focusEditor?(): void;
+		scrollToLine(line: number): void;
+		deleteLineRange(fromLine: number, toLineInclusive: number): void;
+		insertLinesAfter(afterLine: number, text: string): void;
 	} | null = $state(null);
 	// Mirrors the find widget's open state so the toolbar toggle can light up (Ctrl+F too).
 	let findOpen = $state(false);
+
+	export function openFileFind(): boolean {
+		return kind === 'text' && loadedTextPath === path && (codeEditorRef?.openFindWidget() ?? false);
+	}
+	// 🔍 SEARCH: "sections panel state" - left sections rail (md headings / txt blocks /
+	// 60-line pages) + caret line for the active-tile highlight.
+	let sectionsOpen = $state(false);
+	let textPages = $state<import('./doc-pagination').PageSlice[]>([]);
+	let textPageIndex = $state(0);
+	function focusThumbnail(current: boolean) {
+		const selector = current ? '[data-page-thumbnail][aria-current="page"]' : '[data-page-thumbnail]';
+		const tile = previewRootEl?.querySelector<HTMLElement>(selector);
+		if (!tile) return false;
+		tile.focus({ preventScroll: true });
+		tile.scrollIntoView({ block: 'nearest' });
+		return true;
+	}
+
+	$effect(() => {
+		if ($currentPanelFocus !== 'P3' || suspended) return;
+		void tick().then(() => {
+			if ($currentPanelFocus === 'P3' && sectionsOpen && !suspended) focusThumbnail(true);
+		});
+	});
+	async function toggleSections() {
+		sectionsOpen = !sectionsOpen;
+		if (!sectionsOpen) return;
+		await tick();
+		if (!focusThumbnail(true)) focusThumbnail(false);
+	}
+	let sectionsActiveLine = $state(1);
 	// 🔍 SEARCH: "editable text preview" - unsaved-changes tracking for the CodeMirror editor
 	let originalText = $state('');
 	// LF-normalized comparison copy (CodeMirror reports \n); computed once per load,
 	// never per keystroke.
 	let originalNormalized = '';
+	let textLocked = $state(false);
 	let textEditable = $state(false);
 	let docxPath: string | null = $state(null);
 	let officeDocPath: string | null = $state(null);
+	let officePath = $derived.by(() => {
+		if (kind === 'docx') return docxPath;
+		if (kind === 'officeDoc') return officeDocPath;
+		return null;
+	});
 	// Office-v1-2 navbar actions published by the embedded OfficeEditor (bound
 	// through OfficePreview) — drives the toolbar cluster + File-menu save items.
 	let officeActions = $state<OfficeToolbarActions | null>(null);
@@ -188,6 +246,7 @@ Logic is split across smaller files:
 	let pendingDrawingDocument = $state<DrawingControllerDocumentSnapshot | null>(null);
 	let pendingDrawingDocumentLoaded = $state(false);
 	let savedDrawingDocument = $state<DrawingControllerDocumentSnapshot | null>(null);
+	let drawingOriginal: string | undefined;
 	let drawingProjectSavePath = $state<string | null>(null);
 	let projectBaseImagePath = $state<string | null>(null);
 	let projectMissingBaseImagePath = $state<string | null>(null);
@@ -222,14 +281,30 @@ Logic is split across smaller files:
 	let assetToken = $state(0);
 	// Viewer area width (bind:clientWidth) — drives the Two-Pages "panel too narrow" fallback.
 	let viewerWidth = $state(0);
-	let renderedPreviewRef: { goToLine(line: number): void; getFirstVisibleLine(): number } | null = $state(null);
+	// Viewer-area height (excludes the status bar) — Fit to Height uses it in Page views.
+	let viewerHeight = $state(0);
+	// Pane wrappers for the font-zoom fit measurement: Source pane hosts the source
+	// CodeEditor; preview pane hosts RenderedPreview (Normal-view CodeEditor/article).
+	let sourcePaneEl: HTMLDivElement | null = $state(null);
+	let previewPaneEl: HTMLDivElement | null = $state(null);
+	// Dockable txt doc-view zoom bar (doc-zoom-dock.svelte): preview toolbar row =
+	// toolbar-center drop zone, preview status bar = statusbar-center/-right zones.
+	let docToolbarEl: HTMLDivElement | null = $state(null);
+	let docStatusBarEl: HTMLDivElement | null = $state(null);
+	let renderedPreviewRef: { goToLine(line: number, pageIndex?: number): void; getFirstVisibleLine(): number } | null = $state(null);
 
 	const docExt = $derived(path ? extOf(path) : '');
 	// html/svg render as one artifact — nothing to paginate; mode buttons hidden, zoom stays.
 	const docPaginatable = $derived(!['html', 'htm', 'svg'].includes(docExt));
-	const twoPagesDisabled = $derived(viewerWidth > 0 && viewerWidth < (2 * PAGE_W + PAGE_GAP) * docZoom + 24);
+	// Two Pages is offered whenever the panel can fit both pages at the SMALLEST zoom
+	// (50%, the setDocZoom clamp) — the click itself auto-fits zoom to the panel, so
+	// gating on the current zoom would disable the button in exactly the case the
+	// auto-fit exists for. Above that, zooming in past the fit falls back to Single.
+	const MIN_DOC_ZOOM = 0.5;
+	const twoPagesDisabled = $derived(viewerWidth > 0 && viewerWidth < (2 * PAGE_W + PAGE_GAP) * MIN_DOC_ZOOM + 24);
 	// Narrow panel: fall back to Single Page WITHOUT overwriting the stored 'two' preference.
 	const effectiveDocViewMode = $derived(docViewMode === 'two' && twoPagesDisabled ? 'single' : docViewMode);
+	const useTextPages = $derived(previewLayout !== 'source' && effectiveDocViewMode !== 'normal' && extOf(path || '') === 'txt');
 	// Source layout has no preview pane, so zoom switches meaning: text font size
 	// (doc-zoom slider drives the CodeEditor/pre font). Preview/Split keep the
 	// preview-pane semantics (font size in Normal, page scale in Single/Two).
@@ -245,6 +320,9 @@ Logic is split across smaller files:
 	let pdfInIframe = true;
 	let isPanning   = $state(false);
 	let isSpacePanHeld = $state(false);
+	// 🔍 SEARCH: "space tap toggles full screen" - true when the current Space hold was
+	// consumed by a viewport pan drag; a bare tap (no drag) toggles preview full screen on keyup.
+	let spacePanUsed = false;
 	let isHandToolPinned = $state(false);
 	let panStartX   = 0;
 	let panStartY   = 0;
@@ -257,14 +335,36 @@ Logic is split across smaller files:
 	let navPinned   = $state(false);
 	let isDeleting  = $state(false);
 	let noMoreFiles = $state(false);
+	let imageNavigation = $state<{ path: string; neighbors: PreviewNeighbors } | null>(null);
+	const imageNeighbors = $derived(imageNavigation?.path === path ? imageNavigation?.neighbors : undefined);
+	$effect(() => {
+		const currentPath = path;
+		if (suspended || !currentPath || kindOf(currentPath) !== 'image' || !isAbsolutePath(currentPath)) return;
+		const imageOrder = $p2PreviewImages;
+		let current = true;
+		void p3Actions.getPreviewNeighbors(currentPath, imageOrder).then((neighbors) => {
+			if (current) imageNavigation = { path: currentPath, neighbors };
+		}).catch((error) => {
+			if (!current) return;
+			imageNavigation = null;
+			log.error(SCOPE, 'imageNavigation', 'Failed to list adjacent images', { error });
+		});
+		return () => { current = false; };
+	});
+	const showImageTrash = $derived(imageTrashEnabled && (imagePreviewEmpty || (!!path && kindOf(path) === 'image')));
 	let imgLoadStart = 0;
 	let imageFallbackTried = $state(false);
+	let imageLoadFailed = $state(false);
 	let stylePopupAnchorX = $state(120);
 	let stylePopupAnchorY = $state(120);
 	let stylePopupOpenSignal = $state(0);
 	let stylePopupInitialAnchorSet = $state(false);
 	let drawingInspectorTab = $state<'style' | 'structure'>('style');
 	let showNewFileDialog = $state(false);
+	// 🔍 SEARCH: "text save as copy open" - File menu → Save As Copy for the CM text file
+	let textSaveCopyOpen = $state(false);
+	// 🔍 SEARCH: "drawing save as copy open" - File menu → Save As Copy for the drawing image
+	let drawingSaveCopyOpen = $state(false);
 	let imageSurfaceBgColor = $state('#ffffff');
 	let imageWorkspaceBgColor = $state('#d1d5db');
 	let imageHasTransparency = $state(false);
@@ -364,8 +464,8 @@ Logic is split across smaller files:
 			if (!cropToolbarOpened) {
 				// Mutual exclusion: close the floating rotate menu when crop opens
 				closeRotateMenu();
-				// Find the crop button in the toolbar for triggerRect
-				const cropBtn = document.querySelector('[aria-label="Crop"]') as HTMLElement | null;
+				// Find the crop button in the toolbar for triggerRect (stable attribute: its aria-label is translated)
+				const cropBtn = document.querySelector('[data-preview-tool="crop"]') as HTMLElement | null;
 				openCropToolbar({
 					applied: cropApplied,
 					callbacks: {
@@ -403,15 +503,71 @@ Logic is split across smaller files:
 	// Outer preview panel element — passed to RotateMenu as drag bounds
 	let previewRootEl: HTMLDivElement | null = $state(null);
 
-	// 🔍 SEARCH: "preview focus request" - openers (P2 Recent file open) bump
+	// 🔍 SEARCH: "preview focus request" - openers (P2/P3 openPreview, Recent) bump
 	// previewFocusTick so DOM focus lands ON the text (editor caret), not the
-	// clicked P2 row. Editor kinds get the caret; everything else focuses the
-	// root (tabindex=-1 below).
+	// clicked row. Text/code/md previews load asynchronously, so wait until the
+	// current path's CodeEditor mounts before focusing.
+	let pendingFocusTick = $state(0);
+	let loadedTextPath: string | null = $state(null);
 	$effect(() => {
-		if (!$previewFocusTick) return;
+		const t = $previewFocusTick;
+		if (!t || t === handledPreviewFocusTick) return;
+		if (path && $p3PreviewPath && path !== $p3PreviewPath) return;
+		pendingFocusTick = t;
+	});
+	// 🔍 SEARCH: "space full screen open request" - P2/P3 file lists (Space on the selected
+	// row) bump previewFullModeTick right before opening the preview; the instance showing
+	// the p3 panel's file consumes it and enters full screen directly.
+	// CRITICAL for next agent:
+	// 1) Source order matters: this effect must run BEFORE the pendingFocus effect below —
+	//    spaceOpenedFullMode decides editor-caret vs preview-root focus for text kinds,
+	//    or the Space that opened full screen would type into the file on the next press.
+	// 2) Always advance handledFullModeTick once claimed (shared module counter) even when
+	//    suspended — a stale tick must never full-screen an unrelated later open.
+	let spaceOpenedFullMode = false;
+	$effect(() => {
+		const t = $previewFullModeTick;
+		if (!t || t === handledFullModeTick) return;
+		if (!path || path !== $p3PreviewPath) return;
+		handledFullModeTick = t;
+		if (suspended) return;
+		spaceOpenedFullMode = true;
+		if (kind === 'pdf') {
+			openPdfFullMode();
+			return;
+		}
+		previewFullMode = true;
+	});
+	$effect(() => {
+		const t = pendingFocusTick;
+		if (!t || t === handledPreviewFocusTick || suspended || $currentPanelFocus !== 'P3') return;
+		// spaceOpenedFullMode (set by the effect above): the Space that opened full screen
+		// must land focus on the preview ROOT, not the text editor caret — or the next
+		// Space would type into the file instead of toggling full screen.
+		const wantsRootFocus = spaceOpenedFullMode;
+		spaceOpenedFullMode = false;
+		const expectsEditor = kind === 'text' && !error && !wantsRootFocus && (fromDocuments || $previewSettings?.code?.useCodeEditor !== false);
+		if (expectsEditor) {
+			if (text === null || loadedTextPath !== path || !useCodeEditor || !codeEditorRef?.focusEditor) return;
+			handledPreviewFocusTick = t;
+			pendingFocusTick = 0;
+			const ed = codeEditorRef;
+			const root = previewRootEl;
+			void tick().then(() => {
+				if (!root?.isConnected || suspended || $currentPanelFocus !== 'P3' || document.activeElement?.closest('[data-quick-view]')) return;
+				zoomOwnerEl = root;
+				if (!sectionsOpen || !focusThumbnail(true)) ed.focusEditor?.();
+			});
+			return;
+		}
+		if (kind === 'unknown' && path && !error) return;
+		handledPreviewFocusTick = t;
+		pendingFocusTick = 0;
+		const root = previewRootEl;
 		void tick().then(() => {
-			if (codeEditorRef?.focusEditor) codeEditorRef.focusEditor();
-			else previewRootEl?.focus();
+			if (!root?.isConnected || suspended || $currentPanelFocus !== 'P3' || document.activeElement?.closest('[data-quick-view]')) return;
+			zoomOwnerEl = root;
+			if (!sectionsOpen || !focusThumbnail(true)) root.focus({ preventScroll: true });
 		});
 	});
 
@@ -586,12 +742,12 @@ Logic is split across smaller files:
 	// ── Derived ──────────────────────────────────────────────────────────────
 	$effect(() => { if (path) noMoreFiles = false; });
 
-	// 🔍 SEARCH: "preview error auto-close" - snackbar + revert for all errors except office/flsup (which have inline UI)
+	// 🔍 SEARCH: "preview error auto-close" - snackbar + revert for all errors except flsup (which has inline UI)
 	// CRITICAL for next agent: kind/error are reactive; effect fires on any error change
 	$effect(() => {
-		if (!error || kind === 'office' || kind === 'flsup') return;
+		if (!error || kind === 'flsup') return;
 		const name = path?.split(/[\\/]/).pop() ?? '';
-		showSnackbar({ message: name ? `${name}: ${error}` : error, kind: 'error', actionLabel: 'Open Externally', onAction: openExternally, timeoutMs: 8000 });
+		showSnackbar({ message: name ? `${name}: ${error}` : error, kind: 'error', actionLabel: uiMessage("ui.copy.open_externally" /* Open Externally */, "Open Externally"), onAction: openExternally, timeoutMs: 8000 });
 		p3Actions.closePreview();
 	});
 
@@ -666,15 +822,12 @@ Logic is split across smaller files:
 		const el = imgEl;
 		if (!el) return;
 		const handleLoad = (e: Event) => onImageLoad(e);
-		const handleError = () => { void onImageError(); };
 		el.addEventListener('load', handleLoad);
-		el.addEventListener('error', handleError);
 		if (el.complete && el.naturalWidth > 0) {
 			onImageLoad();
 		}
 		return () => {
 			el.removeEventListener('load', handleLoad);
-			el.removeEventListener('error', handleError);
 		};
 	});
 
@@ -682,6 +835,8 @@ Logic is split across smaller files:
 		if (!savedDrawingDocument) return false;
 		return hasUnsavedDrawingProjectChanges(drawingCtl.serializeDocumentSnapshot(), savedDrawingDocument);
 	});
+	const imageEditPending = $derived(cropMode || projectDirty || tfmCtl.hasPendingChanges || tfmCtl.saveStatus === 'saving');
+	const canTrashImage = $derived(!!path && isAbsolutePath(path) && kindOf(path) === 'image' && !imageEditPending);
 
 	$effect(() => {
 		if (!shouldAutoEnterProjectDrawMode) return;
@@ -751,6 +906,7 @@ Logic is split across smaller files:
 	// effect_update_depth_exceeded (>1000 sync flush iterations). Explicit reloads
 	// (reloadAsync / reloadImageFast) bypass the effect and are unaffected.
 	let _lastEffectLoadedPath: string | null = null;
+	let _lastEffectFromDocuments = false;
 	$effect(() => {
 		if (!shouldReload) return;
 		if (newCanvasDraft && path === newCanvasDraft.virtualPath) {
@@ -773,8 +929,9 @@ Logic is split across smaller files:
 			skipNextReactiveReload = false;
 			return;
 		}
-		if (path === _lastEffectLoadedPath) return;
+		if (path === _lastEffectLoadedPath && fromDocuments === _lastEffectFromDocuments) return;
 		_lastEffectLoadedPath = path;
+		_lastEffectFromDocuments = fromDocuments;
 		loadPreview(path, s);
 	});
 
@@ -845,8 +1002,23 @@ Logic is split across smaller files:
 		llog('P3K', event, `mode=${editMode}`, `T:${PREVIEW_NUDGE_TRACE_ID} ${note}`);
 	}
 
+	function navigatePreviewSibling(direction: 1 | -1) {
+		if (kind === 'image' && imageNeighbors && !(direction === -1 ? imageNeighbors.previous : imageNeighbors.next)) return;
+		void guardUnsavedPreviewExit(() => p3Actions.previewSibling(direction), direction === -1 ? 'navigate-prev' : 'navigate-next');
+	}
+
+	// 🔍 SEARCH: "space toggle control guard" - interactive controls keep their native
+	// Space activation (buttons, checkboxes, links); only the bare preview surface toggles full screen.
+	function spaceToggleGuardTarget(target: EventTarget | null): boolean {
+		const el = target as HTMLElement | null;
+		return !!el?.closest?.('button, [role="button"], [role="checkbox"], a[href], label, input, textarea, select, [contenteditable="true"]');
+	}
+
 	function handlePreviewKeydown(e: KeyboardEvent) {
+		if (suspended || converter.menu || converter.view === 'popup') return;
 		const t = e.target as HTMLElement | null;
+		if (t?.closest?.('[data-quick-view]')) return;
+		if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && t?.closest?.('[data-folder-tree]')) return;
 		const isEditable = !!t && (
 			t.tagName === 'INPUT' ||
 			t.tagName === 'TEXTAREA' ||
@@ -866,6 +1038,22 @@ Logic is split across smaller files:
 				previewFullMode = false;
 				return;
 			}
+			// 🔍 SEARCH: "cm escape close preview" - Esc with the caret inside THIS preview's
+			// CodeMirror closes the preview. Layer-first rule: CM's keymap (code-editor.svelte)
+			// consumes Esc first to close the find widget / autocomplete (defaultPrevented),
+			// so only the fall-through Esc lands here — same guardUnsavedPreviewExit close as
+			// the non-editable path below.
+			if (
+				e.key === 'Escape' &&
+				!e.defaultPrevented &&
+				!previewFullMode &&
+				previewRootEl?.contains(t) &&
+				!!t?.closest('.cm-editor')
+			) {
+				e.preventDefault();
+				closeCurrentPreview();
+				return;
+			}
 			// TXT zoom with the caret inside THIS preview's editor: consume the key,
 			// or the WebView applies its app-wide zoom instead. Editables elsewhere
 			// (dialogs, other panels) are left untouched.
@@ -874,6 +1062,24 @@ Logic is split across smaller files:
 				docStepZoom(e.key === '-' ? -1 : 1);
 				return;
 			}
+			// Ctrl+F fallback inside THIS preview's editable (e.g., non-Latin keyboard layout where
+			// CodeMirror's key-based Mod-f doesn't match e.code === 'KeyF').
+			if (!e.defaultPrevented && previewRootEl?.contains(t) && txtFindHotkey(e) && openFileFind()) {
+				e.preventDefault();
+				return;
+			}
+			return;
+		}
+
+		// Text/code/md preview Ctrl+F when focus is in P3 preview (toolbar, root, RenderedPreview,
+		// or panel-active P3) rather than inside CodeMirror's contentEditable.
+		if (
+			!e.defaultPrevented &&
+			txtFindHotkey(e) &&
+			(previewRootEl?.contains(t) || $currentPanelFocus === 'P3') &&
+			openFileFind()
+		) {
+			e.preventDefault();
 			return;
 		}
 
@@ -891,6 +1097,38 @@ Logic is split across smaller files:
 			return;
 		}
 
+		// 🔍 SEARCH: "space toggles full screen" - bare Space toggles preview full screen,
+		// same as the toolbar's Full Screen icon (Esc keeps its layered-exit role).
+		// CRITICAL for next agent:
+		// 1) Editable targets returned above, so the caret inside CodeMirror keeps typing
+		//    spaces — full screen toggles only with focus on the preview surface itself.
+		// 2) Buttons/checkboxes/links keep their native Space activation.
+		// 3) Image kinds fall through to the space-pan arm below; tap-vs-hold is decided
+		//    on keyup (handlePreviewKeyup) so hold+drag keeps panning.
+		if (
+			e.code === 'Space' &&
+			!e.ctrlKey &&
+			!e.metaKey &&
+			!e.altKey &&
+			!e.shiftKey &&
+			!e.repeat &&
+			path &&
+			(previewRootEl?.contains(t) ||
+				(t === document.body && $currentPanelFocus === 'P3' && ownsZoom(previewRootEl))) &&
+			!spaceToggleGuardTarget(t)
+		) {
+			if (kind === 'pdf') {
+				e.preventDefault();
+				togglePdfFullMode();
+				return;
+			}
+			if (kind === 'text' || kind === 'docx' || kind === 'officeDoc') {
+				e.preventDefault();
+				previewFullMode = !previewFullMode;
+				return;
+			}
+		}
+
 		if (
 			e.code === 'Space' &&
 			!e.ctrlKey &&
@@ -899,6 +1137,7 @@ Logic is split across smaller files:
 			canShowImageViewport(kind, url, projectBaseImagePath)
 		) {
 			isSpacePanHeld = true;
+			if (!e.repeat) spacePanUsed = false;
 			e.preventDefault();
 			return;
 		}
@@ -1085,15 +1324,15 @@ Logic is split across smaller files:
 			) {
 				e.preventDefault();
 				if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-					void guardUnsavedPreviewExit(() => p3Actions.previewSibling(-1), 'navigate-prev');
+					navigatePreviewSibling(-1);
 				} else {
-					void guardUnsavedPreviewExit(() => p3Actions.previewSibling(1), 'navigate-next');
+					navigatePreviewSibling(1);
 				}
 				return;
 			}
 			if (e.key === 'Escape') {
 				e.preventDefault();
-				void guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'close');
+				closeCurrentPreview();
 			}
 			return;
 		}
@@ -1153,7 +1392,7 @@ Logic is split across smaller files:
 				return;
 			}
 			e.preventDefault();
-			void guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'close');
+			closeCurrentPreview();
 		} else if ((e.key === 'm' || e.key === 'M') && usesImageWorkspaceSurface(kind, projectBaseImagePath) && canUseNavigator) {
 			e.preventDefault();
 			navPinned = !navPinned;
@@ -1165,16 +1404,16 @@ Logic is split across smaller files:
 			zoomCtl.zoomForward();
 		} else if (e.key === 'ArrowLeft' && !tfmCtl.straightenOpen) {
 			e.preventDefault();
-			void guardUnsavedPreviewExit(() => p3Actions.previewSibling(-1), 'navigate-prev');
+			navigatePreviewSibling(-1);
 		} else if (e.key === 'ArrowRight' && !tfmCtl.straightenOpen) {
 			e.preventDefault();
-			void guardUnsavedPreviewExit(() => p3Actions.previewSibling(1), 'navigate-next');
+			navigatePreviewSibling(1);
 		} else if (e.key === 'ArrowDown' && !e.altKey) {
 			e.preventDefault();
-			void guardUnsavedPreviewExit(() => p3Actions.previewSibling(1), 'navigate-next');
+			navigatePreviewSibling(1);
 		} else if (e.key === 'ArrowUp' && !e.altKey) {
 			e.preventDefault();
-			void guardUnsavedPreviewExit(() => p3Actions.previewSibling(-1), 'navigate-prev');
+			navigatePreviewSibling(-1);
 		} else if (e.key === 'Home') {
 			e.preventDefault();
 			void guardUnsavedPreviewExit(() => p3Actions.previewFirst(), 'navigate-first');
@@ -1184,9 +1423,10 @@ Logic is split across smaller files:
 		} else if (e.key === '1' && e.ctrlKey) {
 			e.preventDefault();
 			zoomCtl.fitToScreen();
-		} else if (e.key === 'Delete' && !cropMode) {
+		} else if (e.key === 'Delete' && !cropMode && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey &&
+			(previewRootEl?.contains(t) || (t === document.body && $currentPanelFocus === 'P3' && ownsZoom(previewRootEl)))) {
 			e.preventDefault();
-			deleteCurrentImage();
+			if (!e.repeat) void deleteCurrentImage();
 		} else if ((e.key === 'd' || e.key === 'D') && !e.ctrlKey && !e.metaKey && !e.altKey && canDrawOnPreview(kind, url, projectBaseImagePath)) {
 			e.preventDefault();
 			if (drawMode) {
@@ -1230,7 +1470,27 @@ Logic is split across smaller files:
 			return;
 		}
 		if (e.code !== 'Space') return;
+		const wasPanHold = isSpacePanHeld;
 		isSpacePanHeld = false;
+		// 🔍 SEARCH: "space tap toggles full screen" - image previews: hold Space+drag pans
+		// (spacePanUsed set in beginViewportPan), a bare tap toggles full screen like the
+		// toolbar icon. CRITICAL for next agent: containment on the keyup target keeps other
+		// mounted P3-preview instances from toggling on the same keyup.
+		const tapToggles =
+			wasPanHold &&
+			!spacePanUsed &&
+			!e.ctrlKey &&
+			!e.metaKey &&
+			!e.altKey &&
+			!e.shiftKey &&
+			previewRootEl?.contains(e.target as Node | null) &&
+			!spaceToggleGuardTarget(e.target) &&
+			canShowImageViewport(kind, url, projectBaseImagePath);
+		spacePanUsed = false;
+		if (tapToggles) {
+			e.preventDefault();
+			previewFullMode = !previewFullMode;
+		}
 	}
 
 	// 🔍 SEARCH: "hand tool pan mode" | "space drag middle drag" - unify temporary and persistent canvas pan affordances in the preview surface
@@ -1247,6 +1507,8 @@ Logic is split across smaller files:
 		e.preventDefault();
 		e.stopPropagation();
 		isPanning = true;
+		// Pan drag during a Space hold consumes the key: its keyup must not toggle full screen.
+		if (isSpacePanHeld) spacePanUsed = true;
 		panSpeedMultiplier = speedMultiplier;
 		panPointerStartX = e.clientX;
 		panPointerStartY = e.clientY;
@@ -1446,7 +1708,7 @@ Logic is split across smaller files:
 			};
 		}
 
-		await saveFilesUpDocument(dest, project);
+		drawingOriginal = await saveFilesUpDocument(dest, project, dest === existingProjectPath ? drawingOriginal : undefined);
 		const currentSnapshot = documentToSnapshot(project);
 		pendingDrawingDocument = currentSnapshot;
 		pendingDrawingDocumentLoaded = true;
@@ -1485,7 +1747,7 @@ Logic is split across smaller files:
 		}
 
 		showMessageToast({
-			message: existingProjectPath ? 'Drawing project updated' : 'Drawing project saved'
+			message: existingProjectPath ? uiMessage("ui.copy.drawing_project_updated" /* Drawing project updated */, "Drawing project updated") : uiMessage("ui.copy.drawing_project_saved" /* Drawing project saved */, "Drawing project saved")
 		});
 		if (isVirtualDraft && path && path !== dest) {
 			p3Actions.openPreview(dest);
@@ -1532,7 +1794,7 @@ Logic is split across smaller files:
 	async function saveDrawingIntoCurrentImage(destPath?: string, options?: { flattenBg?: boolean; saveEditableCopy?: boolean }): Promise<boolean> {
 		const targetPath = destPath ?? path;
 		if (!targetPath || !canOverwriteDrawingImage(kind, targetPath)) {
-			showMessageToast({ message: 'Supported formats: JPG, PNG, WEBP, TIFF, GIF, PDF' });
+			showMessageToast({ message: uiMessage("ui.copy.supported_formats_jpg_png_webp_tiff_gif_pdf" /* Supported formats: JPG, PNG, WEBP, TIFF, GIF, PDF */, "Supported formats: JPG, PNG, WEBP, TIFF, GIF, PDF") });
 			return false;
 		}
 
@@ -1546,14 +1808,14 @@ Logic is split across smaller files:
 
 		const drawingSnapshot = drawingCtl.serializeDocumentSnapshot();
 		if (!hasUnsavedDrawingProjectChanges(drawingSnapshot, savedDrawingDocument)) {
-			showMessageToast({ message: 'No drawing changes to save' });
+			showMessageToast({ message: uiMessage("ui.copy.no_drawing_changes_to_save" /* No drawing changes to save */, "No drawing changes to save") });
 			return true;
 		}
 
 		try {
 			const stagedUrl = await buildEnhanceSourceUrl();
 			if (!stagedUrl) {
-				showMessageToast({ message: 'Could not prepare the image for saving' });
+				showMessageToast({ message: uiMessage("ui.copy.could_not_prepare_the_image_for_saving" /* Could not prepare the image for saving */, "Could not prepare the image for saving") });
 				return false;
 			}
 
@@ -1563,7 +1825,7 @@ Logic is split across smaller files:
 			canvas.height = baseImage.naturalHeight;
 			const ctx = canvas.getContext('2d');
 			if (!ctx) {
-				showMessageToast({ message: 'Could not create image export canvas' });
+				showMessageToast({ message: uiMessage("ui.copy.could_not_create_image_export_canvas" /* Could not create image export canvas */, "Could not create image export canvas") });
 				return false;
 			}
 
@@ -1688,7 +1950,7 @@ Logic is split across smaller files:
 			}
 			return true;
 		} catch (err) {
-			showMessageToast({ message: 'Could not save drawing into the image' });
+			showMessageToast({ message: uiMessage("ui.copy.could_not_save_drawing_into_the_image" /* Could not save drawing into the image */, "Could not save drawing into the image") });
 			log.error(SCOPE, 'drawing.saveImage', 'Failed to save drawing into current image', {
 				error: err,
 				path: targetPath ?? undefined
@@ -1715,7 +1977,7 @@ Logic is split across smaller files:
 			tfmCtl.resetForNewPath();
 			reload();
 		} catch (err) {
-			showMessageToast({ message: 'Could not restore image from backup' });
+			showMessageToast({ message: uiMessage("ui.copy.could_not_restore_image_from_backup" /* Could not restore image from backup */, "Could not restore image from backup") });
 			log.error(SCOPE, 'drawing.undo.restore', 'Failed to restore image from backup', {
 				error: err,
 				path: undoInfo.originalPath,
@@ -1746,7 +2008,7 @@ Logic is split across smaller files:
 			tfmCtl.resetForNewPath();
 			reload();
 		} catch (err) {
-			showMessageToast({ message: 'Could not re-apply restored changes' });
+			showMessageToast({ message: uiMessage("ui.copy.could_not_re_apply_restored_changes" /* Could not re-apply restored changes */, "Could not re-apply restored changes") });
 			log.error(SCOPE, 'drawing.redo.restore', 'Failed to re-apply drawing restore from backup', {
 				error: err,
 				path: redoInfo.originalPath,
@@ -1926,6 +2188,11 @@ Logic is split across smaller files:
 		}
 	}
 
+	function showImageLoadError() {
+		imageLoadFailed = true;
+		url = null;
+	}
+
 	async function onImageError() {
 		if (kind === 'flsup') {
 			projectMissingBaseImagePath = projectBaseImagePath;
@@ -1936,28 +2203,22 @@ Logic is split across smaller files:
 			url = null;
 			return;
 		}
-		if (!path || kind !== 'image' || imageFallbackTried) return;
-
-		const ext = extOf(path).toLowerCase();
-		if (ext !== 'tiff' && ext !== 'tif') return;
+		const filePath = path;
+		if (!filePath || kind !== 'image') return;
+		const ext = extOf(filePath);
+		if (imageFallbackTried || (ext !== 'tiff' && ext !== 'tif')) {
+			showImageLoadError();
+			return;
+		}
 
 		imageFallbackTried = true;
+		const token = currentToken;
 		try {
-			let thumb: { base64_png?: string; width?: number; height?: number } | null = null;
-
-			try {
-				thumb = await invoke<{ base64_png?: string; width?: number; height?: number }>('fs_get_thumbnail', {
-					path,
-					max_side: 2048
-				});
-			} catch {
-				thumb = await invoke<{ base64_png?: string; width?: number; height?: number }>('fs_get_thumbnail', {
-					path,
-					maxSide: 2048
-				});
-			}
-
-			const base64 = thumb?.base64_png;
+			const thumb = await invokeOp<{ base64_png?: string; width?: number; height?: number }>(
+				'fs_get_thumbnail', { path: filePath, maxSide: 2048 }, { opName: 'thumb.batch', panel: 'P3' }
+			).promise;
+			if (token !== currentToken || path !== filePath) return;
+			const base64 = thumb.base64_png;
 			if (!base64) throw new Error('TIFF fallback thumbnail is empty');
 
 			url = `data:image/png;base64,${base64}`;
@@ -1971,9 +2232,9 @@ Logic is split across smaller files:
 		} catch (fallbackErr) {
 			log.error(SCOPE, 'load.image.tiffFallback', 'TIFF fallback render failed', {
 				error: fallbackErr,
-				path
+				path: filePath
 			});
-			error = `TIFF fallback failed: ${String(fallbackErr)}`;
+			if (token === currentToken && path === filePath) showImageLoadError();
 		}
 	}
 
@@ -2042,9 +2303,11 @@ Logic is split across smaller files:
 		// Clear previous state
 		url = null;
 		text = null;
+		loadedTextPath = null;
 		html = null;
 		error = null;
 		info = null;
+		textLocked = false;
 		textEditable = false;
 		originalText = '';
 		metadata = null;
@@ -2054,8 +2317,10 @@ Logic is split across smaller files:
 		docxPath = null;
 		officeDocPath = null;
 		officeActions = null;
+		confirmOfficeClose = false;
 		officeStatus = null;
 		imageFallbackTried = false;
+		imageLoadFailed = false;
 		pendingDrawingDocument = null;
 		pendingDrawingDocumentLoaded = false;
 		projectBaseImagePath = null;
@@ -2076,10 +2341,14 @@ Logic is split across smaller files:
 			return;
 		}
 
+		if (isDocumentArtifact(filePath)) {
+			error = uiMessage('office.lock.artifact', 'Temporary and lock files cannot be previewed as documents.');
+			return;
+		}
 		if (isVirtualDraftPath(filePath)) {
 			const draft = newCanvasDraft && newCanvasDraft.virtualPath === filePath ? newCanvasDraft : null;
 			if (!draft) {
-				error = 'New canvas draft is no longer available.';
+				error = uiMessage("ui.copy.new_canvas_draft_is_no_longer_available" /* New canvas draft is no longer available. */, "New canvas draft is no longer available.");
 				return;
 			}
 			kind = 'flsup';
@@ -2106,8 +2375,8 @@ Logic is split across smaller files:
 		const token = ++currentToken;
 		log.debug(SCOPE, 'load', 'Preview token assigned', { token });
 
+		const rawKind = kindOf(filePath);
 		try {
-			const rawKind = kindOf(filePath);
 			// 🔍 SEARCH: "svg doc view routing" - svg joins the document view system
 			// (source/preview/split). kindOf still reports 'image' globally (icons, sorting);
 			// this override is local to the preview. Single write: assigning `kind` twice
@@ -2158,7 +2427,7 @@ Logic is split across smaller files:
 				settings.openExternallyIfBiggerMB &&
 				info.size > settings.openExternallyIfBiggerMB * 1024 * 1024
 			) {
-				error = `Large file (${mb(info.size)} MB). Consider opening externally.`;
+				error = uiMessage("ui.copy.large_file_mb_consider_opening_externally" /* Large file ({value1} MB). Consider opening externally. */, "Large file ({value1} MB). Consider opening externally.", { value1: (mb(info.size)) });
 				log.debug(SCOPE, 'load', 'File too large for preview', { error });
 				return;
 			}
@@ -2178,7 +2447,9 @@ Logic is split across smaller files:
 			}
 
 			if (kind === 'flsup') {
-				const doc = await loadFilesUpDocument(filePath);
+				const { doc, raw } = await loadFilesUpDocument(filePath);
+				if (token !== currentToken) return;
+				drawingOriginal = raw;
 				const baseContent = doc.baseContent;
 				if (baseContent?.kind === 'none') {
 					const bg = baseContent.backgroundColor ?? '#ffffff';
@@ -2257,7 +2528,7 @@ Logic is split across smaller files:
 			// Office documents — binary, cannot be rendered inline
 			if (kind === 'office') {
 				log.debug(SCOPE, 'load.office', 'Office document detected, skipping inline preview');
-				error = `Office document (.${extOf(filePath)}) cannot be previewed inline.`;
+				error = uiMessage("ui.copy.office_document_cannot_be_previewed_inline" /* Office document (.{value1}) cannot be previewed inline. */, "Office document (.{value1}) cannot be previewed inline.", { value1: (extOf(filePath)) });
 				return;
 			}
 
@@ -2268,7 +2539,7 @@ Logic is split across smaller files:
 				if (kind !== 'pdf') {
 					const lim = limitBytes(kind);
 					if (info.size > lim) {
-						error = `Too large to preview (${mb(info.size)} MB).`;
+						error = uiMessage("ui.copy.too_large_to_preview_mb" /* Too large to preview ({value1} MB). */, "Too large to preview ({value1} MB).", { value1: (mb(info.size)) });
 						log.debug(SCOPE, 'load.media', 'Media file too large', { error });
 						/* LLOG-T:PDF12:start */ llog('P3', 'LB', filePath ? filePath.replace(/\\/g, '/').split('/').pop() ?? '-' : '-', `bail=size mb=${mb(info.size)}`); /* LLOG-T:PDF12:end */
 						return;
@@ -2287,7 +2558,7 @@ Logic is split across smaller files:
 
 			// PDF pop-out (no iframe)
 			if (kind === 'pdf' && !pdfInIframe) {
-				error = 'PDF iframe disabled by settings.';
+				error = uiMessage("ui.copy.pdf_iframe_disabled_by_settings" /* PDF iframe disabled by settings. */, "PDF iframe disabled by settings.");
 				log.debug(SCOPE, 'load.pdf', 'PDF iframe disabled');
 				/* LLOG-T:PDF12:start */ llog('P3', 'LB', filePath ? filePath.replace(/\\/g, '/').split('/').pop() ?? '-' : '-', 'bail=no-iframe'); /* LLOG-T:PDF12:end */
 				return;
@@ -2300,6 +2571,7 @@ Logic is split across smaller files:
 			log.debug(SCOPE, 'load.text', 'Text loading params', { ext, limit: lim, sizeMB: mb(lim) });
 
 			const content = await loadTextSmart(filePath, lim);
+			const access = await documentAccess(filePath).catch(() => false);
 			log.debug(SCOPE, 'load.text', 'Text content loaded', {
 				length: content.length,
 				preview: content.substring(0, 100) + '...'
@@ -2310,11 +2582,26 @@ Logic is split across smaller files:
 				return;
 			}
 
+			// 🔍 SEARCH: "binary guard text fallback" - unknown extensions route to the text
+			// editor (filetypes.kindOf), so binary files (.exe/.zip/…) arrive here too.
+			// read_text_slice is lossy UTF-8: a NUL byte means binary — refuse the preview
+			// instead of showing garbage the editor would happily save back over the file.
+			if (content.includes('\u0000')) {
+				if (rawKind === 'image') {
+					showImageLoadError();
+					return;
+				}
+				error = uiMessage("ui.copy.binary_file_cannot_preview_as_text" /* Binary file — cannot preview as text. */, "Binary file — cannot preview as text.");
+				log.debug(SCOPE, 'load.text', 'Binary content detected, refusing text preview');
+				return;
+			}
+
 			// 🔍 SEARCH: "doc view hydration" - live mirror for the preview pane + per-ext
 			// view mode/zoom preferences (Source is always the default layout on open).
 			liveText = content;
 			assetToken = token;
 			hydrateDocView(ext);
+			if (fromDocuments && ext === 'svg') previewLayout = 'preview';
 
 			// 🔍 SEARCH: "editable text routing" - md/text/code files open in the EDITABLE
 			// CodeMirror editor; the legacy read-only <pre> only serves when the user
@@ -2324,13 +2611,15 @@ Logic is split across smaller files:
 			//    truncates at the byte limit; saving a truncated buffer would destroy data.
 			// 2) `content` may come from the dirtyFiles cache (unsaved edits) — then
 			//    originalText comes from the same cache entry so revert-detection works.
-			if (settings?.code?.useCodeEditor !== false) {
+			if (fromDocuments || settings?.code?.useCodeEditor !== false) {
 				const dirty = dirtyFiles.peek(filePath);
 				originalText = dirty ? dirty.original : content;
 				originalNormalized = originalText.replace(/\r\n/g, '\n');
 				text = content;
-				textEditable = Boolean(dirty) || (info?.size ?? Infinity) <= lim;
+				textLocked = !access;
+				textEditable = !textLocked && (Boolean(dirty) || (info?.size ?? Infinity) <= lim);
 				useCodeEditor = true;
+				loadedTextPath = filePath;
 				log.debug(SCOPE, 'load.codeEditor', 'Editable code editor mode', {
 					ext,
 					editable: textEditable
@@ -2349,9 +2638,11 @@ Logic is split across smaller files:
 
 			log.debug(SCOPE, 'load', 'Preview load completed successfully');
 		} catch (e) {
-			if (token === currentToken) {
-				error = String(e);
-				log.error(SCOPE, 'load.error', 'Preview load failed', { error });
+			if (token === currentToken && path === filePath) {
+				const message = appNativeMessage(e, String(e));
+				if (rawKind === 'image') showImageLoadError();
+				else error = message;
+				log.error(SCOPE, 'load.error', 'Preview load failed', { error: message });
 				/* LLOG-T:PDF12:start */ llog('P3', 'LE', filePath ? filePath.replace(/\\/g, '/').split('/').pop() ?? '-' : '-', String(e).slice(0, 160)); /* LLOG-T:PDF12:end */
 			} else {
 				log.debug(SCOPE, 'load.error', 'Preview load failed but token outdated, ignoring');
@@ -2409,12 +2700,56 @@ Logic is split across smaller files:
 		setDocZoom((Math.round((docZoom * 100 + direction * 10) / 10) * 10) / 100);
 	}
 
+	// 🔍 SEARCH: "doc fit width height" - status-bar Fit to Width / Fit to Height.
+	// Page views: zoom from the known page geometry (viewport minus the same 24px
+	// margin the Two-Pages auto-fit in setDocViewMode uses). Normal view / Source
+	// layout: zoom is font size and content px scale linearly with it, so measure
+	// the live content at the current zoom and rescale by viewport/measure.
+	function docFitZoom(axis: 'w' | 'h') {
+		if (previewLayout !== 'source' && effectiveDocViewMode !== 'normal') {
+			const avail = (axis === 'w' ? viewerWidth : viewerHeight) - 24;
+			const natural =
+				axis === 'w'
+					? effectiveDocViewMode === 'two'
+						? 2 * PAGE_W + PAGE_GAP
+						: PAGE_W
+					: PAGE_H;
+			if (avail > 0) setDocZoom(Math.round((avail / natural) * 100) / 100);
+			return;
+		}
+		const pane = previewLayout === 'source' ? sourcePaneEl : previewPaneEl;
+		const scroller = pane?.querySelector<HTMLElement>('.cm-scroller');
+		const content =
+			pane?.querySelector<HTMLElement>('.cm-content') ??
+			pane?.querySelector<HTMLElement>('article') ??
+			pane?.querySelector<HTMLElement>('pre');
+		const avail =
+			axis === 'w'
+				? scroller?.clientWidth ?? pane?.clientWidth ?? 0
+				: scroller?.clientHeight ?? pane?.clientHeight ?? 0;
+		const size = axis === 'w' ? content?.scrollWidth ?? 0 : content?.scrollHeight ?? 0;
+		if (avail > 0 && size > 0) setDocZoom(Math.round(docZoom * (avail / size) * 100) / 100);
+	}
+
 	function txtZoomHotkey(e: KeyboardEvent): boolean {
 		return (
 			kind === 'text' &&
 			text !== null &&
 			(e.ctrlKey || e.metaKey) &&
 			(e.key === '+' || e.key === '=' || e.key === '-') &&
+			ownsZoom(previewRootEl)
+		);
+	}
+
+	function txtFindHotkey(e: KeyboardEvent): boolean {
+		return (
+			kind === 'text' &&
+			text !== null &&
+			useCodeEditor &&
+			(e.ctrlKey || e.metaKey) &&
+			!e.altKey &&
+			!e.shiftKey &&
+			(e.key.toLowerCase() === 'f' || e.code === 'KeyF') &&
 			ownsZoom(previewRootEl)
 		);
 	}
@@ -2461,7 +2796,7 @@ Logic is split across smaller files:
 		// dirtyFiles store; reverting to the original text clears the dirty mark again.
 		function onCodeChange(value: string) {
 			const p = path;
-			if (!p || text === null) return;
+			if (!p || text === null || !textEditable) return;
 			liveText = value; // document view preview renders unsaved edits
 			if (value === originalNormalized) {
 				dirtyFiles.clear(p);
@@ -2476,6 +2811,15 @@ Logic is split across smaller files:
 			void dirtyFiles.save(p);
 		}
 
+		$effect(() => {
+			const saved = $savedText;
+			if (!saved) return;
+			textCache.set(saved.path, saved.contents);
+			if (untrack(() => loadedTextPath) !== saved.path) return;
+			originalText = saved.contents;
+			originalNormalized = saved.contents.replace(/\r\n/g, '\n');
+		});
+
 		function openExternally() {
 		const targetPath = path && !isVirtualDraftPath(path) ? path : drawingProjectSavePath;
 		if (targetPath && !isVirtualDraftPath(targetPath)) {
@@ -2484,7 +2828,7 @@ Logic is split across smaller files:
 			);
 			return;
 		}
-		showMessageToast({ message: 'Save the project first' });
+		showMessageToast({ message: uiMessage("ui.copy.save_the_project_first" /* Save the project first */, "Save the project first") });
 	}
 
 	async function openInNewWindow() {
@@ -2502,7 +2846,7 @@ Logic is split across smaller files:
 			);
 			return;
 		}
-		showMessageToast({ message: 'Save the project first' });
+		showMessageToast({ message: uiMessage("ui.copy.save_the_project_first" /* Save the project first */, "Save the project first") });
 	}
 
 	function revealProjectAssetLocation() {
@@ -2523,9 +2867,9 @@ Logic is split across smaller files:
 		if (!targetPath) return;
 		try {
 			await copyToClipboard(targetPath);
-			showMessageToast({ message: 'Project image path copied' });
+			showMessageToast({ message: uiMessage("ui.copy.project_image_path_copied" /* Project image path copied */, "Project image path copied") });
 		} catch (err) {
-			showMessageToast({ message: 'Could not copy project image path' });
+			showMessageToast({ message: uiMessage("ui.copy.could_not_copy_project_image_path" /* Could not copy project image path */, "Could not copy project image path") });
 			log.error(SCOPE, 'clipboard.projectAsset', 'Failed to copy project image path', {
 				error: err,
 				targetPath
@@ -2536,7 +2880,7 @@ Logic is split across smaller files:
 	async function relinkMissingProjectBaseImage() {
 		const projectPath = drawingProjectSavePath ?? (path && isFilesUpProjectPath(path) ? path : null);
 		if (!projectPath) {
-			showMessageToast({ message: 'Save the drawing as a project before relinking the base image' });
+			showMessageToast({ message: uiMessage("ui.copy.save_the_drawing_as_a_project_before_relinking_the_base" /* Save the drawing as a project before relinking the base image */, "Save the drawing as a project before relinking the base image") });
 			return;
 		}
 
@@ -2547,13 +2891,13 @@ Logic is split across smaller files:
 		if (!nextPath) return;
 
 		if (kindOf(nextPath) !== 'image') {
-			showMessageToast({ message: 'Please enter the path to an image file' });
+			showMessageToast({ message: uiMessage("ui.copy.please_enter_the_path_to_an_image_file" /* Please enter the path to an image file */, "Please enter the path to an image file") });
 			return;
 		}
 
 		try {
 			await invoke<{ size: number }>('get_file_info', { path: nextPath });
-			const project = await loadFilesUpDocument(projectPath);
+			const { doc: project, raw } = await loadFilesUpDocument(projectPath);
 			project.baseContent = {
 				...(project.baseContent ?? { kind: 'image' as const }),
 				kind: project.baseContent?.kind === 'reference-image' ? 'reference-image' : 'image',
@@ -2563,16 +2907,16 @@ Logic is split across smaller files:
 				height: project.baseContent?.height
 			};
 
-			await saveFilesUpDocument(projectPath, project);
+			drawingOriginal = await saveFilesUpDocument(projectPath, project, raw);
 			projectBaseImagePath = nextPath;
 			projectMissingBaseImagePath = null;
 			projectLoadError = null;
 			error = null;
 			url = fileUrl(nextPath) + `?v=${Date.now()}`;
-			showMessageToast({ message: 'Project base image relinked' });
+			showMessageToast({ message: uiMessage("ui.copy.project_base_image_relinked" /* Project base image relinked */, "Project base image relinked") });
 			reload();
 		} catch (err) {
-			showMessageToast({ message: 'Could not relink project base image' });
+			showMessageToast({ message: uiMessage("ui.copy.could_not_relink_project_base_image" /* Could not relink project base image */, "Could not relink project base image") });
 			log.error(SCOPE, 'project.relink', 'Failed to relink project base image', {
 				error: err,
 				projectPath,
@@ -2596,6 +2940,8 @@ Logic is split across smaller files:
 		return new Promise((resolve) => {
 			if (!path) { resolve(); return; }
 			const token = ++currentToken;
+			imageFallbackTried = false;
+			imageLoadFailed = false;
 			url = fileUrl(path) + `?v=${token}`;
 			imgLoadStart = performance.now();
 			// Resolve immediately — the <img> onload handler already runs via onImageLoad
@@ -2666,21 +3012,21 @@ Logic is split across smaller files:
 			const sourceExt = extOf(fileName).toLowerCase();
 
 			showMessageToast({
-				message: 'Save changes?',
-				details: 'Keep changes or leave without saving?',
+				message: uiMessage("ui.copy.save_changes" /* Save changes? */, "Save changes?"),
+				details: uiMessage("ui.copy.keep_changes_or_leave_without_saving" /* Keep changes or leave without saving? */, "Keep changes or leave without saving?"),
 				extraLine: isPlainImageDrawing && canOverwrite ? 'Also Keep editable copy (.flsup)' : undefined,
 				timeoutMs: 0,
 				dismissible: true,
 				input: isPlainImageDrawing && canOverwrite ? {
 					valueRef: inputRef,
-					placeholder: 'File name',
+					placeholder: uiMessage("ui.pdf_js_v2.file_name" /* File name */, "File name"),
 					validate: (v) => {
 						const r = validatePortableName(v.trim(), 'file');
 						const err = r.issues.find(i => i.severity === 'error');
-						if (err?.code === 'empty') return 'Enter the file name.';
-						if (err) return 'The name is restricted. Use another name.';
+						if (err?.code === 'empty') return $uiText("ui.copy.enter_the_file_name" /* Enter the file name. */, "Enter the file name.");
+						if (err) return $uiText("ui.copy.the_name_is_restricted_use_another_name" /* The name is restricted. Use another name. */, "The name is restricted. Use another name.");
 						const destExt = extOf(v.trim());
-						if (destExt && !SAVE_FORMAT_EXTS.has(destExt)) return 'Unsupported format. Choose another.';
+						if (destExt && !SAVE_FORMAT_EXTS.has(destExt)) return $uiText("ui.copy.unsupported_format_choose_another" /* Unsupported format. Choose another. */, "Unsupported format. Choose another.");
 						return null;
 					},
 					onInput: () => { existsConfirmPending = false; transparencyConfirmPending = false; },
@@ -2688,21 +3034,21 @@ Logic is split across smaller files:
 				} : undefined,
 				checkbox: isPlainImageDrawing && canOverwrite ? {
 					valueRef: checkboxRef,
-					label: 'Also Keep editable copy (.flsup)',
-					title: 'Save a .flsup project file alongside the image for future editing'
+					label: uiMessage("ui.copy.also_keep_editable_copy_flsup" /* Also Keep editable copy (.flsup) */, "Also Keep editable copy (.flsup)"),
+					title: uiMessage("ui.copy.save_a_flsup_project_file_alongside_the_image_for_future" /* Save a .flsup project file alongside the image for future editing */, "Save a .flsup project file alongside the image for future editing")
 				} : undefined,
 				secondaryCheckbox: {
 					valueRef: hideDialogRef,
-					label: 'Do not show dialog again.',
-					title: 'Skip this Save changes dialog next time and discard unsaved preview changes'
+					label: uiMessage("ui.copy.do_not_show_dialog_again" /* Do not show dialog again. */, "Do not show dialog again."),
+					title: uiMessage("ui.copy.skip_this_save_changes_dialog_next_time_and_discard_unsaved" /* Skip this Save changes dialog next time and discard unsaved preview changes */, "Skip this Save changes dialog next time and discard unsaved preview changes")
 				},
 				actions: [
 					{
-						label: isPlainImageDrawing ? 'Save' : (drawingProjectSavePath ? 'Save Project' : 'Save Project As'),
+						label: isPlainImageDrawing ? uiMessage("common.save" /* Save */, "Save") : (drawingProjectSavePath ? 'Save Project' : 'Save Project As'),
 						intent: 'primary',
 						autofocus: true,
 						disabled: isPlainImageDrawing && !canOverwrite,
-						title: isPlainImageDrawing ? 'Save the image with markup (backup to .filesUp-tmp/draw/)' : 'Save the drawing project file (backup to .filesUp-tmp/draw/)',
+						title: isPlainImageDrawing ? uiMessage("ui.copy.save_the_image_with_markup_backup_to_filesup_tmp_draw" /* Save the image with markup (backup to .filesUp-tmp/draw/) */, "Save the image with markup (backup to .filesUp-tmp/draw/)") : uiMessage("ui.copy.save_the_drawing_project_file_backup_to_filesup_tmp_draw" /* Save the drawing project file (backup to .filesUp-tmp/draw/) */, "Save the drawing project file (backup to .filesUp-tmp/draw/)"),
 						onClick: async () => {
 							if (isPlainImageDrawing && canOverwrite) {
 								const name = inputRef.value.trim();
@@ -2757,8 +3103,8 @@ Logic is split across smaller files:
 						}
 					}
 				},
-					{ label: "Don't Save", intent: 'neutral', title: 'Exit without keeping changes', onClick: () => finish({ choice: 'dont-save' }) },
-					{ label: 'Cancel', intent: 'neutral', title: 'Stay in editor', onClick: () => finish({ choice: 'cancel' }) }
+					{ label: uiMessage("ui.copy.don_t_save" /* Don't Save */, "Don't Save"), intent: 'neutral', title: uiMessage("ui.copy.exit_without_keeping_changes" /* Exit without keeping changes */, "Exit without keeping changes"), onClick: () => finish({ choice: 'dont-save' }) },
+					{ label: uiMessage("common.cancel" /* Cancel */, "Cancel"), intent: 'neutral', title: uiMessage("ui.copy.stay_in_editor" /* Stay in editor */, "Stay in editor"), onClick: () => finish({ choice: 'cancel' }) }
 				],
 				onDismiss: () => finish({ choice: 'cancel' })
 			});
@@ -2778,6 +3124,67 @@ Logic is split across smaller files:
 		}
 
 		await saveCurrentDrawingProject();
+	}
+
+	// 🔍 SEARCH: "drawing save from menu" - File-menu Save opens the Save-changes dialog when
+	// there are unsaved drawing changes; a clean image saves directly (no-op toast when nothing changed).
+	async function saveDrawingImageFromMenu(): Promise<void> {
+		const snapshot = drawingCtl.serializeDocumentSnapshot();
+		if (savedDrawingDocument && hasUnsavedDrawingProjectChanges(snapshot, savedDrawingDocument)) {
+			await openDrawingSaveChangesDialog();
+			return;
+		}
+		await saveDrawingIntoCurrentImage();
+	}
+
+	// 🔍 SEARCH: "drawing save copy as convert" - File-menu Save As Copy for drawing images
+	// CRITICAL for next agent: unsaved drawing changes render through the existing save pipeline
+	// (saveDrawingIntoCurrentImage encodes by destination extension — its own converter);
+	// a clean image converts through the same Rust commands that pipeline already uses
+	// (copy_file for same-format, save_image_as_pdf for PDF, resize_image for the rest).
+	async function saveDrawingImageCopyAs(destPath: string, targetFormat: string): Promise<void> {
+		const snapshot = drawingCtl.serializeDocumentSnapshot();
+		if (savedDrawingDocument && hasUnsavedDrawingProjectChanges(snapshot, savedDrawingDocument)) {
+			await saveDrawingIntoCurrentImage(destPath);
+			return;
+		}
+		if (!path) return;
+		const ext = targetFormat.toLowerCase();
+		const sourceExt = extOf(path).toLowerCase();
+		const sameFormat =
+			ext === sourceExt || (ext === 'jpg' && sourceExt === 'jpeg') || (ext === 'tiff' && sourceExt === 'tif');
+		try {
+			if (sameFormat) {
+				await invoke('copy_file', { source: path, destination: destPath });
+				return;
+			}
+			const width = metadata?.width || zoomCtl.natW;
+			const height = metadata?.height || zoomCtl.natH;
+			if (!width || !height) {
+				showMessageToast({ message: uiMessage("ui.copy.save_failed" /* Save failed */, "Save failed") });
+				return;
+			}
+			if (ext === 'pdf') {
+				await invoke('save_image_as_pdf', {
+					srcPath: path,
+					destPath: destPath,
+					width,
+					height,
+					quality: 'high'
+				});
+			} else {
+				await invoke('resize_image', {
+					srcPath: path,
+					destPath: destPath,
+					width,
+					height,
+					format: ext.toUpperCase(),
+					quality: 'high'
+				});
+			}
+		} catch {
+			showMessageToast({ message: uiMessage("ui.copy.save_failed" /* Save failed */, "Save failed") });
+		}
 	}
 
 	async function promptSaveAfterGradientApply(): Promise<void> {
@@ -2824,15 +3231,15 @@ Logic is split across smaller files:
 			};
 
 			showMessageToast({
-				message: tWithFallback('preview.unsaved.title'),
-				details: tWithFallback('preview.unsaved.details'),
+				message: tWithFallback('preview.unsaved.title' /* You have unsaved preview edits. */),
+				details: tWithFallback('preview.unsaved.details' /* Choose what to do before leaving this file. */),
 				timeoutMs: 0,
 				dismissible: true,
 				actions: [
-					{ label: tWithFallback('preview.unsaved.action.save'), intent: 'primary', autofocus: true, onClick: () => finish('save') },
-					{ label: tWithFallback('preview.unsaved.action.save_copy'), intent: 'neutral', onClick: () => finish('save-copy') },
-					{ label: tWithFallback('preview.unsaved.action.discard'), intent: 'danger', onClick: () => finish('discard') },
-					{ label: tWithFallback('preview.unsaved.action.cancel'), intent: 'neutral', onClick: () => finish('cancel') }
+					{ label: tWithFallback('preview.unsaved.action.save' /* Save */), intent: 'primary', autofocus: true, onClick: () => finish('save') },
+					{ label: tWithFallback('preview.unsaved.action.save_copy' /* Save as copy */), intent: 'neutral', onClick: () => finish('save-copy') },
+					{ label: tWithFallback('preview.unsaved.action.discard' /* Discard */), intent: 'danger', onClick: () => finish('discard') },
+					{ label: tWithFallback('preview.unsaved.action.cancel' /* Cancel */), intent: 'neutral', onClick: () => finish('cancel') }
 				],
 				onDismiss: () => finish('cancel')
 			});
@@ -2905,10 +3312,10 @@ Logic is split across smaller files:
 			if (!dest) return false;
 			await invoke('copy_file', { source: path, destination: dest });
 			await tfmCtl.commitSave(dest);
-			showMessageToast({ message: tWithFallback('preview.unsaved.saved_copy_ok') });
+			showMessageToast({ message: tWithFallback('preview.unsaved.saved_copy_ok' /* Saved edited copy. */) });
 			return true;
 		} catch (e) {
-			showMessageToast({ message: tWithFallback('preview.unsaved.saved_copy_failed') });
+			showMessageToast({ message: tWithFallback('preview.unsaved.saved_copy_failed' /* Could not save edited copy. */) });
 			return false;
 		}
 	}
@@ -2953,7 +3360,7 @@ Logic is split across smaller files:
 		if (choice === 'save') {
 			await tfmCtl.commitSave();
 			if (tfmCtl.hasPendingChanges) {
-				showMessageToast({ message: tWithFallback('preview.unsaved.save_failed') });
+				showMessageToast({ message: tWithFallback('preview.unsaved.save_failed' /* Could not save changes. */) });
 				return;
 			}
 			await action();
@@ -2964,6 +3371,59 @@ Logic is split across smaller files:
 			if (!ok) return;
 			await action();
 		}
+	}
+
+	let pendingTreeImagePath: string | null = null;
+
+	export async function followTreeImage(nextPath: string, replacePath = p3Actions.replacePreviewPath) {
+		const currentPath = path;
+		if (suspended || fromDocuments || !currentPath) return;
+		if (kindOf(currentPath) !== 'image' || kindOf(nextPath) !== 'image') return;
+		if (pendingTreeImagePath !== null) {
+			pendingTreeImagePath = nextPath;
+			return;
+		}
+		if (nextPath === currentPath) return;
+
+		pendingTreeImagePath = nextPath;
+		try {
+			await guardUnsavedPreviewExit(() => {
+				if (pendingTreeImagePath && !suspended && previewRootEl?.isConnected) {
+					replacePath(currentPath, pendingTreeImagePath);
+				}
+			}, 'tree-focus');
+		} finally {
+			pendingTreeImagePath = null;
+		}
+	}
+
+	let confirmOfficeClose = $state(false);
+	async function finishOfficeClose(choice: 'save' | 'discard'): Promise<boolean> {
+		const actions = officeActions;
+		const closingPath = path;
+		if (!actions || !await actions.resolveClose(choice)) return false;
+		if (path !== closingPath || !confirmOfficeClose) return false;
+		confirmOfficeClose = false;
+		closeCurrentPreview();
+		return true;
+	}
+
+	export function closeCurrentPreview() {
+		if (confirmOfficeClose) return;
+		if (docExt === 'odt' && officeActions?.modified) {
+			confirmOfficeClose = true;
+			return;
+		}
+		void guardUnsavedPreviewExit(onclose ?? (() => p3Actions.closePreview()), 'close');
+	}
+
+	function backFromPreview() {
+		if (!onback) return;
+		const navigateBack = onback;
+		void guardUnsavedPreviewExit(() => {
+			if (kind === 'pdf' && $pdfFullModeStore.visible) closePdfFullMode();
+			navigateBack();
+		}, 'back');
 	}
 
 	// 🔍 SEARCH: "enhance staged source" - render current preview transforms into in-memory image for Enhance panel
@@ -3159,8 +3619,19 @@ Logic is split across smaller files:
 			await guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'delete-draft');
 			return;
 		}
-		isDeleting = true;
 		const deletedPath = path;
+		const neighbors = imageNeighbors;
+		if (showImageTrash) {
+			if (!canTrashImage || $imageTrashBusy) return;
+			isDeleting = true;
+			try {
+				if (await trashImage(deletedPath)) await navigateAfterDelete(deletedPath, true, neighbors);
+			} finally {
+				isDeleting = false;
+			}
+			return;
+		}
+		isDeleting = true;
 		const fileName = deletedPath.split(/[/\\]/).pop() ?? null;
 		const summary: DeleteSelectionSummary = {
 			paths: [deletedPath],
@@ -3176,43 +3647,56 @@ Logic is split across smaller files:
 				context: { getNodeFromCache: () => undefined }
 			});
 			if (outcome.outcome === 'deleted') {
-				await navigateAfterDelete(deletedPath);
+				await navigateAfterDelete(deletedPath, true, neighbors);
 			}
 		} finally {
 			isDeleting = false;
 		}
 	}
 
-	async function navigateAfterDelete(deletedPath: string) {
-		console.log('[P3-Preview] navigateAfterDelete called with:', deletedPath);
-		const sep = deletedPath.includes('/') ? '/' : '\\';
-		const parentDir = deletedPath.split(sep).slice(0, -1).join(sep);
-		console.log('[P3-Preview] navigateAfterDelete parentDir:', parentDir);
-		if (!parentDir) { noMoreFiles = true; p3Actions.clearPreviewFile(); return; }
+	async function undoDeletedImage() {
+		const restoredPath = await undoImageTrash();
+		if (restoredPath && imagePreviewEmpty && previewRootEl?.isConnected) {
+			p3Actions.openPreview(restoredPath);
+		}
+	}
+
+	async function redoDeletedImage() {
+		if (isDeleting || imageEditPending) return;
+		const currentPath = path;
+		const neighbors = imageNeighbors;
+		isDeleting = true;
 		try {
-			const items = await listDir(parentDir);
-			console.log('[P3-Preview] navigateAfterDelete listDir returned:', items.length, 'items');
-			const files = items
-				.filter((f) => f.kind !== 'folder' && kindOf(f.path) !== 'unknown')
-				.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-			console.log('[P3-Preview] navigateAfterDelete filtered files:', files.map(f => ({ name: f.name, path: f.path })));
-			if (files.length === 0) {
-				noMoreFiles = true;
-				p3Actions.clearPreviewFile();
-				return;
+			const deletedPath = await redoImageTrash();
+			if (deletedPath && currentPath === deletedPath) await navigateAfterDelete(deletedPath, true, neighbors);
+		} finally {
+			isDeleting = false;
+		}
+	}
+
+	async function navigateAfterDelete(deletedPath: string, fromPreview = false, neighbors = imageNeighbors) {
+		const dockedImage = $p3PreviewPath === deletedPath && kindOf(deletedPath) === 'image';
+		let nextPath: string | undefined;
+		try {
+			if (dockedImage) {
+				nextPath = (await p3Actions.findImageAfterDelete(deletedPath, neighbors))?.path;
+			} else {
+				const parentDir = imageParentFolder(deletedPath);
+				const files = (parentDir ? await listDir(parentDir, 'P3') : [])
+					.filter((file) => file.kind !== 'folder' && kindOf(file.path) !== 'unknown')
+					.sort((a, b) => naturalCompare(a.name, b.name));
+				nextPath = selectFileAfterDelete(files, deletedPath, neighbors)?.path;
 			}
-			// Pick the file at the same sorted position (next after deleted), or the new last file
-			const deletedName = deletedPath.split(sep).pop()!;
-			console.log('[P3-Preview] navigateAfterDelete deletedName:', deletedName);
-			const insertPoint = files.findIndex((f) =>
-				f.name.localeCompare(deletedName, undefined, { numeric: true, sensitivity: 'base' }) > 0
-			);
-			console.log('[P3-Preview] navigateAfterDelete insertPoint:', insertPoint);
-			const target = insertPoint >= 0 ? files[insertPoint] : files[files.length - 1];
-			console.log('[P3-Preview] navigateAfterDelete target:', { name: target.name, path: target.path });
-			p3Actions.openPreview(target.path);
 		} catch (err) {
 			console.error('[P3-Preview] navigateAfterDelete error:', err);
+			return;
+		}
+		if (path !== deletedPath || !previewRootEl?.isConnected) return;
+		if (dockedImage) {
+			p3Actions.finishImageDelete(deletedPath, nextPath, fromPreview);
+		} else if (nextPath) {
+			p3Actions.openPreview(nextPath);
+		} else {
 			noMoreFiles = true;
 			p3Actions.clearPreviewFile();
 		}
@@ -3240,19 +3724,7 @@ Logic is split across smaller files:
 	onMount(() => {
 		// Subscribe to deletedItems store to detect when current preview file is deleted
 		const unsubscribe = deletedItems.subscribe((deleted) => {
-			console.log('[P3-Preview] deletedItems update, current path:', path, 'deleted size:', deleted.size);
-			if (!path || isDeleting) return; // Skip if no preview or already deleting
-			
-			// Check if current preview file is in deleted items
-			const normalize = (p: string) => p.toLowerCase().replace(/[\\/]+$/, '');
-			const currentNormalized = normalize(path);
-			const isCurrentDeleted = deleted.has(currentNormalized);
-			
-			console.log('[P3-Preview] deletedItems check:', { currentNormalized, isCurrentDeleted });
-			
-			if (isCurrentDeleted) {
-				console.log('[P3-Preview] Current file was deleted, navigating to next file');
-				// Use the same navigation logic as deleteCurrentImage
+			if (path && !isDeleting && deletedItems.isDeleted(path, deleted)) {
 				void navigateAfterDelete(path);
 			}
 		});
@@ -3263,35 +3735,80 @@ Logic is split across smaller files:
 
 <svelte:window onkeydown={handlePreviewKeydown} onkeyup={handlePreviewKeyup} />
 
-<!-- 🔍 SEARCH: "image full mode root" - fixed inset-0 z-[200] when previewFullMode=true; CSS only, no remount.
-     Applies to image AND text/code (txt/md/code) previews; CodeMirror remeasures via its ResizeObserver. -->
+{#snippet backButton()}
+	{#if onback && (imagePreviewEmpty || kind === 'image' || kind === 'text' || kind === 'pdf' || kind === 'docx' || kind === 'officeDoc')}
+		<ArrowBtn id={`${instanceId}-back`} label={$uiText('system.go_back', 'Go back')}
+			direction="left" class="shrink-0" onclick={backFromPreview} />
+	{/if}
+{/snippet}
+
+{#snippet siblingArrow(direction: 1 | -1, floating: boolean)}
+	{@const previous = direction === -1}
+	{#if kind !== 'image' || (previous ? imageNeighbors?.previous : imageNeighbors?.next)}
+		{@const shortLabel = previous ? $uiText('system.previous', 'Previous') : $uiText('system.next', 'Next')}
+		{@const fileLabel = previous ? $uiText('ui.common.previous_file', 'Previous file') : $uiText('ui.common.next_file', 'Next file')}
+		{@const fileTitle = previous ? $uiText('ui.p3.previous_file', 'Previous file (←)') : $uiText('ui.p3.next_file', 'Next file (→)')}
+		<button
+			type="button"
+			class={floating
+				? `btn btn-circle absolute top-1/2 -translate-y-1/2 z-30 pointer-events-auto bg-base-100/75 hover:bg-base-100 backdrop-blur border border-base-300/60 shadow-lg w-9 h-9 min-h-0 p-0 ${previous ? 'left-3' : 'right-3'}`
+				: 'btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300'}
+			onclick={() => {
+				if (kind === 'image') previewRootEl?.focus({ preventScroll: true });
+				navigatePreviewSibling(direction);
+			}}
+			title={kind === 'image' ? shortLabel : fileTitle}
+			aria-label={kind === 'image' ? shortLabel : fileLabel}
+		>
+			<svg class={floating ? 'w-4 h-4' : 'w-3.5 h-3.5'} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={floating ? 2 : 2.5} aria-hidden="true">
+				<polyline points={previous ? '15 18 9 12 15 6' : '9 18 15 12 9 6'} />
+			</svg>
+		</button>
+	{/if}
+{/snippet}
+
+{#snippet imageFileActions()}
+	<ImageTrashHistoryButtons id={instanceId} disabled={isDeleting} redoDisabled={imageEditPending}
+		onundo={undoDeletedImage} onredo={redoDeletedImage} />
+	<ImageTrashButton id={`${instanceId}-trash-image`} disabled={isDeleting || $imageTrashBusy || !canTrashImage}
+		onclick={deleteCurrentImage} />
+{/snippet}
+
+<!-- 🔍 SEARCH: "image full mode root" - fixed, top/left/right 0 + bottom-[25px] z-[200] when previewFullMode=true;
+     CSS only, no remount. Applies to image AND text/code (txt/md/code) previews; CodeMirror remeasures via
+     its ResizeObserver. bottom-[25px] = app status bar height (24px + 1px border, AppLayout z-700 paints
+     above z-[200]) so this overlay's own status bar (zoom cluster) stays fully visible in full mode. -->
 <!-- CRITICAL: style="-webkit-app-region: no-drag" prevents Tauri window drag bleeding through the fixed overlay -->
 <div
 	class={previewFullMode
-		? 'fixed inset-0 z-[200] flex flex-col overflow-hidden bg-base-200'
+		? 'fixed left-0 top-0 right-0 bottom-[25px] z-[200] flex flex-col overflow-hidden bg-base-200'
 		: 'flex flex-col h-full'}
 	style={previewFullMode ? '-webkit-app-region: no-drag' : undefined}
 	tabindex="-1"
 	bind:this={previewRootEl}
 >
 	<!-- 🔍 SEARCH: "image full mode header" - exit full screen + file name + close preview (pdf full mode pattern) -->
-	{#if previewFullMode}
+	{#if previewFullMode || imagePreviewEmpty}
 		<!-- 🔍 SEARCH: "image full mode header" - filename left; exit full screen + close preview on the
 		     RIGHT (exit immediately before ✕, mirroring the toolbar's fullscreen-then-close order). -->
 		<div class="flex items-center gap-1 px-2 py-1.5 bg-base-300 border-b border-base-300 shrink-0 min-w-0 h-10">
+			{@render backButton()}
 			<div class="flex-1 text-center text-xs text-base-content/70 truncate min-w-0 font-mono" title={path ?? ''}>
 				{path ? (path.startsWith('untitled:/') ? path.split('/').pop() : path.split(/[/\\]/).pop()) : ''}
 			</div>
+			{#if path}<ConverterEntry {path} />{/if}
 			<!-- 🔍 SEARCH: "full mode render toggle" - Source/Preview/Split also reachable from
 			     the full-mode header (PreviewToolbar is hidden in full mode). -->
 			{#if kind === 'text' && text !== null}
 				<RenderModeToggle mode={previewLayout} onSelect={setPreviewLayout} />
 			{/if}
+			{#if showImageTrash}{@render imageFileActions()}{/if}
+			{#if previewFullMode}
 			<button
 				class="btn btn-xs btn-ghost rounded px-2 opacity-60 hover:opacity-100"
 				onclick={() => (previewFullMode = false)}
-				title="Exit full screen"
-				aria-label="Exit full screen"
+				title={$uiText("ui.common.exit_full_screen", "Exit full screen")}
+				aria-label={$uiText("ui.common.exit_full_screen", "Exit full screen")}
 			>
 				<!-- Inward arrows (collapse) -->
 				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -3305,17 +3822,10 @@ Logic is split across smaller files:
 					<line x1="14" y1="14" x2="10" y2="10" />
 				</svg>
 			</button>
-			<button
-				class="btn btn-xs btn-ghost rounded px-2 opacity-60 hover:opacity-100"
-				onclick={() => { void guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'close'); }}
-				title="Close preview"
-				aria-label="Close preview"
-			>
-				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-					<line x1="3" y1="3" x2="13" y2="13" />
-					<line x1="13" y1="3" x2="3" y2="13" />
-				</svg>
-			</button>
+			{/if}
+			{#if showCloseButton}
+				<PanelCloseButton onclick={closeCurrentPreview} />
+			{/if}
 		</div>
 	{/if}
 	<!-- ─── Action toolbar ────────────────────────────────────────────────── -->
@@ -3323,6 +3833,8 @@ Logic is split across smaller files:
 		<PreviewToolbar
 			{path}
 			{kind}
+			leading={backButton}
+			fileActions={showImageTrash ? imageFileActions : undefined}
 			{url}
 			isProjectPreview={kind === 'flsup' || !!drawingProjectSavePath}
 			{projectDirty}
@@ -3337,6 +3849,10 @@ Logic is split across smaller files:
 				onToggleFullMode={() => (previewFullMode = !previewFullMode)}
 				onOpenSearch={text !== null && useCodeEditor ? () => codeEditorRef?.toggleFindWidget() : undefined}
 				searchOpen={text !== null && useCodeEditor && findOpen}
+				onToggleSections={(kind === 'text' && text !== null && useCodeEditor) ||
+					((kind === 'docx' || kind === 'officeDoc') && officeActions?.layout === 'preview' && officeStatus?.pageCount)
+					? toggleSections : undefined}
+				sectionsOpen={sectionsOpen}
 				renderMode={kind === 'text' && text !== null ? previewLayout : null}
 				onSetRenderMode={setPreviewLayout}
 				{canUseNavigator}
@@ -3362,90 +3878,129 @@ Logic is split across smaller files:
 				cropApplied = false;
 			}}
 			onDrawToggle={toggleDrawMode}
-			onSaveDrawingImage={() => { void saveDrawingIntoCurrentImage(); }}
+			onSaveDrawingImage={() => { void saveDrawingImageFromMenu(); }}
 			onSaveDrawingProject={() => { void openDrawingSaveChangesDialog(); }}
+			onSaveDrawingImageCopy={() => { drawingSaveCopyOpen = true; }}
 			drawingController={drawingCtl}
 			onEnhanceOpen={openEnhanceFromCurrentPreview}
 			onDelete={deleteCurrentImage}
 				codeDirty={(!!path && dirtyFiles.isDirty(path, $dirtyFiles)) || !!officeActions?.modified}
 				onSaveCode={officeActions ? officeActions.save : saveCodeFile}
+				canSaveCode={!officeActions && kind === 'text' && text !== null && !!path && !isVirtualDraftPath(path)}
+				onSaveCodeCopy={() => { textSaveCopyOpen = true; }}
 				officeActions={kind === 'docx' || kind === 'officeDoc' ? officeActions : null}
 			onOpenExternally={openExternally}
 			onOpenNewWindow={openInNewWindow}
 			onReveal={revealInFolder}
 			onOpenNewDialog={() => { showNewFileDialog = true; }}
 			onReload={reload}
-			onClose={() => { void guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'close'); }}
+			onClose={closeCurrentPreview}
+			{showCloseButton}
 			onCloseCrop={() => {
 				exitDrawMode();
 				if (cropAutoCloseTimer) { clearTimeout(cropAutoCloseTimer); cropAutoCloseTimer = null; }
 				cropMode = false;
 				cropApplied = false;
 			}}
-		/>
+			onRootEl={(el) => (docToolbarEl = el)}
+		>
+			{#snippet center()}
+				<!-- 🔍 SEARCH: "doc zoom dock toolbar" - txt zoom bar while docked toolbar-center -->
+				{#if kind === 'text' && text !== null}
+					<DocZoomDock host="toolbar" toolbarEl={docToolbarEl} statusbarEl={docStatusBarEl}>
+						{@render docControls()}
+					</DocZoomDock>
+				{/if}
+			{/snippet}
+		</PreviewToolbar>
 	{/if}
 
+	<SaveDialog
+		id="office-save-dialog"
+		bind:open={confirmOfficeClose}
+		filename={path?.split(/[\\/]/).pop() ?? ''}
+		onconfirm={finishOfficeClose}
+	/>
 	<NewFileDialog
 		open={showNewFileDialog}
 		onclose={() => { showNewFileDialog = false; }}
 			oncreate={(detail) => { openNewCanvasDraft(detail); }}
 	/>
+	<!-- 🔍 SEARCH: "text save as copy host" - File menu → Save As Copy for CM text; reads the current draft from dirtyFiles.
+	     Mounts only while open (same pattern as the pdf Save Copy dialog) so the flag can never go stale. -->
+	{#if textSaveCopyOpen && path}
+	<TextSaveCopy
+		bind:open={textSaveCopyOpen}
+		{path}
+		getContent={() => { const p = path; if (!p) return ''; return dirtyFiles.peek(p)?.content ?? liveText ?? text ?? ''; }}
+	/>
+	{/if}
+	<!-- 🔍 SEARCH: "drawing save as copy host" - File menu → Save As Copy for drawing images.
+	     Mounts only while open (same pattern as the CM text host) so the flag can never go stale. -->
+	{#if drawingSaveCopyOpen && path && kind === 'image'}
+	<DrawingSaveCopy
+		bind:open={drawingSaveCopyOpen}
+		{path}
+		onsave={(destination, targetFormat) => { void saveDrawingImageCopyAs(destination, targetFormat); }}
+	/>
+	{/if}
 
 	<!-- ─── Viewer area ───────────────────────────────────────────────────── -->
-	<!-- bind:clientWidth feeds the Two-Pages "panel too narrow" fallback. -->
-	<div class="flex-1 overflow-hidden min-h-0" bind:clientWidth={viewerWidth}>
+	<!-- bind:clientWidth/clientHeight feed the Two-Pages "panel too narrow" fallback + Fit to Width/Height. -->
+	<div class="flex-1 overflow-hidden min-h-0" bind:clientWidth={viewerWidth} bind:clientHeight={viewerHeight}>
+		{#snippet loadingPreview()}
+			<div class="flex h-full items-center justify-center gap-2 text-sm" role="status">
+				<span class="loading loading-spinner loading-sm" aria-hidden="true"></span>
+				{$uiText("ui.p3.loading_preview" /* Loading preview… */, "Loading preview…")}
+			</div>
+		{/snippet}
+		{#snippet previewLoadError()}
+			<p class="p-4 text-sm text-error" role="alert">{$uiText("ui.common.preview_load_failed", "Could not load the preview.")}</p>
+		{/snippet}
 		{#if !path}
 			<div class="h-full flex items-center justify-center text-base-content/60">
-				{#if noMoreFiles}
+				{#if noMoreFiles || imagePreviewEmpty}
 					<div class="text-center">
 						<div class="text-4xl mb-4">🗂️</div>
-						<div class="font-medium">No more files in this folder</div>
-						<div class="text-sm mt-1 opacity-70">All previewable files have been removed.</div>
+						{#if imagePreviewEmpty}
+							<div class="font-medium">{$uiText('preview.noMoreImages', 'No more images in this folder')}</div>
+						{:else}
+							<div class="font-medium">{$uiText("ui.common.no_more_files", "No more files in this folder")}</div>
+							<div class="text-sm mt-1 opacity-70">{$uiText("ui.common.no_preview_files", "All previewable files have been removed.")}</div>
+						{/if}
 					</div>
 				{:else}
 					<div class="text-center">
 						<div class="text-4xl mb-4">👁️</div>
-						<div class="font-medium">Select file to preview.</div>
+						<div class="font-medium">{$uiText("ui.common.select_file", "Select file to preview.")}</div>
 					</div>
 				{/if}
 			</div>
+		{:else if imageLoadFailed}
+			<div class="relative grid h-full">
+				<ImagePreviewError />
+				{@render siblingArrow(-1, true)}
+				{@render siblingArrow(1, true)}
+			</div>
 		{:else if error}
-			{#if kind === 'office'}
-				<div class="h-full flex items-center justify-center">
-					<div class="text-center space-y-4 p-8">
-						<div class="text-6xl">📄</div>
-						<div class="font-semibold text-base-content text-lg">{path?.split(/[\/\\]/).pop() ?? ''}</div>
-						<div class="text-sm text-base-content/60">
-							Office documents cannot be previewed inline.<br />
-							Open with Microsoft Word, LibreOffice, or your default app.
-						</div>
-						{#if metadata}
-							<div class="text-xs text-base-content/50 font-mono">{formatSize(metadata.size)}</div>
-						{/if}
-						<div class="flex gap-2 justify-center">
-							<button class="btn btn-sm btn-primary" onclick={openExternally}>🔗 Open Externally</button>
-							<button class="btn btn-sm" onclick={revealInFolder}>📁 Show in Folder</button>
-						</div>
-					</div>
-				</div>
-			{:else if kind === 'flsup'}
+			{#if kind === 'flsup'}
 				<div class="p-4 space-y-3">
-					<div class="text-error font-medium">Project Preview Error</div>
+					<div class="text-error font-medium">{$uiText("ui.p3.project_preview_error" /* Project Preview Error */, "Project Preview Error")}</div>
 					<div class="text-sm">{projectLoadError ?? error}</div>
 					{#if projectMissingBaseImagePath}
 						<div class="text-xs font-mono opacity-80 break-all">{projectMissingBaseImagePath}</div>
 					{/if}
 					<div class="text-xs opacity-70">
-						FilesUp project previews currently require an image-backed base file that still exists on disk.
+						{$uiText("ui.p3.filesup_project_previews_currently_require_an_image_ba" /* FilesUp project previews currently require an image-backed base file that still exists on disk. */, "FilesUp project previews currently require an image-backed base file that still exists on disk.")}
 					</div>
 					<div class="flex gap-2">
-						<button class="btn btn-sm" onclick={openExternally}>Open Project Externally</button>
-						<button class="btn btn-sm btn-primary" onclick={relinkMissingProjectBaseImage}>Relink Image…</button>
-						<button class="btn btn-sm" onclick={revealProjectAssetLocation}>Show Asset Folder</button>
+						<button class="btn btn-sm" onclick={openExternally}>{$uiText("ui.p3.open_project_externally" /* Open Project Externally */, "Open Project Externally")}</button>
+						<button class="btn btn-sm btn-primary" onclick={relinkMissingProjectBaseImage}>{$uiText("ui.p3.relink_image" /* Relink Image… */, "Relink Image…")}</button>
+						<button class="btn btn-sm" onclick={revealProjectAssetLocation}>{$uiText("ui.p3.show_asset_folder" /* Show Asset Folder */, "Show Asset Folder")}</button>
 						{#if projectMissingBaseImagePath}
-							<button class="btn btn-sm" onclick={copyMissingProjectBasePath}>Copy Missing Path</button>
+							<button class="btn btn-sm" onclick={copyMissingProjectBasePath}>{$uiText("ui.p3.copy_missing_path" /* Copy Missing Path */, "Copy Missing Path")}</button>
 						{/if}
-						<button class="btn btn-sm" onclick={reload}>Try Again</button>
+						<button class="btn btn-sm" onclick={reload}>{$uiText("ui.p3.try_again" /* Try Again */, "Try Again")}</button>
 					</div>
 				</div>
 			{:else}
@@ -3469,7 +4024,7 @@ Logic is split across smaller files:
 				<!-- Scroll container: flex centre when image fits, scrolls when it overflows -->
 				<div class="flex-1 overflow-auto min-h-0"
 					role="application"
-					aria-label="Image viewer"
+					aria-label={$uiText("ui.p3.image_viewer" /* Image viewer */, "Image viewer")}
 					style={`${isPanning && !cropMode ? 'cursor:grabbing;' : (isHandPanActive() && !cropMode ? 'cursor:grab;' : '')}scrollbar-gutter: stable both-edges;background-color:${imageWorkspaceBgColor};`}
 					onwheel={handleWheelZoom}
 					onpointerdown={!cropMode ? handlePointerDown : undefined}
@@ -3493,7 +4048,7 @@ Logic is split across smaller files:
 						<div
 							class={`relative overflow-hidden select-none image-preview-surface ${imageHasTransparency ? 'image-preview-surface--checker' : ''}`}
 							role="group"
-							aria-label="Image surface"
+							aria-label={$uiText("ui.p3.image_surface" /* Image surface */, "Image surface")}
 							onselectstart={(e) => e.preventDefault()}
 							ondblclick={(e) => {
 								e.preventDefault();
@@ -3512,6 +4067,7 @@ Logic is split across smaller files:
 								class="shrink-0 select-none"
 								loading="eager"
 								decoding="sync"
+								onerror={onImageError}
 							/>
 							{#if cropMode && zoomCtl.natW > 0}
 								<CropOverlay
@@ -3529,43 +4085,49 @@ Logic is split across smaller files:
 								/>
 							{/if}
 							{#if canDrawOnPreview(kind, url, projectBaseImagePath) && (drawMode || hasDrawingOverlayContent)}
-								<DrawingCanvasCompat
-									controller={drawingCtl}
-									active={drawMode}
-									imageEl={imgEl}
-									spacePanHeld={isHandPanActive()}
-									panActive={isPanning}
-									onGradientApplied={() => {
-										void promptSaveAfterGradientApply();
-									}}
-								/>
+								{#await import('./drawing/drawing-canvas.svelte') then { default: DrawingCanvas }}
+									<DrawingCanvas
+										controller={drawingCtl}
+										active={drawMode}
+										imageEl={imgEl}
+										spacePanHeld={isHandPanActive()}
+										panActive={isPanning}
+										onGradientApplied={() => {
+											void promptSaveAfterGradientApply();
+										}}
+									/>
+								{/await}
 								{#if drawMode}
 									{#if drawToolbarVisible}
-										<DrawingToolbarV2
-											controller={drawingCtl}
-											anchorEl={imgEl}
-											stylePopupAnchorX={stylePopupAnchorX}
-											stylePopupAnchorY={stylePopupAnchorY}
-											stylePopupOpenSignal={stylePopupOpenSignal}
-											showStylePopup={drawingInspectorTab === 'style'}
-											showStructureTab={canShowStructureInspectorTab}
-											onOpenStyleTab={() => { drawingInspectorTab = 'style'; }}
-											onOpenStructureTab={() => {
-												if (!canShowStructureInspectorTab) return;
-												drawingInspectorTab = 'structure';
-											}}
-											onClose={() => { drawToolbarVisible = false; }}
-										/>
+										{#await import('./drawing/drawing-toolbar-v2.svelte') then { default: DrawingToolbarV2 }}
+											<DrawingToolbarV2
+												controller={drawingCtl}
+												anchorEl={imgEl}
+												stylePopupAnchorX={stylePopupAnchorX}
+												stylePopupAnchorY={stylePopupAnchorY}
+												stylePopupOpenSignal={stylePopupOpenSignal}
+												showStylePopup={drawingInspectorTab === 'style'}
+												showStructureTab={canShowStructureInspectorTab}
+												onOpenStyleTab={() => { drawingInspectorTab = 'style'; }}
+												onOpenStructureTab={() => {
+													if (!canShowStructureInspectorTab) return;
+													drawingInspectorTab = 'structure';
+												}}
+												onClose={() => { drawToolbarVisible = false; }}
+											/>
+										{/await}
 									{/if}
 									{#if drawingInspectorTab === 'structure' && canShowStructureInspectorTab}
-										<DrawingObjectsPanel
-											controller={drawingCtl}
-											anchorEl={imgEl}
-											initialX={stylePopupAnchorX}
-											initialY={stylePopupAnchorY + 20}
-											onOpenStyleTab={() => { drawingInspectorTab = 'style'; }}
-											onPositionChange={handleObjectsPanelPosition}
-										/>
+										{#await import('./drawing/drawing-objects-panel.svelte') then { default: DrawingObjectsPanel }}
+											<DrawingObjectsPanel
+												controller={drawingCtl}
+												anchorEl={imgEl}
+												initialX={stylePopupAnchorX}
+												initialY={stylePopupAnchorY + 20}
+												onOpenStyleTab={() => { drawingInspectorTab = 'style'; }}
+												onPositionChange={handleObjectsPanelPosition}
+											/>
+										{/await}
 									{/if}
 								{/if}
 							{/if}
@@ -3628,26 +4190,8 @@ Logic is split across smaller files:
 				<!-- 🔍 SEARCH: "sibling nav arrows" - on-screen < > buttons beside the image to list previous/next file in folder -->
 				<!-- Intent: Same previewSibling action as keyboard/toolbar nav; hidden while an edit mode owns the surface. -->
 				{#if editMode === 'view' || editMode === 'zoom'}
-					<div class="absolute left-3 top-1/2 -translate-y-1/2 z-30 pointer-events-auto">
-						<button
-							class="btn btn-circle bg-base-100/75 hover:bg-base-100 backdrop-blur border border-base-300/60 shadow-lg w-9 h-9 min-h-0 p-0"
-							onclick={() => { void guardUnsavedPreviewExit(() => p3Actions.previewSibling(-1), 'navigate-prev'); }}
-							title="Previous file (←)"
-							aria-label="Previous file"
-						>
-							<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
-						</button>
-					</div>
-					<div class="absolute right-3 top-1/2 -translate-y-1/2 z-30 pointer-events-auto">
-						<button
-							class="btn btn-circle bg-base-100/75 hover:bg-base-100 backdrop-blur border border-base-300/60 shadow-lg w-9 h-9 min-h-0 p-0"
-							onclick={() => { void guardUnsavedPreviewExit(() => p3Actions.previewSibling(1), 'navigate-next'); }}
-							title="Next file (→)"
-							aria-label="Next file"
-						>
-							<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-						</button>
-					</div>
+					{@render siblingArrow(-1, true)}
+					{@render siblingArrow(1, true)}
 				{/if}
 				<!-- 🔍 SEARCH: "full mode zoom pill" - floating − %readout ⌄ + zoom control under the image, image full screen only -->
 				<!-- Intent: full screen hides the toolbar and the status-bar zoom cluster is tiny; this pill duplicates that cluster's
@@ -3656,24 +4200,24 @@ Logic is split across smaller files:
 					<div class="absolute bottom-3 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex items-stretch bg-base-100/75 hover:bg-base-100 backdrop-blur border border-base-300/60 shadow-lg rounded-full py-0.5 text-xs">
 						<!-- Decrease -->
 						<button class="btn btn-xs btn-ghost rounded-full px-2"
-							onclick={() => zoomCtl.setZoom(zoomCtl.zoom - 0.1)} disabled={zoomCtl.zoom <= 0.05} title="Zoom out (Wheel ±2% / Ctrl+Wheel ±1%)">−</button>
+							onclick={() => zoomCtl.setZoom(zoomCtl.zoom - 0.1)} disabled={zoomCtl.zoom <= 0.05} title={$uiText("ui.p3.zoom_out_wheel_2_ctrl_wheel_1" /* Zoom out (Wheel ±2% / Ctrl+Wheel ±1%) */, "Zoom out (Wheel ±2% / Ctrl+Wheel ±1%)")}>−</button>
 						<!-- % display -->
-						<div class="relative group border-l border-base-300/60 flex items-center" ondblclick={handleZoomReadoutDoubleClick} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCtl.fitToScreen(); } }} role="button" tabindex="0" aria-label="Zoom readout. Double-click to fit screen." title="Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out.">
+						<div class="relative group border-l border-base-300/60 flex items-center" ondblclick={handleZoomReadoutDoubleClick} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCtl.fitToScreen(); } }} role="button" tabindex="0" aria-label={$uiText("ui.p3.zoom_readout_double_click_to_fit_screen" /* Zoom readout. Double-click to fit screen. */, "Zoom readout. Double-click to fit screen.")} title={$uiText("ui.p3.double_click_to_fit_screen_wheel_2_ctrl_wheel_or_touch" /* Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out. */, "Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out.")}>
 							<span class="flex items-center justify-center px-2 min-w-[2.8rem] tabular-nums cursor-default select-none">
 								{Math.round(zoomCtl.zoom * 100)}%
 							</span>
 						</div>
 						<!-- Zoom dropdown -->
 						<div class="dropdown dropdown-top dropdown-end">
-							<button tabindex="0" class="btn btn-xs btn-ghost rounded-none px-1.5 border-l border-base-300/60" title="Zoom presets" aria-label="Zoom presets">
+							<button tabindex="0" class="btn btn-xs btn-ghost rounded-none px-1.5 border-l border-base-300/60" title={$uiText("ui.common.zoom_presets", "Zoom presets")} aria-label={$uiText("ui.common.zoom_presets", "Zoom presets")}>
 								<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 15 12 9 18 15"/></svg>
 							</button>
 							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 							<ul tabindex="0" class="dropdown-content z-50 menu menu-xs p-1 shadow-lg bg-base-100 rounded-box w-40 border border-base-300 mb-1"
 								onmouseleave={() => (document.activeElement as HTMLElement)?.blur()}>
-								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToScreen(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Screen</button></li>
-								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToWidth(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Width</button></li>
-								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToHeight(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Height</button></li>
+								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToScreen(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_screen" /* Fit to Screen */, "Fit to Screen")}</button></li>
+								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToWidth(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_width" /* Fit to Width */, "Fit to Width")}</button></li>
+								<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToHeight(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_height" /* Fit to Height */, "Fit to Height")}</button></li>
 								<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(0.5); (document.activeElement as HTMLElement)?.blur(); }}>50%</button></li>
 								<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(1); (document.activeElement as HTMLElement)?.blur(); }}>100%</button></li>
 								<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(1.5); (document.activeElement as HTMLElement)?.blur(); }}>150%</button></li>
@@ -3687,78 +4231,134 @@ Logic is split across smaller files:
 						</div>
 						<!-- Increase -->
 						<button class="btn btn-xs btn-ghost rounded-full px-2"
-							onclick={() => zoomCtl.setZoom(zoomCtl.zoom + 0.1)} disabled={zoomCtl.zoom >= 7} title="Zoom in (Wheel ±2% / Ctrl+Wheel ±1%)">+</button>
+							onclick={() => zoomCtl.setZoom(zoomCtl.zoom + 0.1)} disabled={zoomCtl.zoom >= 7} title={$uiText("ui.p3.zoom_in_wheel_2_ctrl_wheel_1" /* Zoom in (Wheel ±2% / Ctrl+Wheel ±1%) */, "Zoom in (Wheel ±2% / Ctrl+Wheel ±1%)")}>+</button>
 						<!-- Fit | 100% -->
 						<div class="self-center flex items-center border-l border-base-300/60 rounded-md overflow-hidden ml-0.5">
 							<button
 								class="btn btn-xs min-h-0 h-6 rounded-none rounded-l-md px-2 text-[11px] {zoomCtl.isAtFit ? 'btn-primary' : 'btn-ghost'}"
-								onclick={() => zoomCtl.fitToScreen()} title="Fit to screen (Ctrl+0)">Fit</button>
+								onclick={() => zoomCtl.fitToScreen()} title={$uiText("ui.p3.fit_to_screen_ctrl_0" /* Fit to screen (Ctrl+0) */, "Fit to screen (Ctrl+0)")}>{$uiText("preview.docView.fit", "Fit")}</button>
 							<button
 								class="btn btn-xs min-h-0 h-6 rounded-none rounded-r-md px-2 text-[11px] {zoomCtl.isAt100 ? 'btn-primary' : 'btn-ghost'}"
-								onclick={() => zoomCtl.setZoom(1)} title="100% — actual size">100%</button>
+								onclick={() => zoomCtl.setZoom(1)} title={$uiText("ui.p3.100_actual_size" /* 100% — actual size */, "100% — actual size")}>100%</button>
 						</div>
 					</div>
 				{/if}
 			</div>
-		{:else if kind === 'docx' && docxPath}
-			{#if docxPath.toLowerCase().endsWith('.docm')}
-				<QuickDocx path={docxPath} />
+		{:else if officePath}
+			{@const filePath = officePath}
+			{#if kind === 'docx' && filePath.toLowerCase().endsWith('.docm')}
+				{#await import('./quickview/previewers/QuickDocx.svelte')}
+					{@render loadingPreview()}
+				{:then { default: QuickDocx }}
+					<QuickDocx path={filePath} />
+				{:catch}
+					{@render previewLoadError()}
+				{/await}
 			{:else}
-				<OfficePreview
-					path={docxPath}
-					exposeToolbar
-					bind:toolbarActions={officeActions}
-					bind:statusBar={officeStatus}
-				/>
+				{#await import('$lib/office-v1-2/office-preview.svelte')}
+					{@render loadingPreview()}
+				{:then { default: OfficePreview }}
+					<OfficePreview
+						path={filePath}
+						exposeToolbar
+						{sectionsOpen}
+						bind:toolbarActions={officeActions}
+						bind:statusBar={officeStatus}
+					/>
+				{:catch}
+					{@render previewLoadError()}
+				{/await}
 			{/if}
-		{:else if kind === 'officeDoc' && officeDocPath}
-			<OfficePreview
-				path={officeDocPath}
-				exposeToolbar
-				bind:toolbarActions={officeActions}
-				bind:statusBar={officeStatus}
-			/>
 		{:else if kind === 'video' && url}
 			<div class="w-full h-full overflow-auto p-2">
 				<video src={url} controls class="w-full h-full">
-					<track kind="captions" src="" srclang="en" label="No captions available" />
-					Your browser does not support video playback.
+					<track kind="captions" src="" srclang="en" label={$uiText("ui.p3.no_captions_available" /* No captions available */, "No captions available")} />
+					{$uiText("ui.p3.your_browser_does_not_support_video_playback" /* Your browser does not support video playback. */, "Your browser does not support video playback.")}
 				</video>
 			</div>
 		{:else if kind === 'audio' && url}
 			<div class="p-4">
-				<audio src={url} controls class="w-full">Your browser does not support audio playback.</audio>
+				<audio src={url} controls class="w-full">{$uiText("ui.p3.your_browser_does_not_support_audio_playback" /* Your browser does not support audio playback. */, "Your browser does not support audio playback.")}</audio>
 			</div>
 		{:else if kind === 'pdf' && url}
 			<!-- 🔍 SEARCH: "pdf workspace mount" - P3 PDF previews now render through the dedicated pdf-workspace feature shell -->
 			<!-- CRITICAL for next agent: swap PdfCanvas internals to pdf.js without changing this P3 mount contract. -->
-			{#if $p3PdfViewer === 'v2' && path}
+			{#if ($p3PdfViewer === 'v2' || fromDocuments) && path}
 				<!-- 🔍 SEARCH: "pdf-v2 mount" - default PDF tree open now routes here; explicit "PDF Viewer 1" context menu access still keeps legacy PdfWorkspace available. -->
-				<PdfV2Workspace filePath={path} onClose={() => p3Actions.closePreview()} />
+				{@const filePath = path}
+				{#await import('$lib/features/pdf-js-v2/components/pdf-v2-workspace.svelte')}
+					{@render loadingPreview()}
+				{:then { default: PdfV2Workspace }}
+					<PdfV2Workspace {filePath} {suspended} {showCloseButton} onClose={closeCurrentPreview} leading={backButton} />
+				{:catch}
+					{@render previewLoadError()}
+				{/await}
 			{:else}
-			<PdfWorkspace
-				path={path}
-				srcUrl={pdfSrcUrl ?? url}
-				comparisonCandidatePath={pdfCompareCandidatePath}
-				{pdfZoom}
-				onReveal={revealInFolder}
-				onOpenExternally={openExternally}
-				onOpenNewWindow={openInNewWindow}
-				onReload={reload}
-				onClose={() => p3Actions.closePreview()}
-			/>
+				{@const srcUrl = pdfSrcUrl ?? url}
+				{#await import('$lib/features/pdf-workspace/pdf-workspace.svelte')}
+					{@render loadingPreview()}
+				{:then { default: PdfWorkspace }}
+					<PdfWorkspace
+						{path}
+						{srcUrl}
+						commandDraft={$p3PdfCommandDraft}
+						comparisonCandidatePath={pdfCompareCandidatePath}
+						{pdfZoom}
+						leading={backButton}
+						onReveal={revealInFolder}
+						onOpenExternally={openExternally}
+						onOpenNewWindow={openInNewWindow}
+						onReload={reload}
+						onClose={showCloseButton ? closeCurrentPreview : undefined}
+					/>
+				{:catch}
+					{@render previewLoadError()}
+				{/await}
 			{/if}
 		{:else if html !== null}
 			<div class="h-full overflow-auto bg-base-100">
-				<article class="prose prose-base-content max-w-none p-4">{@html html}</article>
+				<article class="prose prose-base-content max-w-none p-4" style:font-family={fontFamily('preview')}>{@html html}</article>
 			</div>
 		{:else if text !== null}
 			<!-- 🔍 SEARCH: "document view panes" - source pane (ALWAYS mounted: cursor,
 			     selection, undo and the find widget survive Source/Preview/Split switches —
 			     panes toggle via CSS, never {#if}) + preview pane + shared Resizer in Split.
 			     CRITICAL for next agent: keep the CodeEditor outside {#if previewLayout}. -->
-			<div class="w-full h-full flex min-h-0">
+			<div class="w-full h-full flex min-h-0" role="presentation" oncontextmenu={(event) => {
+				if (event.defaultPrevented || !path || !converter.targets(path).length) return;
+				event.preventDefault();
+				const target = event.target;
+				const anchorEl = target instanceof HTMLElement ? target.closest<HTMLElement>('.cm-content') : null;
+				converter.showMenu({
+					paths: [path],
+					anchorEl,
+					point: event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : null,
+					optionsInPreview: true
+				});
+			}}>
+				<!-- 🔍 SEARCH: "sections panel mount" - left rail for CodeMirror text files; stays
+				     visible across Source/Preview/Split switches (click drives the visible pane).
+				     Edits ride the CodeEditor bridge (code-editor.svelte deleteLineRange/
+				     insertLinesAfter) so undo + dirty-dot flow. -->
+				{#if sectionsOpen && useCodeEditor}
+					<SectionsPanel
+						content={liveText ?? text}
+						ext={extOf(path || '')}
+						filePath={path}
+						editable={textEditable}
+						activeLine={sectionsActiveLine}
+						pageSlices={useTextPages ? textPages : undefined}
+						pageIndex={textPageIndex}
+						onGotoLine={(line, index) => {
+							if (previewLayout !== 'preview') codeEditorRef?.scrollToLine(line);
+							if (previewLayout !== 'source') renderedPreviewRef?.goToLine(line, useTextPages ? index : undefined);
+						}}
+						onDeleteLines={(a, b) => codeEditorRef?.deleteLineRange(a, b)}
+						onInsertLines={(line, insert) => codeEditorRef?.insertLinesAfter(line, insert)}
+					/>
+				{/if}
 				<div
+					bind:this={sourcePaneEl}
 					class="h-full min-w-[160px] {previewLayout === 'preview'
 						? 'hidden'
 						: previewLayout === 'split'
@@ -3767,20 +4367,25 @@ Logic is split across smaller files:
 					style={previewLayout === 'split' ? 'flex: 0 0 50%;' : ''}
 				>
 					{#if useCodeEditor}
-					<CodeEditor
+						{#if textLocked}<LockStatus readOnly="possible" />{/if}
+						<CodeEditor
 						bind:this={codeEditorRef}
 						onFindOpenChange={(v) => (findOpen = v)}
+						onCursorLineChange={(line) => (sectionsActiveLine = line)}
+						onVisibleLineChange={(line) => {
+							if (previewLayout !== 'preview') sectionsActiveLine = line;
+						}}
 						findAnchorEl={previewRootEl}
 						content={text}
 						fileExtension={extOf(path || '')}
 						readOnly={!textEditable}
 						onChange={onCodeChange}
 						onSave={saveCodeFile}
-						fontSize={Math.round(13 * sourceZoom * 10) / 10}
+						fontSize={Math.round(defaultFontPx * sourceZoom * 10) / 10}
 					/>
 				{:else}
 					<div class="w-full h-full overflow-auto bg-base-100">
-						<pre class="p-3 text-sm whitespace-pre-wrap font-mono h-full text-base-content" style="font-size:{(14 * sourceZoom).toFixed(1)}px">{text}</pre>
+						<pre class="p-3 text-sm whitespace-pre-wrap font-mono h-full text-base-content" style:font-family={fontFamily('text')} style:font-size="{(defaultFontPx * sourceZoom).toFixed(1)}px">{text}</pre>
 					</div>
 				{/if}
 				</div>
@@ -3788,7 +4393,7 @@ Logic is split across smaller files:
 					{#if previewLayout === 'split'}
 						<Resizer direction="vertical" />
 					{/if}
-				<div class="h-full flex-1 min-w-[160px]">
+				<div class="h-full flex-1 min-w-[160px]" bind:this={previewPaneEl}>
 					<RenderedPreview
 							bind:this={renderedPreviewRef}
 							ext={extOf(path || '')}
@@ -3796,51 +4401,84 @@ Logic is split across smaller files:
 							assetSrc={docAssetSrc}
 							path={path}
 							viewMode={effectiveDocViewMode}
+							onPages={(pages) => (textPages = pages)}
+							onPageChange={(index) => (textPageIndex = index)}
+							onVisibleLineChange={(line) => (sectionsActiveLine = line)}
 							zoom={docZoom}
 							live={textEditable}
 						/>
-					</div>
-				{/if}
-			</div>
-		{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
 	</div>
+
+	<!-- 🔍 SEARCH: "doc view controls snippet" - single source for the txt Normal/Single/Two +
+	     − slider % cluster; rendered by DocZoomDock in all three dock slots (toolbar center,
+	     status bar center, status bar right — see doc-zoom-dock.svelte). -->
+	{#snippet docControls()}
+		<DocViewControls
+			viewMode={effectiveDocViewMode}
+			zoom={docZoom}
+			showPages={docPaginatable && previewLayout !== 'source'}
+			twoPagesDisabled={twoPagesDisabled}
+			onSelectMode={setDocViewMode}
+			onZoom={setDocZoom}
+			onFitWidth={() => docFitZoom('w')}
+			onFitHeight={() => docFitZoom('h')}
+		/>
+	{/snippet}
 
 	<!-- ─── Status bar ───────────────────────────────────────────────────── -->
 	{#if path && metadata && !error && kind !== 'pdf'}
-		<div class="shrink-0 flex items-center px-3 py-1 border-t border-base-300 bg-base-200 text-xs text-base-content/80 font-mono">
+		<div bind:this={docStatusBarEl} class="relative shrink-0 flex items-center px-3 py-1 border-t border-base-300 bg-base-200 text-xs text-base-content/80 font-mono">
+			{#if kind === 'text' && text !== null}
+				<!-- 🔍 SEARCH: "doc zoom dock statusbar-center" - center slot (renders only while
+				     docked there; wrapper pointer-events-none keeps the row clickable).
+				     NO translate centering — a transformed ancestor breaks position:fixed
+				     in doc-zoom-dock (ghost + zones would anchor to this div). -->
+				<div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+					<DocZoomDock host="statusbar-center" toolbarEl={docToolbarEl} statusbarEl={docStatusBarEl}>
+						{@render docControls()}
+					</DocZoomDock>
+				</div>
+			{/if}
 			<!-- Left: file info -->
 			<div class="flex items-center gap-1">
 				{#if (kind === 'docx' || kind === 'officeDoc') && officeStatus}
 					{@const os = officeStatus}
-					<OfficeStatus id="office-status-p3" status={os.status} error={os.error} busy={os.busy} onDismiss={os.clearError} />
-					<!-- Compat findings icon: tooltip carries the count, popup lists code + part per finding -->
-					<OfficeCompatButton id="office-compat-p3" findings={os.findings} />
+					{#await Promise.all([import('$lib/office-v1-2/office-status.svelte'), import('$lib/office-v1-2/office-compat-button.svelte')]) then [{ default: OfficeStatus }, { default: OfficeCompatButton }]}
+						<OfficeStatus id="office-status-p3" status={os.status} error={os.error} busy={os.busy} onDismiss={os.clearError} />
+						<OfficeCompatButton id="office-compat-p3" originalFindingCount={os.originalFindingCount} findings={os.findings} />
+					{:catch}
+						<span class="text-error" role="alert">{$uiText("ui.p3.could_not_load_document_status" /* Could not load document status. */, "Could not load document status.")}</span>
+					{/await}
 				{/if}
 				{#if (kind === 'image' || kind === 'flsup') && metadata.width && metadata.height}
 				<span>{metadata.width}×{metadata.height}</span>
 				<span>· {metadata.bpp ?? 24}bpp</span>
-				<span title="Disk / Memory">· {formatDiskSize(metadata.size)}/{formatMemoryEstimate(metadata.width, metadata.height, metadata.bpp ?? 24)}</span>
+				<span title={$uiText("ui.p3.disk_memory" /* Disk / Memory */, "Disk / Memory")}>· {formatDiskSize(metadata.size)}/{formatMemoryEstimate(metadata.width, metadata.height, metadata.bpp ?? 24)}</span>
 			{/if}
 			{#if kind === 'pdf' && metadata.pages}
-				<span>1/{metadata.pages} pages</span>
+				<span>{$uiText("ui.copy.1_pages" /* 1/{value1} pages */, "1/{value1} pages", { value1: (metadata.pages) })}</span>
 			{/if}
 			{#if kind !== 'image' && kind !== 'flsup'}
 				<span>{formatSize(metadata.size)}</span>
 			{/if}
 			{#if metadata.created}
-				<span title="Created: {formatDateFull(metadata.created)}">· C {formatDate(metadata.created)}</span>
+				<span title={$uiText("ui.copy.created" /* Created: {value1} */, "Created: {value1}", { value1: (formatDateFull(metadata.created)) })}>· C {formatDate(metadata.created)}</span>
 			{/if}
 			{#if metadata.modified}
-				<span title="Modified: {formatDateFull(metadata.modified)}">· M {formatDate(metadata.modified)}</span>
+				<span title={$uiText("ui.copy.modified_2" /* Modified: {value1} */, "Modified: {value1}", { value1: (formatDateFull(metadata.modified)) })}>· M {formatDate(metadata.modified)}</span>
 			{/if}
 			{#if drawMode && drawingCtl && drawingCtl.selectedItemIds.length > 0}
 				{#if drawingCtl.selectedItemIds.length === 1}
-					<span>· {selectedTypeLabel()} · Layer: {selectedLayerLabel()}</span>
+					<span>{$uiText("ui.copy.layer" /* · {value1} · Layer: {value2} */, "· {value1} · Layer: {value2}", { value1: (selectedTypeLabel()), value2: (selectedLayerLabel()) })}</span>
 					{#if lineEditStatusHint()}
 						<span>· {lineEditStatusHint()}</span>
 					{/if}
 				{:else}
-					<span>· {drawingCtl.selectedItemIds.length} objects selected</span>
+					<span>{$uiText("ui.copy.objects_selected" /* · {value1} objects selected */, "· {value1} objects selected", { value1: (drawingCtl.selectedItemIds.length) })}</span>
 				{/if}
 			{/if}
 			</div>
@@ -3854,48 +4492,40 @@ Logic is split across smaller files:
 							class="btn btn-xs rounded-sm px-1.5 border-l border-base-300 {canUseNavigator && navPinned ? 'btn-primary' : 'btn-ghost'} disabled:bg-transparent disabled:opacity-40"
 							onclick={() => { if (canUseNavigator) navPinned = !navPinned; }}
 							disabled={!canUseNavigator}
-							aria-label="Toggle navigator"
+							aria-label={$uiText("ui.p3.toggle_navigator" /* Toggle navigator */, "Toggle navigator")}
 						>
 							<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
 						</button>
 						<div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 hidden group-hover:block bg-base-100 border border-base-300 rounded shadow-md px-2.5 py-1.5 text-xs min-w-max pointer-events-none">
-							{canUseNavigator ? 'Navigator (M) — pin minimap overlay' : 'Navigator available when image is larger than the screen.'}
+							{canUseNavigator ? $uiText("ui.copy.navigator_m_pin_minimap_overlay" /* Navigator (M) — pin minimap overlay */, "Navigator (M) — pin minimap overlay") : $uiText("ui.copy.navigator_available_when_image_is_larger_than_the_screen" /* Navigator available when image is larger than the screen. */, "Navigator available when image is larger than the screen.")}
 						</div>
 					</div>
 					<!-- 🔍 SEARCH: "sibling nav arrows status bar" - prev/next file nav, relocated from top toolbar -->
-					<button class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300"
-						onclick={() => { void guardUnsavedPreviewExit(() => p3Actions.previewSibling(-1), 'navigate-prev'); }}
-						title="Previous file (←)" aria-label="Previous file">
-						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
-					</button>
-					<button class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300"
-						onclick={() => { void guardUnsavedPreviewExit(() => p3Actions.previewSibling(1), 'navigate-next'); }}
-						title="Next file (→)" aria-label="Next file">
-						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
-					</button>
+					{@render siblingArrow(-1, false)}
+					{@render siblingArrow(1, false)}
 					<!-- Decrease -->
 					<button class="btn btn-xs btn-ghost rounded-sm px-2 border-l border-base-300"
-						onclick={() => zoomCtl.setZoom(zoomCtl.zoom - 0.1)} disabled={zoomCtl.zoom <= 0.05} title="Zoom out (Wheel ±2% / Ctrl+Wheel ±1%)">−</button>
+						onclick={() => zoomCtl.setZoom(zoomCtl.zoom - 0.1)} disabled={zoomCtl.zoom <= 0.05} title={$uiText("ui.p3.zoom_out_wheel_2_ctrl_wheel_1" /* Zoom out (Wheel ±2% / Ctrl+Wheel ±1%) */, "Zoom out (Wheel ±2% / Ctrl+Wheel ±1%)")}>−</button>
 					<!-- % display -->
-					<div class="relative group border-l border-base-300 flex items-center" ondblclick={handleZoomReadoutDoubleClick} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCtl.fitToScreen(); } }} role="button" tabindex="0" aria-label="Zoom readout. Double-click to fit screen." title="Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out.">
+					<div class="relative group border-l border-base-300 flex items-center" ondblclick={handleZoomReadoutDoubleClick} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); zoomCtl.fitToScreen(); } }} role="button" tabindex="0" aria-label={$uiText("ui.p3.zoom_readout_double_click_to_fit_screen" /* Zoom readout. Double-click to fit screen. */, "Zoom readout. Double-click to fit screen.")} title={$uiText("ui.p3.double_click_to_fit_screen_wheel_2_ctrl_wheel_or_touch" /* Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out. */, "Double-click to fit screen. Wheel ±2%. Ctrl+Wheel or touchpad pinch ±1%. Shift++/Shift+- step zoom levels. Z+Click zooms in. Alt+Z+Click zooms out.")}>
 						<span class="flex items-center justify-center px-2 min-w-[2.8rem] tabular-nums cursor-default select-none">
 							{Math.round(zoomCtl.zoom * 100)}%
 						</span>
 						<div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 z-50 hidden group-hover:block bg-base-100 border border-base-300 rounded shadow-md px-2.5 py-1.5 text-xs min-w-max">
-							Wheel → ±2%<br>Ctrl+Wheel / Touchpad pinch → ±1%<br>Shift++ / Shift+- → Step zoom levels<br>Z+Click → Zoom in<br>Alt+Z+Click → Zoom out<br>Double-click → Fit to screen<br>Ctrl+1 → Fit to screen
+							{$uiText("ui.p3.wheel_2" /* Wheel → ±2% */, "Wheel → ±2%")}<br>Ctrl+Wheel / Touchpad pinch → ±1%<br>Shift++ / Shift+- → Step zoom levels<br>{$uiText("ui.p3.z_click_zoom_in" /* Z+Click → Zoom in */, "Z+Click → Zoom in")}<br>Alt+Z+Click → Zoom out<br>{$uiText("ui.p3.double_click_fit_to_screen" /* Double-click → Fit to screen */, "Double-click → Fit to screen")}<br>Ctrl+1 → Fit to screen
 						</div>
 					</div>
 					<!-- Zoom dropdown -->
 					<div class="dropdown dropdown-top dropdown-end">
-						<button tabindex="0" class="btn btn-xs btn-ghost rounded-none px-1.5 border-l border-base-300" title="Zoom presets" aria-label="Zoom presets">
+						<button tabindex="0" class="btn btn-xs btn-ghost rounded-none px-1.5 border-l border-base-300" title={$uiText("ui.common.zoom_presets", "Zoom presets")} aria-label={$uiText("ui.common.zoom_presets", "Zoom presets")}>
 							<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 15 12 9 18 15"/></svg>
 						</button>
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<ul tabindex="0" class="dropdown-content z-50 menu menu-xs p-1 shadow-lg bg-base-100 rounded-box w-40 border border-base-300 mb-1"
 							onmouseleave={() => (document.activeElement as HTMLElement)?.blur()}>
-							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToScreen(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Screen</button></li>
-							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToWidth(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Width</button></li>
-							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToHeight(); (document.activeElement as HTMLElement)?.blur(); }}>Fit to Height</button></li>
+							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToScreen(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_screen" /* Fit to Screen */, "Fit to Screen")}</button></li>
+							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToWidth(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_width" /* Fit to Width */, "Fit to Width")}</button></li>
+							<li><button class="w-full text-left" onclick={() => { zoomCtl.fitToHeight(); (document.activeElement as HTMLElement)?.blur(); }}>{$uiText("ui.p3.fit_to_height" /* Fit to Height */, "Fit to Height")}</button></li>
 							<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(0.5); (document.activeElement as HTMLElement)?.blur(); }}>50%</button></li>
 							<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(1); (document.activeElement as HTMLElement)?.blur(); }}>100%</button></li>
 							<li><button class="w-full text-left" onclick={() => { zoomCtl.setZoom(1.5); (document.activeElement as HTMLElement)?.blur(); }}>150%</button></li>
@@ -3909,24 +4539,24 @@ Logic is split across smaller files:
 					</div>
 					<!-- Increase -->
 					<button class="btn btn-xs btn-ghost rounded-sm px-2 border-l border-base-300"
-						onclick={() => zoomCtl.setZoom(zoomCtl.zoom + 0.1)} disabled={zoomCtl.zoom >= 7} title="Zoom in (Wheel ±2% / Ctrl+Wheel ±1%)">+</button>
+						onclick={() => zoomCtl.setZoom(zoomCtl.zoom + 0.1)} disabled={zoomCtl.zoom >= 7} title={$uiText("ui.p3.zoom_in_wheel_2_ctrl_wheel_1" /* Zoom in (Wheel ±2% / Ctrl+Wheel ±1%) */, "Zoom in (Wheel ±2% / Ctrl+Wheel ±1%)")}>+</button>
 					<!-- Fit | 100% -->
 					<div class="self-center flex items-center border-l border-base-300 rounded-md overflow-hidden">
 						<button
 							class="btn btn-xs min-h-0 h-5 rounded-none rounded-l-md px-1 text-[10px] {zoomCtl.isAtFit ? 'btn-primary' : 'btn-ghost'}"
-							onclick={() => zoomCtl.setZoom(zoomCtl.defaultZoom)} title="Reset to smart-fit">Fit</button>
+							onclick={() => zoomCtl.setZoom(zoomCtl.defaultZoom)} title={$uiText("ui.p3.reset_to_smart_fit" /* Reset to smart-fit */, "Reset to smart-fit")}>{$uiText("preview.docView.fit", "Fit")}</button>
 						<button
 							class="btn btn-xs min-h-0 h-5 rounded-none rounded-r-md px-1 text-[10px] {zoomCtl.isAt100 ? 'btn-primary' : 'btn-ghost'}"
 							onclick={() => zoomCtl.setZoom(1)} title="100%">100%</button>
 					</div>
 				<!-- Zoom back -->
 				<button class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300 disabled:bg-transparent"
-					onclick={() => zoomCtl.zoomBack()} disabled={!zoomCtl.canZoomBack} title="Zoom back (Alt+Left / X1)">
+					onclick={() => zoomCtl.zoomBack()} disabled={!zoomCtl.canZoomBack} title={$uiText("ui.p3.zoom_back_alt_left_x1" /* Zoom back (Alt+Left / X1) */, "Zoom back (Alt+Left / X1)")}>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
 				</button>
 				<!-- Zoom forward -->
 				<button class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300 disabled:bg-transparent"
-					onclick={() => zoomCtl.zoomForward()} disabled={!zoomCtl.canZoomForward} title="Zoom forward (Alt+Right / X2)">
+					onclick={() => zoomCtl.zoomForward()} disabled={!zoomCtl.canZoomForward} title={$uiText("ui.p3.zoom_forward_alt_right_x2" /* Zoom forward (Alt+Right / X2) */, "Zoom forward (Alt+Right / X2)")}>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
 				</button>
 				<!-- 🔍 SEARCH: "image full mode toggle" - moved to the top toolbar, left of the >> button
@@ -3935,18 +4565,19 @@ Logic is split across smaller files:
 		</div>
 		{:else if kind === 'text' && text !== null}
 			<!-- 🔍 SEARCH: "doc view status controls" - Normal/Single/Two Pages icons +
-			     − slider % — right-aligned next to save status (ml-auto pulls it right).
-			     Source layout shows the zoom cluster only (no page views there); its zoom
-			     drives the source editor font size via sourceZoom. -->
-			<div class="ml-auto min-w-0 flex justify-end shrink-0">
-				<DocViewControls
-					viewMode={effectiveDocViewMode}
-					zoom={docZoom}
-					showPages={docPaginatable && previewLayout !== 'source'}
-					twoPagesDisabled={twoPagesDisabled}
-					onSelectMode={setDocViewMode}
-					onZoom={setDocZoom}
-				/>
+			     − slider % — pinned to the row's RIGHT edge. Absolute right-3 (NOT ml-auto:
+			     the save-status div's own ml-auto would split the free space and leave the
+			     bar short of the edge). Source layout shows the zoom cluster only (no page
+			     views there); its zoom drives the source editor font size via sourceZoom.
+			     Wrapped in DocZoomDock: renders inline here only while docked
+			     statusbar-right (default); the grip moves it to statusbar-center or the
+			     toolbar row center (doc-zoom-dock.svelte). inset-y-0 + flex centers it
+			     vertically; NO translate (transformed ancestor breaks position:fixed in
+			     doc-zoom-dock). -->
+			<div class="absolute inset-y-0 right-3 flex items-center shrink-0">
+				<DocZoomDock host="statusbar-right" toolbarEl={docToolbarEl} statusbarEl={docStatusBarEl}>
+					{@render docControls()}
+				</DocZoomDock>
 			</div>
 		{:else if (kind === 'docx' || kind === 'officeDoc') && officeStatus}
 			{@const os = officeStatus}
@@ -3958,20 +4589,20 @@ Logic is split across smaller files:
 							class="btn btn-xs btn-ghost rounded-sm px-1.5"
 							disabled={os.pageIndex === 0}
 							onclick={() => os.setPage(os.pageIndex - (os.viewMode === 'two' ? 2 : 1))}
-							title="Previous page"
-							aria-label="Previous page"
+							title={$uiText("ui.common.previous_page", "Previous page")}
+							aria-label={$uiText("ui.common.previous_page", "Previous page")}
 						>
 							<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
 						</button>
-						<span class="flex items-center px-2 tabular-nums select-none" title="Current page">
+						<span class="flex items-center px-2 tabular-nums select-none" title={$uiText("ui.p3.current_page" /* Current page */, "Current page")}>
 							{os.pageCount ? os.pageIndex + 1 : 0} / {os.pageCount}
 						</span>
 						<button
 							class="btn btn-xs btn-ghost rounded-sm px-1.5 border-l border-base-300"
 							disabled={os.pageIndex >= os.pageCount - 1}
 							onclick={() => os.setPage(os.pageIndex + (os.viewMode === 'two' ? 2 : 1))}
-							title="Next page"
-							aria-label="Next page"
+							title={$uiText("ui.common.next_page", "Next page")}
+							aria-label={$uiText("ui.common.next_page", "Next page")}
 						>
 							<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
 						</button>
@@ -4000,11 +4631,11 @@ Logic is split across smaller files:
 						'text-success'
 					}"
 					onclick={() => tfmCtl.commitSave()}
-					title="Click to save now"
+					title={$uiText("ui.p3.click_to_save_now" /* Click to save now */, "Click to save now")}
 				>{
-					tfmCtl.saveStatus === 'pending' ? 'Pending changes…' :
-					tfmCtl.saveStatus === 'saving'  ? 'Saving…' :
-					'Saved'
+					tfmCtl.saveStatus === 'pending' ? $uiText("ui.copy.pending_changes" /* Pending changes… */, "Pending changes…") :
+					tfmCtl.saveStatus === 'saving'  ? $uiText("ui.p3.saving" /* Saving… */, "Saving…") :
+					$uiText("ui.copy.saved" /* Saved */, "Saved")
 				}</button>
 			{/if}
 			</div>
@@ -4033,6 +4664,6 @@ Logic is split across smaller files:
 			imageUrl={url}
 			onClose={() => (showCtxMenu = false)}
 			onResize={() => { showCtxMenu = false; showResize = true; }}
-			onClosePreview={() => { void guardUnsavedPreviewExit(() => p3Actions.closePreview(), 'close'); }}
+			onClosePreview={closeCurrentPreview}
 		/>
 {/if}

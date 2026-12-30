@@ -22,7 +22,7 @@ export interface InlineFormat {
 export interface ParagraphView {
 	id: NodeId;
 	text: string;
-	runs: { text: string; format: InlineFormat }[];
+	runs: { text: string; format: InlineFormat; effectiveBold: boolean; sizeHalfPoints: number | null }[];
 	styleId: string | null;
 	canPreserveTextEdit: boolean;
 }
@@ -51,7 +51,17 @@ export interface SessionInfo {
 	};
 	findings: Finding[];
 }
+export interface PasteFormat {
+	start: number;
+	end: number;
+	bold: boolean;
+	sizeHalfPoints: number | null;
+}
+
 export type EditCommand =
+	| { type: 'paste-pages'; page: number; after: boolean }
+	| { type: 'delete-pages'; pages: number[] }
+	| { type: 'paste-formatted'; selection: Selection; text: string; formats: PasteFormat[] }
 	| { type: 'edit-selection'; selection: Selection; text: string; kind: EditKind }
 	| { type: 'insert-text'; at: Position; text: string }
 	| { type: 'delete-range'; range: TextRange }
@@ -74,11 +84,15 @@ export interface PageRect {
 	height: number;
 }
 export type SurfaceRequest =
+	| { type: 'copy-pages'; pages: number[]; cut: boolean }
+	| { type: 'page-text'; pages: number[] }
+	| { type: 'range-rects'; ranges: TextRange[] }
 	| { type: 'selection'; selection: Selection | null }
 	| { type: 'hit-test'; page: number; x: number; y: number; extend: boolean; clicks: number }
 	| { type: 'move'; direction: NavigationDirection; extend: boolean; goalX: number | null }
 	| { type: 'select-all' };
 export interface SurfaceState {
+	rangeRects?: PageRect[][];
 	selection: Selection | null;
 	caret: PageRect | null;
 	highlights: PageRect[];
@@ -108,6 +122,7 @@ export interface SaveRequest {
 	destination: string | null;
 }
 export interface SaveAssessment {
+	currentFindings?: Finding[];
 	revision: Revision;
 	format: OfficeFormat;
 	policy: SavePolicy;
@@ -131,6 +146,9 @@ export interface PageInfo {
 	heightPoints: number;
 }
 export interface OpenedDocument {
+	readOnly?: 'libreOffice' | 'possible';
+	cleanupToken?: string;
+	sourceStamp?: string;
 	sessionId: string;
 	info: SessionInfo;
 }
@@ -143,6 +161,9 @@ export type OfficeLayoutMode = 'source' | 'preview';
  * (P3 preview toolbar) when the editor's own chrome row is suppressed.
  */
 export interface OfficeToolbarActions {
+	resolveClose(choice: 'save' | 'discard'): Promise<boolean>;
+	readOnly?: OpenedDocument['readOnly'];
+	reviewLock?: () => void;
 	busy: boolean;
 	modified: boolean;
 	canUndo: boolean;
@@ -164,6 +185,7 @@ export interface OfficeToolbarActions {
  * document compatibility findings.
  */
 export interface OfficeStatusBarState {
+	originalFindingCount: number;
 	busy: boolean;
 	status: string;
 	error: string;

@@ -10,6 +10,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import PdfShapeSvgRenderer from './pdf-shape-svg-renderer.svelte';
 	import { llog } from '$lib/system/logging/llog';
 	import type { PdfCarouselItem } from '../presets/pdf-preset-types';
@@ -62,8 +63,8 @@ CRITICAL:
 			{item.isFavorite ? 'opacity-100' : 'opacity-0 group-hover:opacity-60 hover:!opacity-100'}"
 		onclick={(e) => { e.stopPropagation(); ontogglefavorite(item.id); }}
 		onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); ontogglefavorite(item.id); } }}
-		aria-label={item.isFavorite ? 'Remove favorite' : 'Add favorite'}
-		title={item.isFavorite ? 'Remove favorite' : 'Add favorite'}
+		aria-label={item.isFavorite ? $uiText("ui.copy.remove_favorite" /* Remove favorite */, "Remove favorite") : $uiText("ui.copy.add_favorite" /* Add favorite */, "Add favorite")}
+		title={item.isFavorite ? $uiText("ui.copy.remove_favorite" /* Remove favorite */, "Remove favorite") : $uiText("ui.copy.add_favorite" /* Add favorite */, "Add favorite")}
 	>
 		<svg class="w-3 h-3" viewBox="0 0 16 16" fill={item.isFavorite ? '#F59E0B' : 'none'} stroke={item.isFavorite ? '#F59E0B' : '#9CA3AF'} stroke-width="1.5" aria-hidden="true">
 			<path d="M8 1.5l1.854 3.757 4.146.602-3 2.924.708 4.128L8 10.75l-3.708 2.161.708-4.128-3-2.924 4.146-.602z" stroke-linejoin="round"/>

@@ -4,6 +4,7 @@ PURPOSE: Query Lab — SQL editor + run button. Results published to query-lab.s
          Ctrl+Enter runs query. Ctrl+Shift+Enter runs selected text only.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: QueryLab editor run button keyboard shortcut
 	// CRITICAL for next agent:
 	// 1) dbId prop overrides $activeConnection when QueryLab is rendered inside a workspace tab
@@ -105,16 +106,16 @@ PURPOSE: Query Lab — SQL editor + run button. Results published to query-lab.s
 			class="btn btn-primary btn-sm gap-1"
 			onclick={execute}
 			disabled={running}
-			title="Run query (Ctrl+Enter)"
+			title={$uiText("ui.db1hub.run_query_ctrl_enter" /* Run query (Ctrl+Enter) */, "Run query (Ctrl+Enter)")}
 		>
 			{#if running}
-				<span class="loading loading-spinner loading-xs"></span> Running
+				<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.db1hub.running_2" /* Running */, "Running")}
 			{:else}
-				▶ Run
+				{$uiText("ui.db1hub.run" /* ▶ Run */, "▶ Run")}
 			{/if}
 		</button>
 
-		<span class="text-xs opacity-40 ml-1">Ctrl+Enter · select text for partial run</span>
+		<span class="text-xs opacity-40 ml-1">{$uiText("ui.db1hub.ctrl_enter_select_text_for_partial_run" /* Ctrl+Enter · select text for partial run */, "Ctrl+Enter · select text for partial run")}</span>
 
 		<div class="flex-1"></div>
 
@@ -122,13 +123,13 @@ PURPOSE: Query Lab — SQL editor + run button. Results published to query-lab.s
 		<button
 			class="btn btn-ghost btn-xs gap-1 opacity-60 hover:opacity-100"
 			onclick={sendToAI}
-			title="Send SQL to AI Agent"
-			aria-label="Send to AI"
-		>❆ Ask AI</button>
+			title={$uiText("ui.db1hub.send_sql_to_ai_agent" /* Send SQL to AI Agent */, "Send SQL to AI Agent")}
+			aria-label={$uiText("ui.db1hub.send_to_ai" /* Send to AI */, "Send to AI")}
+		>{$uiText("ui.db1hub.ask_ai" /* ❆ Ask AI */, "❆ Ask AI")}</button>
 
 		<!-- Connection indicator -->
 		{#if connectionMissing}
-			<span class="badge badge-error badge-sm">Connection lost</span>
+			<span class="badge badge-error badge-sm">{$uiText("ui.db1hub.connection_lost" /* Connection lost */, "Connection lost")}</span>
 		{:else if tabConnection}
 			<span class="badge badge-success badge-sm gap-1">
 				<span class="w-1.5 h-1.5 rounded-full bg-success-content"></span>
@@ -140,7 +141,7 @@ PURPOSE: Query Lab — SQL editor + run button. Results published to query-lab.s
 				{connection.label}
 			</span>
 		{:else}
-			<span class="badge badge-warning badge-sm">No connection</span>
+			<span class="badge badge-warning badge-sm">{$uiText("ui.db1hub.no_connection" /* No connection */, "No connection")}</span>
 		{/if}
 	</div>
 
@@ -152,11 +153,11 @@ PURPOSE: Query Lab — SQL editor + run button. Results published to query-lab.s
 			oninput={(e) => setTabSql($activeTabId, (e.currentTarget as HTMLTextAreaElement).value)}
 			onkeydown={handleKeydown}
 			class="w-full h-full resize-none bg-base-100 text-base-content font-mono text-sm p-3 rounded-lg border border-base-300 focus:outline-none focus:border-primary"
-			placeholder="-- Write SQL here&#10;SELECT * FROM table LIMIT 10;"
+			placeholder={$uiText("ui.db1hub.write_sql_here_select_from_table_limit_10" /* -- Write SQL here SELECT * FROM table LIMIT 10; */, "-- Write SQL here SELECT * FROM table LIMIT 10;")}
 			spellcheck="false"
 			autocomplete="off"
 			autocapitalize="off"
-			aria-label="SQL editor"
+			aria-label={$uiText("ui.db1hub.sql_editor" /* SQL editor */, "SQL editor")}
 		></textarea>
 	</div>
 </div>

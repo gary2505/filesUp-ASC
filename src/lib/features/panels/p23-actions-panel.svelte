@@ -12,6 +12,8 @@ CRITICAL:
 -->
 
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { compareStore } from '$lib/features/compare/compare-store.svelte';
@@ -114,8 +116,8 @@ CRITICAL:
 	// 🔍 SEARCH: "p23 arrow activation" - arrows enable when panel has selected items
 	let isP2Active = $derived($currentPanelFocus === 'P2');
 	let isP3Active = $derived($currentPanelFocus === 'P3');
-	let p2HasSelection = $derived($globalSelection.activeSelectionPanel === 'P2' && $globalSelection.selectionCount > 0);
-	let p3HasSelection = $derived($globalSelection.activeSelectionPanel === 'P3' && $globalSelection.selectionCount > 0);
+	let p2HasSelection = $derived($globalSelection.counts.P2 > 0);
+	let p3HasSelection = $derived($globalSelection.counts.P3 > 0);
 	let rightEnabled = $derived(p2HasSelection); // P2 has selected items → can copy/move P2→P3 (user can navigate P3 for destination)
 	let leftEnabled = $derived(p3HasSelection);  // P3 has selected items → can copy/move P3→P2 (user can navigate P2 for destination)
 
@@ -429,7 +431,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -492,7 +494,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -559,7 +561,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -623,7 +625,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -666,7 +668,7 @@ CRITICAL:
 		<!-- Toggle button -->
 		<button
 			class="compare-toggle-btn"
-			title={showComparison ? 'Click to hide comparison settings' : 'Click to show comparison settings'}
+			title={showComparison ? $uiText("ui.copy.click_to_hide_comparison_settings" /* Click to hide comparison settings */, "Click to hide comparison settings") : $uiText("ui.copy.click_to_show_comparison_settings" /* Click to show comparison settings */, "Click to show comparison settings")}
 			onclick={() => (showComparison = !showComparison)}
 		>
 			<span>⇌</span>
@@ -676,48 +678,48 @@ CRITICAL:
 			<div class="flex flex-col gap-2 w-full items-center px-1">
 				<!-- Mode -->
 			<select bind:value={mode} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="two-way">2-way (P2 ↔ P3)</option>
-				<option value="three-way">3-way (P1 ↔ P2 ↔ P3)</option>
+				<option value="two-way">{$uiText("ui.panels.2_way_p2_p3" /* 2-way (P2 ↔ P3) */, "2-way (P2 ↔ P3)")}</option>
+				<option value="three-way">{$uiText("ui.panels.3_way_p1_p2_p3" /* 3-way (P1 ↔ P2 ↔ P3) */, "3-way (P1 ↔ P2 ↔ P3)")}</option>
 			</select>
 				<!-- Scan -->
 			<select bind:value={scanMode} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="quick">Quick</option>
-				<option value="deep">Deep (hash)</option>
+				<option value="quick">{$uiText("gs.mode.quick" /* Quick */, "Quick")}</option>
+				<option value="deep">{$uiText("ui.panels.deep_hash" /* Deep (hash) */, "Deep (hash)")}</option>
 			</select>
 				<!-- Filter -->
 			<select bind:value={filter} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="all">All</option>
-				<option value="diffs">Diffs</option>
-				<option value="same">Same</option>
-				<option value="left-only">Left-only</option>
-				<option value="right-only">Right-only</option>
-				<option value="errors">Errors</option>
+				<option value="all">{$uiText("diff.actions.all", "All")}</option>
+				<option value="diffs">{$uiText("diff.nav.group", "Diffs")}</option>
+				<option value="same">{$uiText("compare.folder.status.same", "Same")}</option>
+				<option value="left-only">{$uiText("ui.panels.left_only" /* Left-only */, "Left-only")}</option>
+				<option value="right-only">{$uiText("ui.panels.right_only" /* Right-only */, "Right-only")}</option>
+				<option value="errors">{$uiText("ui.common.errors", "Errors")}</option>
 				{#if mode === 'three-way'}
-					<option value="conflicts">Conflicts</option>
+					<option value="conflicts">{$uiText("ui.panels.conflicts" /* Conflicts */, "Conflicts")}</option>
 				{/if}
 			</select>
 				<!-- Match -->
 				<div class="dropdown dropdown-bottom" class:dropdown-open={matchDropdownOpen}>
-					<button tabindex="0" class="btn btn-xs btn-ghost" onclick={() => matchDropdownOpen = !matchDropdownOpen}>Match</button>
+					<button tabindex="0" class="btn btn-xs btn-ghost" onclick={() => matchDropdownOpen = !matchDropdownOpen}>{$uiText("ui.panels.match" /* Match */, "Match")}</button>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div tabindex="0" class="dropdown-content absolute z-[59] p-2 shadow bg-base-100 rounded-box w-auto min-w-fit left-1/2 -translate-x-1/2" onkeydown={(e) => e.key === 'Escape' && (matchDropdownOpen = false)}>
 						<div class="form-control">
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchName} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Name</span>
+								<span class="label-text text-xs">{$uiText("sortGroup.name", "Name")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchDate} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Date</span>
+								<span class="label-text text-xs">{$uiText("ui.common.date", "Date")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchSize} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Size</span>
+								<span class="label-text text-xs">{$uiText("sortGroup.size", "Size")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchCrtDate} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">CRT Date</span>
+								<span class="label-text text-xs">{$uiText("ui.panels.crt_date" /* CRT Date */, "CRT Date")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchHash} class="checkbox checkbox-xs" />
@@ -729,18 +731,18 @@ CRITICAL:
 
 				<!-- Patterns -->
 				<div class="dropdown dropdown-right">
-					<div tabindex="0" role="button" class="btn btn-xs btn-ghost">Globs</div>
+					<div tabindex="0" role="button" class="btn btn-xs btn-ghost">{$uiText("ui.panels.globs" /* Globs */, "Globs")}</div>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div tabindex="0" class="dropdown-content fixed z-[59] p-3 shadow bg-base-100 rounded-box w-72">
 						<div class="form-control">
 							<label class="text-xs opacity-70">
-								<span>Include (comma or newline)</span>
+								<span>{$uiText("ui.panels.include_comma_or_newline" /* Include (comma or newline) */, "Include (comma or newline)")}</span>
 								<textarea class="textarea textarea-bordered textarea-xs w-full mt-1" rows="3" bind:value={includeGlobsText}></textarea>
 							</label>
 						</div>
 						<div class="form-control mt-2">
 							<label class="text-xs opacity-70">
-								<span>Exclude (newline)</span>
+								<span>{$uiText("ui.panels.exclude_newline" /* Exclude (newline) */, "Exclude (newline)")}</span>
 								<textarea class="textarea textarea-bordered textarea-xs w-full mt-1" rows="5" bind:value={excludeGlobsText}></textarea>
 							</label>
 						</div>
@@ -754,14 +756,14 @@ CRITICAL:
 					disabled={!pathsReady}
 					onclick={compareStore.active ? onStop : onStart}
 				>
-					{compareStore.active ? 'Stop' : 'Start'}
+					{compareStore.active ? $uiText("ui.copy.stop" /* Stop */, "Stop") : $uiText("ui.copy.start" /* Start */, "Start")}
 				</button>
 
 				<!-- Status -->
 				<div class="w-full px-1 text-[10px] opacity-70 leading-tight text-center">
-					<div>{compareStore.active ? 'Active' : 'Idle'}</div>
-					<div>{compareStore.progress.scanned} scan</div>
-					<div>{compareStore.progress.hashed} hash</div>
+					<div>{compareStore.active ? $uiText("ui.p3.active" /* Active */, "Active") : $uiText("ui.copy.idle" /* Idle */, "Idle")}</div>
+					<div>{$uiText("ui.copy.scan" /* {value1} scan */, "{value1} scan", { value1: (compareStore.progress.scanned) })}</div>
+					<div>{$uiText("ui.copy.hash" /* {value1} hash */, "{value1} hash", { value1: (compareStore.progress.hashed) })}</div>
 				</div>
 			</div>
 		{/if}
@@ -774,11 +776,11 @@ CRITICAL:
 	<!-- ═══════════════════════════════════════════ -->
 	<div class="flex flex-col gap-2 w-full items-center">
 		<!-- Copy section -->
-		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">Copy</span>
+		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">{$uiText("gs.menu.copy" /* Copy */, "Copy")}</span>
 		<div class="flex flex-col gap-1 items-center">
 			<button
 				class="arrow-btn {rightEnabled ? 'arrow-active' : 'arrow-inactive'}"
-				title="Copy to Right (P3)"
+				title={$uiText("ui.panels.copy_to_right_p3" /* Copy to Right (P3) */, "Copy to Right (P3)")}
 				disabled={!rightEnabled || (transferProgress?.direction === 'right' && transferProgress?.type === 'copy')}
 				onclick={handleCopyRight}
 			>
@@ -793,7 +795,7 @@ CRITICAL:
 			</button>
 			<button
 				class="arrow-btn {leftEnabled ? 'arrow-active' : 'arrow-inactive'}"
-				title="Copy to Left (P2)"
+				title={$uiText("ui.panels.copy_to_left_p2" /* Copy to Left (P2) */, "Copy to Left (P2)")}
 				disabled={!leftEnabled || (transferProgress?.direction === 'left' && transferProgress?.type === 'copy')}
 				onclick={handleCopyLeft}
 			>
@@ -812,11 +814,11 @@ CRITICAL:
 		<div class="divider my-2 h-px w-full"></div>
 
 		<!-- Move section -->
-		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">Move</span>
+		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">{$uiText("ui.common.move", "Move")}</span>
 		<div class="flex flex-col gap-1 items-center">
 			<button
 				class="arrow-btn {rightEnabled ? 'arrow-active' : 'arrow-inactive'}"
-				title="Move to Right (P3)"
+				title={$uiText("ui.panels.move_to_right_p3" /* Move to Right (P3) */, "Move to Right (P3)")}
 				disabled={!rightEnabled || (transferProgress?.direction === 'right' && transferProgress?.type === 'move')}
 				onclick={handleMoveRight}
 			>
@@ -831,7 +833,7 @@ CRITICAL:
 			</button>
 			<button
 				class="arrow-btn {leftEnabled ? 'arrow-active' : 'arrow-inactive'}"
-				title="Move to Left (P2)"
+				title={$uiText("ui.panels.move_to_left_p2" /* Move to Left (P2) */, "Move to Left (P2)")}
 				disabled={!leftEnabled || (transferProgress?.direction === 'left' && transferProgress?.type === 'move')}
 				onclick={handleMoveLeft}
 			>

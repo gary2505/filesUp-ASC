@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { clipboardSummary } from '$lib/features/clipboard/clipboard.store';
 	import type { ClipSummary } from '$lib/features/clipboard/clipboard.store';
@@ -12,7 +13,7 @@
 		count: 0,
 		kind: null,
 		primaryName: null,
-		tooltip: 'Clipboard is empty',
+		tooltip: '',
 		ts: 0
 	});
 
@@ -76,12 +77,23 @@
 
 	let isEmpty = $derived(!summary.hasItems);
 	let label = $derived.by(() => {
-		if (isEmpty) return 'Clipboard';
+		if (isEmpty) return $uiText('ui.statusbar.clipboard_label' /* Clipboard */, 'Clipboard');
 		if (summary.count === 1 && summary.primaryName) return summary.primaryName;
-		return `${summary.count} items`;
+		return $uiText('ui.copy.items_3' /* {value1} items */, '{value1} items', { value1: summary.count });
 	});
 
-	let kindLabel = $derived(summary.kind === 'Cut' ? 'Cut' : summary.kind === 'Copy' ? 'Copied' : '');
+	let kindLabel = $derived(summary.kind === 'Cut'
+		? $uiText('gs.menu.cut' /* Cut */, 'Cut')
+		: summary.kind === 'Copy'
+			? $uiText('ui.copy.copied' /* Copied */, 'Copied')
+			: '');
+	let tooltip = $derived.by(() => {
+		if (isEmpty) return $uiText('ui.statusbar.clipboard_is_empty' /* Clipboard is empty */, 'Clipboard is empty');
+		const values = { action: kindLabel, items: label };
+		return summary.sourcePanel
+			? $uiText('ui.statusbar.clipboard_tooltip_from_panel' /* {action} {items} (from {panel}). Click to view items. */, '{action} {items} (from {panel}). Click to view items.', { ...values, panel: summary.sourcePanel })
+			: $uiText('ui.statusbar.clipboard_tooltip_with_items' /* {action} {items}. Click to view items. */, '{action} {items}. Click to view items.', values);
+	});
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -91,7 +103,7 @@
 	class:pulsed={justPulsed && !isEmpty}
 	class:empty={isEmpty}
 	class:clickable={!isEmpty}
-	title={isEmpty ? summary.tooltip : `${summary.tooltip} (click to view items)`}
+	title={tooltip}
 	aria-live="polite"
 	oncontextmenu={handleContextMenu}
 	onclick={handleClick}

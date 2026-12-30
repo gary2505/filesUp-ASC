@@ -19,11 +19,14 @@
   USED BY: P3-preview.svelte
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { tick } from 'svelte';
 	import type { DocViewMode } from '$lib/features/settings/settings-preview';
 	import CodeEditor from './code-editor.svelte';
 	import DocPages from './doc-pages.svelte';
+	import ImagePreviewError from './image-preview-error.svelte';
 	import { injectBaseHref, renderMarkdown } from './render-markdown';
+	import { defaultFontPx, fontFamily } from '$lib/office-v1-2/font-defaults';
 	import { fileUrlSlashed } from './url';
 
 	let {
@@ -33,7 +36,10 @@
 		path = null,
 		viewMode,
 		zoom,
-		live = false
+		live = false,
+		onPages,
+		onVisibleLineChange,
+		onPageChange
 	}: {
 		ext: string;
 		source: string;
@@ -44,6 +50,9 @@
 		zoom: number;
 		/** true → render from `source` (unsaved edits honored); false → disk URL. */
 		live?: boolean;
+		onPages?: (pages: import('./doc-pagination').PageSlice[]) => void;
+		onPageChange?: (index: number) => void;
+		onVisibleLineChange?: (line: number) => void;
 	} = $props();
 
 	const PROSE_CLASSES = 'prose prose-base-content max-w-none';
@@ -79,6 +88,15 @@
 	});
 	const htmlSrcDoc = $derived(live ? injectBaseHref(debouncedSource, baseHref) : '');
 	const svgSrcDoc = $derived(debouncedSource);
+	let failedSvgSrc = $state<string | null>(null);
+	const svgLoadFailed = $derived.by(() => {
+		if (!isSvg) return false;
+		if (!live) return assetSrc !== null && failedSvgSrc === assetSrc;
+		if (typeof DOMParser === 'undefined') return false;
+		const svg = new DOMParser().parseFromString(svgSrcDoc, 'image/svg+xml');
+		return svg.documentElement.localName !== 'svg' ||
+			svg.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length > 0;
+	});
 
 	// ── Refs ──────────────────────────────────────────────────────────────────
 	let mdScrollEl: HTMLDivElement | null = $state(null);
@@ -162,9 +180,9 @@
 	});
 
 	// ── Public API (bind:this) — Source ↔ Preview layout switches in P3-preview ──
-	export function goToLine(line: number) {
+	export function goToLine(line: number, pageIndex?: number) {
 		if (viewMode === 'normal') normalCodeRef?.scrollToLine(line);
-		else if (docPagesRef) docPagesRef.scrollToPage(docPagesRef.pageOfLine(line));
+		else if (docPagesRef) docPagesRef.scrollToPage(pageIndex ?? docPagesRef.pageOfLine(line));
 	}
 
 	export function getFirstVisibleLine(): number {
@@ -184,20 +202,24 @@
 				style="width: {Math.max(1, Math.floor(wrapW / zoom))}px; height: {Math.max(1, Math.floor(wrapH / zoom))}px; transform: scale({zoom}); transform-origin: 0 0;"
 			>
 				{#if live}
-					<iframe title="HTML preview" sandbox="" srcdoc={htmlSrcDoc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
+					<iframe title={$uiText("ui.p3.html_preview" /* HTML preview */, "HTML preview")} sandbox="" srcdoc={htmlSrcDoc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
 				{:else if assetSrc}
-					<iframe title="HTML preview" sandbox="" src={assetSrc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
+					<iframe title={$uiText("ui.p3.html_preview" /* HTML preview */, "HTML preview")} sandbox="" src={assetSrc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
 				{/if}
 			</div>
 		</div>
 	{:else if isSvg}
-		{#if live}
+		{#if svgLoadFailed}
+			<div class="grid h-full">
+				<ImagePreviewError />
+			</div>
+		{:else if live}
 			<div class="h-full overflow-hidden bg-base-100" bind:clientWidth={wrapW} bind:clientHeight={wrapH}>
 				<div
 					class="relative"
 					style="width: {Math.max(1, Math.floor(wrapW / zoom))}px; height: {Math.max(1, Math.floor(wrapH / zoom))}px; transform: scale({zoom}); transform-origin: 0 0;"
 				>
-					<iframe title="SVG preview" sandbox="" srcdoc={svgSrcDoc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
+					<iframe title={$uiText("ui.p3.svg_preview" /* SVG preview */, "SVG preview")} sandbox="" srcdoc={svgSrcDoc} class="absolute inset-0 w-full h-full border-none bg-white"></iframe>
 				</div>
 			</div>
 		{:else if assetSrc}
@@ -206,10 +228,11 @@
 					<!-- svelte-ignore a11y_img_redundant_alt -->
 					<img
 						src={assetSrc}
-						alt="SVG preview"
+						alt={$uiText("ui.p3.svg_preview" /* SVG preview */, "SVG preview")}
 						class="max-w-none"
 						style={svgNat ? `width: ${svgNat.w * zoom}px; height: ${svgNat.h * zoom}px;` : 'visibility: hidden;'}
 						onload={onSvgLoad}
+						onerror={() => failedSvgSrc = assetSrc}
 					/>
 				</div>
 			</div>
@@ -217,6 +240,8 @@
 	{:else if paginated}
 		<DocPages
 			bind:this={docPagesRef}
+			{onPages}
+			{onPageChange}
 			source={debouncedSource}
 			{ext}
 			{isMarkdown}
@@ -227,11 +252,12 @@
 		<div bind:this={mdScrollEl} class="flex-1 min-h-0 overflow-auto bg-base-100">
 			<!-- Normal view zoom = font-size zoom (prose children are em-based, so the
 			     whole document scales); paginated views use scale-transform zoom instead. -->
-			<article class="{PROSE_CLASSES} p-6" style="font-size:{(16 * zoom).toFixed(1)}px">{@html mdHtml}</article>
+			<article class="{PROSE_CLASSES} p-6" style:font-family={fontFamily('preview')} style:font-size="{(defaultFontPx * zoom).toFixed(1)}px">{@html mdHtml}</article>
 		</div>
 	{:else}
 		<div class="flex-1 min-h-0">
-			<CodeEditor bind:this={normalCodeRef} content={debouncedSource} fileExtension={ext} readOnly={true} fontSize={Math.round(13 * zoom * 10) / 10} />
+			<CodeEditor bind:this={normalCodeRef} content={debouncedSource} fileExtension={ext} readOnly={true}
+				{onVisibleLineChange} fontSize={Math.round(defaultFontPx * zoom * 10) / 10} />
 		</div>
 	{/if}
 </div>

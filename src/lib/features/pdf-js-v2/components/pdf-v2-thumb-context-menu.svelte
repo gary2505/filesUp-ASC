@@ -8,6 +8,7 @@ LAYOUT:
   * Paste shown only when pdfPageClipboard has content.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { canPastePdfPages, pdfPageClipboard, clearPdfPageClipboard } from '../stores/pdf-v2-page-clipboard.store';
 
 interface Props {
@@ -105,40 +106,40 @@ function focusOnOpen(el: HTMLElement) {
 				<!-- Empty area: only Paste at end -->
 				<button
 					class="ctx-icon-btn tooltip tooltip-bottom text-cyan-400 flex-1 flex-col gap-0.5 h-auto py-1"
-					data-tip="{pasteVerb} {clipCount} page{clipCount !== 1 ? 's' : ''} at end"
+					data-tip={$uiText("ui.copy.page_at_end" /* {value1} {value2} page{value3} at end */, "{value1} {value2} page{value3} at end", { value1: (pasteVerb), value2: (clipCount), value3: (clipCount !== 1 ? 's' : '') })}
 					onclick={() => doAction(() => onpaste?.(-1))}
-					aria-label="Paste at end"
+					aria-label={$uiText("ui.pdf_js_v2.paste_at_end" /* Paste at end */, "Paste at end")}
 				>
 					<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-					<span class="text-[9px] leading-none">{pasteVerb} at end</span>
+					<span class="text-[9px] leading-none">{$uiText("ui.copy.at_end" /* {value1} at end */, "{value1} at end", { value1: (pasteVerb) })}</span>
 				</button>
 			{:else}
 				<!-- On a page: Paste Before + Paste After -->
 				<button
 					class="ctx-icon-btn tooltip tooltip-bottom text-cyan-400 flex-col gap-0.5 h-auto py-1"
-					data-tip="{pasteVerb} before page {page}"
+					data-tip={$uiText("ui.copy.before_page" /* {value1} before page {value2} */, "{value1} before page {value2}", { value1: (pasteVerb), value2: (page) })}
 					onclick={() => doAction(() => onpasteBefore?.(page))}
-					aria-label="Paste before"
+					aria-label={$uiText("cmsec.menu.pasteBefore", "Paste before")}
 				>
 					<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>
-					<span class="text-[9px] leading-none">Before</span>
+					<span class="text-[9px] leading-none">{$uiText("ui.pdf_js_v2.before" /* Before */, "Before")}</span>
 				</button>
 				<button
 					class="ctx-icon-btn tooltip tooltip-bottom text-cyan-400 flex-col gap-0.5 h-auto py-1"
-					data-tip="{pasteVerb} after page {page}"
+					data-tip={$uiText("ui.copy.after_page" /* {value1} after page {value2} */, "{value1} after page {value2}", { value1: (pasteVerb), value2: (page) })}
 					onclick={() => doAction(() => onpaste?.(page))}
-					aria-label="Paste after"
+					aria-label={$uiText("cmsec.menu.pasteAfter", "Paste after")}
 				>
 					<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>
-					<span class="text-[9px] leading-none">After</span>
+					<span class="text-[9px] leading-none">{$uiText("ui.pdf_js_v2.after" /* After */, "After")}</span>
 				</button>
 			{/if}
 			<div class="w-px h-5 bg-base-300 mx-1 shrink-0"></div>
 			<button
 				class="ctx-icon-btn tooltip tooltip-bottom text-warning"
-				data-tip="Clear PDF clipboard"
+				data-tip={$uiText("ui.pdf_js_v2.clear_pdf_clipboard" /* Clear PDF clipboard */, "Clear PDF clipboard")}
 				onclick={() => { clearPdfPageClipboard(); close(); }}
-				aria-label="Clear PDF clipboard"
+				aria-label={$uiText("ui.pdf_js_v2.clear_pdf_clipboard" /* Clear PDF clipboard */, "Clear PDF clipboard")}
 			>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
 					<path d="M7 14l-3 8h4l1-4"/><path d="M10 14l0 8"/><path d="M13 14l0 8"/><path d="M16 14l2 8"/>
@@ -152,9 +153,9 @@ function focusOnOpen(el: HTMLElement) {
 			<!-- Copy -->
 			<button
 				class="ctx-icon-btn tooltip tooltip-bottom"
-				data-tip="Copy page(s)"
+				data-tip={$uiText("ui.pdf_js_v2.copy_page_s" /* Copy page(s) */, "Copy page(s)")}
 				onclick={() => doAction(() => oncopy?.(actionPages))}
-				aria-label="Copy"
+				aria-label={$uiText("gs.menu.copy" /* Copy */, "Copy")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -165,9 +166,9 @@ function focusOnOpen(el: HTMLElement) {
 			<!-- Cut -->
 			<button
 				class="ctx-icon-btn tooltip tooltip-bottom"
-				data-tip="Cut page(s)"
+				data-tip={$uiText("ui.pdf_js_v2.cut_page_s" /* Cut page(s) */, "Cut page(s)")}
 				onclick={() => doAction(() => oncut?.(actionPages))}
-				aria-label="Cut"
+				aria-label={$uiText("gs.menu.cut" /* Cut */, "Cut")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -178,9 +179,9 @@ function focusOnOpen(el: HTMLElement) {
 			<!-- Delete -->
 			<button
 				class="ctx-icon-btn tooltip tooltip-bottom text-error"
-				data-tip="Delete page(s)"
+				data-tip={$uiText("ui.pdf_js_v2.delete_page_s" /* Delete page(s) */, "Delete page(s)")}
 				onclick={() => doAction(() => ondelete?.(actionPages))}
-				aria-label="Delete"
+				aria-label={$uiText("common.delete", "Delete")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -191,9 +192,9 @@ function focusOnOpen(el: HTMLElement) {
 			<!-- Favorites / Star -->
 			<button
 				class="ctx-icon-btn tooltip tooltip-bottom text-warning"
-				data-tip="Add to favorites"
+				data-tip={$uiText("gs.history.addFavorite", "Add to favorites")}
 				onclick={() => doAction(() => onfavorite?.(actionPages))}
-				aria-label="Favorites"
+				aria-label={$uiText("ui.pdf_js_v2.favorites" /* Favorites */, "Favorites")}
 			>
 				<svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -210,53 +211,53 @@ function focusOnOpen(el: HTMLElement) {
 		{#if page !== -1}
 		<button
 			class="ctx-menu-item"
-			title="Save a copy of this PDF."
+			title={$uiText("ui.pdf_js_v2.save_a_copy_of_this_pdf" /* Save a copy of this PDF. */, "Save a copy of this PDF.")}
 			onclick={() => doAction(() => onsavePageAs?.(actionPages))}
 		>
 			<svg class="w-4 h-4 shrink-0 text-base-content/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M17 16v2a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2h2m3-4H9a2 2 0 00-2 2v7a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-1m-1 4l-3 3m0 0l-3-3m3 3V3"/>
 			</svg>
-			<span>Save copy…</span>
+			<span>{$uiText("preview.toolbar.office.saveCopy", "Save copy…")}</span>
 		</button>
 
 		<!-- Split before this page… -->
 		<button
 			class="ctx-menu-item"
-			title="Split the PDF into two files — before and from this page."
+			title={$uiText("ui.pdf_js_v2.split_the_pdf_into_two_files_before_and_from_this_page" /* Split the PDF into two files — before and from this page. */, "Split the PDF into two files — before and from this page.")}
 			onclick={() => doAction(() => onsplitFromHere?.(page))}
 		>
 			<svg class="w-4 h-4 shrink-0 text-base-content/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/>
 			</svg>
-			<span>Split before this page…</span>
+			<span>{$uiText("ui.pdf_js_v2.split_before_this_page" /* Split before this page… */, "Split before this page…")}</span>
 		</button>
 
 		<!-- Export page… -->
 		<button
 			class="ctx-menu-item"
-			title="Convert this page to an image or other format."
+			title={$uiText("ui.pdf_js_v2.convert_this_page_to_an_image_or_other_format" /* Convert this page to an image or other format. */, "Convert this page to an image or other format.")}
 			onclick={() => doAction(() => onexportPage?.(actionPages))}
 		>
 			<svg class="w-4 h-4 shrink-0 text-base-content/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
 			</svg>
-			<span>Export page…</span>
+			<span>{$uiText("ui.pdf_js_v2.export_page" /* Export page… */, "Export page…")}</span>
 		</button>
 
 		<!-- Print page… -->
 		<button
 			class="ctx-menu-item"
-			title="Print this page."
+			title={$uiText("ui.pdf_js_v2.print_this_page" /* Print this page. */, "Print this page.")}
 			onclick={() => doAction(() => onprintPage?.(actionPages))}
 		>
 			<svg class="w-4 h-4 shrink-0 text-base-content/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
 			</svg>
-			<span>Print page…</span>
+			<span>{$uiText("ui.pdf_js_v2.print_page" /* Print page… */, "Print page…")}</span>
 		</button>
 
 		<div class="border-t border-base-300 my-1"></div>
@@ -264,14 +265,14 @@ function focusOnOpen(el: HTMLElement) {
 		<!-- Properties -->
 		<button
 			class="ctx-menu-item"
-			title="Page properties and metadata."
+			title={$uiText("ui.pdf_js_v2.page_properties_and_metadata" /* Page properties and metadata. */, "Page properties and metadata.")}
 			onclick={() => doAction(() => onproperties?.(page))}
 		>
 			<svg class="w-4 h-4 shrink-0 text-base-content/60" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 					d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
 			</svg>
-			<span>Properties</span>
+			<span>{$uiText("gs.ctx.properties", "Properties")}</span>
 		</button>
 		{/if}
 	</div>

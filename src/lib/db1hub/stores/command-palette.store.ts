@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 // 🔍 SEARCH: "command palette store" | "db1hub commands" | "CommandItem"
 // CRITICAL for next agent: commands are built dynamically at open time from live stores
 
@@ -29,14 +30,14 @@ export function openCommandPalette(
 	const history        = get(queryHistory).slice(0, 8);
 
 	const packEntries: { id: PackId; label: string; icon: string }[] = [
-		{ id: 'dashboard',    label: 'Dashboard',         icon: '⊞' },
-		{ id: 'query-lab',    label: 'Query Lab',         icon: '▶' },
-		{ id: 'schema',       label: 'Schema Inspector',  icon: '⬡' },
-		{ id: 'infra-monitor',label: 'Infra Monitor',     icon: '◈' },
-		{ id: 'migration',    label: 'Migration Studio',  icon: '⇌' },
-		{ id: 'cluster',      label: 'Cluster Manager',   icon: '✦' },
-		{ id: 'ai-panel',     label: 'AI Agent',          icon: '✧' },
-		{ id: 'settings',     label: 'Settings',          icon: '⚙' },
+		{ id: 'dashboard',    label: uiMessage("ui.copy.dashboard" /* Dashboard */, "Dashboard"),         icon: '⊞' },
+		{ id: 'query-lab',    label: uiMessage("ui.copy.query_lab" /* Query Lab */, "Query Lab"),         icon: '▶' },
+		{ id: 'schema',       label: uiMessage("ui.copy.schema_inspector" /* Schema Inspector */, "Schema Inspector"),  icon: '⬡' },
+		{ id: 'infra-monitor',label: uiMessage("ui.db1hub.infra_monitor" /* Infra Monitor */, "Infra Monitor"),     icon: '◈' },
+		{ id: 'migration',    label: uiMessage("ui.db1hub.migration_studio" /* Migration Studio */, "Migration Studio"),  icon: '⇌' },
+		{ id: 'cluster',      label: uiMessage("ui.db1hub.cluster_manager" /* Cluster Manager */, "Cluster Manager"),   icon: '✦' },
+		{ id: 'ai-panel',     label: uiMessage("ui.db1hub.ai_agent" /* AI Agent */, "AI Agent"),          icon: '✧' },
+		{ id: 'settings',     label: uiMessage("ui.copy.settings" /* Settings */, "Settings"),          icon: '⚙' },
 	];
 
 	const items: CommandItem[] = [
@@ -44,7 +45,7 @@ export function openCommandPalette(
 		...packEntries.map((p) => ({
 			id:          `pack:${p.id}`,
 			label:       p.label,
-			description: `Open ${p.label} (Ctrl+${packEntries.indexOf(p) + 1})`,
+			description: uiMessage("ui.copy.open_ctrl" /* Open {value1} (Ctrl+{value2}) */, "Open {value1} (Ctrl+{value2})", { value1: (p.label), value2: (packEntries.indexOf(p) + 1) }),
 			category:    'Pack' as const,
 			icon:        p.icon,
 			action: () => { onPackChange(p.id); onClose(); },
@@ -69,7 +70,7 @@ export function openCommandPalette(
 		...history.map((h) => ({
 			id:          `query:${h.id}`,
 			label:       h.sql.slice(0, 60).replace(/\s+/g, ' ').trim() + (h.sql.length > 60 ? '…' : ''),
-			description: `${h.rowCount} rows · ${h.durationMs}ms`,
+			description: uiMessage("ui.copy.rows_ms" /* {value1} rows · {value2}ms */, "{value1} rows · {value2}ms", { value1: (h.rowCount), value2: (h.durationMs) }),
 			category:    'Query' as const,
 			icon:        '⏱',
 			action: () => {
@@ -82,8 +83,8 @@ export function openCommandPalette(
 		// Actions
 		{
 			id:          'action:clear-history',
-			label:       'Clear Query History',
-			description: 'Remove all saved query history',
+			label:       uiMessage("ui.copy.clear_query_history" /* Clear Query History */, "Clear Query History"),
+			description: uiMessage("ui.copy.remove_all_saved_query_history" /* Remove all saved query history */, "Remove all saved query history"),
 			category:    'Action',
 			icon:        '✕',
 			action: () => {
@@ -93,8 +94,8 @@ export function openCommandPalette(
 		},
 		{
 			id:          'action:focus-mode',
-			label:       'Toggle Focus Mode',
-			description: 'Hide all chrome, just the workspace (Ctrl+Shift+F)',
+			label:       uiMessage("ui.copy.toggle_focus_mode" /* Toggle Focus Mode */, "Toggle Focus Mode"),
+			description: uiMessage("ui.copy.hide_all_chrome_just_the_workspace_ctrl_shift_f" /* Hide all chrome, just the workspace (Ctrl+Shift+F) */, "Hide all chrome, just the workspace (Ctrl+Shift+F)"),
 			category:    'Action',
 			icon:        '⊡',
 			action: () => {
@@ -104,8 +105,8 @@ export function openCommandPalette(
 		},
 		{
 			id:          'action:toggle-p3',
-			label:       'Toggle Preview Panel',
-			description: 'Show/hide P3 context panel',
+			label:       uiMessage("ui.copy.toggle_preview_panel" /* Toggle Preview Panel */, "Toggle Preview Panel"),
+			description: uiMessage("ui.copy.show_hide_p3_context_panel" /* Show/hide P3 context panel */, "Show/hide P3 context panel"),
 			category:    'Action',
 			icon:        '◫',
 			action: () => {
@@ -115,8 +116,8 @@ export function openCommandPalette(
 		},
 		{
 			id:          'action:shortcut-help',
-			label:       'Keyboard Shortcuts',
-			description: 'Show all keyboard shortcuts (Ctrl+/)',
+			label:       uiMessage("ui.db1hub.keyboard_shortcuts" /* Keyboard Shortcuts */, "Keyboard Shortcuts"),
+			description: uiMessage("ui.copy.show_all_keyboard_shortcuts_ctrl" /* Show all keyboard shortcuts (Ctrl+/) */, "Show all keyboard shortcuts (Ctrl+/)"),
 			category:    'Action',
 			icon:        '?',
 			action: () => {

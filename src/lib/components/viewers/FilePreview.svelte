@@ -1,5 +1,7 @@
 <!-- src/lib/components/viewers/FilePreview.svelte -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 
 	let { path }: { path: string } = $props();
@@ -45,7 +47,7 @@
 				content = `Unsupported file type: ${path}`;
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : 'Failed to load file';
+			error = err instanceof Error ? err.message : uiMessage("ui.copy.failed_to_load_file" /* Failed to load file */, "Failed to load file");
 		} finally {
 			loading = false;
 		}
@@ -66,11 +68,11 @@
 	{#if loading}
 		<div class="flex items-center justify-center h-32">
 			<span class="loading loading-spinner loading-md"></span>
-			<span class="ml-2">Loading file...</span>
+			<span class="ml-2">{$uiText("ui.components.loading_file" /* Loading file... */, "Loading file...")}</span>
 		</div>
 	{:else if error}
 		<div class="alert alert-error">
-			<span>Error loading file: {error}</span>
+			<span>{$uiText("ui.copy.error_loading_file" /* Error loading file: {value1} */, "Error loading file: {value1}", { value1: (error) })}</span>
 		</div>
 	{:else if isImage}
 		<div class="flex items-center justify-center h-full">
@@ -90,7 +92,7 @@
 		<div class="flex items-center justify-center h-32 text-base-content/60">
 			<div class="text-center">
 				<div class="text-2xl mb-2">📄</div>
-				<div>Preview not available for this file type</div>
+				<div>{$uiText("ui.components.preview_not_available_for_this_file_type" /* Preview not available for this file type */, "Preview not available for this file type")}</div>
 				<div class="text-sm mt-2">{path}</div>
 			</div>
 		</div>

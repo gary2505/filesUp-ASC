@@ -5,6 +5,7 @@ use serde::Serialize;
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetLogicalDrives() -> u32;
+    fn SetThreadErrorMode(new_mode: u32, previous_mode: *mut u32) -> i32;
 }
 
 /// Returns drive paths (e.g. "C:\\") using WinAPI bitmask — instant, no I/O probes
@@ -186,6 +187,8 @@ pub async fn get_drives() -> Result<Vec<DriveInfo>, String> {
             // for drive in &drives {
             //     println!("[Rust mypc.rs] Drive: name='{}', path='{}', type='{}'", drive.name, drive.path, drive.drive_type);
             // }
+            #[cfg(target_os = "windows")]
+            let drives = with_windows_volume_labels(drives).await;
             Ok(drives)
         }
         Ok(Err(e)) => {
@@ -258,8 +261,8 @@ pub fn expand_known_folder(token: &str) -> Option<String> {
 // Helper functions for cross-platform directory resolution
 
 fn get_desktop_dir() -> Option<String> {
-    dirs::home_dir()
-        .map(|home| home.join("Desktop"))
+    dirs::desktop_dir()
+        .or_else(|| dirs::home_dir().map(|home| home.join("Desktop")))
         .filter(|path| path.exists())
         .map(|path| path.to_string_lossy().to_string())
 }
@@ -319,19 +322,76 @@ fn get_home_dir() -> Option<String> {
 
 #[cfg(target_os = "windows")]
 fn get_windows_drive_label(drive_path: &str) -> String {
-    // Enhanced Windows drive labeling
     let drive_letter = drive_path.chars().next().unwrap_or('?');
 
     match drive_letter {
         'A' | 'B' => format!("Floppy Disk ({}:)", drive_letter),
-        'C' => "Local Disk (C:)".to_string(),
-        'D'..='Z' => {
-            // TODO: In production, use Windows API to get actual volume labels
-            // For now, provide generic labels
-            format!("Local Disk ({}:)", drive_letter)
-        }
+        'C'..='Z' => format!("Local Disk ({}:)", drive_letter),
         _ => format!("Drive ({}:)", drive_letter),
     }
+}
+
+#[cfg(target_os = "windows")]
+async fn with_windows_volume_labels(mut drives: Vec<DriveInfo>) -> Vec<DriveInfo> {
+    use tokio::{
+        task::JoinSet,
+        time::{timeout, Duration},
+    };
+
+    let mut lookups = JoinSet::new();
+    for (index, drive) in drives.iter_mut().enumerate() {
+        if drive.path == "C:\\" {
+            drive.name = "Windows (C:)".to_string();
+        }
+        let path = drive.path.clone();
+        lookups.spawn_blocking(move || (index, get_windows_volume_label(&path)));
+    }
+
+    // Keep the enumerated drives usable even when a mapped drive stops responding.
+    let _ = timeout(Duration::from_secs(2), async {
+        while let Some(result) = lookups.join_next().await {
+            if let Ok((index, Some(label))) = result {
+                drives[index].name = label;
+            }
+        }
+    })
+    .await;
+    drives
+}
+
+#[cfg(target_os = "windows")]
+fn get_windows_volume_label(drive_path: &str) -> Option<String> {
+    use std::ptr::null_mut;
+    use winapi::um::{fileapi::GetVolumeInformationW, winbase::SEM_FAILCRITICALERRORS};
+
+    let root: Vec<u16> = drive_path.encode_utf16().chain(std::iter::once(0)).collect();
+    let mut volume = [0u16; 261];
+    let mut previous_mode = 0;
+    let ok = unsafe {
+        // Avoid a system error dialog when a removable drive has no media.
+        if SetThreadErrorMode(SEM_FAILCRITICALERRORS, &mut previous_mode) == 0 {
+            return None;
+        }
+        let ok = GetVolumeInformationW(
+            root.as_ptr(),
+            volume.as_mut_ptr(),
+            volume.len() as u32,
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            null_mut(),
+            0,
+        );
+        SetThreadErrorMode(previous_mode, null_mut());
+        ok != 0
+    };
+    let end = volume.iter().position(|&unit| unit == 0)?;
+    if !ok || end == 0 {
+        return None;
+    }
+    let name = String::from_utf16_lossy(&volume[..end]);
+    let letter = drive_path.chars().next()?;
+    Some(format!("{name} ({letter}:)"))
 }
 
 #[cfg(target_os = "macos")]

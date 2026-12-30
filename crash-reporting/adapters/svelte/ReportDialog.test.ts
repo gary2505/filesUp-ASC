@@ -12,7 +12,7 @@ afterEach(async () => {
 async function setup() {
 	const reporter = createReporter({ sessionId: 'test', buildId: 'test', id: () => 'report-1' });
 	reporter.setPolicy({ settingsLoaded: true, telemetryEnabled: true, crashReportLevel: 'full' });
-	const capture = vi.fn(() => reporter.capture(new Error('private')));
+	const capture = vi.fn(() => reporter.capture(new Error('Example runtime error')));
 	const saved: string[] = [];
 	const copied: string[] = [];
 	Object.defineProperty(navigator, 'clipboard', {

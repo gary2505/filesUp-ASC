@@ -7,6 +7,7 @@
   - Emits a create payload for future backend wiring; current parent can close/no-op.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import ColorMiniPalette from './drawing/color-mini-palette.svelte';
 
 	type NewFileTab = 'general' | 'image-photo' | 'diagram' | 'slides' | 'web-icon' | 'plan-cad';
@@ -48,23 +49,23 @@
 		oncreate?: (detail: CreateDetail) => void;
 	} = $props();
 
-	const tabs: { id: NewFileTab; label: string }[] = [
-		{ id: 'general', label: 'General' },
-		{ id: 'image-photo', label: 'Image / Photo' },
-		{ id: 'diagram', label: 'Diagram' },
-		{ id: 'slides', label: 'Slides' },
-		{ id: 'web-icon', label: 'Web / Icon' },
-		{ id: 'plan-cad', label: 'Plan / CAD' }
-	];
+	const tabs: { id: NewFileTab; label: string }[] = $derived([
+		{ id: 'general', label: $uiText("ui.settings.group.1.name" /* General */, "General") },
+		{ id: 'image-photo', label: $uiText("ui.copy.image_photo" /* Image / Photo */, "Image / Photo") },
+		{ id: 'diagram', label: $uiText("ui.copy.diagram" /* Diagram */, "Diagram") },
+		{ id: 'slides', label: $uiText("ui.copy.slides" /* Slides */, "Slides") },
+		{ id: 'web-icon', label: $uiText("ui.copy.web_icon" /* Web / Icon */, "Web / Icon") },
+		{ id: 'plan-cad', label: $uiText("ui.copy.plan_cad" /* Plan / CAD */, "Plan / CAD") }
+	]);
 
-	const generalTiles: TileDef[] = [
-		{ id: 'image-photo', label: 'Image / Photo', accent: 'from-sky-700/50 to-blue-900/50' },
-		{ id: 'diagram', label: 'Diagram', accent: 'from-cyan-700/40 to-slate-800/50' },
-		{ id: 'slides', label: 'Slides', accent: 'from-orange-700/35 to-stone-800/60' },
-		{ id: 'web-icon', label: 'Web / Icon', accent: 'from-slate-500/25 to-slate-800/70' },
-		{ id: 'clipboard', label: 'From Clipboard', accent: 'from-slate-700/20 to-slate-900/60' },
-		{ id: 'template', label: 'From Template', accent: 'from-amber-700/35 to-yellow-900/40' }
-	];
+	const generalTiles: TileDef[] = $derived([
+		{ id: 'image-photo', label: $uiText("ui.copy.image_photo" /* Image / Photo */, "Image / Photo"), accent: 'from-sky-700/50 to-blue-900/50' },
+		{ id: 'diagram', label: $uiText("ui.copy.diagram" /* Diagram */, "Diagram"), accent: 'from-cyan-700/40 to-slate-800/50' },
+		{ id: 'slides', label: $uiText("ui.copy.slides" /* Slides */, "Slides"), accent: 'from-orange-700/35 to-stone-800/60' },
+		{ id: 'web-icon', label: $uiText("ui.copy.web_icon" /* Web / Icon */, "Web / Icon"), accent: 'from-slate-500/25 to-slate-800/70' },
+		{ id: 'clipboard', label: $uiText("ui.p3.from_clipboard" /* From Clipboard */, "From Clipboard"), accent: 'from-slate-700/20 to-slate-900/60' },
+		{ id: 'template', label: $uiText("ui.p3.from_template" /* From Template */, "From Template"), accent: 'from-amber-700/35 to-yellow-900/40' }
+	]);
 
 	const tileCategoryMap: Record<NewFileTile, NewFileTab> = {
 		'image-photo': 'image-photo',
@@ -282,7 +283,7 @@
 			style={`transform: translate(${dragOffsetX}px, ${dragOffsetY}px);`}
 			role="dialog"
 			aria-modal="true"
-			aria-label="Create image"
+			aria-label={$uiText("ui.p3.create_image" /* Create image */, "Create image")}
 			tabindex="-1"
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={handleKeydown}
@@ -292,11 +293,11 @@
 				onpointermove={onHeaderPointerMove}
 				onpointerup={onHeaderPointerUp}
 			>
-				<h2 class="text-[17px] font-semibold tracking-[0.01em] text-slate-100 sm:text-[18px]">Create image</h2>
+				<h2 class="text-[17px] font-semibold tracking-[0.01em] text-slate-100 sm:text-[18px]">{$uiText("ui.p3.create_image" /* Create image */, "Create image")}</h2>
 				<button
 					class="btn btn-ghost btn-sm btn-circle text-slate-300 hover:bg-white/8 hover:text-white"
-					title="Close new file dialog"
-					aria-label="Close new file dialog"
+					title={$uiText("ui.p3.close_new_file_dialog" /* Close new file dialog */, "Close new file dialog")}
+					aria-label={$uiText("ui.p3.close_new_file_dialog" /* Close new file dialog */, "Close new file dialog")}
 					onclick={closeDialog}
 					onpointerdown={(e) => e.stopPropagation()}
 				>
@@ -322,7 +323,7 @@
 
 			<div class="grid flex-1 overflow-auto md:grid-cols-[minmax(0,1.3fr)_350px]">
 				<div class="border-b border-white/8 px-3.5 py-3.5 md:border-b-0 md:border-r md:border-white/8 md:px-4 md:py-4">
-					<h3 class="mb-3 text-[15px] font-semibold text-slate-100 md:text-[16px]">What do you want to make?</h3>
+					<h3 class="mb-3 text-[15px] font-semibold text-slate-100 md:text-[16px]">{$uiText("ui.p3.what_do_you_want_to_make" /* What do you want to make? */, "What do you want to make?")}</h3>
 
 					<div class="grid grid-cols-2 gap-2.5 lg:grid-cols-3">
 						{#each visibleTiles as tile}
@@ -388,17 +389,17 @@
 						<div class="flex flex-wrap items-center gap-0 text-[10px] text-slate-200/95 sm:text-[11px]">
 							<button class="flex items-center gap-2 pr-5 hover:text-white" onclick={() => applyTile('clipboard')}>
 								<svg class="h-6 w-6 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="7" height="16" rx="1.5" /><rect x="14" y="4" width="7" height="16" rx="1.5" /></svg>
-								<span>From Clipboard</span>
+								<span>{$uiText("ui.p3.from_clipboard" /* From Clipboard */, "From Clipboard")}</span>
 							</button>
 							<span class="h-8 w-px bg-white/10"></span>
 							<button class="flex items-center gap-2 px-5 hover:text-white" onclick={() => applyTile('template')}>
 								<svg class="h-6 w-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h7l2 2h9v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M14.5 13l1.2 2.3 2.6.4-1.9 1.8.5 2.5-2.4-1.2-2.4 1.2.5-2.5-1.9-1.8 2.6-.4z" fill="currentColor" stroke="none" /></svg>
-								<span>From Template</span>
+								<span>{$uiText("ui.p3.from_template" /* From Template */, "From Template")}</span>
 							</button>
 							<span class="h-8 w-px bg-white/10"></span>
 							<button class="flex items-center gap-2 pl-5 hover:text-white" onclick={() => (preset = 'Custom Size')}>
 								<svg class="h-6 w-6 text-slate-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>
-								<span>Recent Presets</span>
+								<span>{$uiText("ui.p3.recent_presets" /* Recent Presets */, "Recent Presets")}</span>
 							</button>
 						</div>
 					</div>
@@ -407,14 +408,14 @@
 				<div class="px-3.5 py-3.5 md:px-4 md:py-4">
 					<div class="space-y-2.5 text-[10px] sm:text-[11px]">
 						<label class="grid grid-cols-[72px_1fr] items-center gap-4">
-							<span class="text-slate-200/90">File name:</span>
+							<span class="text-slate-200/90">{$uiText("ui.p3.file_name" /* File name: */, "File name:")}</span>
 							<input class="h-8 rounded-[6px] border border-white/8 bg-white/[0.045] px-2.5 text-[10px] text-slate-100 outline-none transition-colors placeholder:text-slate-500 focus:border-sky-500/45 sm:text-[11px]" bind:value={docName} />
 						</label>
 
 						<div class="border-t border-white/8"></div>
 
 						<label class="grid grid-cols-[72px_1fr] items-center gap-4">
-							<span class="text-slate-200/90">Preset:</span>
+							<span class="text-slate-200/90">{$uiText("ui.p3.preset_2" /* Preset: */, "Preset:")}</span>
 							<select class="h-8 rounded-[6px] border border-white/8 bg-[#4B5563] px-2.5 text-[10px] text-slate-100 outline-none focus:border-sky-500/45 sm:text-[11px]" value={preset} onchange={(e) => applyPreset((e.target as HTMLSelectElement).value)}>
 								{#each presetOptions as option}
 									<option value={option}>{option}</option>
@@ -425,7 +426,7 @@
 						<div class="border-t border-white/8"></div>
 
 						<div class="grid grid-cols-[72px_1fr] gap-4">
-							<span class="pt-2 text-slate-200/90">Size:</span>
+							<span class="pt-2 text-slate-200/90">{$uiText("ui.p3.size" /* Size: */, "Size:")}</span>
 							<div class="grid grid-cols-[56px_56px_52px] gap-1.5 sm:grid-cols-[60px_60px_56px]">
 								<input type="number" min="1" class="h-7 rounded-[6px] border border-white/8 bg-white/[0.045] px-1.5 text-center text-[10px] text-slate-100 outline-none focus:border-sky-500/45 sm:text-[11px]" bind:value={width} />
 								<input type="number" min="1" class="h-7 rounded-[6px] border border-white/8 bg-white/[0.045] px-1.5 text-center text-[10px] text-slate-100 outline-none focus:border-sky-500/45 sm:text-[11px]" bind:value={height} />
@@ -440,12 +441,12 @@
 						<div class="border-t border-white/8"></div>
 
 						<div class="grid grid-cols-[88px_1fr] items-center gap-3">
-							<span class="text-slate-200/90">Orientation:</span>
+							<span class="text-slate-200/90">{$uiText("ui.p3.orientation" /* Orientation: */, "Orientation:")}</span>
 							<div class="flex gap-2">
-								<button class="flex h-8 w-10 items-center justify-center rounded-[6px] border transition-colors {orientation === 'landscape' ? 'border-sky-500/45 bg-sky-900/45 text-white' : 'border-white/8 bg-white/[0.045] text-slate-200 hover:bg-white/[0.07]'}" onclick={() => setOrientation('landscape')} title="Landscape" aria-label="Landscape orientation">
+								<button class="flex h-8 w-10 items-center justify-center rounded-[6px] border transition-colors {orientation === 'landscape' ? 'border-sky-500/45 bg-sky-900/45 text-white' : 'border-white/8 bg-white/[0.045] text-slate-200 hover:bg-white/[0.07]'}" onclick={() => setOrientation('landscape')} title={$uiText("ui.p3.landscape" /* Landscape */, "Landscape")} aria-label={$uiText("ui.p3.landscape_orientation" /* Landscape orientation */, "Landscape orientation")}>
 									<svg class="h-4 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="18" height="10" rx="1.5" /></svg>
 								</button>
-								<button class="flex h-8 w-10 items-center justify-center rounded-[6px] border transition-colors {orientation === 'portrait' ? 'border-sky-500/45 bg-sky-900/45 text-white' : 'border-white/8 bg-white/[0.045] text-slate-200 hover:bg-white/[0.07]'}" onclick={() => setOrientation('portrait')} title="Portrait" aria-label="Portrait orientation">
+								<button class="flex h-8 w-10 items-center justify-center rounded-[6px] border transition-colors {orientation === 'portrait' ? 'border-sky-500/45 bg-sky-900/45 text-white' : 'border-white/8 bg-white/[0.045] text-slate-200 hover:bg-white/[0.07]'}" onclick={() => setOrientation('portrait')} title={$uiText("ui.p3.portrait" /* Portrait */, "Portrait")} aria-label={$uiText("ui.p3.portrait_orientation" /* Portrait orientation */, "Portrait orientation")}>
 									<svg class="h-5 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="7" y="3" width="10" height="18" rx="1.5" /></svg>
 								</button>
 							</div>
@@ -454,7 +455,7 @@
 						<div class="border-t border-white/8"></div>
 
 						<div class="grid grid-cols-[88px_1fr] items-center gap-3">
-							<span class="text-slate-200/90">Background:</span>
+							<span class="text-slate-200/90">{$uiText("ui.p3.background" /* Background: */, "Background:")}</span>
 							<div class="flex items-center gap-2">
 								<select class="h-8 min-w-0 flex-1 rounded-[6px] border border-white/8 bg-[#4B5563] px-2.5 text-[10px] text-slate-100 outline-none focus:border-sky-500/45 sm:text-[11px]" bind:value={background}>
 									{#each backgroundOptions as option}
@@ -465,8 +466,8 @@
 									bind:this={backgroundControlEl}
 									type="button"
 									class="relative h-8 w-8 shrink-0 overflow-hidden rounded-[6px] border border-white/10 bg-[linear-gradient(45deg,rgba(255,255,255,.1)_25%,transparent_25%,transparent_50%,rgba(255,255,255,.1)_50%,rgba(255,255,255,.1)_75%,transparent_75%,transparent)] bg-[length:8px_8px] shadow-[inset_0_1px_0_rgba(255,255,255,.05)] hover:border-sky-500/45"
-									title="Pick background color"
-									aria-label="Pick background color"
+									title={$uiText("ui.p3.pick_background_color" /* Pick background color */, "Pick background color")}
+									aria-label={$uiText("ui.p3.pick_background_color" /* Pick background color */, "Pick background color")}
 									onclick={openBackgroundPalette}
 								>
 									{#if currentBackgroundColor !== 'transparent'}
@@ -479,15 +480,15 @@
 						</div>
 
 						<button class="mt-1 inline-flex items-center gap-1.5 text-left text-[10px] text-sky-400 hover:text-sky-300 sm:text-[11px]" onclick={() => (advancedOpen = !advancedOpen)}>
-							<span>Advanced Options</span>
+							<span>{$uiText("ui.p3.advanced_options" /* Advanced Options */, "Advanced Options")}</span>
 							<svg class="h-4 w-4 transition-transform {advancedOpen ? 'rotate-90' : ''}" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="4,2 8,6 4,10" /></svg>
 						</button>
 
 						{#if advancedOpen}
 							<div class="rounded-[8px] border border-white/8 bg-white/[0.045] px-3 py-2.5 text-[10px] text-slate-100 shadow-[inset_0_1px_0_rgba(255,255,255,.03)] sm:text-[11px]">
 								<div>{summaryWidth} × {summaryHeight} {unit === 'px' ? 'px' : unit === 'Inches' ? 'in' : 'mm'}</div>
-								<div class="mt-3 text-slate-200/95">RGB / 8-bit</div>
-								<div class="mt-3 text-slate-200/95">Estimated Memory: {estimatedMemoryMb} MB</div>
+								<div class="mt-3 text-slate-200/95">{$uiText("ui.p3.rgb_8_bit" /* RGB / 8-bit */, "RGB / 8-bit")}</div>
+								<div class="mt-3 text-slate-200/95">{$uiText("ui.copy.estimated_memory_mb" /* Estimated Memory: {value1} MB */, "Estimated Memory: {value1} MB", { value1: (estimatedMemoryMb) })}</div>
 							</div>
 						{/if}
 					</div>
@@ -495,14 +496,14 @@
 			</div>
 
 			<div class="flex items-center justify-end gap-2 border-t border-white/8 px-4 py-2.5 sm:px-5">
-				<button class="btn h-8 min-h-0 rounded-[6px] border border-white/8 bg-white/[0.045] px-4 text-[11px] font-medium text-slate-100 hover:bg-white/[0.075]" onclick={closeDialog}>Cancel</button>
-				<button class="btn h-8 min-h-0 rounded-[6px] border border-sky-500/45 bg-[linear-gradient(180deg,#2c6fd5,#2258b2)] px-4 text-[11px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.15)] hover:brightness-110" onclick={emitCreate}>Create</button>
+				<button class="btn h-8 min-h-0 rounded-[6px] border border-white/8 bg-white/[0.045] px-4 text-[11px] font-medium text-slate-100 hover:bg-white/[0.075]" onclick={closeDialog}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="btn h-8 min-h-0 rounded-[6px] border border-sky-500/45 bg-[linear-gradient(180deg,#2c6fd5,#2258b2)] px-4 text-[11px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,.15)] hover:brightness-110" onclick={emitCreate}>{$uiText("ui.common.create", "Create")}</button>
 			</div>
 		</div>
 	</div>
 
 	<ColorMiniPalette
-		title="Background colors"
+		title={$uiText("ui.p3.background_colors" /* Background colors */, "Background colors")}
 		storageKey={NEW_FILE_BACKGROUND_MY_COLORS_KEY}
 		currentColor={currentBackgroundColor}
 		allowTransparent={true}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { logStore, log, type LogEntry, type LogLevel } from './log-srvice';
 	import { createDebugLogger } from './unified-logger';
@@ -198,15 +199,15 @@
 				style="user-select: none;"
 				onpointerdown={onPointerDown}
 			>
-				<h2 class="font-bold text-lg flex-1">Log Center</h2>
+				<h2 class="font-bold text-lg flex-1">{$uiText("ui.system.log_center" /* Log Center */, "Log Center")}</h2>
 				<button
 					class="btn btn-xs btn-ghost"
 					onclick={copyLogs}
 					disabled={filteredLogs.length === 0}
-					title="Copy logs to clipboard"
-					aria-label="Copy logs">📋</button
+					title={$uiText("ui.system.copy_logs_to_clipboard" /* Copy logs to clipboard */, "Copy logs to clipboard")}
+					aria-label={$uiText("ui.system.copy_logs" /* Copy logs */, "Copy logs")}>📋</button
 				>
-				<button class="btn btn-xs btn-ghost" aria-label="Close" onclick={close}>✕</button>
+				<button class="btn btn-xs btn-ghost" aria-label={$uiText("gs.close" /* Close */, "Close")} onclick={close}>✕</button>
 			</div>
 			<div id="log-filters" class="mb-2 flex gap-2 items-center flex-wrap">
 				<SelectField
@@ -221,33 +222,33 @@
 						{ value: 'fatal', label: `Fatal ${logLevelCounts['fatal'] || 0}` }
 					]}
 					value={filterLevel}
-					placeholder="All Levels"
+					placeholder={$uiText("ui.system.all_levels" /* All Levels */, "All Levels")}
 					className="min-w-[8rem]"
-					ariaLabel="Filter by log level"
+					ariaLabel={$uiText("ui.system.filter_by_log_level" /* Filter by log level */, "Filter by log level")}
 					onchange={(value) => {
 						filterLevel = value as LogLevel | 'all';
 					}}
 				/>
 				<input
 					type="text"
-					placeholder="Filter scope..."
+					placeholder={$uiText("ui.system.filter_scope" /* Filter scope... */, "Filter scope...")}
 					bind:value={filterScope}
 					class="input input-bordered input-sm w-24"
 				/>
 				<input
 					type="text"
-					placeholder="Search..."
+					placeholder={$uiText("ui.system.search" /* Search... */, "Search...")}
 					bind:value={search}
 					class="input input-bordered input-sm flex-1"
 				/>
 				<button class="btn btn-sm btn-error" onclick={handleClear} disabled={allLogs.length === 0}
-					>Clear</button
+					>{$uiText("ui.common.clear", "Clear")}</button
 				>
 				<span class="text-xs opacity-60">{filteredLogs.length}/{allLogs.length}</span>
 			</div>
 			<div class="w-full h-96 overflow-auto bg-base-200 rounded border">
 				{#if filteredLogs.length === 0}
-					<div class="text-xs opacity-50 text-center pt-8">No logs to display.</div>
+					<div class="text-xs opacity-50 text-center pt-8">{$uiText("ui.system.no_logs_to_display" /* No logs to display. */, "No logs to display.")}</div>
 				{:else}
 					<div class="font-mono text-xs">
 						{#each filteredLogs as log (log.id)}

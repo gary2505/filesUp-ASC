@@ -1,6 +1,7 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import Button from '$lib/ui/tpl/button.svelte';
 	export let id: string;
 	export let status = 'Ready';
@@ -19,6 +20,6 @@
 		title={error || status}
 	>{error || status}</span>
 	{#if error}
-		<Button id={`${id}-dismiss`} class="btn-ghost btn-xs h-4 min-h-0 shrink-0 px-1" aria-label="Dismiss document message" title="Dismiss document message" onclick={onDismiss}>×</Button>
+		<Button id={`${id}-dismiss`} class="btn-ghost btn-xs h-4 min-h-0 shrink-0 px-1" aria-label={$uiText("ui.office_v1_2.dismiss_document_message" /* Dismiss document message */, "Dismiss document message")} title={$uiText("ui.office_v1_2.dismiss_document_message" /* Dismiss document message */, "Dismiss document message")} onclick={onDismiss}>×</Button>
 	{/if}
 </div>

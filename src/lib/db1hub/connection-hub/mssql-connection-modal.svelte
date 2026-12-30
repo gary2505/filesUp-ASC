@@ -13,6 +13,8 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "mssql modal state" | "local remote mode"
 	// CRITICAL for next agent:
 	// 1) Local mode uses Windows auth (mssqlAuthType='windows', username='')
@@ -193,8 +195,8 @@ CRITICAL:
 
 	function validate(): string | null {
 		if (mode === 'remote') {
-			if (!serverAddress.trim()) return 'Server address is required.';
-			if (!username.trim()) return 'Username is required.';
+			if (!serverAddress.trim()) return $uiText("ui.copy.server_address_is_required" /* Server address is required. */, "Server address is required.");
+			if (!username.trim()) return $uiText("ui.copy.username_is_required" /* Username is required. */, "Username is required.");
 		}
 		return null;
 	}
@@ -377,7 +379,7 @@ CRITICAL:
 				error = wrongPort;
 				lastConnectError = { kind: 'wrong-port', host: profile.host, requestedPort: uiPort, detectedPort, technical: raw };
 			} else if (classified.kind === 'login-failed') {
-				error = 'Login failed. Check your username and password.';
+				error = uiMessage("ui.copy.login_failed_check_your_username_and_password" /* Login failed. Check your username and password. */, "Login failed. Check your username and password.");
 				lastConnectError = classified;
 			} else if (stopped) {
 				error = stopped;
@@ -386,7 +388,7 @@ CRITICAL:
 				error = wrongPort;
 				lastConnectError = { kind: 'wrong-port', host: profile.host, requestedPort: uiPort, detectedPort: detectedPort ?? uiPort, technical: raw };
 			} else if (raw.includes('timed out') || raw.includes('10061') || raw.includes('refused')) {
-				error = detectedPort ? `Connection problem. SQL Server is using port ${detectedPort}. Change the port from ${uiPort} to ${detectedPort} in the connection dialog, then try again.` : 'Could not reach SQL Server. Check that the service is running and the port is correct.';
+				error = detectedPort ? uiMessage("ui.copy.connection_problem_sql_server_is_using_port_change_the_port" /* Connection problem. SQL Server is using port {value1}. Change the port from {value2} to {value3} in the connection dialog, then try again. */, "Connection problem. SQL Server is using port {value1}. Change the port from {value2} to {value3} in the connection dialog, then try again.", { value1: (detectedPort), value2: (uiPort), value3: (detectedPort) }) : uiMessage("ui.copy.could_not_reach_sql_server_check_that_the_service_is" /* Could not reach SQL Server. Check that the service is running and the port is correct. */, "Could not reach SQL Server. Check that the service is running and the port is correct.");
 				lastConnectError = { kind: 'connection-refused', host: profile.host, port: uiPort, technical: raw };
 			} else {
 				error = raw;
@@ -444,7 +446,7 @@ CRITICAL:
 	class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Connect to SQL Server"
+	aria-label={$uiText("ui.db1hub.connect_to_sql_server" /* Connect to SQL Server */, "Connect to SQL Server")}
 >
 	<div
 		class="absolute inset-0"
@@ -469,10 +471,10 @@ CRITICAL:
 			<div class="flex-1">
 				<div class="flex items-center gap-2 mb-0.5">
 					<span class="text-lg" aria-hidden="true">🧩</span>
-					<h2 class="text-base font-semibold">Connect to SQL Server</h2>
+					<h2 class="text-base font-semibold">{$uiText("ui.db1hub.connect_to_sql_server" /* Connect to SQL Server */, "Connect to SQL Server")}</h2>
 				</div>
 			</div>
-			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label="Close">✕</button>
+			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label={$uiText("gs.close" /* Close */, "Close")}>✕</button>
 		</div>
 
 		<!-- Local / Remote toggle -->
@@ -483,14 +485,14 @@ CRITICAL:
 				class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'local' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 				onclick={() => switchMode('local')}
 			>
-				This computer
+				{$uiText("ui.db1hub.this_computer" /* This computer */, "This computer")}
 			</button>
 			<button
 				type="button"
 				class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'remote' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 				onclick={() => switchMode('remote')}
 			>
-				Remote server
+				{$uiText("ui.db1hub.remote_server" /* Remote server */, "Remote server")}
 			</button>
 		</div>
 
@@ -521,11 +523,11 @@ CRITICAL:
 										{#if showDiscoverySpinner}
 											<span class="loading loading-spinner loading-xs opacity-40"></span>
 										{:else if item.statusKind === 'ok'}
-											<span class="text-[10px] font-medium text-success bg-success/10 rounded px-1.5 py-0.5">● Ready</span>
+											<span class="text-[10px] font-medium text-success bg-success/10 rounded px-1.5 py-0.5">{$uiText("ui.db1hub.ready" /* ● Ready */, "● Ready")}</span>
 										{:else if item.statusKind === 'wrong-port'}
-											<span class="text-[10px] font-medium text-warning bg-warning/10 rounded px-1.5 py-0.5">Port {item.detectedPort} ✓</span>
+											<span class="text-[10px] font-medium text-warning bg-warning/10 rounded px-1.5 py-0.5">{$uiText("ui.copy.port" /* Port {value1} ✓ */, "Port {value1} ✓", { value1: (item.detectedPort) })}</span>
 										{:else if item.statusKind === 'stopped'}
-											<span class="text-[10px] font-medium text-error bg-error/10 rounded px-1.5 py-0.5">● Stopped</span>
+											<span class="text-[10px] font-medium text-error bg-error/10 rounded px-1.5 py-0.5">{$uiText("ui.db1hub.stopped" /* ● Stopped */, "● Stopped")}</span>
 										{/if}
 									</div>
 									<div class="text-xs text-base-content/50 mt-0.5">{item.note}</div>
@@ -535,7 +537,7 @@ CRITICAL:
 					{/if}
 				{/each}
 				{#if !showDiscoverySpinner && discoveredTargets.every(t => !t.found)}
-					<p class="text-sm text-base-content/50 text-center py-3">No local SQL Server instances found.</p>
+					<p class="text-sm text-base-content/50 text-center py-3">{$uiText("ui.db1hub.no_local_sql_server_instances_found" /* No local SQL Server instances found. */, "No local SQL Server instances found.")}</p>
 				{/if}
 			</div>
 
@@ -544,18 +546,18 @@ CRITICAL:
 					<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
 						<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
 					</svg>
-					<span>Login: Windows login (current user account)</span>
+					<span>{$uiText("ui.db1hub.login_windows_login_current_user_account" /* Login: Windows login (current user account) */, "Login: Windows login (current user account)")}</span>
 				</div>
 				<button
 					type="button"
 					class="btn btn-ghost btn-xs ml-2 shrink-0"
 					disabled={showDiscoverySpinner}
 					onclick={refreshLocalTargets}
-					aria-label="Refresh local SQL Server detection"
+					aria-label={$uiText("ui.db1hub.refresh_local_sql_server_detection" /* Refresh local SQL Server detection */, "Refresh local SQL Server detection")}
 				>
 					{#if showDiscoverySpinner}
 						<span class="loading loading-spinner loading-xs"></span>
-							↻ Refresh
+							{$uiText("ui.db1hub.refresh" /* ↻ Refresh */, "↻ Refresh")}
 						{/if}
 					</button>
 				</div>
@@ -564,18 +566,18 @@ CRITICAL:
 				<!-- 🔍 SEARCH: "mssql remote fields" - server address + SQL credentials -->
 				<div class="space-y-3">
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Server address</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.server_address" /* Server address */, "Server address")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="text"
 							bind:value={serverAddress}
 							oninput={markDirty}
-							placeholder="192.168.1.50 or db.company.com"
+							placeholder={$uiText("ui.db1hub.192_168_1_50_or_db_company_com" /* 192.168.1.50 or db.company.com */, "192.168.1.50 or db.company.com")}
 						/>
 					</label>
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Username</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.username", "Username")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="text"
@@ -587,7 +589,7 @@ CRITICAL:
 					</label>
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Password</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.password", "Password")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="password"
@@ -603,7 +605,7 @@ CRITICAL:
 			<!-- 🔍 SEARCH: "database port inline" - port relocated here; always visible both modes -->
 			<div class="grid grid-cols-[1fr_90px] gap-3">
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Database</span>
+					<span class="label-text text-xs mb-1">{$uiText("p0.label.database", "Database")}</span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="text"
@@ -613,7 +615,7 @@ CRITICAL:
 					/>
 				</label>
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Port</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.common.port", "Port")}</span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="number"
@@ -627,7 +629,7 @@ CRITICAL:
 
 			<!-- Display name (both modes) -->
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Display name <span class="opacity-40">(optional)</span></span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")} <span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span></span>
 				<input
 					class="input input-sm input-bordered w-full"
 					type="text"
@@ -646,7 +648,7 @@ CRITICAL:
 					bind:checked={trustCert}
 					onchange={markDirty}
 				/>
-				<span class="label-text text-xs">Trust server certificate <span class="opacity-40">(for dev / internal servers)</span></span>
+				<span class="label-text text-xs">{$uiText("ui.db1hub.trust_server_certificate" /* Trust server certificate */, "Trust server certificate")} <span class="opacity-40">{$uiText("ui.db1hub.for_dev_internal_servers" /* (for dev / internal servers) */, "(for dev / internal servers)")}</span></span>
 			</label>
 			{/if}
 
@@ -662,27 +664,27 @@ CRITICAL:
 							disabled={testStatus === 'testing'}
 						>
 							{#if testStatus === 'testing'}
-								<span class="loading loading-spinner loading-xs"></span> Testing…
+								<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 							{:else}
-								Test connection
+								{$uiText("ui.db1hub.test_connection_2" /* Test connection */, "Test connection")}
 							{/if}
 						</button>
-						{#if testStatus === 'ok'}<span class="text-success font-bold text-sm">✓ Connected</span>{/if}
+						{#if testStatus === 'ok'}<span class="text-success font-bold text-sm">{$uiText("ui.db1hub.connected" /* ✓ Connected */, "✓ Connected")}</span>{/if}
 					</div>
 
 					<div class="flex gap-2 ml-auto">
-						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 						<button
 							type="submit"
 							class="btn btn-primary btn-sm"
 							disabled={isConnectDisabled || testStatus === 'testing'}
 						>
 							{#if submitting}
-								Connecting…
+								{$uiText("ui.db1hub.connecting" /* Connecting… */, "Connecting…")}
 							{:else if testStatus === 'testing' && testConnectionPass < 2}
-								<span class="loading loading-spinner loading-xs"></span> Testing…
+								<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 							{:else}
-								Connect
+								{$uiText("ui.common.connect" /* Connect */, "Connect")}
 							{/if}
 						</button>
 					</div>
@@ -696,7 +698,7 @@ CRITICAL:
 						type="button"
 						class="btn btn-xs btn-warning mt-1"
 						onclick={applyDetectedPort}
-					>Use port {lastConnectError.detectedPort} and connect</button>
+					>{$uiText("ui.copy.use_port_and_connect" /* Use port {value1} and connect */, "Use port {value1} and connect", { value1: (lastConnectError.detectedPort) })}</button>
 				{/if}
 			</div>
 

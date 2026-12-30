@@ -7,6 +7,7 @@ PURPOSE: One Import / Export Center — shared 7-step workflow for all drivers.
 STEPS: direction → source → format → mapping → preview → review → run
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "ImportExportPanel" | "import-export center" | "7-step import export"
 	// CRITICAL for next agent:
 	// 1) All capability gating comes from DRIVER_CAPABILITIES — never hardcode driver names in template
@@ -133,12 +134,12 @@ STEPS: direction → source → format → mapping → preview → review → ru
 	<!-- Header -->
 	<div class="flex items-center justify-between px-4 py-2 border-b border-base-300 shrink-0">
 		<div class="flex flex-col gap-0.5">
-			<span class="text-sm font-semibold">Import / Export</span>
+			<span class="text-sm font-semibold">{$uiText("ui.db1hub.import_export" /* Import / Export */, "Import / Export")}</span>
 			<span class="text-[11px] opacity-50">{caps.databaseTermSingular} · {driver}</span>
 		</div>
 
 		<!-- Step breadcrumb -->
-		<nav class="flex items-center gap-1" aria-label="Import/export steps">
+		<nav class="flex items-center gap-1" aria-label={$uiText("ui.db1hub.import_export_steps" /* Import/export steps */, "Import/export steps")}>
 			{#each visibleSteps as step, i}
 				{#if i > 0}
 					<span class="opacity-30 text-xs">›</span>
@@ -187,7 +188,7 @@ STEPS: direction → source → format → mapping → preview → review → ru
 				disabled={currentStepIndex === 0}
 				onclick={goBack}
 			>
-				← Back
+				{$uiText("ui.common.back_arrow", "← Back")}
 			</button>
 
 			{#if state.step === 'review'}
@@ -197,10 +198,10 @@ STEPS: direction → source → format → mapping → preview → review → ru
 					class="btn btn-primary btn-sm"
 					onclick={goNext}
 				>
-					{state.direction === 'export' ? 'Start Export' :
-					 state.direction === 'import' ? 'Start Import' :
-					 state.direction === 'transfer' ? 'Start Transfer' :
-					 state.direction === 'backup' ? 'Start Backup' : 'Start Restore'}
+					{state.direction === 'export' ? $uiText("ui.copy.start_export" /* Start Export */, "Start Export") :
+					 state.direction === 'import' ? $uiText("ui.copy.start_import" /* Start Import */, "Start Import") :
+					 state.direction === 'transfer' ? $uiText("ui.copy.start_transfer" /* Start Transfer */, "Start Transfer") :
+					 state.direction === 'backup' ? $uiText("ui.copy.start_backup" /* Start Backup */, "Start Backup") : $uiText("ui.copy.start_restore" /* Start Restore */, "Start Restore")}
 				</button>
 			{:else}
 				<button
@@ -208,7 +209,7 @@ STEPS: direction → source → format → mapping → preview → review → ru
 					class="btn btn-primary btn-sm"
 					onclick={goNext}
 				>
-					Next →
+					{$uiText("ui.db1hub.next" /* Next → */, "Next →")}
 				</button>
 			{/if}
 		</div>

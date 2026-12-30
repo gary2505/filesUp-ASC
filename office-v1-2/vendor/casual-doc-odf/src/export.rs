@@ -7,7 +7,7 @@ use casual_doc_model::NodeId;
 use casual_doc_model::v1::{
     Alignment, AnchoredDrawing, BlockNode, BlockSdt, BookmarkId, BreakKind, CellMargins,
     CellVerticalAlignment, Color, Comment, CommentId, CommentReference, DashStyle, DefinitionMap,
-    Definitions, Document, DocumentDefaults, DrawingAnchor, Extent, Field, FieldKind, Fill,
+    Definitions, Document, DrawingAnchor, Extent, Field, FieldKind, Fill,
     FontRef, FormFieldKind, GradientKind, GroupChild, GroupPicture, GroupShape, HeaderFooterKind,
     HeightRule, HorizontalAlign, HorizontalAnchor, HorizontalPosition, HyperlinkTarget,
     Indentation, InlineNode, LevelJustification, LevelSuffix, MediaId, Note, NoteId, NoteKind,
@@ -276,6 +276,8 @@ impl From<Alignment> for OdtParagraphAlignment {
 /// appends a deterministic hash suffix.
 #[derive(Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 struct OdtParagraphStyle {
+    edges: [Option<(OdtBorderEdge, Option<u32>)>; 4],
+    background: Option<String>,
     alignment: Option<OdtParagraphAlignment>,
     margin_left_twips: Option<i32>,
     margin_right_twips: Option<i32>,
@@ -381,6 +383,17 @@ fn push_paragraph_properties(
     style: &OdtParagraphStyle,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
+    for (side, edge) in ["top", "left", "bottom", "right"].into_iter().zip(&style.edges) {
+        if let Some((edge, space)) = edge {
+            push_border_attribute(xml, &format!("fo:border-{side}"), edge, max_content_bytes)?;
+            if let Some(points) = space {
+                push_padding_attribute(xml, &format!("fo:padding-{side}"), *points as i32 * 20, max_content_bytes)?;
+            }
+        }
+    }
+    if let Some(value) = &style.background {
+        push_bounded(xml, &format!(r#" fo:background-color="{value}""#), max_content_bytes)?;
+    }
     if let Some(alignment) = style.alignment {
         push_bounded(xml, " fo:text-align=\"", max_content_bytes)?;
         push_bounded(xml, alignment.value(), max_content_bytes)?;
@@ -1093,6 +1106,7 @@ fn push_row_properties(
 #[derive(Clone, Copy, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 struct OdtTableStyle {
     align: Option<OdtTableAlign>,
+    indent_twips: Option<i32>,
     /// Absolute width in twips (`style:width`, model `WidthType::Dxa`).
     width_twips: Option<i32>,
     /// Relative width in fiftieths of a percent (`style:rel-width`, `Pct`).
@@ -1147,6 +1161,9 @@ impl OdtTableStyle {
             name.push_str("_a");
             name.push_str(align.code());
         }
+        if let Some(indent) = self.indent_twips {
+            name.push_str(&format!("_i{indent}"));
+        }
         if let Some(twips) = self.width_twips {
             name.push_str(&format!("_w{twips}"));
         }
@@ -1163,6 +1180,11 @@ fn push_table_properties(
     style: &OdtTableStyle,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
+    if let Some(indent) = style.indent_twips {
+        push_bounded(xml, " fo:margin-left=\"", max_content_bytes)?;
+        push_bounded(xml, &twips_to_pt(indent), max_content_bytes)?;
+        push_bounded(xml, "\"", max_content_bytes)?;
+    }
     if let Some(align) = style.align {
         push_bounded(xml, " table:align=\"", max_content_bytes)?;
         push_bounded(xml, align.value(), max_content_bytes)?;
@@ -1217,8 +1239,11 @@ const RUN_STYLE_PREFIX: &str = "T_";
 
 #[derive(Clone, Debug, Default, Eq, Ord, PartialEq, PartialOrd)]
 struct OdtRunStyle {
+    letter_spacing: Option<i32>,
+    background: Option<String>,
     bold: Option<bool>,
     italic: Option<bool>,
+    underline_color: Option<(u8,u8,u8)>,
     underline: Option<bool>,
     strike: Option<bool>,
     color: Option<(u8, u8, u8)>,
@@ -1292,6 +1317,12 @@ impl OdtRunStyle {
                 .map(|size| size.to_string())
                 .unwrap_or_else(|| "n".to_owned()),
         );
+        if let Some((r,g,b)) = self.underline_color { name.push_str(&format!("_uc{r:02x}{g:02x}{b:02x}")); }
+        if let Some(spacing) = self.letter_spacing { name.push_str(&format!("_ls{spacing}")); }
+        if let Some(background) = &self.background {
+            name.push_str("_bg");
+            name.push_str(background.trim_start_matches('#'));
+        }
         if let Some(family) = &self.font_family {
             // A font family is not a valid NCName fragment (spaces, punctuation),
             // so identify it by a deterministic hash of its exact bytes.
@@ -1329,11 +1360,20 @@ const fn tri_state(value: Option<bool>) -> &'static str {
     }
 }
 
+fn take_background(shading: &mut casual_doc_model::v1::Shading) -> Option<String> {
+    if shading.theme_fill.is_some() { return None; }
+    if std::mem::take(&mut shading.fill_none) { return Some("transparent".into()); }
+    shading.fill.take().map(|c| format!("#{:02x}{:02x}{:02x}", c.r, c.g, c.b))
+}
+
 fn split_run_properties(properties: &RunProperties) -> (OdtRunStyle, RunProperties) {
     let mut remainder = properties.clone();
     let mut style = OdtRunStyle {
+        letter_spacing: remainder.character_spacing_twips.take(),
+        background: take_background(&mut remainder.shading),
         bold: remainder.bold.take(),
         italic: remainder.italic.take(),
+        underline_color: remainder.underline_color.take().map(|c| (c.r,c.g,c.b)),
         underline: remainder.underline.take(),
         strike: remainder.strike.take(),
         size_half_points: remainder.size_half_points.take(),
@@ -1381,9 +1421,19 @@ fn split_run_properties(properties: &RunProperties) -> (OdtRunStyle, RunProperti
 /// `!= default` check still reports it.
 fn split_paragraph_properties(remainder: &mut ParagraphProperties) -> OdtParagraphStyle {
     let mut style = OdtParagraphStyle {
+        background: take_background(&mut remainder.shading),
         alignment: remainder.alignment.take().map(OdtParagraphAlignment::from),
         ..OdtParagraphStyle::default()
     };
+    if !remainder.borders.is_empty() {
+        let b = &mut *remainder.borders;
+        for (slot, edge) in style.edges.iter_mut().zip([&mut b.top, &mut b.start, &mut b.bottom, &mut b.end]) {
+            if let Some(value) = edge.take_if(|e| e.theme_color.is_none()
+                && matches!(e.style.as_str(), "solid" | "none" | "dotted" | "dashed" | "double")) {
+                *slot = Some((OdtBorderEdge::from(&value), value.space_points));
+            }
+        }
+    }
     if let Some(indent) = remainder.indentation.take() {
         style.margin_left_twips = indent.start_twips;
         style.margin_right_twips = indent.end_twips;
@@ -2128,7 +2178,11 @@ impl Writer {
         // Extract the supported table-level formatting (alignment + width) into a
         // `table` style; the residue is the reported remainder.
         let mut table_remainder = table.properties.clone();
-        let mut table_style = OdtTableStyle::default();
+        let table_name = table_remainder.caption.take();
+        let mut table_style = OdtTableStyle {
+            indent_twips: table.properties.indent_twips,
+            ..OdtTableStyle::default()
+        };
         // `Justify` has no table:align carrier; leave it in the remainder to be
         // reported rather than emitting an unrepresentable value.
         if let Some(align) = table_remainder
@@ -2169,13 +2223,18 @@ impl Writer {
         });
 
         let merges = analyze_table_merges(table)?;
-        if let Some(name) = &table_style_name {
-            self.push("<table:table table:style-name=\"")?;
-            self.push(name)?;
-            self.push("\">")?;
-        } else {
-            self.push("<table:table>")?;
+        self.push("<table:table")?;
+        if let Some(name) = &table_name {
+            self.push(" table:name=\"")?;
+            push_escaped_attribute(&mut self.xml, name, self.limits.max_content_bytes)?;
+            self.push("\"")?;
         }
+        if let Some(name) = &table_style_name {
+            self.push(" table:style-name=\"")?;
+            self.push(name)?;
+            self.push("\"")?;
+        }
+        self.push(">")?;
         // Per-column widths, padded with None where rows imply more columns than
         // the grid declares.
         let widths: Vec<Option<i32>> = (0..columns)
@@ -2517,48 +2576,27 @@ impl Writer {
         let Some(section) = document.definitions().sections.first() else {
             return Ok(parts);
         };
-        for reference in &section.headers {
-            match reference.kind {
-                HeaderFooterKind::Default | HeaderFooterKind::Even => {
-                    let Some(header_footer) =
-                        document.definitions().headers.get(&reference.reference)
-                    else {
+        for (refs, definitions, slots) in [
+            (&section.headers, &document.definitions().headers, [&mut parts.default_header, &mut parts.even_header, &mut parts.first_header]),
+            (&section.footers, &document.definitions().footers, [&mut parts.default_footer, &mut parts.even_footer, &mut parts.first_footer]),
+        ] {
+            for reference in refs {
+                let index = match reference.kind {
+                    HeaderFooterKind::Default => 0,
+                    HeaderFooterKind::Even => 1,
+                    HeaderFooterKind::First if section.title_page == Some(true) => 2,
+                    HeaderFooterKind::First => {
+                        self.reporter.record("odt.export.header_footer.first_page", ModelOutcome::Degraded);
                         continue;
-                    };
-                    let fragment = self.render_header_footer(&header_footer.blocks)?;
-                    let slot = if matches!(reference.kind, HeaderFooterKind::Even) {
-                        &mut parts.even_header
-                    } else {
-                        &mut parts.default_header
-                    };
-                    store_master_slot(slot, fragment, &mut self.reporter);
+                    }
+                };
+                if let Some(region) = definitions.get(&reference.reference) {
+                    let fragment = self.render_header_footer(&region.blocks)?;
+                    store_master_slot(slots[index], fragment, &mut self.reporter);
                 }
-                HeaderFooterKind::First => self.reporter.record(
-                    "odt.export.header_footer.first_page",
-                    ModelOutcome::Degraded,
-                ),
             }
-        }
-        for reference in &section.footers {
-            match reference.kind {
-                HeaderFooterKind::Default | HeaderFooterKind::Even => {
-                    let Some(header_footer) =
-                        document.definitions().footers.get(&reference.reference)
-                    else {
-                        continue;
-                    };
-                    let fragment = self.render_header_footer(&header_footer.blocks)?;
-                    let slot = if matches!(reference.kind, HeaderFooterKind::Even) {
-                        &mut parts.even_footer
-                    } else {
-                        &mut parts.default_footer
-                    };
-                    store_master_slot(slot, fragment, &mut self.reporter);
-                }
-                HeaderFooterKind::First => self.reporter.record(
-                    "odt.export.header_footer.first_page",
-                    ModelOutcome::Degraded,
-                ),
+            if section.title_page == Some(true) && slots[0].is_some() && slots[2].is_none() {
+                *slots[2] = Some(String::new());
             }
         }
         Ok(parts)
@@ -2833,6 +2871,9 @@ impl Writer {
                     self.write_inlines(&sdt.inlines, depth + 1)?;
                 }
                 InlineNode::Drawing(drawing) => {
+                    if drawing.crop.is_some() || drawing.rotation.is_some() {
+                        self.reporter.record("odt.export.inline_picture_transform", ModelOutcome::Degraded);
+                    }
                     if let Some(part_name) = self.available_media.get(&drawing.media).cloned() {
                         self.write_draw_frame(
                             &part_name,
@@ -3484,10 +3525,11 @@ impl Writer {
                                         );
                                         (f64::from(angle) / 6000.0).round() as i32
                                     };
-                                    ("linear", tenths)
+                                    ("linear", (900 - tenths).rem_euclid(3600))
                                 }
                                 GradientKind::Radial => ("radial", 0),
                             };
+                            let (first,last) = if style == "radial" { (last,first) } else { (first,last) };
                             let def = OdtGradientDef {
                                 style,
                                 start: (first.color.r, first.color.g, first.color.b),
@@ -4352,6 +4394,13 @@ fn push_run_text_properties(
     style: &OdtRunStyle,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
+    if let Some(spacing) = style.letter_spacing {
+        let value = if spacing == 0 { "normal".to_owned() } else { twips_to_pt(spacing) };
+        push_bounded(xml, &format!(r#" fo:letter-spacing="{value}""#), max_content_bytes)?;
+    }
+    if let Some(value) = &style.background {
+        push_bounded(xml, &format!(r#" fo:background-color="{value}""#), max_content_bytes)?;
+    }
     if let Some(bold) = style.bold {
         push_bounded(
             xml,
@@ -4373,6 +4422,9 @@ fn push_run_text_properties(
             },
             max_content_bytes,
         )?;
+    }
+    if let Some((r,g,b)) = style.underline_color {
+        push_bounded(xml, &format!(" style:text-underline-color=\"#{r:02x}{g:02x}{b:02x}\""), max_content_bytes)?;
     }
     if let Some(underline) = style.underline {
         push_bounded(
@@ -4458,7 +4510,7 @@ fn push_run_text_properties(
 /// (paragraph alignment and the direct run subset). Returns an empty string when
 /// nothing supported is present; unsupported default detail is reported.
 fn default_styles_xml(
-    defaults: Option<&DocumentDefaults>,
+    document: &Document,
     styles: &DefinitionMap<StyleId, Style>,
     named_styles: &BTreeMap<StyleId, String>,
     named_paragraph_style_names: &BTreeMap<StyleId, String>,
@@ -4466,9 +4518,7 @@ fn default_styles_xml(
     max_content_bytes: usize,
 ) -> Result<String, OdfError> {
     let mut body = String::new();
-    if let Some(defaults) = defaults {
-        default_style_defaults(defaults, &mut body, reporter, max_content_bytes)?;
-    }
+    default_style_defaults(document, &mut body, reporter, max_content_bytes)?;
     named_character_styles(styles, named_styles, &mut body, reporter, max_content_bytes)?;
     named_paragraph_styles(
         styles,
@@ -4486,31 +4536,40 @@ fn default_styles_xml(
 /// Serializes the supported `<style:default-style>` subset (paragraph alignment
 /// and the direct run subset) into `body`; unsupported default detail is reported.
 fn default_style_defaults(
-    defaults: &DocumentDefaults,
+    document: &Document,
     body: &mut String,
     reporter: &mut Reporter,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
-    if let Some(paragraph) = &defaults.paragraph {
-        let mut remainder = paragraph.clone();
-        let alignment = remainder.alignment.take().map(OdtParagraphAlignment::from);
-        if remainder != ParagraphProperties::default() {
-            reporter.record(
-                "odt.export.document_defaults.paragraph",
-                ModelOutcome::Omitted,
-            );
-        }
-        if let Some(alignment) = alignment {
-            push_bounded(
-                body,
-                "<style:default-style style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"",
-                max_content_bytes,
-            )?;
-            push_bounded(body, alignment.value(), max_content_bytes)?;
-            push_bounded(body, "\"/></style:default-style>", max_content_bytes)?;
-        }
+    let settings = &document.definitions().settings;
+    let defaults = document.definitions().document_defaults.as_ref();
+    let mut remainder = defaults.and_then(|d| d.paragraph.clone()).unwrap_or_default();
+    let alignment = remainder.alignment.take().map(OdtParagraphAlignment::from);
+    if remainder != ParagraphProperties::default() {
+        reporter.record("odt.export.document_defaults.paragraph", ModelOutcome::Omitted);
     }
-    if let Some(run) = &defaults.run {
+    let mut attributes = String::new();
+    if let Some(alignment) = alignment {
+        attributes.push_str(&format!(r#" fo:text-align="{}""#, alignment.value()));
+    }
+    if let Some(distance) = settings.default_tab_stop.filter(|v| *v > 0) {
+        attributes.push_str(&format!(r#" style:tab-stop-distance="{}""#, twips_to_pt(distance)));
+    }
+    if let Some(limit) = settings.consecutive_hyphen_limit {
+        let value = if limit == 0 { "no-limit".to_owned() } else { limit.to_string() };
+        attributes.push_str(&format!(r#" fo:hyphenation-ladder-count="{value}""#));
+    }
+    if !attributes.is_empty() || settings.auto_hyphenation {
+        push_bounded(body, r#"<style:default-style style:family="paragraph">"#, max_content_bytes)?;
+        if !attributes.is_empty() {
+            push_bounded(body, &format!("<style:paragraph-properties{attributes}/>"), max_content_bytes)?;
+        }
+        if settings.auto_hyphenation {
+            push_bounded(body, r#"<style:text-properties fo:hyphenate="true"/>"#, max_content_bytes)?;
+        }
+        push_bounded(body, "</style:default-style>", max_content_bytes)?;
+    }
+    if let Some(run) = defaults.and_then(|d| d.run.as_ref()) {
         let (style, remainder) = split_run_properties(run);
         if remainder != RunProperties::default() {
             reporter.record("odt.export.document_defaults.run", ModelOutcome::Omitted);
@@ -4540,7 +4599,9 @@ fn named_character_styles(
     reporter: &mut Reporter,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
-    for (id, name) in named_styles.iter() {
+    let mut ordered: Vec<_> = named_styles.iter().collect();
+    ordered.sort_by(|a, b| a.1.cmp(b.1));
+    for (id, name) in ordered {
         let Some(style) = styles.get(id) else {
             continue;
         };
@@ -4584,7 +4645,9 @@ fn named_paragraph_styles(
     reporter: &mut Reporter,
     max_content_bytes: usize,
 ) -> Result<(), OdfError> {
-    for (id, name) in named_paragraph_styles.iter() {
+    let mut ordered: Vec<_> = named_paragraph_styles.iter().collect();
+    ordered.sort_by(|a, b| a.1.cmp(b.1));
+    for (id, name) in ordered {
         let Some(style) = styles.get(id) else {
             continue;
         };
@@ -4833,7 +4896,7 @@ fn write_odt_impl(
     // buffer is restored intact.
     let master_page = writer.render_master_page(document)?;
     let default_styles = default_styles_xml(
-        document.definitions().document_defaults.as_ref(),
+        document,
         &document.definitions().styles,
         &writer.named_styles,
         &writer.named_paragraph_styles,
@@ -5369,16 +5432,20 @@ fn build_manifest(
 struct MasterPageXml {
     default_header: Option<String>,
     even_header: Option<String>,
+    first_header: Option<String>,
     default_footer: Option<String>,
     even_footer: Option<String>,
+    first_footer: Option<String>,
 }
 
 impl MasterPageXml {
     fn is_empty(&self) -> bool {
         self.default_header.is_none()
             && self.even_header.is_none()
+            && self.first_header.is_none()
             && self.default_footer.is_none()
             && self.even_footer.is_none()
+            && self.first_footer.is_none()
     }
 
     /// Total serialized fragment bytes, folded into the content byte budget so
@@ -5387,8 +5454,10 @@ impl MasterPageXml {
         [
             &self.default_header,
             &self.even_header,
+            &self.first_header,
             &self.default_footer,
             &self.even_footer,
+            &self.first_footer,
         ]
         .into_iter()
         .flatten()
@@ -5476,8 +5545,10 @@ fn styles_namespaces(
             || [
                 &master.default_header,
                 &master.even_header,
+                &master.first_header,
                 &master.default_footer,
                 &master.even_footer,
+                &master.first_footer,
             ]
             .into_iter()
             .flatten()
@@ -5533,7 +5604,10 @@ fn gradient_definitions_xml(
             "\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"",
             max_content_bytes,
         )?;
-        push_bounded(&mut xml, &def.angle_tenths.to_string(), max_content_bytes)?;
+        push_bounded(&mut xml, &format!("{}deg", f64::from(def.angle_tenths) / 10.), max_content_bytes)?;
+        if def.style == "radial" {
+            push_bounded(&mut xml, "\" draw:cx=\"50%\" draw:cy=\"50%", max_content_bytes)?;
+        }
         push_bounded(&mut xml, "\" draw:border=\"0%\"/>", max_content_bytes)?;
     }
     Ok(xml)
@@ -5602,6 +5676,13 @@ fn combine_office_styles(default_styles: String, draw_defs: &str) -> String {
 /// automatic styles. Complexity: O(1).
 fn page_layout_xml(section: &casual_doc_model::v1::SectionBoundary) -> String {
     let cm = |twips: i32| format!("{:.4}cm", f64::from(twips) * 2.54 / 1440.0);
+    let m = &section.page_margins;
+    let mut bands = String::new();
+    for (tag, edge, body) in [("header", m.header_twips, m.top_twips), ("footer", m.footer_twips, m.bottom_twips)] {
+        if let Some(edge) = edge.filter(|e| *e <= body) {
+            bands.push_str(&format!(r#"<style:{tag}-style><style:header-footer-properties fo:min-height="{}"/></style:{tag}-style>"#, cm(body - edge)));
+        }
+    }
     let orientation = matches!(
         section.orientation,
         Some(casual_doc_model::v1::PageOrientation::Landscape)
@@ -5613,16 +5694,10 @@ fn page_layout_xml(section: &casual_doc_model::v1::SectionBoundary) -> String {
         .space_twips
         .map(|value| format!(" fo:column-gap=\"{}\"", cm(value)))
         .unwrap_or_default();
-    let separator = section
-        .columns
-        .separator
-        .map(|value| {
-            format!(
-                " style:column-sep=\"{}\"",
-                if value { "true" } else { "false" }
-            )
-        })
-        .unwrap_or_default();
+    let separator = section.columns.separator.map(|visible| {
+        let style = if visible { "solid" } else { "none" };
+        format!(r#"<style:column-sep style:style="{style}" style:width="0.5pt"/>"#)
+    }).unwrap_or_default();
     let writing_mode = section
         .text_direction
         .map(|value| {
@@ -5637,18 +5712,18 @@ fn page_layout_xml(section: &casual_doc_model::v1::SectionBoundary) -> String {
         })
         .unwrap_or_default();
     format!(
-        "<style:page-layout style:name=\"pm1\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\" style:print-orientation=\"{}\" style:column-count=\"{}\"{}{}{} /></style:page-layout>",
+        "<style:page-layout style:name=\"pm1\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\" style:print-orientation=\"{}\"{}><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:page-layout-properties>{bands}</style:page-layout>",
         cm(section.page_size.width_twips),
         cm(section.page_size.height_twips),
-        cm(section.page_margins.top_twips),
-        cm(section.page_margins.bottom_twips),
+        cm(m.header_twips.map_or(m.top_twips, |v| v.min(m.top_twips))),
+        cm(m.footer_twips.map_or(m.bottom_twips, |v| v.min(m.bottom_twips))),
         cm(section.page_margins.start_twips),
         cm(section.page_margins.end_twips),
         orientation,
+        writing_mode,
         section.columns.count,
         gap,
-        separator,
-        writing_mode
+        separator
     )
 }
 
@@ -5661,25 +5736,14 @@ fn master_styles_xml(master: &MasterPageXml) -> String {
     let mut xml = String::from(
         "<office:master-styles><style:master-page style:name=\"Standard\" style:page-layout-name=\"pm1\">",
     );
-    if let Some(fragment) = &master.default_header {
-        xml.push_str("<style:header>");
-        xml.push_str(fragment);
-        xml.push_str("</style:header>");
-    }
-    if let Some(fragment) = &master.even_header {
-        xml.push_str("<style:header-left>");
-        xml.push_str(fragment);
-        xml.push_str("</style:header-left>");
-    }
-    if let Some(fragment) = &master.default_footer {
-        xml.push_str("<style:footer>");
-        xml.push_str(fragment);
-        xml.push_str("</style:footer>");
-    }
-    if let Some(fragment) = &master.even_footer {
-        xml.push_str("<style:footer-left>");
-        xml.push_str(fragment);
-        xml.push_str("</style:footer-left>");
+    for (tag, fragment) in [
+        ("header", &master.default_header), ("header-left", &master.even_header),
+        ("header-first", &master.first_header), ("footer", &master.default_footer),
+        ("footer-left", &master.even_footer), ("footer-first", &master.first_footer),
+    ] {
+        if let Some(fragment) = fragment {
+            xml.push_str(&format!("<style:{tag}>{fragment}</style:{tag}>"));
+        }
     }
     xml.push_str("</style:master-page></office:master-styles>");
     xml
@@ -5720,15 +5784,23 @@ fn metadata_xml(
     if let Some(value) = &properties.app.application {
         field("meta:generator", &Some(value.clone()));
     }
-    if let Some(value) = properties.app.pages {
-        xml.push_str(&format!(
-            "<meta:document-statistic meta:page-count=\"{value}\"/>"
-        ));
+    if let Some(cycles) = properties.core.revision.as_deref().and_then(|v| v.parse::<u32>().ok()) {
+        xml.push_str(&format!("<meta:editing-cycles>{cycles}</meta:editing-cycles>"));
     }
-    if let Some(value) = properties.app.words {
-        xml.push_str(&format!(
-            "<meta:document-statistic meta:word-count=\"{value}\"/>"
-        ));
+    let mut statistics = String::new();
+    for (key, count) in [
+        ("page-count", properties.app.pages),
+        ("word-count", properties.app.words),
+        ("paragraph-count", properties.app.paragraphs),
+        ("character-count", properties.app.characters_with_spaces),
+        ("non-whitespace-character-count", properties.app.characters),
+    ] {
+        if let Some(value) = count.filter(|v| *v >= 0) {
+            statistics.push_str(&format!(" meta:{key}=\"{value}\""));
+        }
+    }
+    if !statistics.is_empty() {
+        xml.push_str(&format!("<meta:document-statistic{statistics}/>"));
     }
     if let Some(value) = properties.app.total_time {
         let hours = value / 60;

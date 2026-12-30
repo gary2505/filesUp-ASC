@@ -3,8 +3,9 @@
   Windows 11-style breadcrumb with clickable segments and chevron flyouts
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
-	import { splitSegments, type BreadcrumbSegment } from '$lib/P2/utils/breadcrumbPath';
+	import { splitSegmentsWithAlias, type BreadcrumbSegment, type PathAlias } from '$lib/P2/utils/breadcrumbPath';
 	import FlyoutMenu from './FlyoutMenu.svelte';
 	import CopyPathMenu from './CopyPathMenu.svelte';
 	import { copyToClipboard, formatPath } from '$lib/shared/copyPathUtils';
@@ -18,6 +19,7 @@
 		currentPath = '',
 		disabled = false,
 		selectedPaths = [],
+		pathAlias = null,
 		onnavigate,
 		onback,
 		onforward,
@@ -27,6 +29,8 @@
 		currentPath?: string;
 		disabled?: boolean;
 		selectedPaths?: string[];
+		/** Display-only friendly label for the current folder root (e.g. opened via a pin). */
+		pathAlias?: PathAlias | null;
 		onnavigate?: (detail: string) => void;
 		onback?: () => void;
 		onforward?: () => void;
@@ -37,7 +41,9 @@
 	// Events
 
 	// State
-	let segments: BreadcrumbSegment[] = $derived(currentPath ? splitSegments(currentPath) : []);
+	let segments: BreadcrumbSegment[] = $derived(
+		currentPath ? splitSegmentsWithAlias(currentPath, pathAlias) : []
+	);
 	let container: HTMLElement;
 	let flyoutOpenIdx: number = $state(-1);
 	let flyoutItems: { name: string; path: string }[] = $state([]);
@@ -250,7 +256,11 @@
 	 */
 	function handleKeyDown(e: KeyboardEvent) {
 		// Ctrl+Shift+C - Copy address (plain format)
+		// Scoped to the breadcrumb itself: the document-wide version hijacked the P2/P3 panels'
+		// "Copy as path" hotkey (copied the address instead of the selection + showed a toast)
 		if (e.ctrlKey && e.shiftKey && (e.key === 'C' || e.key === 'c')) {
+			const target = e.target as Node | null;
+			if (!target || !container?.contains(target)) return;
 			e.preventDefault();
 			if (currentPath && !disabled) {
 				handleQuickCopy();
@@ -287,7 +297,7 @@
 
 <nav
 	bind:this={container}
-	aria-label="Breadcrumb"
+	aria-label={$uiText("ui.navigation.breadcrumb" /* Breadcrumb */, "Breadcrumb")}
 	class="breadcrumb-container"
 	class:disabled
 	oncontextmenu={handleContextMenu}
@@ -299,12 +309,12 @@
 				<button
 					class="chevron-button drives-button"
 					class:open={driveFlyoutOpen}
-					aria-label="Switch drive"
+					aria-label={$uiText("ui.navigation.switch_drive" /* Switch drive */, "Switch drive")}
 					aria-haspopup="menu"
 					aria-expanded={driveFlyoutOpen}
 					{disabled}
 					onclick={(e) => openDriveFlyout(e.currentTarget)}
-					title="Switch drive"
+					title={$uiText("ui.navigation.switch_drive" /* Switch drive */, "Switch drive")}
 				>
 					<svg
 						class="chevron-icon"
@@ -341,7 +351,7 @@
 					<button
 						class="chevron-button"
 						class:open={flyoutOpenIdx === i}
-						aria-label="Show subfolders of {seg.name}"
+						aria-label={$uiText("ui.copy.show_subfolders_of" /* Show subfolders of {value1} */, "Show subfolders of {value1}", { value1: (seg.name) })}
 						aria-haspopup="menu"
 						aria-expanded={flyoutOpenIdx === i}
 						{disabled}

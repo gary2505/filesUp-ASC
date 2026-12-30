@@ -4,6 +4,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 		 Includes recent connections, top provider selector, and provider-driven forms.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "adaptive connect modal" | "DbProviderConfig" | "Connection String"
 	// CRITICAL for next agent:
 	// 1) Provider capabilities come from PROVIDERS map (single source of truth)
@@ -93,15 +94,15 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 		onClose: () => void;
 	}
 
-	const SERVER_FIELDS: FieldDefinition[] = [
-		{ key: 'host', label: 'Host', type: 'text', placeholder: 'localhost', required: true },
-		{ key: 'port', label: 'Port', type: 'number', required: true },
-		{ key: 'database', label: 'Database', type: 'text', placeholder: 'app', required: true },
-		{ key: 'username', label: 'Username', type: 'text', placeholder: 'user' },
-		{ key: 'password', label: 'Password', type: 'password', placeholder: '********' },
-		{ key: 'ssl', label: 'SSL / Encryption', type: 'select', options: ['disable', 'prefer', 'require'] },
-		{ key: 'displayName', label: 'Display name', type: 'text', placeholder: 'Local Database' },
-	];
+	const SERVER_FIELDS: FieldDefinition[] = $derived([
+		{ key: 'host', label: $uiText("ui.db1hub.host" /* Host */, "Host"), type: 'text', placeholder: 'localhost', required: true },
+		{ key: 'port', label: $uiText("ui.common.port" /* Port */, "Port"), type: 'number', required: true },
+		{ key: 'database', label: $uiText("p0.label.database" /* Database */, "Database"), type: 'text', placeholder: 'app', required: true },
+		{ key: 'username', label: $uiText("ui.common.username" /* Username */, "Username"), type: 'text', placeholder: 'user' },
+		{ key: 'password', label: $uiText("ui.common.password" /* Password */, "Password"), type: 'password', placeholder: '********' },
+		{ key: 'ssl', label: $uiText("ui.db1hub.ssl_encryption" /* SSL / Encryption */, "SSL / Encryption"), type: 'select', options: ['disable', 'prefer', 'require'] },
+		{ key: 'displayName', label: $uiText("ui.common.display_name" /* Display name */, "Display name"), type: 'text', placeholder: $uiText("ui.copy.local_database" /* Local Database */, "Local Database") },
+	]);
 
 	function parseConnectionStringCommon(value: string) {
 		const trimmed = value.trim();
@@ -140,7 +141,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 		}
 	}
 
-	const PROVIDERS: Record<ProviderId, DbProviderConfig> = {
+	const PROVIDERS: Record<ProviderId, DbProviderConfig> = $derived({
 		sqlite: {
 			id: 'sqlite',
 			label: 'SQLite',
@@ -148,16 +149,16 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			supportsConnectionString: false,
 			actionLabel: 'Open',
 			basicFields: [
-				{ key: 'databaseFile', label: 'Database file', type: 'text', required: true },
-				{ key: 'mode', label: 'Mode', type: 'select', options: ['open', 'create'] },
-				{ key: 'displayName', label: 'Display name', type: 'text', placeholder: 'My SQLite DB' },
-				{ key: 'databaseType', label: 'Database type', type: 'select', options: ['sqlite3', 'sqlcipher', 'wxsqlite3'] },
+				{ key: 'databaseFile', label: $uiText("ui.db1hub.database_file" /* Database file */, "Database file"), type: 'text', required: true },
+				{ key: 'mode', label: $uiText("ui.common.mode" /* Mode */, "Mode"), type: 'select', options: ['open', 'create'] },
+				{ key: 'displayName', label: $uiText("ui.common.display_name" /* Display name */, "Display name"), type: 'text', placeholder: $uiText("ui.db1hub.my_sqlite_db" /* My SQLite DB */, "My SQLite DB") },
+				{ key: 'databaseType', label: $uiText("ui.db1hub.database_type_2" /* Database type */, "Database type"), type: 'select', options: ['sqlite3', 'sqlcipher', 'wxsqlite3'] },
 			],
 			// 🔍 SEARCH: "sqlite validate" - M2: encrypted type requires password
 			validate: ({ sqliteFile, sqliteDbType, sqlitePassword }) => {
-				if (!sqliteFile.trim()) return 'Database file is required.';
-				if (!/\.(db|sqlite|sqlite3)$/i.test(sqliteFile.trim())) return 'File must end with .db, .sqlite, or .sqlite3';
-				if ((sqliteDbType === 'sqlcipher' || sqliteDbType === 'wxsqlite3') && !sqlitePassword.trim()) return 'Password is required for encrypted databases.';
+				if (!sqliteFile.trim()) return $uiText("ui.copy.database_file_is_required" /* Database file is required. */, "Database file is required.");
+				if (!/\.(db|sqlite|sqlite3)$/i.test(sqliteFile.trim())) return $uiText("ui.copy.file_must_end_with_db_sqlite_or_sqlite3" /* File must end with .db, .sqlite, or .sqlite3 */, "File must end with .db, .sqlite, or .sqlite3");
+				if ((sqliteDbType === 'sqlcipher' || sqliteDbType === 'wxsqlite3') && !sqlitePassword.trim()) return $uiText("ui.copy.password_is_required_for_encrypted_databases" /* Password is required for encrypted databases. */, "Password is required for encrypted databases.");
 				return null;
 			},
 			buildConnectionString: () => '',
@@ -173,9 +174,9 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			connectionStringTemplate: 'postgresql://user:password@host:5432/db',
 			defaultPort: 5432,
 			validate: ({ connectionMethod, host, database, connectionString }) => {
-				if (connectionMethod === 'connectionString') return connectionString.trim() ? null : 'Connection string is required.';
-				if (!host.trim()) return 'Host is required.';
-				if (!database.trim()) return 'Database is required.';
+				if (connectionMethod === 'connectionString') return connectionString.trim() ? null : $uiText("ui.copy.connection_string_is_required" /* Connection string is required. */, "Connection string is required.");
+				if (!host.trim()) return $uiText("ui.copy.host_is_required" /* Host is required. */, "Host is required.");
+				if (!database.trim()) return $uiText("ui.copy.database_is_required" /* Database is required. */, "Database is required.");
 				return null;
 			},
 			buildConnectionString: ({ host, port, database, username, password }) =>
@@ -199,7 +200,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		mongodb: {
-			id: 'mongodb', label: 'MongoDB', icon: '🍃', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
+			id: 'mongodb', label: $uiText("ui.db1hub.mongodb" /* MongoDB */, "MongoDB"), icon: '🍃', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
 			connectionStringTemplate: 'mongodb://user:password@host:27017/db', defaultPort: 27017,
 			validate: PROVIDERS_PLACEHOLDER_VALIDATE,
 			buildConnectionString: ({ host, port, database, username, password }) =>
@@ -207,7 +208,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		redis: {
-			id: 'redis', label: 'Redis', icon: '🟥', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
+			id: 'redis', label: $uiText("ui.copy.redis" /* Redis */, "Redis"), icon: '🟥', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
 			connectionStringTemplate: 'redis://user:password@host:6379', defaultPort: 6379,
 			validate: PROVIDERS_PLACEHOLDER_VALIDATE,
 			buildConnectionString: ({ host, port, username, password }) =>
@@ -215,7 +216,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		oracle: {
-			id: 'oracle', label: 'Oracle DB', icon: '🟠', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
+			id: 'oracle', label: $uiText("ui.copy.oracle_db" /* Oracle DB */, "Oracle DB"), icon: '🟠', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
 			connectionStringTemplate: 'oracle://user:password@host:1521/ORCLCDB', defaultPort: 1521,
 			validate: PROVIDERS_PLACEHOLDER_VALIDATE,
 			buildConnectionString: ({ host, port, database, username, password }) =>
@@ -223,7 +224,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		mariadb: {
-			id: 'mariadb', label: 'MariaDB', icon: '🛢️', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
+			id: 'mariadb', label: $uiText("ui.copy.mariadb" /* MariaDB */, "MariaDB"), icon: '🛢️', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
 			connectionStringTemplate: 'mariadb://user:password@host:3306/db', defaultPort: 3306,
 			validate: PROVIDERS_PLACEHOLDER_VALIDATE,
 			buildConnectionString: ({ host, port, database, username, password }) =>
@@ -231,7 +232,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		cassandra: {
-			id: 'cassandra', label: 'Cassandra', icon: '🧱', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
+			id: 'cassandra', label: $uiText("ui.copy.cassandra" /* Cassandra */, "Cassandra"), icon: '🧱', supportsConnectionString: true, actionLabel: 'Connect', basicFields: SERVER_FIELDS,
 			connectionStringTemplate: 'cassandra://user:password@host:9042/keyspace', defaultPort: 9042,
 			validate: PROVIDERS_PLACEHOLDER_VALIDATE,
 			buildConnectionString: ({ host, port, database, username, password }) =>
@@ -239,14 +240,14 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			parseConnectionString: parseConnectionStringCommon,
 		},
 		duckdb: {
-			id: 'duckdb', label: 'DuckDB', icon: '🦆', supportsConnectionString: false, actionLabel: 'Open', basicFields: [],
+			id: 'duckdb', label: $uiText("ui.copy.duckdb" /* DuckDB */, "DuckDB"), icon: '🦆', supportsConnectionString: false, actionLabel: 'Open', basicFields: [],
 			connectionStringTemplate: undefined, defaultPort: 0,
 			// 🔍 SEARCH: "duckdb validate" - file-based; reuses sqliteFile state
 			validate: ({ sqliteFile }) => !sqliteFile.trim() ? 'Database file is required.' : null,
 			buildConnectionString: () => '',
 			parseConnectionString: () => ({}),
 		},
-	};
+	});
 
 	function PROVIDERS_PLACEHOLDER_VALIDATE(ctx: {
 		connectionMethod: ConnectionMethod;
@@ -261,7 +262,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 		if (ctx.connectionMethod === 'connectionString') return ctx.connectionString.trim() ? null : 'Connection string is required.';
 		if (!ctx.host.trim()) return 'Host is required.';
 		if (!ctx.database.trim()) return 'Database is required.';
-		if (Number.isNaN(ctx.port) || ctx.port < 0 || ctx.port > 65535) return 'Port must be between 0 and 65535.';
+		if (Number.isNaN(ctx.port) || ctx.port < 0 || ctx.port > 65535) return $uiText("ui.copy.port_must_be_between_0_and_65535" /* Port must be between 0 and 65535. */, "Port must be between 0 and 65535.");
 		return null;
 	}
 
@@ -618,7 +619,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 	class="fixed inset-0 z-50 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Connect"
+	aria-label={$uiText("ui.common.connect", "Connect")}
 >
 	<div
 		class="absolute inset-0"
@@ -638,16 +639,16 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 				class="flex-1 text-left bg-transparent border-0 p-0 cursor-move"
 				class:cursor-grabbing={dragActive}
 				onpointerdown={onDialogHeaderPointerDown}
-				aria-label="Drag connect dialog"
+				aria-label={$uiText("ui.db1hub.drag_connect_dialog" /* Drag connect dialog */, "Drag connect dialog")}
 			>
-				<h2 class="text-base font-semibold">Connect</h2>
+				<h2 class="text-base font-semibold">{$uiText("ui.common.connect", "Connect")}</h2>
 			</button>
-			<button class="btn btn-ghost btn-xs" type="button" onclick={onClose} aria-label="Close">✕</button>
+			<button class="btn btn-ghost btn-xs" type="button" onclick={onClose} aria-label={$uiText("gs.close" /* Close */, "Close")}>✕</button>
 		</div>
 
 		<div class="grid grid-cols-2 gap-3 mb-4">
 			<div id="recent-connect" class="border border-base-300 rounded-lg p-3 bg-base-200/40 min-h-[48px]">
-				<div class="text-xs font-semibold opacity-60 mb-2">Recent connect</div>
+				<div class="text-xs font-semibold opacity-60 mb-2">{$uiText("ui.db1hub.recent_connect" /* Recent connect */, "Recent connect")}</div>
 				{#if recentConnections.length === 0}
 					<div class="h-1"></div>
 				{:else}
@@ -667,8 +668,8 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 									type="button"
 									class="shrink-0 btn btn-ghost btn-xs opacity-0 group-hover:opacity-60 hover:!opacity-100 hover:text-error p-0 min-h-0 h-5 w-5"
 									onclick={() => removeRecentProfile(c.id)}
-									aria-label="Remove {recentConnectLabel(c)} from recent"
-									title="Remove from recent"
+									aria-label={$uiText("ui.copy.remove_from_recent" /* Remove {value1} from recent */, "Remove {value1} from recent", { value1: (recentConnectLabel(c)) })}
+									title={$uiText("ui.db1hub.remove_from_recent" /* Remove from recent */, "Remove from recent")}
 								>✕</button>
 							</div>
 						{/each}
@@ -678,7 +679,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 
 			<div id="db-app" class="border border-base-300 rounded-lg p-3 bg-base-100/80 min-h-[48px] space-y-1.5">
 				<div class="flex items-center gap-2">
-					<span class="text-xs font-semibold opacity-60 whitespace-nowrap">Select DB</span>
+					<span class="text-xs font-semibold opacity-60 whitespace-nowrap">{$uiText("ui.db1hub.select_db" /* Select DB */, "Select DB")}</span>
 					<select
 						class="select select-sm select-bordered w-1/2 min-w-[150px] bg-base-100"
 						bind:value={selectedProviderId}
@@ -698,8 +699,8 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 						class="btn btn-ghost btn-xs p-0 min-h-0 h-auto w-auto bg-transparent border-0 shadow-none hover:bg-transparent"
 						class:text-black={showSupportedDatabases}
 						class:text-sky-500={!showSupportedDatabases}
-						aria-label="Toggle supported databases"
-						title={showSupportedDatabases ? 'Hide supported DB' : 'Show supported DB'}
+						aria-label={$uiText("ui.db1hub.toggle_supported_databases" /* Toggle supported databases */, "Toggle supported databases")}
+						title={showSupportedDatabases ? $uiText("ui.copy.hide_supported_db" /* Hide supported DB */, "Hide supported DB") : $uiText("ui.copy.show_supported_db" /* Show supported DB */, "Show supported DB")}
 						onclick={() => (showSupportedDatabases = !showSupportedDatabases)}
 					>
 						<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -742,7 +743,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 							class:tab-active={connectionMethod === 'basic'}
 							onclick={() => { connectionMethod = 'basic'; markDirty(); }}
 						>
-							Basic
+							{$uiText("ui.db1hub.basic" /* Basic */, "Basic")}
 						</button>
 						<button
 							type="button"
@@ -750,19 +751,19 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 							class:tab-active={connectionMethod === 'connectionString'}
 							onclick={() => { connectionMethod = 'connectionString'; markDirty(); }}
 						>
-							Connection String
+							{$uiText("ui.db1hub.connection_string_2" /* Connection String */, "Connection String")}
 						</button>
 					</div>
 
 					<div class="flex items-center gap-4 text-xs">
-						<span class="opacity-60">Connection method:</span>
+						<span class="opacity-60">{$uiText("ui.db1hub.connection_method" /* Connection method: */, "Connection method:")}</span>
 						<label class="flex items-center gap-1 cursor-pointer">
 							<input type="radio" name="method" checked={connectionMethod === 'basic'} onchange={() => { connectionMethod = 'basic'; markDirty(); }} />
-							<span>Properties</span>
+							<span>{$uiText("gs.ctx.properties", "Properties")}</span>
 						</label>
 						<label class="flex items-center gap-1 cursor-pointer">
 							<input type="radio" name="method" checked={connectionMethod === 'connectionString'} onchange={() => { connectionMethod = 'connectionString'; markDirty(); }} />
-							<span>Connection string</span>
+							<span>{$uiText("ui.db1hub.connection_string" /* Connection string */, "Connection string")}</span>
 						</label>
 					</div>
 				</div>
@@ -771,34 +772,34 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 			<div class="border border-base-300 rounded-lg p-3 space-y-3">
 				{#if selectedProviderId === 'sqlite'}
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Database file</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_file" /* Database file */, "Database file")}</span>
 						<div class="flex gap-2">
 							<input
 								class="input input-sm input-bordered w-full"
 								type="text"
-								placeholder="C:/data/app.db"
+								placeholder={$uiText("ui.db1hub.c_data_app_db" /* C:/data/app.db */, "C:/data/app.db")}
 								value={sqliteFile}
 								oninput={(e) => onSqliteFileInput(e.currentTarget.value)}
 							/>
-							<button type="button" class="btn btn-outline btn-sm" onclick={browseSqliteFile}>Browse</button>
+							<button type="button" class="btn btn-outline btn-sm" onclick={browseSqliteFile}>{$uiText("ui.db1hub.browse" /* Browse */, "Browse")}</button>
 						</div>
 					</label>
 
 					<div class="grid grid-cols-2 gap-3">
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Mode</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.common.mode", "Mode")}</span>
 							<select class="select select-sm select-bordered w-full" bind:value={sqliteMode} onchange={markDirty}>
-								<option value="open">Open existing file</option>
-								<option value="create">Create new database</option>
+								<option value="open">{$uiText("ui.db1hub.open_existing_file" /* Open existing file */, "Open existing file")}</option>
+								<option value="create">{$uiText("ui.db1hub.create_new_database" /* Create new database */, "Create new database")}</option>
 							</select>
 						</label>
 
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Database Type</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_type" /* Database Type */, "Database Type")}</span>
 							<select class="select select-sm select-bordered w-full" bind:value={sqliteDbType} onchange={markDirty}>
-								<option value="sqlite3">SQLite 3 (default)</option>
-								<option value="sqlcipher">SQLCipher (encrypted)</option>
-								<option value="wxsqlite3">wxSQLite3 (custom encryption)</option>
+								<option value="sqlite3">{$uiText("ui.db1hub.sqlite_3_default" /* SQLite 3 (default) */, "SQLite 3 (default)")}</option>
+								<option value="sqlcipher">{$uiText("ui.db1hub.sqlcipher_encrypted" /* SQLCipher (encrypted) */, "SQLCipher (encrypted)")}</option>
+								<option value="wxsqlite3">{$uiText("ui.db1hub.wxsqlite3_custom_encryption" /* wxSQLite3 (custom encryption) */, "wxSQLite3 (custom encryption)")}</option>
 							</select>
 						</label>
 					</div>
@@ -806,7 +807,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 					<!-- M1: password only for encrypted types -->
 				{#if sqliteDbType !== 'sqlite3'}
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Encryption password <span class="text-error">*</span></span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.encryption_password" /* Encryption password */, "Encryption password")} <span class="text-error">*</span></span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="password"
@@ -827,13 +828,13 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 							bind:checked={sqliteReadOnly}
 							onchange={markDirty}
 						/>
-						<span class="label-text text-xs">Open as read-only</span>
+						<span class="label-text text-xs">{$uiText("ui.db1hub.open_as_read_only" /* Open as read-only */, "Open as read-only")}</span>
 					</label>
 				{/if}
 
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Display name</span>
-					<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder="My SQLite DB" />
+					<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")}</span>
+					<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder={$uiText("ui.db1hub.my_sqlite_db" /* My SQLite DB */, "My SQLite DB")} />
 				</label>
 
 				<!-- M3: Advanced options accordion -->
@@ -845,13 +846,13 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 						class="w-full flex items-center justify-between px-3 py-1.5 text-xs font-medium hover:bg-base-200 rounded-md"
 						onclick={() => (sqliteAdvancedOpen = !sqliteAdvancedOpen)}
 					>
-						<span>Advanced options</span>
+						<span>{$uiText("ui.common.advanced_options", "Advanced options")}</span>
 						<span class="opacity-50 text-[10px]">{sqliteAdvancedOpen ? '▴' : '▾'}</span>
 					</button>
 					{#if sqliteAdvancedOpen}
 						<div class="px-3 pb-3 space-y-3 border-t border-base-300" transition:slide={{ duration: 150 }}>
 							<label class="form-control mt-2">
-								<span class="label-text text-xs mb-1">PRAGMA profile</span>
+								<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.pragma_profile" /* PRAGMA profile */, "PRAGMA profile")}</span>
 								<select class="select select-sm select-bordered w-full" bind:value={sqlitePragmaProfileId} onchange={markDirty}>
 									{#each PRAGMA_PROFILES as p (p.id)}
 										<option value={p.id}>{p.label}</option>
@@ -862,7 +863,7 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 								</span>
 							</label>
 							<label class="form-control">
-								<span class="label-text text-xs mb-1">Busy timeout (ms)</span>
+								<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.busy_timeout_ms" /* Busy timeout (ms) */, "Busy timeout (ms)")}</span>
 								<input
 									class="input input-sm input-bordered w-full"
 									type="number"
@@ -879,67 +880,67 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 				{:else if selectedProviderId === 'duckdb'}
 					<!-- 🔍 SEARCH: "duckdb file form" - file-based, reuses sqliteFile + displayName state -->
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Database file</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.database_file" /* Database file */, "Database file")}</span>
 						<div class="flex gap-2">
 							<input
 								class="input input-sm input-bordered w-full"
 								type="text"
-								placeholder="C:/data/app.duckdb"
+								placeholder={$uiText("ui.db1hub.c_data_app_duckdb" /* C:/data/app.duckdb */, "C:/data/app.duckdb")}
 								value={sqliteFile}
 								oninput={(e) => onSqliteFileInput(e.currentTarget.value)}
 							/>
-							<button type="button" class="btn btn-outline btn-sm" onclick={browseSqliteFile}>Browse</button>
+							<button type="button" class="btn btn-outline btn-sm" onclick={browseSqliteFile}>{$uiText("ui.db1hub.browse" /* Browse */, "Browse")}</button>
 						</div>
 					</label>
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Display name <span class="opacity-40">(optional)</span></span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")} <span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span></span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="text"
 							value={displayName}
 							oninput={(e) => onDisplayNameInput(e.currentTarget.value)}
-							placeholder="My DuckDB"
+							placeholder={$uiText("ui.db1hub.my_duckdb" /* My DuckDB */, "My DuckDB")}
 						/>
 					</label>
 				{:else if connectionMethod === 'basic'}
 					<div class="grid grid-cols-2 gap-3">
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Host</span>
-							<input class="input input-sm input-bordered w-full" type="text" bind:value={host} oninput={markDirty} placeholder="localhost" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.host" /* Host */, "Host")}</span>
+							<input class="input input-sm input-bordered w-full" type="text" bind:value={host} oninput={markDirty} placeholder={$uiText("ui.db1hub.localhost" /* localhost */, "localhost")} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Port</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.common.port", "Port")}</span>
 							<input class="input input-sm input-bordered w-full" type="number" min="0" max="65535" bind:value={port} oninput={markDirty} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Database</span>
-							<input class="input input-sm input-bordered w-full" type="text" bind:value={database} oninput={markDirty} placeholder="app" />
+							<span class="label-text text-xs mb-1">{$uiText("p0.label.database", "Database")}</span>
+							<input class="input input-sm input-bordered w-full" type="text" bind:value={database} oninput={markDirty} placeholder={$uiText("ui.db1hub.app" /* app */, "app")} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Username</span>
-							<input class="input input-sm input-bordered w-full" type="text" bind:value={username} oninput={markDirty} placeholder="user" />
+							<span class="label-text text-xs mb-1">{$uiText("ui.common.username", "Username")}</span>
+							<input class="input input-sm input-bordered w-full" type="text" bind:value={username} oninput={markDirty} placeholder={$uiText("ui.db1hub.user" /* user */, "user")} />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Password</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.common.password", "Password")}</span>
 							<input class="input input-sm input-bordered w-full" type="password" bind:value={password} oninput={markDirty} placeholder="********" />
 						</label>
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">SSL / Encryption</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.ssl_encryption" /* SSL / Encryption */, "SSL / Encryption")}</span>
 							<select class="select select-sm select-bordered w-full" bind:value={ssl} onchange={markDirty}>
-								<option value="disable">Disable</option>
-								<option value="prefer">Prefer</option>
-								<option value="require">Require</option>
+								<option value="disable">{$uiText("ui.db1hub.disable" /* Disable */, "Disable")}</option>
+								<option value="prefer">{$uiText("ui.db1hub.prefer" /* Prefer */, "Prefer")}</option>
+								<option value="require">{$uiText("ui.db1hub.require" /* Require */, "Require")}</option>
 							</select>
 						</label>
 					</div>
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Display name</span>
-						<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder={`Local ${selectedProvider.label}`} />
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")}</span>
+						<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder={$uiText("ui.copy.local" /* Local {value1} */, "Local {value1}", { value1: (selectedProvider.label) })} />
 					</label>
 				{:else}
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Connection string</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.connection_string" /* Connection string */, "Connection string")}</span>
 						<textarea
 							class="textarea textarea-bordered w-full min-h-[96px]"
 							bind:value={connectionString}
@@ -947,11 +948,11 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 							placeholder={selectedProvider.connectionStringTemplate}
 						></textarea>
 					</label>
-					<p class="text-[11px] opacity-60">Example: {selectedProvider.connectionStringTemplate}</p>
+					<p class="text-[11px] opacity-60">{$uiText("ui.copy.example" /* Example: {value1} */, "Example: {value1}", { value1: (selectedProvider.connectionStringTemplate) })}</p>
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Display name</span>
-						<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder={`Local ${selectedProvider.label}`} />
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")}</span>
+						<input class="input input-sm input-bordered w-full" type="text" value={displayName} oninput={(e) => onDisplayNameInput(e.currentTarget.value)} placeholder={$uiText("ui.copy.local" /* Local {value1} */, "Local {value1}", { value1: (selectedProvider.label) })} />
 					</label>
 				{/if}
 			</div>
@@ -970,9 +971,9 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 						disabled={testStatus === 'testing'}
 					>
 						{#if testStatus === 'testing'}
-							<span class="loading loading-spinner loading-xs"></span> Testing…
+							<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 						{:else}
-							Test Connection
+							{$uiText("ui.db1hub.test_connection" /* Test Connection */, "Test Connection")}
 						{/if}
 					</button>
 					<!-- 🔍 SEARCH: "error near test connection" | "validation message relocation"
@@ -989,14 +990,14 @@ PURPOSE: Main adaptive "Connect" dialog for all providers.
 					2) success must be green, failure must be red
 					3) indicator hidden for idle/testing states -->
 					{#if testStatus === 'ok'}
-						<span class="ml-2 text-success text-sm leading-none" aria-label="Connection successful" title="Connection successful">☑</span>
+						<span class="ml-2 text-success text-sm leading-none" aria-label={$uiText("ui.db1hub.connection_successful" /* Connection successful */, "Connection successful")} title={$uiText("ui.db1hub.connection_successful" /* Connection successful */, "Connection successful")}>☑</span>
 					{:else if testStatus === 'fail'}
-						<span class="ml-2 text-error text-sm leading-none" aria-label="Connection failed" title="Connection failed">☒</span>
+						<span class="ml-2 text-error text-sm leading-none" aria-label={$uiText("ui.db1hub.connection_failed" /* Connection failed */, "Connection failed")} title={$uiText("ui.db1hub.connection_failed" /* Connection failed */, "Connection failed")}>☒</span>
 					{/if}
 				</div>
 				<div class="flex items-center justify-end gap-2">
 					<button type="submit" class="btn btn-primary btn-sm" disabled={isConnectDisabled}>{submitActionLabel}</button>
-					<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+					<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 				</div>
 			</div>
 		</form>

@@ -161,7 +161,14 @@ appSettings.subscribe((settings) => {
 	// This ensures settings modal loads sync all stores
 	// console.log('[SET] ⚙️ settings.change ✓')
 	isUpdating = true;
-	activeTabId.set(settings.activeTabId);
+	// 🔖 Only sync into the shared store when it holds a fixed id ("1"-"4").
+	// Dynamic explorer ids ("1.<ts>", "explorer-<ts>") live in sessionState, not
+	// settings.json — re-emitting settings.activeTabId here (theme/language saves)
+	// would yank Tab1Layout off a dynamic active tab.
+	if (/^[1-4]$/.test(settings.activeTabId)) {
+		const sharedActive = get(activeTabId);
+		if (!sharedActive || /^[1-4]$/.test(sharedActive)) activeTabId.set(settings.activeTabId);
+	}
 	currentTheme.set(settings.theme);
 	fontFamily.set(settings.fontFamily || 'system-ui');
 	fontSize.set(settings.fontSize || 'medium');

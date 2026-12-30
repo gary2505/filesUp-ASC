@@ -5,3 +5,13 @@ import { writable } from 'svelte/store';
  * Used to skip certain reactive updates that would overwrite restored state
  */
 export const isRestoringSession = writable(false);
+
+declare global {
+	interface Window {
+		__FILESUP_REFRESHING__?: boolean;
+	}
+}
+
+export function isAppRefreshing(): boolean {
+	return typeof window !== 'undefined' && window.__FILESUP_REFRESHING__ === true;
+}

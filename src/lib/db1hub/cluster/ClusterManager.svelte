@@ -4,6 +4,7 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
          Phase 3 skeleton: mock data, interactive node selection.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '../system/logger';
 
 	const log = createDebugLogger('ClusterManager');
@@ -139,15 +140,15 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
 
 	<!-- Header -->
 	<div class="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<span class="text-sm font-semibold opacity-70">Cluster Manager</span>
-		<span class="badge badge-outline badge-xs ml-1">Phase 3</span>
+		<span class="text-sm font-semibold opacity-70">{$uiText("ui.db1hub.cluster_manager" /* Cluster Manager */, "Cluster Manager")}</span>
+		<span class="badge badge-outline badge-xs ml-1">{$uiText("ui.db1hub.phase_3" /* Phase 3 */, "Phase 3")}</span>
 		<div class="flex-1"></div>
 		<button
 			class="btn btn-ghost btn-xs"
 			onclick={healthCheck}
 			disabled={busy}
-			title="Run health check on all nodes"
-		>Health Check</button>
+			title={$uiText("ui.db1hub.run_health_check_on_all_nodes" /* Run health check on all nodes */, "Run health check on all nodes")}
+		>{$uiText("ui.db1hub.health_check" /* Health Check */, "Health Check")}</button>
 		<button
 			class="btn btn-primary btn-xs"
 			onclick={syncReplicas}
@@ -156,7 +157,7 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
 			{#if busy}
 				<span class="loading loading-spinner loading-xs"></span>
 			{:else}
-				Sync Replicas
+				{$uiText("ui.db1hub.sync_replicas" /* Sync Replicas */, "Sync Replicas")}
 			{/if}
 		</button>
 	</div>
@@ -182,10 +183,10 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
 
 					<!-- Metrics -->
 					<div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs opacity-60">
-						<span>CPU: {node.cpuPct}%</span>
-						<span>Mem: {node.memPct}%</span>
-						<span>Conn: {node.connections}/{node.maxConnections}</span>
-						<span>Lag: {lagLabel(node.lagMs)}</span>
+						<span>{$uiText("ui.copy.cpu" /* CPU: {value1}% */, "CPU: {value1}%", { value1: (node.cpuPct) })}</span>
+						<span>{$uiText("ui.copy.mem" /* Mem: {value1}% */, "Mem: {value1}%", { value1: (node.memPct) })}</span>
+						<span>{$uiText("ui.copy.conn" /* Conn: {value1}/{value2} */, "Conn: {value1}/{value2}", { value1: (node.connections), value2: (node.maxConnections) })}</span>
+						<span>{$uiText("ui.copy.lag" /* Lag: {value1} */, "Lag: {value1}", { value1: (lagLabel(node.lagMs)) })}</span>
 					</div>
 
 					<!-- CPU bar -->
@@ -213,30 +214,30 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
 					<div class="grid grid-cols-2 gap-4 mb-5">
 						<!-- CPU -->
 						<div class="stat bg-base-200 rounded-lg p-3">
-							<div class="stat-title text-xs">CPU Usage</div>
+							<div class="stat-title text-xs">{$uiText("ui.db1hub.cpu_usage" /* CPU Usage */, "CPU Usage")}</div>
 							<div class="stat-value text-2xl {selected.cpuPct > 70 ? 'text-error' : selected.cpuPct > 40 ? 'text-warning' : 'text-success'}">{selected.cpuPct}%</div>
 							<progress class="progress w-full mt-1 {selected.cpuPct > 70 ? 'progress-error' : selected.cpuPct > 40 ? 'progress-warning' : 'progress-success'}" value={selected.cpuPct} max="100"></progress>
 						</div>
 						<!-- Memory -->
 						<div class="stat bg-base-200 rounded-lg p-3">
-							<div class="stat-title text-xs">Memory</div>
+							<div class="stat-title text-xs">{$uiText("ui.db1hub.memory" /* Memory */, "Memory")}</div>
 							<div class="stat-value text-2xl {selected.memPct > 85 ? 'text-error' : selected.memPct > 65 ? 'text-warning' : 'text-success'}">{selected.memPct}%</div>
 							<progress class="progress w-full mt-1 {selected.memPct > 85 ? 'progress-error' : selected.memPct > 65 ? 'progress-warning' : 'progress-success'}" value={selected.memPct} max="100"></progress>
 						</div>
 						<!-- Connections -->
 						<div class="stat bg-base-200 rounded-lg p-3">
-							<div class="stat-title text-xs">Connections</div>
+							<div class="stat-title text-xs">{$uiText("ui.db1hub.connections" /* Connections */, "Connections")}</div>
 							<div class="stat-value text-2xl">{selected.connections}</div>
-							<div class="stat-desc">of {selected.maxConnections} max</div>
+							<div class="stat-desc">{$uiText("ui.copy.of_max" /* of {value1} max */, "of {value1} max", { value1: (selected.maxConnections) })}</div>
 						</div>
 						<!-- Replication lag -->
 						<div class="stat bg-base-200 rounded-lg p-3">
-							<div class="stat-title text-xs">Replication Lag</div>
+							<div class="stat-title text-xs">{$uiText("ui.db1hub.replication_lag" /* Replication Lag */, "Replication Lag")}</div>
 							<div class="stat-value text-2xl {selected.lagMs !== null && selected.lagMs > 500 ? 'text-warning' : 'text-success'}">
 								{lagLabel(selected.lagMs)}
 							</div>
 							{#if selected.role === 'primary'}
-								<div class="stat-desc">N/A — primary</div>
+								<div class="stat-desc">{$uiText("ui.db1hub.n_a_primary" /* N/A — primary */, "N/A — primary")}</div>
 							{/if}
 						</div>
 					</div>
@@ -247,15 +248,15 @@ PURPOSE: Cluster Manager — view node topology, health, replication lag, and ru
 					<!-- Actions (replica only) -->
 					{#if selected.role === 'replica' || selected.role === 'standby'}
 						<div class="flex gap-2">
-							<button class="btn btn-outline btn-xs" disabled title="Promote to primary (requires confirmation)">Promote to Primary</button>
-							<button class="btn btn-ghost btn-xs" disabled title="Pause replication">Pause Replication</button>
+							<button class="btn btn-outline btn-xs" disabled title={$uiText("ui.db1hub.promote_to_primary_requires_confirmation" /* Promote to primary (requires confirmation) */, "Promote to primary (requires confirmation)")}>{$uiText("ui.db1hub.promote_to_primary" /* Promote to Primary */, "Promote to Primary")}</button>
+							<button class="btn btn-ghost btn-xs" disabled title={$uiText("ui.db1hub.pause_replication_2" /* Pause replication */, "Pause replication")}>{$uiText("ui.db1hub.pause_replication" /* Pause Replication */, "Pause Replication")}</button>
 						</div>
 					{/if}
 				</div>
 
 			{:else}
 				<div class="flex-1 flex items-center justify-center text-base-content/30 text-sm">
-					Select a node to view details
+					{$uiText("ui.db1hub.select_a_node_to_view_details" /* Select a node to view details */, "Select a node to view details")}
 				</div>
 			{/if}
 

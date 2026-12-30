@@ -13,6 +13,8 @@
 		"windows": [
 			{
 				"label": "main",
+				"dragDropEnabled": false,
+				"zoomHotkeysEnabled": false,
 				"title": "FilesUP",
 				"decorations": false,
 				"transparent": false,
@@ -44,7 +46,7 @@
 			"icons/128x128.png",
 			"icons/128x128@2x.png",
 			"icons/icon.icns",
-			"icons/icon.ico"
+			"icons/filesUp.ico"
 		]
 	}
 }

@@ -18,6 +18,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { compareFilter, compareStats } from './store';
 	import type { CompareFilter } from './types';
 
@@ -32,18 +33,18 @@ PATTERN:
 </script>
 
 <div class="flex flex-col items-center gap-1 w-full px-1">
-	<span class="text-[9px] opacity-60 uppercase tracking-wider">Filter</span>
+	<span class="text-[9px] opacity-60 uppercase tracking-wider">{$uiText("system.filter", "Filter")}</span>
 
 	<select
 		class="select select-xs w-full max-w-[44px] text-[10px] px-1"
 		value={currentFilter}
 		onchange={handleFilterChange}
 	>
-		<option value="all" title="Show all items in both folders">All</option>
-		<option value="same" title="Show only identical items">Same</option>
-		<option value="diff" title="Show only items that are missing or different">Diff</option>
-		<option value="left" title="Show items that exist only in the left folder (P2)">Left</option>
-		<option value="right" title="Show items that exist only in the right folder (P3)">Right</option>
+		<option value="all" title={$uiText("ui.p3.show_all_items_in_both_folders" /* Show all items in both folders */, "Show all items in both folders")}>{$uiText("diff.actions.all", "All")}</option>
+		<option value="same" title={$uiText("ui.p3.show_only_identical_items" /* Show only identical items */, "Show only identical items")}>{$uiText("compare.folder.status.same", "Same")}</option>
+		<option value="diff" title={$uiText("ui.p3.show_only_items_that_are_missing_or_different" /* Show only items that are missing or different */, "Show only items that are missing or different")}>{$uiText("diff.actions.difference", "Diff")}</option>
+		<option value="left" title={$uiText("ui.p3.show_items_that_exist_only_in_the_left_folder_p2" /* Show items that exist only in the left folder (P2) */, "Show items that exist only in the left folder (P2)")}>{$uiText("p0.menu.left", "Left")}</option>
+		<option value="right" title={$uiText("ui.p3.show_items_that_exist_only_in_the_right_folder_p3" /* Show items that exist only in the right folder (P3) */, "Show items that exist only in the right folder (P3)")}>{$uiText("p0.menu.right", "Right")}</option>
 	</select>
 
 	<!-- Count badge -->

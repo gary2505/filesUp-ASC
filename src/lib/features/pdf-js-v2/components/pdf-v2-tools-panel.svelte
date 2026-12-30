@@ -14,6 +14,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import ColorMiniPalette from '../color-mini-palette.svelte';
 	import PdfV2StylePopup from './pdf-v2-style-popup.svelte';
 	import { llog } from '$lib/system/logging/llog';
@@ -142,21 +143,21 @@ CRITICAL:
 	// 🕐 CHANGED: 2026-06-11 00:00 â€” add favorites metadata scaffold for tools panel list
 	// ðŸ” SEARCH: "pdf tools favorites metadata" | "tool isFavorite"
 	// Intent: tools can now be tagged with isFavorite and consumed by a toolbar favorite-filter control without changing per-tool behavior.
-	const TOOLS: ToolDef[] = [
-		{ id: 'select',    label: 'Select',    icon: 'select',    title: 'Select / move annotations (V)' },
-		{ id: 'whiteout',  label: 'Whiteout',  icon: 'whiteout',  title: 'Whiteout: Mask area with a white rectangle.', isFavorite: true },
-		{ id: 'shape',     label: 'Shape',     icon: 'shape',     title: 'Draw shape â€” right-click for types (S)', isFavorite: true },
-		{ id: 'text',      label: 'Text',      icon: 'text',      title: 'Add text annotation (T)', isFavorite: true },
-		{ id: 'line',      label: 'Line',      icon: 'line',      title: 'Draw straight line (L)', isFavorite: true },
-		{ id: 'dash-line', label: 'Dash',      icon: 'dash-line', title: 'Draw dashed line' },
-		{ id: 'arrow',     label: 'Arrow',     icon: 'arrow',     title: 'Draw arrow (A)', isFavorite: true },
-		{ id: 'highlight', label: 'Highlight', icon: 'highlight', title: 'Highlight text' },
-		{ id: 'eraser',    label: 'Eraser',    icon: 'eraser',    title: 'Erase annotation (E)' },
-		{ id: 'crop',      label: 'Crop',      icon: 'crop',      title: 'Crop page view' },
-		{ id: 'rotate',    label: 'Rotate',    icon: 'rotate',    title: 'Rotate page' },
-		{ id: 'enhance',   label: 'Enhance',   icon: 'enhance',   title: 'Enhance / adjust page' },
-		{ id: 'clean-all', label: 'Clean',     icon: 'clean-all', title: 'Remove all annotations', action: true },
-	];
+	const TOOLS: ToolDef[] = $derived([
+		{ id: 'select',    label: $uiText("ui.copy.select" /* Select */, "Select"),    icon: 'select',    title: $uiText("ui.copy.select_move_annotations_v" /* Select / move annotations (V) */, "Select / move annotations (V)") },
+		{ id: 'whiteout',  label: $uiText("ui.copy.whiteout" /* Whiteout */, "Whiteout"),  icon: 'whiteout',  title: $uiText("ui.copy.whiteout_mask_area_with_a_white_rectangle" /* Whiteout: Mask area with a white rectangle. */, "Whiteout: Mask area with a white rectangle."), isFavorite: true },
+		{ id: 'shape',     label: $uiText("ui.pdf_js_v2.shape" /* Shape */, "Shape"),     icon: 'shape',     title: $uiText("ui.copy.draw_shape_a_right_click_for_types_s" /* Draw shape â€” right-click for types (S) */, "Draw shape â€” right-click for types (S)"), isFavorite: true },
+		{ id: 'text',      label: $uiText("ui.copy.text" /* Text */, "Text"),      icon: 'text',      title: $uiText("ui.copy.add_text_annotation_t" /* Add text annotation (T) */, "Add text annotation (T)"), isFavorite: true },
+		{ id: 'line',      label: $uiText("ui.common.line" /* Line */, "Line"),      icon: 'line',      title: $uiText("ui.copy.draw_straight_line_l" /* Draw straight line (L) */, "Draw straight line (L)"), isFavorite: true },
+		{ id: 'dash-line', label: $uiText("ui.copy.dash" /* Dash */, "Dash"),      icon: 'dash-line', title: $uiText("ui.copy.draw_dashed_line" /* Draw dashed line */, "Draw dashed line") },
+		{ id: 'arrow',     label: $uiText("ui.copy.arrow" /* Arrow */, "Arrow"),     icon: 'arrow',     title: $uiText("ui.copy.draw_arrow_a" /* Draw arrow (A) */, "Draw arrow (A)"), isFavorite: true },
+		{ id: 'highlight', label: $uiText("ui.copy.highlight_2" /* Highlight */, "Highlight"), icon: 'highlight', title: $uiText("ui.copy.highlight_text" /* Highlight text */, "Highlight text") },
+		{ id: 'eraser',    label: $uiText("ui.p3.eraser" /* Eraser */, "Eraser"),    icon: 'eraser',    title: $uiText("ui.copy.erase_annotation_e" /* Erase annotation (E) */, "Erase annotation (E)") },
+		{ id: 'crop',      label: $uiText("ui.copy.crop" /* Crop */, "Crop"),      icon: 'crop',      title: $uiText("ui.copy.crop_page_view" /* Crop page view */, "Crop page view") },
+		{ id: 'rotate',    label: $uiText("ui.copy.rotate_2" /* Rotate */, "Rotate"),    icon: 'rotate',    title: $uiText("ui.copy.rotate_page_2" /* Rotate page */, "Rotate page") },
+		{ id: 'enhance',   label: $uiText("ui.copy.enhance" /* Enhance */, "Enhance"),   icon: 'enhance',   title: $uiText("ui.copy.enhance_adjust_page" /* Enhance / adjust page */, "Enhance / adjust page") },
+		{ id: 'clean-all', label: $uiText("ui.copy.clean" /* Clean */, "Clean"),     icon: 'clean-all', title: $uiText("ui.copy.remove_all_annotations" /* Remove all annotations */, "Remove all annotations"), action: true },
+	]);
 
 	// 🕐 CHANGED: 2026-06-12 00:00 — restore bottom favorites star toggle on PDF tools panel
 	// 🔍 SEARCH: "pdf tools panel favorites toggle" - star button filters tools to favorite set
@@ -312,12 +313,12 @@ CRITICAL:
 	// 2) shapeMenuOpen + emX/emY position the extension menu popup in viewport coords.
 	// 3) Do-not-break rule: shapeStylePopupOpen and shapeMenuOpen are independent; closing one does not close the other.
 	type ShapeSubtool = 'rect' | 'rounded-rect' | 'ellipse' | 'polygon';
-	const SHAPE_OPTIONS: { id: ShapeSubtool; label: string; rx: number }[] = [
-		{ id: 'rect',         label: 'Rectangle',         rx: 0 },
-		{ id: 'rounded-rect', label: 'Rounded Rectangle', rx: 6 },
-		{ id: 'ellipse',      label: 'Ellipse',            rx: 999 },
-		{ id: 'polygon',      label: 'Polygon',            rx: 0 },
-	];
+	const SHAPE_OPTIONS: { id: ShapeSubtool; label: string; rx: number }[] = $derived([
+		{ id: 'rect',         label: $uiText("ui.p3.rectangle" /* Rectangle */, "Rectangle"),         rx: 0 },
+		{ id: 'rounded-rect', label: $uiText("ui.copy.rounded_rectangle" /* Rounded Rectangle */, "Rounded Rectangle"), rx: 6 },
+		{ id: 'ellipse',      label: $uiText("ui.p3.ellipse" /* Ellipse */, "Ellipse"),            rx: 999 },
+		{ id: 'polygon',      label: $uiText("ui.p3.polygon" /* Polygon */, "Polygon"),            rx: 0 },
+	]);
 
 	let activeShapeSubtool = $state<ShapeSubtool>('rect');
 	let shapeMenuOpen = $state(false);
@@ -754,7 +755,7 @@ CRITICAL:
 	class="pdf-tools-panel fixed z-[600] card bg-base-100/95 shadow-xl border border-base-300 backdrop-blur-sm select-none"
 	style="left:{tbX}px; top:{tbY}px; {orientation === 'v' ? 'width:94px;' : 'width:auto;'}"
 	role="toolbar"
-	aria-label="Edit & Annotate"
+	aria-label={$uiText("ui.pdf_js_v2.edit_annotate" /* Edit & Annotate */, "Edit & Annotate")}
 	tabindex="-1"
 	onkeydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); onclose(); } }}
 >
@@ -765,18 +766,18 @@ CRITICAL:
 			class="cursor-grab active:cursor-grabbing flex items-center gap-1 flex-1 select-none"
 			onpointerdown={onGripPointerDown}
 			ondblclick={onGripDblClick}
-			title="Drag to move · Double-click to toggle horizontal/vertical"
+			title={$uiText("ui.pdf_js_v2.drag_to_move_double_click_to_toggle_horizontal_vertica" /* Drag to move · Double-click to toggle horizontal/vertical */, "Drag to move · Double-click to toggle horizontal/vertical")}
 		>
 			<!-- Drag grip dots (same pattern as drawing-toolbar-v2) -->
 			<span class="text-xs opacity-50 hover:opacity-100 leading-none pointer-events-none">⠿</span>
-			<span class="text-[10px] font-medium opacity-60 pointer-events-none">Tools</span>
+			<span class="text-[10px] font-medium opacity-60 pointer-events-none">{$uiText("preview.toolbar.tools", "Tools")}</span>
 		</div>
 		<button
 			class="btn btn-ghost btn-xs w-5 h-5 min-h-5 p-0 opacity-50 hover:opacity-100"
 			onclick={onclose}
 			onpointerdown={(e) => e.stopPropagation()}
-			title="Close tools panel"
-			aria-label="Close tools panel"
+			title={$uiText("ui.pdf_js_v2.close_tools_panel" /* Close tools panel */, "Close tools panel")}
+			aria-label={$uiText("ui.pdf_js_v2.close_tools_panel" /* Close tools panel */, "Close tools panel")}
 		>
 			<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
 				<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -798,7 +799,7 @@ CRITICAL:
 					<button
 						class="btn btn-xs w-7 h-7 min-h-7 p-0 relative {activeTool === 'shape' ? 'btn-primary' : 'btn-ghost'} flex items-center justify-center"
 						title={tool.title}
-						aria-label="Shape"
+						aria-label={$uiText("ui.pdf_js_v2.shape" /* Shape */, "Shape")}
 						aria-pressed={activeTool === 'shape'}
 						onclick={(e) => handleShapeClick(e as MouseEvent)}
 						ondblclick={(e) => handleShapeDblClick(e as MouseEvent)}
@@ -826,7 +827,7 @@ CRITICAL:
 						<div
 							role="button"
 							tabindex="-1"
-							aria-label="Shape type"
+							aria-label={$uiText("ui.pdf_js_v2.shape_type" /* Shape type */, "Shape type")}
 							class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 						onclick={(e) => { e.stopPropagation(); openShapeMenu(e); }}
 						onpointerdown={(e) => e.stopPropagation()}
@@ -845,11 +846,11 @@ CRITICAL:
 						>
 							<!-- svelte-ignore a11y_no_static_element_interactions -->
 							<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-								<span class="text-[10px] font-medium opacity-60">Shapes</span>
+								<span class="text-[10px] font-medium opacity-60">{$uiText("ui.pdf_js_v2.shapes" /* Shapes */, "Shapes")}</span>
 								<button
 									class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100"
 									onpointerdown={(e) => { e.stopPropagation(); shapeMenuOpen = false; }}
-									aria-label="Close"
+									aria-label={$uiText("gs.close" /* Close */, "Close")}
 								>
 									<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 								</button>
@@ -980,8 +981,8 @@ CRITICAL:
 				class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 opacity-50 hover:opacity-80 disabled:opacity-20 flex items-center justify-center"
 				onclick={runUndoRedo}
 				disabled={!canUndoRedo()}
-				title={historyAction() === 'undo' ? 'Undo (Ctrl+Z)' : 'Redo (Ctrl+Y)'}
-				aria-label={historyAction() === 'undo' ? 'Undo' : 'Redo'}
+				title={historyAction() === 'undo' ? $uiText("ui.copy.undo_ctrl_z" /* Undo (Ctrl+Z) */, "Undo (Ctrl+Z)") : $uiText("ui.copy.redo_ctrl_y" /* Redo (Ctrl+Y) */, "Redo (Ctrl+Y)")}
+				aria-label={historyAction() === 'undo' ? $uiText("common.undo" /* Undo */, "Undo") : $uiText("common.redo" /* Redo */, "Redo")}
 			>
 				{#if historyAction() === 'undo'}
 					<svg class="w-3.5 h-3.5 text-base-content" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -997,8 +998,8 @@ CRITICAL:
 			<button
 				class="btn btn-xs w-7 h-7 min-h-7 p-0 btn-ghost flex items-center justify-center {showFavoriteToolsOnly ? 'text-warning' : 'opacity-60 hover:opacity-100'}"
 				onclick={toggleFavoriteToolsOnly}
-				title={showFavoriteToolsOnly ? 'Show all tools' : 'Show favorite tools only'}
-				aria-label="Toggle favorite tools"
+				title={showFavoriteToolsOnly ? $uiText("ui.copy.show_all_tools" /* Show all tools */, "Show all tools") : $uiText("ui.copy.show_favorite_tools_only" /* Show favorite tools only */, "Show favorite tools only")}
+				aria-label={$uiText("ui.pdf_js_v2.toggle_favorite_tools" /* Toggle favorite tools */, "Toggle favorite tools")}
 				aria-pressed={showFavoriteToolsOnly}
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill={showFavoriteToolsOnly ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1020,8 +1021,8 @@ CRITICAL:
 			<button
 				class="absolute bottom-0 left-0 w-3 h-3 p-0 z-[33] cursor-pointer"
 				onclick={resetColors}
-				title="Reset to default colors"
-				aria-label="Reset to default colors"
+				title={$uiText("ui.pdf_js_v2.reset_to_default_colors" /* Reset to default colors */, "Reset to default colors")}
+				aria-label={$uiText("ui.pdf_js_v2.reset_to_default_colors" /* Reset to default colors */, "Reset to default colors")}
 			>
 				<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 					<rect x="4" y="4" width="8" height="8" fill="white" stroke="#888" stroke-width="1"/>
@@ -1032,8 +1033,8 @@ CRITICAL:
 			<button
 				class="absolute top-0 right-0 w-3 h-3 p-0 z-[33] cursor-pointer opacity-70 hover:opacity-100"
 				onclick={swapColors}
-				title="Swap FG/BG colors"
-				aria-label="Swap colors"
+				title={$uiText("ui.pdf_js_v2.swap_fg_bg_colors" /* Swap FG/BG colors */, "Swap FG/BG colors")}
+				aria-label={$uiText("ui.pdf_js_v2.swap_colors" /* Swap colors */, "Swap colors")}
 			>
 				<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="transform:rotate(180deg)">
 					<path d="M13 3.5 A6 6 0 1 0 14 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -1046,8 +1047,8 @@ CRITICAL:
 					bind:this={bgBtnEl}
 					class="w-8 h-8 rounded border border-base-300 p-0 cursor-pointer block"
 					style="background-color:{currentFillColor()};"
-					title="Fill / background color"
-					aria-label="Fill color"
+					title={$uiText("ui.pdf_js_v2.fill_background_color" /* Fill / background color */, "Fill / background color")}
+					aria-label={$uiText("ui.common.fill_color", "Fill color")}
 					onclick={openBg}
 				></button>
 			</span>
@@ -1057,8 +1058,8 @@ CRITICAL:
 					bind:this={fgBtnEl}
 					class="w-8 h-8 rounded border-2 border-base-content/30 p-0 cursor-pointer block"
 					style="background-color:{currentStrokeColor()};"
-					title="Stroke / foreground color"
-					aria-label="Stroke color"
+					title={$uiText("ui.pdf_js_v2.stroke_foreground_color" /* Stroke / foreground color */, "Stroke / foreground color")}
+					aria-label={$uiText("ui.common.stroke_color", "Stroke color")}
 					onclick={openFg}
 				></button>
 			</span>
@@ -1069,8 +1070,8 @@ CRITICAL:
 					type="button"
 					class="w-4 h-4 rounded-full border border-base-content/20 shadow-sm"
 					style="background-color:{color};"
-					title={`Highlight sample: ${name}`}
-					aria-label={`Highlight ${name}`}
+					title={$uiText("ui.copy.highlight_sample" /* Highlight sample: {value1} */, "Highlight sample: {value1}", { value1: (name) })}
+					aria-label={$uiText("ui.copy.highlight" /* Highlight {value1} */, "Highlight {value1}", { value1: (name) })}
 					onclick={() => applyHighlightSample(color)}
 					ondblclick={() => applyHighlightSample(color)}
 				></button>
@@ -1090,7 +1091,7 @@ CRITICAL:
 		<!-- Intent: rounded rectangles need a fast visible Radius control without forcing users to hunt through the popup; keep the same 0..50 percent semantics as the controller and overlay handles. -->
 		{#if activeTool === 'shape' && activeShapeSubtool === 'rounded-rect'}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-6 shrink-0">Rad</span>
+				<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("ui.pdf_js_v2.rad" /* Rad */, "Rad")}</span>
 				<input
 					type="range"
 					min="0"
@@ -1098,7 +1099,7 @@ CRITICAL:
 					step="1"
 					class="flex-1 min-w-0"
 					value={shapeCornerRadius}
-					title={`Radius ${shapeCornerRadius}`}
+					title={$uiText("ui.copy.radius" /* Radius {value1} */, "Radius {value1}", { value1: (shapeCornerRadius) })}
 					oninput={(e) => setShapeCornerRadius(Number((e.target as HTMLInputElement).value))}
 				/>
 				<input
@@ -1108,26 +1109,26 @@ CRITICAL:
 					step="1"
 					class="bg-base-200 hover:bg-base-300 rounded h-5 text-[10px] px-1 text-center w-9 shrink-0 outline-none"
 					value={shapeCornerRadius}
-					title="Rounded rectangle radius"
+					title={$uiText("ui.pdf_js_v2.rounded_rectangle_radius" /* Rounded rectangle radius */, "Rounded rectangle radius")}
 					onchange={(e) => setShapeCornerRadius(Number((e.target as HTMLInputElement).value))}
 				/>
 			</div>
 		{/if}
 		{#if activeTool === 'text'}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-6 shrink-0">Size</span>
+				<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 				<input type="number" min="6" max="144"
 					class="bg-base-200 hover:bg-base-300 rounded h-5 text-[10px] px-1 text-center flex-1 min-w-0 outline-none"
-					value={currentFontSize()} title="Font size (px)"
+					value={currentFontSize()} title={$uiText("ui.pdf_js_v2.font_size_px" /* Font size (px) */, "Font size (px)")}
 					oninput={(e) => setActiveFontSize(Number((e.target as HTMLInputElement).value))} />
 			</div>
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-6 shrink-0">Font</span>
-				<select class="select select-xs h-5 min-h-5 flex-1 min-w-0 text-[10px] px-1" value={currentFontFamily()} title="Font family" onchange={(e) => setActiveFontFamily((e.target as HTMLSelectElement).value)}>
-					<option value="sans-serif">Sans</option>
-					<option value="serif">Serif</option>
-					<option value="monospace">Mono</option>
-					<option value="cursive">Cursive</option>
+				<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("ui.pdf_js_v2.font" /* Font */, "Font")}</span>
+				<select class="select select-xs h-5 min-h-5 flex-1 min-w-0 text-[10px] px-1" value={currentFontFamily()} title={$uiText("ui.pdf_js_v2.font_family" /* Font family */, "Font family")} onchange={(e) => setActiveFontFamily((e.target as HTMLSelectElement).value)}>
+					<option value="sans-serif">{$uiText("ui.pdf_js_v2.sans" /* Sans */, "Sans")}</option>
+					<option value="serif">{$uiText("ui.pdf_js_v2.serif" /* Serif */, "Serif")}</option>
+					<option value="monospace">{$uiText("ui.pdf_js_v2.mono" /* Mono */, "Mono")}</option>
+					<option value="cursive">{$uiText("ui.pdf_js_v2.cursive" /* Cursive */, "Cursive")}</option>
 				</select>
 			</div>
 		{/if}
@@ -1137,22 +1138,22 @@ CRITICAL:
 				<span class="text-[10px] opacity-60 w-6 shrink-0">W</span>
 				<input type="number" min="1" max="40"
 					class="bg-base-200 hover:bg-base-300 rounded h-5 text-[10px] px-1 text-center flex-1 min-w-0 outline-none"
-					bind:value={strokeWidth} title="Stroke width (px)" />
+					bind:value={strokeWidth} title={$uiText("ui.pdf_js_v2.stroke_width_px" /* Stroke width (px) */, "Stroke width (px)")} />
 			</div>
 		{/if}
 
 		{#if has('eraserSize')}
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-6 shrink-0">Size</span>
+				<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 				<input type="number" min="4" max="120"
 					class="bg-base-200 hover:bg-base-300 rounded h-5 text-[10px] px-1 text-center flex-1 min-w-0 outline-none"
-					bind:value={eraserSize} title="Eraser size (px)" />
+					bind:value={eraserSize} title={$uiText("ui.pdf_js_v2.eraser_size_px" /* Eraser size (px) */, "Eraser size (px)")} />
 			</div>
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-6 shrink-0">Hard</span>
+				<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("ui.pdf_js_v2.hard" /* Hard */, "Hard")}</span>
 				<input type="range" min="0" max="100"
 					class="flex-1 min-w-0"
-					bind:value={hardness} title="Hardness {hardness}%" />
+					bind:value={hardness} title={$uiText("ui.copy.hardness" /* Hardness {value1}% */, "Hardness {value1}%", { value1: (hardness) })} />
 			</div>
 		{/if}
 
@@ -1171,14 +1172,14 @@ CRITICAL:
 						class="pdf-tools-opacity-slider w-full min-w-0"
 						style="--pct:{currentOpacity()}%"
 						value={currentOpacity()}
-						title={`Opacity: ${currentOpacity()}%`}
+						title={$uiText("ui.copy.opacity" /* Opacity: {value1}% */, "Opacity: {value1}%", { value1: (currentOpacity()) })}
 						oninput={(e) => setActiveOpacity(Number((e.target as HTMLInputElement).value))}
 					/>
 				{:else}
-					<span class="text-[10px] opacity-60 w-6 shrink-0">Opa</span>
+					<span class="text-[10px] opacity-60 w-6 shrink-0">{$uiText("ui.pdf_js_v2.opa" /* Opa */, "Opa")}</span>
 					<input type="number" min="1" max="100"
 						class="bg-base-200 hover:bg-base-300 rounded h-5 text-[10px] px-1 text-center flex-1 min-w-0 outline-none"
-						value={currentOpacity()} title="Opacity %" oninput={(e) => setActiveOpacity(Number((e.target as HTMLInputElement).value))} /><span class="text-[10px] opacity-50">%</span>
+						value={currentOpacity()} title={$uiText("ui.pdf_js_v2.opacity" /* Opacity % */, "Opacity %")} oninput={(e) => setActiveOpacity(Number((e.target as HTMLInputElement).value))} /><span class="text-[10px] opacity-50">%</span>
 				{/if}
 			</div>
 		{/if}
@@ -1189,7 +1190,7 @@ CRITICAL:
 
 <!-- FG color palette -->
 <ColorMiniPalette
-	title="Stroke color"
+	title={$uiText("ui.common.stroke_color", "Stroke color")}
 	storageKey="pdf-tools-stroke-colors"
 	currentColor={currentStrokeColor()}
 	allowTransparent={false}
@@ -1202,7 +1203,7 @@ CRITICAL:
 
 <!-- BG color palette -->
 <ColorMiniPalette
-	title="Fill color"
+	title={$uiText("ui.common.fill_color", "Fill color")}
 	storageKey="pdf-tools-fill-colors"
 	currentColor={currentFillColor()}
 	allowTransparent={true}

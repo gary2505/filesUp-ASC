@@ -1,6 +1,7 @@
 <!-- src/lib/components/viewers/FileRowExample.svelte -->
 <!-- Example implementation for P2 file row with MDI integration -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		openPreview,
 		openWindowed,
@@ -65,7 +66,7 @@
 	ondblclick={(e) => { e.stopPropagation(); handleDblClick(); }}
 	onkeydown={onKeyDown}
 	role="button"
-	aria-label={file.isDirectory ? `Folder: ${file.name}` : `File: ${file.name}`}
+	aria-label={file.isDirectory ? $uiText("ui.copy.folder_2" /* Folder: {value1} */, "Folder: {value1}", { value1: (file.name) }) : $uiText("ui.copy.file_2" /* File: {value1} */, "File: {value1}", { value1: (file.name) })}
 >
 	<span class="flex items-center gap-2">
 		<span class="text-lg">
@@ -76,7 +77,7 @@
 
 	{#if !file.isDirectory}
 		<div class="ml-auto opacity-50 text-xs">
-			<kbd class="kbd kbd-xs">Space</kbd> Quick Look
+			<kbd class="kbd kbd-xs">Space</kbd> {$uiText("ui.components.quick_look" /* Quick Look */, "Quick Look")}
 		</div>
 	{/if}
 </div>

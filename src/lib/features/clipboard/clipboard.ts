@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * ====================================================================
  * FILE: src/lib/features/clipboard/clipboard.ts
@@ -229,7 +230,7 @@ export async function handleCopyPaths(
 ): Promise<boolean> {
 	const uniquePaths = normalizePathList(paths);
 	if (uniquePaths.length === 0) {
-		toast.warn('No items to copy');
+		toast.warn(uiMessage("ui.copy.no_items_to_copy" /* No items to copy */, "No items to copy"));
 		console.warn('[Clipboard] Copy aborted (no paths)', { origin });
 		return false;
 	}
@@ -244,7 +245,7 @@ export async function handleCutPaths(
 ): Promise<boolean> {
 	const uniquePaths = normalizePathList(paths);
 	if (uniquePaths.length === 0) {
-		toast.warn('No items to cut');
+		toast.warn(uiMessage("ui.copy.no_items_to_cut" /* No items to cut */, "No items to cut"));
 		console.warn('[Clipboard] Cut aborted (no paths)', { origin });
 		return false;
 	}

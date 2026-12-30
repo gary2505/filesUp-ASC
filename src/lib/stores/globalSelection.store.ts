@@ -1,14 +1,14 @@
 /**
  * Global Selection Coordinator
  *
- * Enforces the rule: Only ONE panel can have selected items at a time.
- * Last selection wins - selecting in P3, then P1 = P1 has selection, P3 cleared.
+ * Tracks each panel's checked items independently - checking items in P2 and
+ * P3 keeps BOTH panels checked (no cross-panel clearing).
  *
  * Rules:
- * 1. Only visible items can be selected (navigating away clears selection)
- * 2. Only one panel can have selection at a time
- * 3. When selecting in a panel, other panels' selections are cleared
- * 4. Used for copy/cut/delete operations - operates on the active selection panel
+ * 1. Only visible items can be selected (navigating away clears that panel's own selection)
+ * 2. Panels keep their selections independently; `counts` holds each panel's size
+ * 3. clearAll() is the only cross-panel reset (used after P23 transfers)
+ * 4. Copy/cut/delete operate on the FOCUSED panel, which reads its own selection store
  */
 
 import { writable, get } from 'svelte/store';
@@ -20,15 +20,18 @@ const SCOPE = 'selection' as const;
 export type PanelId = 'P1' | 'P2' | 'P3';
 
 export interface GlobalSelectionState {
-	/** Which panel currently has selected items */
+	/** Which panel's selection changed last */
 	activeSelectionPanel: PanelId | null;
-	/** Count of selected items in the active panel */
+	/** Count of the last-changed panel */
 	selectionCount: number;
+	/** Checked-item count per panel */
+	counts: Record<PanelId, number>;
 }
 
 const initialState: GlobalSelectionState = {
 	activeSelectionPanel: null,
-	selectionCount: 0
+	selectionCount: 0,
+	counts: { P1: 0, P2: 0, P3: 0 }
 };
 
 // Create the store
@@ -59,8 +62,8 @@ export const globalSelection = {
 	},
 
 	/**
-	 * Called when a panel makes a selection
-	 * Clears all other panels' selections
+	 * Called when a panel's selection changes.
+	 * Panels keep their selections independently - no cross-panel clearing.
 	 */
 	setActivePanel(panelId: PanelId, count: number): void {
 		const currentState = get(globalSelectionStore);
@@ -70,45 +73,33 @@ export const globalSelection = {
 			log.info(SCOPE, 'clear-active', `${panelId} selection cleared`);
 			globalSelectionStore.set({
 				activeSelectionPanel: null,
-				selectionCount: 0
+				selectionCount: 0,
+				counts: { ...currentState.counts, [panelId]: 0 }
 			});
 			return;
 		}
 
-		// If count is 0, do nothing (don't change active panel)
+		// If count is 0, just track the per-panel count
 		if (count === 0) {
+			if (currentState.counts[panelId] === 0) return;
+			globalSelectionStore.set({
+				...currentState,
+				counts: { ...currentState.counts, [panelId]: 0 }
+			});
 			return;
 		}
 
-		// Clear other panels' selections if switching active panel
-		if (currentState.activeSelectionPanel && currentState.activeSelectionPanel !== panelId) {
-			log.info(
-				SCOPE,
-				'switch-active',
-				`Switching from ${currentState.activeSelectionPanel} to ${panelId}`,
-				{
-					previousCount: currentState.selectionCount,
-					newCount: count
-				}
-			);
-
-			// Clear the previous panel's selection
-			const previousStore = panelStores[currentState.activeSelectionPanel];
-			if (previousStore) {
-				previousStore.clear();
-			}
-		}
-
-		// Update active panel
+		// Update active panel - other panels keep their checks
 		log.info(SCOPE, 'set-active', `${panelId} is now active selection panel`, { count });
 		globalSelectionStore.set({
 			activeSelectionPanel: panelId,
-			selectionCount: count
+			selectionCount: count,
+			counts: { ...currentState.counts, [panelId]: count }
 		});
 	},
 
 	/**
-	 * Update selection count for the active panel
+	 * Update selection count for a panel
 	 */
 	updateCount(panelId: PanelId, count: number): void {
 		const currentState = get(globalSelectionStore);
@@ -124,8 +115,18 @@ export const globalSelection = {
 			globalSelectionStore.update((state) => ({
 				...state,
 				selectionCount: count,
-				activeSelectionPanel: count === 0 ? null : panelId
+				activeSelectionPanel: count === 0 ? null : panelId,
+				counts: { ...state.counts, [panelId]: count }
 			}));
+			return;
+		}
+
+		// Inactive panel: track the per-panel count (checks stay in every panel)
+		if (currentState.counts[panelId] !== count) {
+			globalSelectionStore.set({
+				...currentState,
+				counts: { ...currentState.counts, [panelId]: count }
+			});
 		}
 	},
 

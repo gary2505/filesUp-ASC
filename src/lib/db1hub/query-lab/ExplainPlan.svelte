@@ -4,6 +4,7 @@ PURPOSE: P3 Explain Plan tab — shows query execution plan with cost/rows/width
          and visual node tree. Mock data until Tauri backend wired.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { queryResult } from '../stores/query-lab.store';
 
 	// 🔍 SEARCH: ExplainPlan mock node tree
@@ -73,13 +74,13 @@ PURPOSE: P3 Explain Plan tab — shows query execution plan with cost/rows/width
 			{/if}
 			<span class="text-xs font-semibold">{node.type}</span>
 			{#if node.relation}
-				<span class="text-xs opacity-60 font-mono">on {node.relation}{node.alias ? ` (${node.alias})` : ''}</span>
+				<span class="text-xs opacity-60 font-mono">{$uiText("ui.copy.on_2" /* on {value1}{value2} */, "on {value1}{value2}", { value1: (node.relation), value2: (node.alias ? ` (${node.alias})` : '') })}</span>
 			{/if}
 			<div class="flex-1"></div>
 			<span class="text-xs font-mono opacity-50">cost={node.cost}</span>
 			<span class="text-xs font-mono {costColor(node.cost)}">rows~{node.rows}</span>
 			{#if node.actual}
-				<span class="text-xs opacity-40">actual: {node.actual.rows}r · {node.actual.time}ms</span>
+				<span class="text-xs opacity-40">{$uiText("ui.copy.actual_r_ms" /* actual: {value1}r · {value2}ms */, "actual: {value1}r · {value2}ms", { value1: (node.actual.rows), value2: (node.actual.time) })}</span>
 			{/if}
 		</div>
 		{#if node.children}
@@ -92,9 +93,9 @@ PURPOSE: P3 Explain Plan tab — shows query execution plan with cost/rows/width
 
 <div class="explain-plan flex flex-col h-full overflow-hidden bg-base-200">
 	<div class="px-3 py-1.5 border-b border-base-300 text-xs font-semibold opacity-60 flex-shrink-0 flex items-center gap-2">
-		<span>Explain Plan</span>
+		<span>{$uiText("ui.db1hub.explain_plan" /* Explain Plan */, "Explain Plan")}</span>
 		{#if !result}
-			<span class="badge badge-outline badge-xs opacity-40">run a query first</span>
+			<span class="badge badge-outline badge-xs opacity-40">{$uiText("ui.db1hub.run_a_query_first" /* run a query first */, "run a query first")}</span>
 		{/if}
 	</div>
 
@@ -105,16 +106,16 @@ PURPOSE: P3 Explain Plan tab — shows query execution plan with cost/rows/width
 			<!-- Plan summary -->
 			<div class="flex gap-3 mb-3 flex-wrap">
 				<div class="bg-base-100 rounded px-3 py-1.5 text-xs border border-base-300">
-					<div class="opacity-40">Total Cost</div>
+					<div class="opacity-40">{$uiText("ui.db1hub.total_cost" /* Total Cost */, "Total Cost")}</div>
 					<div class="font-mono font-semibold {costColor(mockPlan.cost)}">{mockPlan.cost.split('..')[1]}</div>
 				</div>
 				<div class="bg-base-100 rounded px-3 py-1.5 text-xs border border-base-300">
-					<div class="opacity-40">Est. Rows</div>
+					<div class="opacity-40">{$uiText("ui.db1hub.est_rows" /* Est. Rows */, "Est. Rows")}</div>
 					<div class="font-mono font-semibold">{mockPlan.rows}</div>
 				</div>
 				{#if mockPlan.actual}
 					<div class="bg-base-100 rounded px-3 py-1.5 text-xs border border-base-300">
-						<div class="opacity-40">Actual Time</div>
+						<div class="opacity-40">{$uiText("ui.db1hub.actual_time" /* Actual Time */, "Actual Time")}</div>
 						<div class="font-mono font-semibold">{mockPlan.actual.time} ms</div>
 					</div>
 				{/if}

@@ -4,9 +4,12 @@
   SEARCH TAGS: "context menu", "right click", "preview menu"
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
+	import { _ } from 'svelte-i18n';
 	import { copyToClipboard } from '$lib/shared/copyPathUtils';
+	import { converter } from '$lib/file-converter/converter-v1-0/store.svelte';
 
 	// NOTE: copy_file, copy_image_to_clipboard, print_file are Tauri commands to be added
 
@@ -109,28 +112,44 @@
 	<li class="menu-item" role="menuitem">
 		<button onclick={saveAs}   class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-			Save as…
+			{$uiText("ui.p3.save_as" /* Save as… */, "Save as…")}
 		</button>
 	</li>
 	<li class="menu-item" role="menuitem">
 		<button onclick={print}    class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-			Print
+			{$uiText("ui.p3.print" /* Print */, "Print")}
 		</button>
 	</li>
 
 	<li class="border-t border-base-200 my-0.5" role="separator"></li>
+	{#if converter.targets(imagePath).length}
+		<li class="menu-item" role="menuitem">
+			<button class="w-full flex justify-between px-3 py-1.5 hover:bg-base-200 rounded"
+				onclick={(event) => {
+					const rect = event.currentTarget.getBoundingClientRect();
+					onClose();
+					converter.showMenu({
+						paths: [imagePath],
+						anchorEl: null,
+						point: { x: rect.right + 4, y: rect.top },
+						optionsInPreview: true
+					});
+				}}
+			>{$_('converter.convertTo')} <span aria-hidden="true">›</span></button>
+		</li>
+	{/if}
 
 	<li class="menu-item" role="menuitem">
 		<button onclick={copyImage} class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-			Copy
+			{$uiText("gs.menu.copy" /* Copy */, "Copy")}
 		</button>
 	</li>
 	<li class="menu-item" role="menuitem">
 		<button onclick={copyAsPath} class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-			Copy as path
+			{$uiText("ui.p3.copy_as_path" /* Copy as path */, "Copy as path")}
 		</button>
 	</li>
 
@@ -139,13 +158,13 @@
 	<li class="menu-item" role="menuitem">
 		<button onclick={handleResize} class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-			Resize…
+			{$uiText("ui.p3.resize" /* Resize… */, "Resize…")}
 		</button>
 	</li>
 	<li class="menu-item" role="menuitem">
 		<button onclick={openInExplorer} class="w-full text-left flex items-center gap-2.5 px-3 py-1.5 hover:bg-base-200 rounded">
 			<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-			Open in File Explorer
+			{$uiText("ui.p3.open_in_file_explorer" /* Open in File Explorer */, "Open in File Explorer")}
 		</button>
 	</li>
 
@@ -158,7 +177,7 @@
 				<line x1="3" y1="3" x2="13" y2="13" />
 				<line x1="13" y1="3" x2="3" y2="13" />
 			</svg>
-			Close preview
+			{$uiText("preview.toolbar.closePreview", "Close preview")}
 		</button>
 	</li>
 </menu>

@@ -4,6 +4,7 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
          Real: calls safeInvoke('db_schema', { connection_id }) and caches per connection.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "SchemaInspector real db_schema" - loads schema from Rust backend per connection
 	// CRITICAL for next agent:
 	// 1) Backend returns BackendSchemaObject[]; converted to local Schema[] shape here
@@ -143,7 +144,7 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
 <div class="schema-inspector flex flex-col h-full overflow-hidden">
 	<!-- Toolbar -->
 	<div class="flex items-center gap-2 px-3 py-2 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<span class="text-xs font-semibold">Schema</span>
+		<span class="text-xs font-semibold">{$uiText("ui.common.schema", "Schema")}</span>
 		<div class="flex-1"></div>
 		<!-- 🔍 SEARCH: "mssql db picker toolbar" - dropdown only shown for MSSQL connections; triggers USE + schema reload -->
 		{#if isMssql && connection}
@@ -154,7 +155,7 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
 					class="select select-xs select-bordered max-w-[140px]"
 					value={mssqlCurrentDb}
 					onchange={(e) => switchMssqlDatabase(e.currentTarget.value)}
-					title="Switch database"
+					title={$uiText("ui.db1hub.switch_database" /* Switch database */, "Switch database")}
 				>
 					{#each mssqlDatabases as db}
 						<option value={db}>{db}</option>
@@ -167,13 +168,13 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
 		{#if connection}
 			<span class="badge badge-success badge-sm">{connection.label}</span>
 		{:else}
-			<span class="badge badge-warning badge-sm text-xs">No connection</span>
+			<span class="badge badge-warning badge-sm text-xs">{$uiText("ui.db1hub.no_connection" /* No connection */, "No connection")}</span>
 		{/if}
 	</div>
 
 	{#if !connection}
 		<div class="flex-1 flex items-center justify-center text-base-content/30 text-xs p-4 text-center">
-			Select a connection in the navigator to browse schema
+			{$uiText("ui.db1hub.select_a_connection_in_the_navigator_to_browse_schema" /* Select a connection in the navigator to browse schema */, "Select a connection in the navigator to browse schema")}
 		</div>
 	{:else}
 		<!-- Schema tree + detail split -->
@@ -230,10 +231,10 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
 						<table class="table table-xs w-full">
 							<thead>
 								<tr>
-									<th>Column</th>
-									<th>Type</th>
+									<th>{$uiText("ui.common.column", "Column")}</th>
+									<th>{$uiText("sortGroup.type", "Type")}</th>
 									<th class="text-center">PK</th>
-									<th class="text-center">Null</th>
+									<th class="text-center">{$uiText("ui.db1hub.null" /* Null */, "Null")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -249,7 +250,7 @@ PURPOSE: Schema Inspector — tree of tables/views/functions. Clicking an item s
 						</table>
 					{/if}
 				{:else}
-					<p class="opacity-30 italic">Click a table or view to inspect</p>
+					<p class="opacity-30 italic">{$uiText("ui.db1hub.click_a_table_or_view_to_inspect" /* Click a table or view to inspect */, "Click a table or view to inspect")}</p>
 				{/if}
 			</div>
 		</div>

@@ -12,3 +12,29 @@ FilesUP changes, 2026-11-22:
 
 This replaces the pinned ODF dependency through Cargo [patch]; it is not an
 additional document engine. Other OpenDoc crates remain at the original pin.
+
+The ODT test inputs in ../../fixtures/corpus come from fixtures/corpus at the
+same OpenDoc revision and use the accompanying Apache-2.0 license. The separate
+../../tests/support/field-notes.odt is a FilesUP synthetic fixture.
+
+Design references reviewed for the Rust implementation (no source copied)
+- LibreOffice element contexts and property mapping
+  https://docs.libreoffice.org/xmloff.html
+- Pandoc style scopes and list state
+  https://github.com/jgm/pandoc/blob/main/src/Text/Pandoc/Readers/ODT/ContentReader.hs
+- ODFDOM separation of package and XML layers
+  https://odftoolkit.org/odfdom/
+- OpenDocument.core style mapping and WebODF CSS translation
+  https://github.com/opendocument-app/OpenDocument.core
+  https://github.com/webodf/WebODF/blob/master/webodf/lib/odf/Style2CSS.js
+
+Run cargo test --lib here and cargo test --tests in ../../ for the Office API.
+For an independent XML check, run tests/support/validate-odf.py from the Office
+crate with Python and lxml. Pass the document RNG and manifest RNG paths from
+the same edition. Use --version 1.2 for the in-memory 1.2 variant.
+https://docs.oasis-open.org/office/OpenDocument/v1.3/os/schemas/
+https://docs.oasis-open.org/office/v1.2/os/
+
+Layout attribute dispatch lives in src/layout-properties.rs. Schema validity
+does not establish whether a property is represented in the model. Verify
+the imported value before changing its compatibility classification.

@@ -17,6 +17,7 @@ CRITICAL:
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { cropToolbarStore, updateCropSelection, type AspectRatio } from './crop-toolbar.store';
 
@@ -314,7 +315,7 @@ CRITICAL:
 	class="absolute inset-0 z-10"
 	style="cursor: crosshair;"
 	role="application"
-	aria-label="Crop selection area"
+	aria-label={$uiText("ui.p3.crop_selection_area" /* Crop selection area */, "Crop selection area")}
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}

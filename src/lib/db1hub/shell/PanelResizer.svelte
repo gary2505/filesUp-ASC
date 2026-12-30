@@ -12,6 +12,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "panel resizer" | "drag handle" | "splitter"
 	// CRITICAL for next agent:
 	// 1) Always release pointer capture on pointerup/pointercancel
@@ -61,5 +62,5 @@ CRITICAL:
 	ondblclick={onDoubleClick}
 	role="separator"
 	aria-orientation={direction === 'vertical' ? 'vertical' : 'horizontal'}
-	aria-label="Resize panel"
+	aria-label={$uiText("ui.db1hub.resize_panel" /* Resize panel */, "Resize panel")}
 ></div>

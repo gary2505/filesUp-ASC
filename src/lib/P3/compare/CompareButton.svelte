@@ -17,6 +17,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { compareActive, compareLoading, comparePhase, startCompare, stopCompare } from './store';
 	import { runComparison, cancelComparison } from './engine';
 	import CompareDropdown from './CompareDropdown.svelte';
@@ -55,7 +56,7 @@ PATTERN:
 		<button
 			class="btn btn-xs btn-circle btn-error"
 			onclick={handleStopCompare}
-			title="Stop the current folder comparison"
+			title={$uiText("ui.p3.stop_the_current_folder_comparison" /* Stop the current folder comparison */, "Stop the current folder comparison")}
 			disabled={!isLoading}
 		>
 			<svg
@@ -83,7 +84,7 @@ PATTERN:
 			class="btn btn-xs btn-ghost flex flex-col items-center gap-0.5 h-auto py-1"
 			class:btn-primary={isActive}
 			onclick={toggleDropdown}
-			title="Compare folder structure between P2 and P3 with Comparison options"
+			title={$uiText("ui.p3.compare_folder_structure_between_p2_and_p3_with_compar" /* Compare folder structure between P2 and P3 with Comparison options */, "Compare folder structure between P2 and P3 with Comparison options")}
 		>
 			<span class="text-[10px] font-medium">P2↔P3</span>
 			<svg

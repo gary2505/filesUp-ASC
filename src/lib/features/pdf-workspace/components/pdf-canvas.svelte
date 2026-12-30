@@ -19,6 +19,8 @@ CRITICAL:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
   import { onDestroy, tick, untrack } from 'svelte';
   import { llog, clearLlog } from '$lib/system/logging/llog';
   import PdfAnnotationLayer from './pdf-annotation-layer.svelte';
@@ -765,7 +767,7 @@ CRITICAL:
         // 🔍 SEARCH: "pdf load LF no-queueRender" - render $effect fires from loadedDocument change; queueRender() here caused rseq=1 cancel + rseq=2 double render
       } catch (error) {
         if (cancelled || currentLoadSeq !== loadSeq) return;
-        errorMessage = error instanceof Error ? error.message : 'Could not load PDF.';
+        errorMessage = error instanceof Error ? error.message : uiMessage("ui.copy.could_not_load_pdf" /* Could not load PDF. */, "Could not load PDF.");
         onPageCountChange?.(0);
         isLoading = false;
         logPC('LX', `seq=${currentLoadSeq} err=${error instanceof Error ? error.message.slice(0,60) : 'unknown'}`); // T:PDF12
@@ -983,7 +985,7 @@ CRITICAL:
         }
       } catch (error) {
         if (cancelled || renderRequest?.signature !== request.signature) return;
-        errorMessage = error instanceof Error ? error.message : 'Could not render PDF.';
+        errorMessage = error instanceof Error ? error.message : uiMessage("ui.copy.could_not_render_pdf" /* Could not render PDF. */, "Could not render PDF.");
       } finally {
         if (!cancelled && renderRequest?.signature === request.signature) {
           isRendering = false;
@@ -1214,13 +1216,13 @@ CRITICAL:
   {#if errorMessage}
     <div class="flex h-full items-center justify-center p-6">
       <div class="max-w-md rounded-lg border border-error/30 bg-base-100 px-4 py-3 text-sm text-error shadow-sm">
-        Failed to load PDF: {errorMessage}
+        {$uiText("ui.copy.failed_to_load_pdf" /* Failed to load PDF: {value1} */, "Failed to load PDF: {value1}", { value1: (errorMessage) })}
       </div>
     </div>
   {:else if isLoading && pageViews.length === 0}
     <div class="flex h-full items-center justify-center p-6">
       <div class="w-full max-w-[420px] rounded-xl border border-base-300 bg-base-100/90 p-4 shadow-sm">
-        <div class="mb-3 text-sm font-semibold">Loading PDF…</div>
+        <div class="mb-3 text-sm font-semibold">{$uiText("ui.pdf_workspace.loading_pdf" /* Loading PDF… */, "Loading PDF…")}</div>
         <div class="h-[420px] animate-pulse rounded-lg border border-dashed border-base-300 bg-base-200/60"></div>
       </div>
     </div>
@@ -1232,7 +1234,7 @@ CRITICAL:
             <div class="{page.width > 0 ? `rounded-lg border bg-white p-2 shadow-md ${page.pageNumber === selectedPage ? 'border-primary ring-1 ring-primary/30' : searchMatches[page.pageNumber] ? 'border-warning ring-1 ring-warning/30' : 'border-base-300'}` : ''}">
             <div class="relative {page.width === 0 ? 'animate-pulse rounded-lg bg-base-200' : ''}" style={`width:${Math.max(1, Math.floor(page.width || firstPageW || 280))}px;height:${Math.max(1, Math.floor(page.height || firstPageH || 360))}px`}>
               {#if mountedPageNums === null || mountedPageNums.has(page.pageNumber)}
-              <canvas use:registerCanvas={page.pageNumber} class="block" aria-label={`PDF page ${page.pageNumber}`}></canvas>
+              <canvas use:registerCanvas={page.pageNumber} class="block" aria-label={$uiText("ui.copy.pdf_page" /* PDF page {value1} */, "PDF page {value1}", { value1: (page.pageNumber) })}></canvas>
           {#if searchHighlights[page.pageNumber]?.length}
           <div class="pointer-events-none absolute inset-0">
             {#each searchHighlights[page.pageNumber] as hit (`${page.pageNumber}-${hit.hitIndex}`)}
@@ -1282,7 +1284,7 @@ CRITICAL:
                   onclick={(event) => event.stopPropagation()}
                   oninput={(event) =>
                     onFormValueChange?.(field.id, (event.currentTarget as HTMLInputElement).value)}
-                  placeholder={field.required ? 'Required' : ''}
+                  placeholder={field.required ? $uiText("ui.common.required" /* Required */, "Required") : ''}
                 />
               {:else if field.kind === 'checkbox'}
                 <div
@@ -1300,7 +1302,7 @@ CRITICAL:
                     class="checkbox checkbox-xs"
                     checked={Boolean(getRenderedFormFieldValue(field))}
                     disabled={field.readOnly}
-                    aria-label={field.name || 'Checkbox'}
+                    aria-label={field.name || $uiText("ui.copy.checkbox" /* Checkbox */, "Checkbox")}
                     onchange={(event) =>
                       onFormValueChange?.(field.id, (event.currentTarget as HTMLInputElement).checked)}
                   />
@@ -1325,7 +1327,7 @@ CRITICAL:
             aria-label={field.name}
             onchange={() => onFormValueChange?.(field.id, field.buttonValue ?? '')}
           />
-          <span class="truncate text-[10px] leading-none text-base-content/70">{field.buttonValue ?? 'Option'}</span>
+          <span class="truncate text-[10px] leading-none text-base-content/70">{field.buttonValue ?? $uiText("ui.copy.option" /* Option */, "Option")}</span>
         </div>
       {:else if field.kind === 'choice'}
         <select
@@ -1352,7 +1354,7 @@ CRITICAL:
           }}
         >
           {#if !field.multiSelect}
-            <option value="" selected={getRenderedChoiceValues(field).length === 0}>{field.required ? 'Select…' : '—'}</option>
+            <option value="" selected={getRenderedChoiceValues(field).length === 0}>{field.required ? $uiText('ui.pdf_workspace.select_option' /* Select… */, 'Select…') : '—'}</option>
           {/if}
           {#each field.options ?? [] as option (`${field.id}-${option.value}`)}
             <option value={option.value} selected={isRenderedChoiceSelected(field, option.value)}>{option.label}</option>
@@ -1381,21 +1383,21 @@ CRITICAL:
         {/if}
         {#if searchMatches[page.pageNumber]}
           <div class="pointer-events-none absolute right-2 top-2 rounded-full bg-warning px-2 py-0.5 text-[10px] font-semibold text-warning-content shadow-sm">
-            {searchMatches[page.pageNumber]} match{searchMatches[page.pageNumber] === 1 ? '' : 'es'}
+            {$uiText("ui.copy.match" /* {value1} match{value2} */, "{value1} match{value2}", { value1: (searchMatches[page.pageNumber]), value2: (searchMatches[page.pageNumber] === 1 ? '' : 'es') })}
           </div>
         {/if}
               {/if}
             </div>
           </div>
           {#if page.width > 0}
-          <div class="text-[10px] font-mono uppercase tracking-wide opacity-60">Page {page.pageNumber}</div>
+          <div class="text-[10px] font-mono uppercase tracking-wide opacity-60">{$uiText("ui.copy.page" /* Page {value1} */, "Page {value1}", { value1: (page.pageNumber) })}</div>
           {/if}
         </section>
       {/each}
 
       {#if isRendering && pageViews.length > 0}
         <div class="sticky bottom-3 rounded-full bg-base-100/90 px-3 py-1 text-xs shadow-sm">
-          Rendering…
+          {$uiText("ui.pdf_workspace.rendering" /* Rendering… */, "Rendering…")}
         </div>
       {/if}
     </div>

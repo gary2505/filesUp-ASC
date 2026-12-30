@@ -100,6 +100,7 @@
  * ====================================================================
  -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onnavigate, onselect }: { onnavigate?: (detail: { path: string; item: MyPCItem }) => void;
 	onselect?: (detail: { items: MyPCItem[] }) => void; } = $props();
@@ -353,14 +354,14 @@
 	tabindex="-1"
 	onkeydown={handleKeyDown}
 	role="tree"
-	aria-label="MyPC navigation panel with type-ahead search"
+	aria-label={$uiText("ui.panels.mypc_navigation_panel_with_type_ahead_search" /* MyPC navigation panel with type-ahead search */, "MyPC navigation panel with type-ahead search")}
 >
 	<!-- Type-ahead search indicator -->
 	<TypeAheadSearch searchState={$searchStateStore} position="top-right" />
 	<!-- Panel Header -->
 	<div class="panel-header p-2 bg-base-200 border-b border-base-content/10">
-		<h3 class="text-sm font-medium text-base-content">Enhanced MyPC Panel</h3>
-		<p class="text-xs text-base-content/60">With Type-ahead Search</p>
+		<h3 class="text-sm font-medium text-base-content">{$uiText("ui.panels.enhanced_mypc_panel" /* Enhanced MyPC Panel */, "Enhanced MyPC Panel")}</h3>
+		<p class="text-xs text-base-content/60">{$uiText("ui.panels.with_type_ahead_search" /* With Type-ahead Search */, "With Type-ahead Search")}</p>
 	</div>
 
 	<!-- Items List -->
@@ -456,7 +457,7 @@
 					<!-- Drive Free Space -->
 					{#if item.kind === 'drive' && item.freeSpace}
 						<div class="free-space text-xs text-base-content/50">
-							{formatFileSize(item.freeSpace)} free
+							{$uiText("ui.copy.free" /* {value1} free */, "{value1} free", { value1: (formatFileSize(item.freeSpace)) })}
 						</div>
 					{/if}
 				</div>
@@ -468,7 +469,7 @@
 	<div
 		class="panel-status p-1 bg-base-200 border-t border-base-content/10 text-xs text-base-content/60"
 	>
-		{selectedItems.length} selected • Type to search • F3 next • Esc clear
+		{$uiText("ui.copy.selected_type_to_search_f3_next_esc_clear" /* {value1} selected • Type to search • F3 next • Esc clear */, "{value1} selected • Type to search • F3 next • Esc clear", { value1: (selectedItems.length) })}
 	</div>
 </div>
 

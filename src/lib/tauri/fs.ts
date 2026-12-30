@@ -1,4 +1,6 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 import { invoke } from './ipc';
+import { invokeOp, type InvokeOpOptions } from './invoke-op';
 // TODO: Fix Tauri v2 Channel import
 // import { Channel, invoke as coreInvoke } from '@tauri-apps/api/core';
 import { invoke as coreInvoke } from '@tauri-apps/api/core';
@@ -60,8 +62,10 @@ export async function dynamicInvoke<T>(cmd: string, args: any): Promise<T> {
 }
 
 // Simple single-call directory listing
-export async function listDir(path: string): Promise<FileItem[]> {
-	const items = await dynamicInvoke<FileItem[]>('list_dir', { path });
+export async function listDir(path: string, panel?: InvokeOpOptions['panel']): Promise<FileItem[]> {
+	const items = panel
+		? await invokeOp<FileItem[]>('list_dir', { path }, { opName: 'fs.listDir', panel }).promise
+		: await dynamicInvoke<FileItem[]>('list_dir', { path });
 	// normalize optional fields to match TS type expectations
 	return items.map((it) => ({
 		...it,
@@ -283,7 +287,7 @@ export async function deletePathsWithProgress(
 	// ⚠️ Confirmation: Ask user for large deletes
 	if (confirmLargeDelete && paths.length > 100) {
 		const confirmed = confirm(
-			`Delete ${paths.length} items?\n\nThis will permanently delete all selected files and folders.`
+			uiMessage("ui.copy.delete_items_this_will_permanently_delete_all_selected_files_and" /* Delete {value1} items? This will permanently delete all selected files and folders. */, "Delete {value1} items?\n\nThis will permanently delete all selected files and folders.", { value1: (paths.length) })
 		);
 		if (!confirmed) {
 			if (showToast) {

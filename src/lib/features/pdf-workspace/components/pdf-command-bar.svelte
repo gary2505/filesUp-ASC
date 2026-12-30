@@ -24,7 +24,11 @@ CRITICAL:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import Button from '$lib/ui/tpl/button.svelte';
+
 	interface Props {
+		commandDraft?: { text: string };
 		actionChips?: string[];
 		onCommand?: (command: string) => void;
 		pendingActionTitle?: string;
@@ -42,6 +46,7 @@ CRITICAL:
 	}
 
 	let {
+		commandDraft,
 		actionChips = ['Organize', 'Highlight', 'Box', 'Ink', 'Underline', 'Strikeout', 'Note', 'Stamp', 'Signature', 'Merge', 'Insert', 'Sign', 'Extract', 'Convert', 'Compress'],
 		onCommand,
 		pendingActionTitle = '',
@@ -59,6 +64,10 @@ CRITICAL:
 	}: Props = $props();
 
 	let commandText = $state('');
+	const id = $props.id();
+	$effect(() => {
+		commandText = commandDraft?.text ?? '';
+	});
 
 	function submitCommand(): void {
 		const nextCommand = commandText.trim();
@@ -77,13 +86,17 @@ CRITICAL:
 		<input
 			class="input input-sm input-bordered min-w-[220px] flex-1"
 			bind:value={commandText}
-			placeholder="Ask / Do…"
+			aria-label={$uiText("ui.pdf_workspace.pdf_command" /* PDF command */, "PDF command")}
+			placeholder={$uiText("ui.pdf_workspace.ask_do" /* Ask / Do… */, "Ask / Do…")}
 			onkeydown={(event) => {
 				if (event.key !== 'Enter') return;
 				event.preventDefault();
 				submitCommand();
 			}}
 		/>
+		{#if commandDraft && commandText.trim()}
+			<Button id={`${id}-run`} class="btn-primary btn-sm" onclick={submitCommand}>{$uiText("ui.pdf_workspace.run" /* Run */, "Run")}</Button>
+		{/if}
 
 		<!-- 🔍 SEARCH: "pdf command bar search nav" - compact inline search controls for exact PDF text-hit navigation -->
 		<!-- CRITICAL for next agent: keep this compact and command-bar-native; do not turn it into a second toolbar. -->
@@ -91,15 +104,15 @@ CRITICAL:
 			<input
 				class="w-full min-w-0 bg-transparent text-sm outline-none"
 				value={searchQuery}
-				placeholder="Search in PDF…"
+				placeholder={$uiText("ui.pdf_workspace.search_in_pdf" /* Search in PDF… */, "Search in PDF…")}
 				oninput={(event) => onSearchChange?.((event.currentTarget as HTMLInputElement).value)}
 			/>
 			{#if searchQuery}
 				<button
 					class="btn btn-ghost btn-xs px-1"
 					onclick={() => onSearchPrevious?.()}
-					title="Previous match"
-					aria-label="Previous match"
+					title={$uiText("ui.pdf_workspace.previous_match" /* Previous match */, "Previous match")}
+					aria-label={$uiText("ui.pdf_workspace.previous_match" /* Previous match */, "Previous match")}
 					disabled={searchMatchCount === 0}
 				>
 					‹
@@ -107,19 +120,19 @@ CRITICAL:
 				<button
 					class="btn btn-ghost btn-xs px-1"
 					onclick={() => onSearchNext?.()}
-					title="Next match"
-					aria-label="Next match"
+					title={$uiText("ui.pdf_workspace.next_match" /* Next match */, "Next match")}
+					aria-label={$uiText("ui.pdf_workspace.next_match" /* Next match */, "Next match")}
 					disabled={searchMatchCount === 0}
 				>
 					›
 				</button>
 			{/if}
 			{#if searchQuery}
-				<button class="btn btn-ghost btn-xs px-1" onclick={() => onSearchChange?.('')} title="Clear search" aria-label="Clear search">✕</button>
+				<button class="btn btn-ghost btn-xs px-1" onclick={() => onSearchChange?.('')} title={$uiText("cmfw.clear", "Clear search")} aria-label={$uiText("cmfw.clear", "Clear search")}>✕</button>
 			{/if}
 			<div
 				class="min-w-[4.5rem] text-right text-[10px] font-mono opacity-60"
-				title={`${searchMatchCount} hits across ${searchMatchPageCount} pages`}
+				title={$uiText("ui.copy.hits_across_pages" /* {value1} hits across {value2} pages */, "{value1} hits across {value2} pages", { value1: (searchMatchCount), value2: (searchMatchPageCount) })}
 			>
 				{#if searchQuery}
 					{activeSearchMatchIndex}/{searchMatchCount} · {searchMatchPageCount}p
@@ -148,7 +161,7 @@ CRITICAL:
 			</div>
 			<div class="flex items-center gap-1.5">
 				<button class="btn btn-xs btn-warning" onclick={() => onApplyPendingAction?.()}>{pendingActionApplyLabel}</button>
-				<button class="btn btn-xs btn-ghost" onclick={() => onCancelPendingAction?.()}>Cancel</button>
+				<button class="btn btn-xs btn-ghost" onclick={() => onCancelPendingAction?.()}>{$uiText("recent.cancel", "Cancel")}</button>
 			</div>
 		</div>
 	{/if}

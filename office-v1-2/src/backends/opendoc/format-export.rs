@@ -1,4 +1,4 @@
-use super::{OpenDocBackend, document_view, docx_text, encode, source_xml, uniform_format};
+use super::{OpenDocBackend, document_view, docx_text, encode, source_xml};
 use crate::backend_port::BackendExport;
 use crate::*;
 use casual_doc_io::{
@@ -49,6 +49,7 @@ impl OpenDocBackend {
             #[cfg(feature = "legacy-doc")]
             {
                 return Ok(BackendExport {
+                    current_findings: None,
                     bytes: super::legacy_doc_adapter::export(&self.artifact.document)?,
                     findings,
                 });
@@ -61,6 +62,10 @@ impl OpenDocBackend {
                 ));
             }
         }
+        self.semantic_export(&self.artifact.document, format, findings)
+    }
+
+    pub(super) fn semantic_export(&self, document: &casual_doc_model::v1::Document, format: OfficeFormat, mut findings: Vec<Finding>) -> OfficeResult<BackendExport> {
         let format_id = FormatId::new(match format {
             OfficeFormat::Docx => casual_doc_io::formats::DOCX,
             OfficeFormat::Odt => casual_doc_io::formats::ODT,
@@ -71,7 +76,7 @@ impl OpenDocBackend {
             .export(
                 &format_id,
                 ExportRequest {
-                    document: &self.artifact.document,
+                    document,
                     resources: &self.artifact.resources,
                     source: None,
                     source_unchanged: false,
@@ -81,6 +86,7 @@ impl OpenDocBackend {
             .map_err(super::source_package::invalid)?;
         findings.extend(output.report.entries.iter().filter_map(compatibility_loss));
         Ok(BackendExport {
+            current_findings: None,
             bytes: output.bytes,
             findings,
         })
@@ -128,10 +134,11 @@ impl OpenDocBackend {
             ));
         }
         let mut replacements = Vec::new();
-        for ((paragraph, original), span) in current
+        for (index, ((paragraph, original), span)) in current
             .iter()
             .zip(&self.originals)
             .zip(&self.source_paragraphs)
+            .enumerate()
         {
             if paragraph.id != original.id {
                 return Err(risk(
@@ -141,29 +148,18 @@ impl OpenDocBackend {
             if encode(*paragraph)? == original.fingerprint {
                 continue;
             }
-            let patch = span.patch.clone().ok_or_else(|| {
-                risk("The edited paragraph contains unsupported or multiple source text spans")
-            })?;
-            if original.text != span.text
-                || encode(&paragraph.properties)? != original.properties
-                || original.uniform_format.is_none()
-                || uniform_format(&paragraph.inlines)? != original.uniform_format
-            {
-                return Err(risk(
-                    "The edit changes formatting or cannot be mapped unambiguously to original text",
-                ));
-            }
             let text = node_plain_text(&paragraph.inlines);
-            if text.contains(['\n', '\r', '\t'])
-                || (self.format == OfficeFormat::Odt
-                    && (text.contains("  ") || text.trim() != text))
-                || (!span.preserves_spaces && text.trim() != text)
-            {
-                return Err(risk(
-                    "This whitespace edit requires source markup regeneration and is not safe for the preserving subset",
-                ));
+            let refusal = |reason: &str| paragraph_risk(index, &text, reason);
+            if original.text != span.text {
+                return Err(refusal("The original XML text differs from the imported paragraph"));
             }
-            replacements.push((patch, text));
+            if encode(&paragraph.properties)? != original.properties {
+                return Err(refusal("Paragraph formatting changed"));
+            }
+            let mapping = span.mapping.as_ref()
+                .ok_or_else(|| refusal("No editable XML text range was found"))?;
+            replacements.extend(mapping.odt_patches(&text)
+                .map_err(|error| refusal(&error.message))?);
         }
         let bytes = source_xml::replace(source, &replacements)?;
         if bytes.len() > self.options.max_input_bytes {
@@ -172,6 +168,32 @@ impl OpenDocBackend {
         // Re-admit output before returning it; unknown XML is never sent through an exporter.
         let checked = super::source_package::SourcePackage::open(&bytes, &self.options)?;
         super::source_package::parse_xml(&checked.parts[&checked.main_part], &self.options)?;
+        let projection = super::odt_import::projection(&checked, &self.options)?;
+        let mut reopened = builtin_registry()
+            .import(
+                casual_doc_io::DetectionRequest {
+                    bytes: projection.as_ref().map_or(bytes.as_slice(), |p| p.bytes.as_slice()),
+                    selection: casual_doc_io::FormatSelection::Auto,
+                    file_name_hint: Some("validated.odt"),
+                    mime_hint: None,
+                },
+                true,
+            )
+            .map_err(super::source_package::invalid)?;
+        let actual = document_view::body_entries(reopened.document.body());
+        let expected = self.body_entries();
+        if !reopened.recovery.is_empty() || actual.len() != expected.len() {
+            return Err(risk("ODT output could not be reopened with the original structure"));
+        }
+        for (index, ((expected, _), (actual, _))) in expected.iter().zip(actual).enumerate() {
+            if node_plain_text(&expected.inlines) != node_plain_text(&actual.inlines)
+                || (expected.inlines.iter().all(|n| matches!(n, casual_doc_model::v1::InlineNode::Run(_)))
+                    && docx_text::semantic(&expected.inlines)? != docx_text::semantic(&actual.inlines)?)
+            {
+                return Err(paragraph_risk(index, &node_plain_text(&expected.inlines),
+                    "Reopening the saved XML changed the paragraph text or formatting"));
+            }
+        }
         let findings = vec![
             Finding::new(
                 "source-package-preserved",
@@ -184,7 +206,14 @@ impl OpenDocBackend {
                 format!("{} source text spans updated", replacements.len()),
             ),
         ];
-        Ok(BackendExport { bytes, findings })
+        if let Some(projected) = projection {
+            reopened.report.entries.extend(projected.findings);
+        }
+        Ok(BackendExport {
+            bytes,
+            findings,
+            current_findings: Some(super::compatibility_findings(&reopened)),
+        })
     }
 
     fn preserving_docx_export(
@@ -221,7 +250,7 @@ impl OpenDocBackend {
                 ));
             }
             let mapping = span
-                .docx
+                .mapping
                 .as_ref()
                 .ok_or_else(|| risk("Missing DOCX source-node mapping"))?;
             patches.extend(mapping.patches(original_xml, &node_plain_text(&paragraph.inlines))?);
@@ -271,6 +300,7 @@ impl OpenDocBackend {
             }
         }
         Ok(BackendExport {
+            current_findings: None,
             bytes,
             findings: vec![
                 Finding::new(
@@ -331,6 +361,10 @@ fn compatibility_loss(entry: &CompatibilityEntry) -> Option<Finding> {
         part: entry.location.part_name.clone(),
         message: format!("{name}{attribute} — {} found. {impact}", entry.occurrences),
     })
+}
+
+fn paragraph_risk(index: usize, text: &str, reason: &str) -> OfficeError {
+    risk(&format!("Paragraph {}: {}\n{}", index + 1, reason, text))
 }
 
 fn risk(message: &str) -> OfficeError {

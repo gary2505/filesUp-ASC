@@ -15,11 +15,14 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { useThumbnail } from './use-thumbnail';
 	// TEMPORARILY DISABLED: Hover preview for performance
 	// import { useHoverPreview } from './useHoverPreview';
-	import { GRID_SIZE_CONFIG, type GridSize, DEBUG_THUMBS } from './thumbnail.types';
-	import { onMount, onDestroy, tick } from 'svelte';
+	import { GRID_SIZE_CONFIG, type GridSize, DEBUG_THUMBS, isImageExt } from './thumbnail.types';
+	import { fileUrl } from '$lib/P3/Preview/url';
+	import { iconService } from '$lib/services/IconService';
+	import { onDestroy, tick } from 'svelte';
 	import { formatItemTooltip } from '$lib/P2/utils/tooltipFormatter';
 	import { getCached } from '$lib/folderTree/properties/folder-stats-cache';
 	import type { FolderStats } from '$lib/folderTree/properties/folder-scan-service';
@@ -127,43 +130,53 @@ CRITICAL:
 	// ─── Events ──────────────────────────────────────────────────────────────────
 	type SelectMode = 'single' | 'toggle' | 'range';
 
-	// ─── Internal ────────────────────────────────────────────────────────────────
-	let isVideo = $state(false);
-	let tileEl: HTMLDivElement;
-	let thumbEl: HTMLDivElement = $state(undefined as any);
-	let thumbnailFailed = $state(false); // ✅ Track if thumbnail loading failed
-	let osIconUrl: string | null = $state(null); // ✅ OS icon URL from Windows/Linux
+		// ─── Internal ────────────────────────────────────────────────────────────────
+		let isVideo = $state(false);
+		let tileEl: HTMLDivElement;
+		let thumbEl: HTMLDivElement | undefined = $state(undefined);
+		let thumbnailFailed = $state(false); // ✅ Track if thumbnail loading failed
+		let osIconUrl: string | null = $state(null); // ✅ OS icon URL from Windows/Linux
+		let lastLoadedIconPath = '';
 
-	// 🔍 SEARCH: "grid rename state ThumbTile" - Inline rename state for grid view
-	let renameValue = $state('');
-	let renameInput: HTMLInputElement | null = $state(null);
-	let editing = $state(false);
-	let lastRenameToken = $state(0);
-	let renameSubmitted = $state(false);
-	let isInitializing = $state(false);
-	let isDestroyed = $state(false);
+		// 🔍 SEARCH: "grid rename state ThumbTile" - Inline rename state for grid view
+		let renameValue = $state('');
+		let renameInput: HTMLInputElement | null = $state(null);
+		let editing = $state(false);
+		let lastRenameToken = $state(0);
+		let renameSubmitted = $state(false);
+		let isInitializing = $state(false);
+		let isDestroyed = $state(false);
 
-	function onThumbLoad(e: CustomEvent<{ is_video: boolean }>) {
-		isVideo = !!e.detail?.is_video;
-		thumbnailFailed = false; // Successfully loaded
-	}
-
-	function onThumbError() {
-		thumbnailFailed = true; // Thumbnail failed, show icon fallback
-		loadOSIcon(); // Try to load OS icon
-	}
-
-	// ✅ Proactively detect non-image files that won't have thumbnails
-	$effect(() => {
-		const imageExts = ['JPG', 'JPEG', 'PNG', 'GIF', 'WEBP', 'BMP', 'SVG', 'AVIF'];
-		const videoExts = ['MP4', 'WEBM', 'OGG', 'AVI', 'MOV', 'MKV', 'FLV', 'WMV'];
-		const isImageOrVideo = imageExts.includes(ext) || videoExts.includes(ext);
-
-		if (!isDirectory && !isImageOrVideo) {
-			thumbnailFailed = true;
-			loadOSIcon(); // Load OS icon for non-image files
+		function onThumbLoad(e: CustomEvent<{ is_video: boolean }>) {
+			isVideo = !!e.detail?.is_video;
+			thumbnailFailed = false; // Successfully loaded
 		}
-	});
+
+		function onThumbError() {
+			thumbnailFailed = true; // Thumbnail failed, show icon fallback
+			void loadOSIcon(path); // Try to load OS icon
+		}
+
+		// ✅ Proactively reset state on tile reuse and detect non-image files that won't have thumbnails
+		$effect(() => {
+			const currentPath = path;
+			const _mod = modified;
+			isVideo = false;
+			osIconUrl = null;
+			lastLoadedIconPath = '';
+
+			if (isDirectory) {
+				thumbnailFailed = false;
+				return;
+			}
+
+			if (!isImageFile) {
+				thumbnailFailed = true;
+				void loadOSIcon(currentPath); // Load OS icon for non-image files
+			} else {
+				thumbnailFailed = false;
+			}
+		});
 
 	// 🔍 SEARCH: "grid rename reactive ThumbTile" - Handle rename mode changes
 	$effect(() => {
@@ -255,41 +268,43 @@ CRITICAL:
 		onsubmitRename?.({ newName: trimmed });
 	}
 
-	// ✅ Load OS icon from Windows/Linux system
-	async function loadOSIcon() {
-		if (isDirectory || osIconUrl) return; // Skip if already loaded or is directory
+		// ✅ Load OS icon from Windows/Linux system
+		async function loadOSIcon(targetPath = path) {
+			if (isDirectory || !targetPath || lastLoadedIconPath === targetPath) return;
+			lastLoadedIconPath = targetPath;
 
-		try {
-			const { iconService } = await import('$lib/services/IconService');
-			const result = await iconService.getIconFromPath(path, false, {
-				size: 32,
-				preferThumbnail: false,
-				useOSIcons: true
-			});
-			if (result.type === 'os' && result.url) {
-				osIconUrl = result.url;
+			try {
+				const result = await iconService.getIconFromPath(targetPath, false, {
+					size: 32,
+					preferThumbnail: false,
+					useOSIcons: true
+				});
+				if (path === targetPath && result.type === 'os' && result.url) {
+					osIconUrl = result.url;
+				}
+			} catch (error) {
+				// Fallback to SVG icon (already rendered)
+				if (path === targetPath) {
+					osIconUrl = null;
+				}
 			}
-		} catch (error) {
-			// Fallback to SVG icon (already rendered)
-			osIconUrl = null;
 		}
-	}
 
-	// Set up event listeners for thumbload and thumberror
-	onMount(() => {
-		if (thumbEl) {
+		// Set up event listeners for thumbload and thumberror (reactive for recycled tiles)
+		$effect(() => {
+			const el = thumbEl;
+			if (!el) return;
 			const handleThumbLoad = (e: Event) => onThumbLoad(e as CustomEvent<{ is_video: boolean }>);
 			const handleThumbError = () => onThumbError();
 
-			thumbEl.addEventListener('thumbload', handleThumbLoad);
-			thumbEl.addEventListener('thumberror', handleThumbError);
+			el.addEventListener('thumbload', handleThumbLoad);
+			el.addEventListener('thumberror', handleThumbError);
 
 			return () => {
-				thumbEl?.removeEventListener('thumbload', handleThumbLoad);
-				thumbEl?.removeEventListener('thumberror', handleThumbError);
+				el.removeEventListener('thumbload', handleThumbLoad);
+				el.removeEventListener('thumberror', handleThumbError);
 			};
-		}
-	});
+		});
 
 	// Compute selection mode from modifiers
 	function getModeFromEvent(e: MouseEvent | KeyboardEvent | PointerEvent): SelectMode {
@@ -445,13 +460,17 @@ CRITICAL:
 	let cfg = $derived(GRID_SIZE_CONFIG[size]);
 	let tileSide = $derived(cfg.tileSize);
 
-	function extOf(p: string) {
-		const clean = p.split('?')[0].split('#')[0];
-		const i = clean.lastIndexOf('.');
-		return i >= 0 ? clean.slice(i + 1).toUpperCase() : '';
-	}
-	let ext = $derived(fileExt || extOf(path));
-	let fileLabel = $derived(name || path.split(/[\\/]/).pop() || path);
+		function extOf(p: string) {
+			const clean = p.split('?')[0].split('#')[0];
+			const i = clean.lastIndexOf('.');
+			return i >= 0 ? clean.slice(i + 1).toUpperCase() : '';
+		}
+		let ext = $derived((fileExt ? fileExt.replace(/^\./, '').toUpperCase() : '') || extOf(path));
+		let extLower = $derived(ext.toLowerCase());
+		let isSvg = $derived(!isDirectory && extLower === 'svg');
+		let isImageFile = $derived(!isDirectory && (isSvg || extLower === 'avif' || isImageExt(extLower)));
+		let svgSrc = $derived(isSvg && path ? fileUrl(path) + (modified ? `?v=${modified}` : '') : '');
+		let fileLabel = $derived(name || path.split(/[\\/]/).pop() || path);
 	const captionId = `thumb-caption-${Math.random().toString(36).slice(2, 9)}`;
 
 	// Format functions for tooltip
@@ -544,6 +563,30 @@ CRITICAL:
 		}
 	}
 </script>
+
+{#snippet centeredGalleryLabel()}
+	<div class="pointer-events-none absolute inset-x-1 top-1/2 -translate-y-1/2 z-10 flex items-center justify-center">
+		{#if editing}
+			<input
+				class="pointer-events-auto text-xs text-center text-base-content w-full px-1 leading-tight bg-base-100 border border-primary rounded outline-none shadow-sm"
+				bind:this={renameInput}
+				bind:value={renameValue}
+				onkeydown={handleRenameKeydown}
+				autocomplete="off"
+				spellcheck={false}
+				onmousedown={(e) => e.stopPropagation()}
+				onclick={(e) => e.stopPropagation()}
+			/>
+		{:else}
+			<span
+				class={`max-w-full px-1.5 py-0.5 text-center font-medium text-base-content leading-tight bg-base-100/80 backdrop-blur-sm rounded shadow-sm ${size === 'S' ? 'text-[10px] truncate' : 'text-xs line-clamp-2 break-words'}`}
+				data-name-text="true"
+			>
+				{fileLabel}
+			</span>
+		{/if}
+	</div>
+{/snippet}
 
 <!-- TEMPORARILY DISABLED: Hover preview for performance -->
 <!-- use:useHoverPreview={{ 
@@ -774,55 +817,74 @@ CRITICAL:
 					{/if}
 				</div>
 			{/if}
-			<!-- ✅ Folder name below icon (all sizes) - with inline rename support -->
-			{#if editing}
-				<input
-					class="mt-1 text-xs text-center text-base-content w-full px-1 leading-tight bg-base-100 border border-primary rounded outline-none"
-					bind:this={renameInput}
-					bind:value={renameValue}
-					onkeydown={handleRenameKeydown}
-					autocomplete="off"
-					spellcheck={false}
-					onmousedown={(e) => e.stopPropagation()}
-					onclick={(e) => e.stopPropagation()}
+				<!-- ✅ Folder name: below icon in Grid view, centered over icon in Gallery view -->
+				{#if showLabel}
+					{#if editing}
+						<input
+							class="mt-1 text-xs text-center text-base-content w-full px-1 leading-tight bg-base-100 border border-primary rounded outline-none"
+							bind:this={renameInput}
+							bind:value={renameValue}
+							onkeydown={handleRenameKeydown}
+							autocomplete="off"
+							spellcheck={false}
+							onmousedown={(e) => e.stopPropagation()}
+							onclick={(e) => e.stopPropagation()}
+						/>
+					{:else}
+						<span
+							class="mt-1 text-xs text-center text-base-content truncate w-full px-1 leading-tight cursor-text hover:underline"
+							role="button"
+							tabindex="0"
+							title={$uiText("ui.foldertree.click_to_rename" /* Click to rename */, "Click to rename")}
+							data-name-text="true"
+							onclick={(e) => { e.stopPropagation();
+								console.log('[ThumbTile] 📝 Folder name clicked for rename:', path);
+								onrequestRename?.({ path });
+							}}
+							onkeydown={(e) => { e.stopPropagation();
+								if (e.key === 'Enter' || e.key === ' ') {
+									console.log('[ThumbTile] 📝 Folder name activated for rename:', path);
+									onrequestRename?.({ path });
+								}
+							}}
+						>
+							{fileLabel}
+						</span>
+					{/if}
+				{:else}
+					{@render centeredGalleryLabel()}
+				{/if}
+			</div>
+		{:else}
+			<!-- Image rendering: SVG directly via asset URL, raster images via thumbnail pipeline -->
+			{#if isSvg && !thumbnailFailed}
+				<img
+					src={svgSrc}
+					alt={fileLabel}
+					loading="lazy"
+					decoding="async"
+					draggable="false"
+					class="absolute inset-0 w-full h-full object-contain rounded-inherit p-1"
+					onload={() => {
+						thumbnailFailed = false;
+					}}
+					onerror={onThumbError}
 				/>
-			{:else if showLabel}
-				<span
-					class="mt-1 text-xs text-center text-base-content truncate w-full px-1 leading-tight cursor-text hover:underline"
-					role="button"
-					tabindex="0"
-					title="Click to rename"
-					data-name-text="true"
-					onclick={(e) => { e.stopPropagation();
-						console.log('[ThumbTile] 📝 Folder name clicked for rename:', path);
-						onrequestRename?.({ path });
+			{:else if isImageFile && !isSvg}
+				<div
+					bind:this={thumbEl}
+					use:useThumbnail={{
+						path,
+						size,
+						placeholderSrc,
+						fallbackSrc,
+						lazy: true,
+						ttlMs: 5 * 60_000,
+						ioRoot: scrollRoot
 					}}
-					onkeydown={(e) => { e.stopPropagation();
-						if (e.key === 'Enter' || e.key === ' ') {
-							console.log('[ThumbTile] 📝 Folder name activated for rename:', path);
-							onrequestRename?.({ path });
-						}
-					}}
-				>
-					{fileLabel}
-				</span>
+					class="absolute inset-0 bg-cover bg-center rounded-inherit"
+				></div>
 			{/if}
-		</div>
-	{:else}
-		<!-- Thumbnail loading -->
-		<div
-			bind:this={thumbEl}
-			use:useThumbnail={{
-				path,
-				size,
-				placeholderSrc,
-				fallbackSrc,
-				lazy: true,
-				ttlMs: 5 * 60_000,
-				ioRoot: scrollRoot
-			}}
-			class="absolute inset-0 bg-cover bg-center rounded-inherit"
-		></div>
 
 		<!-- ✅ Fallback icon overlay when thumbnail fails (non-image files) -->
 		{#if thumbnailFailed}
@@ -953,8 +1015,44 @@ CRITICAL:
 			</div>
 		{/if}
 
-			{#if showLabel}
-				{#if editing}
+				{#if showLabel}
+					{#if editing}
+						<div class="absolute inset-x-1 bottom-1 z-20">
+							<input
+								class="text-xs text-center text-base-content w-full px-1 leading-tight bg-base-100 border border-primary rounded outline-none"
+								bind:this={renameInput}
+								bind:value={renameValue}
+								onkeydown={handleRenameKeydown}
+								autocomplete="off"
+								spellcheck={false}
+								onmousedown={(e) => e.stopPropagation()}
+								onclick={(e) => e.stopPropagation()}
+							/>
+						</div>
+					{:else}
+						<div class="absolute inset-x-1 bottom-1 z-20">
+							<span
+								class="block text-xs text-center text-base-content truncate w-full px-1 leading-tight cursor-text hover:underline bg-base-100/80 backdrop-blur rounded"
+								role="button"
+								tabindex="0"
+								title={$uiText("ui.foldertree.click_to_rename" /* Click to rename */, "Click to rename")}
+								data-name-text="true"
+								onclick={(e) => { e.stopPropagation();
+									onrequestRename?.({ path });
+								}}
+								onkeydown={(e) => { e.stopPropagation();
+									if (e.key === 'Enter' || e.key === ' ') {
+										onrequestRename?.({ path });
+									}
+								}}
+							>
+								{fileLabel}
+							</span>
+						</div>
+					{/if}
+				{:else if !isImageFile || thumbnailFailed}
+					{@render centeredGalleryLabel()}
+				{:else if editing}
 					<div class="absolute inset-x-1 bottom-1 z-20">
 						<input
 							class="text-xs text-center text-base-content w-full px-1 leading-tight bg-base-100 border border-primary rounded outline-none"
@@ -967,28 +1065,7 @@ CRITICAL:
 							onclick={(e) => e.stopPropagation()}
 						/>
 					</div>
-				{:else}
-					<div class="absolute inset-x-1 bottom-1 z-20">
-						<span
-							class="block text-xs text-center text-base-content truncate w-full px-1 leading-tight cursor-text hover:underline bg-base-100/80 backdrop-blur rounded"
-							role="button"
-							tabindex="0"
-							title="Click to rename"
-							data-name-text="true"
-							onclick={(e) => { e.stopPropagation();
-								onrequestRename?.({ path });
-							}}
-							onkeydown={(e) => { e.stopPropagation();
-								if (e.key === 'Enter' || e.key === ' ') {
-									onrequestRename?.({ path });
-								}
-							}}
-						>
-							{fileLabel}
-						</span>
-					</div>
 				{/if}
-			{/if}
 	{/if}
 	<!-- Gradient overlay for readability -->
 	<div

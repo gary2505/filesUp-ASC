@@ -1,0 +1,133 @@
+# Rule: Modular Rendering Pipeline (FilesUP ODT Engine — office-v1-2)
+
+The rendering pipeline MUST be split into independent, self-contained modules.
+The importer MUST NOT handle different content types with one shared code path.
+Each content type is dispatched to its own dedicated algorithm.
+
+## Basic Rules
+
+1. **One module per content domain.** The engine must contain separate
+   functions/modules for: (a) text layout & rendering, (b) static images,
+   (c) animated GIFs, (d) rotated/transformed images, (e) gradients,
+   (f) strokes (incl. dashed geometry), (g) text rasterization.
+   No mixed-purpose functions.
+
+2. **Explicit dispatch.** The importer must classify each document element
+   and route it to exactly one domain module. Classification is done once,
+   up front — not inline during drawing.
+
+3. **No cross-domain logic.** GIF frame selection lives only in the
+   animation module. Sampling/interpolation lives only in the image module.
+   Dash-pattern math lives only in the stroke module. A module must never
+   patch results of another module.
+
+4. **Minimal shared state.** Modules communicate only through a small,
+   explicit context (DPI, canvas transform, color profile). No hidden
+   globals, no side effects.
+
+5. **Deterministic output.** Same input must always produce the same
+   pixels: fixed GIF frame selection, fixed sampling kernels, no
+   time- or environment-dependent behavior.
+
+6. **Independent testability.** Each module is validated against its own
+   synthetic fixture and cached reference, so a pixel diff can be attributed
+   to a single module (text / image / animation / gradient / stroke).
+
+7. **General-purpose algorithms only.** No document-specific workarounds,
+   no per-page exceptions. Fixes must hold for arbitrary valid ODT input.
+
+8. **Preserve passing results.** Changes inside one module must not
+   regress pages that are already pixel-perfect (ODT and DOCX corpora).
+
+9. **Prefer native rendering.** Avoid intermediate PNG rasterization of
+   vector content; each vector element is rendered by its own module
+   directly to the target surface.
+
+10. **Report by domain.** Any comparison run outputs the differing-pixel
+    count broken down per module, not only as one total number.
+
+## TODO — Modular ODT Rendering Pipeline (`office-v1-2`)
+
+**Goal:** Eliminate the remaining 77,472 and 70,356 differing pixels through independent, deterministic rendering algorithms.
+
+### Phase 1 — Architecture
+- [ ] Audit the existing rendering pipeline and identify mixed-purpose functions.
+- [ ] Implement explicit, one-time element classification and dispatch.
+- [ ] Define a minimal shared rendering context containing DPI, canvas transform and color profile.
+- [ ] Eliminate hidden state and cross-domain corrections.
+
+### Phase 2 — Independent rendering modules
+- [ ] **Text layout** — positioning, spacing, wrapping and alignment.
+- [ ] **Static images** — decoding, sampling and interpolation.
+- [ ] **Animated GIFs** — deterministic frame selection, transparency and visibility.
+- [ ] **Transformed images** — rotation, scaling, skewing and clipping.
+- [ ] **Gradients** — native vector fills, color stops and coordinate calculations.
+- [ ] **Strokes** — outline geometry, dash patterns, caps and joins.
+- [ ] **Text rasterization** — glyph rendering, hinting and antialiasing.
+
+### Phase 3 — Rendering accuracy
+- [ ] Identify the exact reference renderer, DPI and export pipeline.
+- [ ] Replace unnecessary intermediate PNG rasterization with native vector rendering.
+- [ ] Fix image and animation discrepancies first.
+- [ ] Correct gradient and stroke geometry independently.
+- [ ] Ensure deterministic, environment-independent output.
+
+### Phase 4 — Validation
+- [ ] Create independent synthetic fixtures for every module.
+- [ ] Reuse cached references on `D:`.
+- [ ] Report differing pixels and heatmaps per rendering domain.
+- [ ] Verify raster dimensions separately from content positioning.
+- [ ] Run complete ODT and DOCX corpora and all automated tests.
+- [ ] Preserve every previously pixel-perfect page.
+
+### Mandatory acceptance criteria
+- One dedicated algorithm per content domain.
+- No mixed-purpose functions or cross-domain patches.
+- No document-specific fixes, hardcoded coordinates or per-page exceptions.
+- No regression across either corpus.
+- **Target: zero differing pixels.**
+
+************
+## TODO — FilesUP ODT Rendering Engine (`office-v1-2`)
+
+- **Text layout — ✅ OK**
+  - Preserve existing positioning, spacing, wrapping and alignment.
+
+- **Static images — 🟢 Mostly OK**
+  - Verify decoding, transparency, scaling and interpolation.
+
+- **Animated GIFs — 🔴 Critical**
+  - Investigate **51,055 differing pixels**.
+  - Resolve frame selection, visibility and transparency.
+
+- **Rotated images — 🔴 Critical**
+  - Investigate **49,266 differing pixels**.
+  - Resolve transformation, clipping and sampling differences.
+
+- **Gradients — 🟠 Needs improvement**
+  - Correct radial geometry, color stops and interpolation.
+  - Replace intermediate PNG rendering with native vector fills.
+
+- **Strokes — 🟠 Needs improvement**
+  - Correct dashed patterns, outline geometry, caps and joins.
+  - Separate stroke rendering from gradient rendering.
+
+- **Text rasterization — 🟠 Needs improvement**
+  - Investigate **3,456 and 3,852 differing pixels**.
+  - Correct glyph hinting, antialiasing and pixel positioning.
+
+- **Page dimensions — ✅ Comparison scale resolved**
+  - Preserve existing DPI and raster comparison logic.
+
+- **DOCX rendering — ✅ Protected**
+  - Preserve pixel-perfect focus pages and existing corpus results.
+
+### Mandatory rules
+- Independent module for each rendering domain.
+- Explicit dispatch and deterministic output.
+- No cross-domain patches or document-specific fixes.
+- Independent tests and pixel reports per module.
+- Reuse cached references on `D:`.
+- Run both corpora and all tests after each phase.
+
+**Priority:** GIFs → Rotated images → Gradients → Strokes → Text rasterization.

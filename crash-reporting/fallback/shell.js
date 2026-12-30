@@ -3,6 +3,8 @@
 	'use strict';
 	if (window.__filesupRecovery) return;
 	var config = suppliedConfig || {};
+	var catalogs = config.localeCatalogs || {};
+	var recoveryLocale = resolveLocale(window.navigator && window.navigator.language);
 	var appId = safeIdentity(config.appId, 'filesup');
 	var buildId = safeIdentity(config.buildId, 'development');
 	var watchdogMs = duration(config.watchdogMs, 180000, 30000, 600000);
@@ -76,6 +78,45 @@
 	function element(id) {
 		return document.getElementById(id);
 	}
+	function resolveLocale(language) {
+		var code = typeof language === 'string' ? language.toLowerCase().split('-')[0] : 'en';
+		return Object.prototype.hasOwnProperty.call(catalogs, code) ? code : 'en';
+	}
+	function translate(key, fallback, values) {
+		var catalog = catalogs[recoveryLocale];
+		var text = (catalog && catalog['ui.recovery.boot.' + key]) || fallback;
+		return values ? text.replace(/\{(\w+)\}/g, function (part, name) {
+			return Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : part;
+		}) : text;
+	}
+	function localizeView() {
+		['loading-fallback', 'error-fallback'].forEach(function (id) {
+			var region = element(id);
+			if (!region) return;
+			region.setAttribute('lang', recoveryLocale);
+			region.setAttribute('dir', recoveryLocale === 'ar' ? 'rtl' : 'ltr');
+			var label = region.getAttribute('data-recovery-label');
+			if (label) region.setAttribute('aria-label', translate(label, region.getAttribute('aria-label')));
+			region.querySelectorAll('[data-recovery-text]').forEach(function (node) {
+				if ((node.id === 'error-details' && firstCause) || (node.id === 'error-message' && firstCause)) return;
+				node.textContent = translate(node.getAttribute('data-recovery-text'), node.textContent);
+			});
+		});
+	}
+	function updateCauseMessage() {
+		var message = element('error-message');
+		if (message && firstCause)
+			message.textContent = translate('cause_' + firstCause.category, firstCause.message);
+	}
+	function setLocale(language) {
+		var next = resolveLocale(language);
+		if (next === recoveryLocale) return;
+		recoveryLocale = next;
+		if (!ready) return;
+		localizeView();
+		updateCauseMessage();
+		updateBootOptions();
+	}
 	function status(message) {
 		var target = element('recovery-status');
 		if (target) target.textContent = message;
@@ -146,7 +187,7 @@
 		reviewed = null;
 		var preview = element('error-details');
 		if (preview)
-			preview.textContent = 'Choose Review report to preview the current allowed evidence.';
+			preview.textContent = translate('preview_required' /* Choose Review report to preview the current allowed evidence. */, "Choose Review report to preview the current allowed evidence.");
 		updateActions();
 		if (message) status(message);
 	}
@@ -242,14 +283,13 @@
 			fallback.hidden = false;
 			fallback.classList.add('show');
 		}
-		var message = element('error-message');
-		if (message) message.textContent = firstCause.message;
+		updateCauseMessage();
 		var details = element('error-details');
 		if (details) details.textContent = JSON.stringify(baseReport, null, 2);
 		var title = element('recovery-title');
 		if (title) title.focus();
 		invalidateReview(
-			'Review the report before copying, downloading, saving or opening an email draft.'
+			translate('review_required' /* Review the report before copying, downloading, saving or opening an email draft. */, "Review the report before copying, downloading, saving or opening an email draft.")
 		);
 		updateBootOptions();
 	}
@@ -394,10 +434,10 @@
 			if (options && typeof options.redactComment === 'function') {
 				policy.redactComment = options.redactComment;
 			}
-			invalidateReview('Report evidence changed. Review it again before exporting.');
+			invalidateReview(translate('evidence_changed' /* Report evidence changed. Review it again before exporting. */, "Report evidence changed. Review it again before exporting."));
 			return true;
 		} catch (_) {
-			status('The detailed report is unavailable. The minimal report remains usable.');
+			status(translate('detailed_unavailable' /* The detailed report is unavailable. The minimal report remains usable. */, "The detailed report is unavailable. The minimal report remains usable."));
 			return false;
 		}
 	}
@@ -412,7 +452,7 @@
 		if (!policy.allowExport && !policy.allowPersist) {
 			policy.allowComments = false;
 		}
-		invalidateReview('Diagnostic policy changed. Review the allowed report again.');
+		invalidateReview(translate('policy_changed' /* Diagnostic policy changed. Review the allowed report again. */, "Diagnostic policy changed. Review the allowed report again."));
 	}
 	function review() {
 		if (!firstCause || !baseReport) return null;
@@ -446,19 +486,19 @@
 			updateActions();
 			status(
 				comment && comment.value && !policy.allowComments
-					? 'Report reviewed. Comments are omitted from minimal reports.'
-					: 'Report reviewed. The preview is the exact report used by every action.'
+					? translate('reviewed_minimal' /* Report reviewed. Comments are omitted from minimal reports. */, "Report reviewed. Comments are omitted from minimal reports.")
+					: translate('reviewed' /* Report reviewed. The preview is the exact report used by every action. */, "Report reviewed. The preview is the exact report used by every action.")
 			);
 			return reviewed;
 		} catch (_) {
 			baseReport = minimalReport();
-			invalidateReview('Detailed report review failed. Review again to use the minimal report.');
+			invalidateReview(translate('review_failed' /* Detailed report review failed. Review again to use the minimal report. */, "Detailed report review failed. Review again to use the minimal report."));
 			return null;
 		}
 	}
 	function getReviewed(action) {
 		if (!reviewed || (action === 'save' ? !policy.allowPersist : !policy.allowExport)) {
-			status('Review the report first. Exports must also be permitted by diagnostic settings.');
+			status(translate('review_for_export' /* Review the report first. Exports must also be permitted by diagnostic settings. */, "Review the report first. Exports must also be permitted by diagnostic settings."));
 			return null;
 		}
 		return reviewed;
@@ -470,10 +510,10 @@
 			if (!window.navigator.clipboard || !window.navigator.clipboard.writeText)
 				throw new Error('unavailable');
 			await window.navigator.clipboard.writeText(snapshot);
-			status('Report copied.');
+			status(translate('copied' /* Report copied. */, "Report copied."));
 			return true;
 		} catch (_) {
-			status('Copy failed. Download the report or select and copy the preview.');
+			status(translate('copy_failed' /* Copy failed. Download the report or select and copy the preview. */, "Copy failed. Download the report or select and copy the preview."));
 			return false;
 		}
 	}
@@ -491,10 +531,10 @@
 			link.download = 'filesup-report-' + reportId + '.json';
 			document.body.appendChild(link);
 			link.click();
-			status('Report download requested. Check your downloads.');
+			status(translate('downloaded' /* Report download requested. Check your downloads. */, "Report download requested. Check your downloads."));
 			return true;
 		} catch (_) {
-			status('Download failed. Copy the reviewed report or select its preview.');
+			status(translate('download_failed' /* Download failed. Copy the reviewed report or select its preview. */, "Download failed. Copy the reviewed report or select its preview."));
 			return false;
 		} finally {
 			if (link) link.remove();
@@ -508,7 +548,7 @@
 		var snapshot = getReviewed('save');
 		if (!snapshot) return false;
 		if (!saveHandler) {
-			status('Local saving is unavailable. Copy or download the report.');
+			status(translate('save_unavailable' /* Local saving is unavailable. Copy or download the report. */, "Local saving is unavailable. Copy or download the report."));
 			return false;
 		}
 		try {
@@ -517,12 +557,12 @@
 			// The host may show local paths separately; never add them to exported evidence.
 			status(
 				result.error
-					? 'Report saved locally; cleanup of older reports failed.'
-					: 'Report saved locally in application data.'
+					? translate('saved_cleanup_failed' /* Report saved locally; cleanup of older reports failed. */, "Report saved locally; cleanup of older reports failed.")
+					: translate('saved' /* Report saved locally in application data. */, "Report saved locally in application data.")
 			);
 			return true;
 		} catch (_) {
-			status('Local save failed. The reviewed report remains available to copy or download.');
+			status(translate('save_failed' /* Local save failed. The reviewed report remains available to copy or download. */, "Local save failed. The reviewed report remains available to copy or download."));
 			return false;
 		}
 	}
@@ -546,20 +586,20 @@
 			'&body=' +
 			encodeURIComponent(body);
 		if (url.length > 1800) {
-			status('Email draft is too long. Copy or download the full report.');
+			status(translate('draft_long' /* Email draft is too long. Copy or download the full report. */, "Email draft is too long. Copy or download the full report."));
 			return false;
 		}
 		try {
 			var draft = window.open(url, '_blank', 'noopener,noreferrer');
 			status(
 				draft === null
-					? 'An email handler may be blocked or unavailable. Copy or download the report; delivery is not confirmed.'
-					: 'Email draft requested. Attach the reviewed report. Opening a draft does not confirm delivery.'
+					? translate('draft_unavailable' /* An email handler may be blocked or unavailable. Copy or download the report; delivery is not confirmed. */, "An email handler may be blocked or unavailable. Copy or download the report; delivery is not confirmed.")
+					: translate('draft_requested' /* Email draft requested. Attach the reviewed report. Opening a draft does not confirm delivery. */, "Email draft requested. Attach the reviewed report. Opening a draft does not confirm delivery.")
 			);
 			return true;
 		} catch (_) {
 			status(
-				'Could not open an email draft. Copy or download the report; delivery is not confirmed.'
+				translate('draft_failed' /* Could not open an email draft. Copy or download the report; delivery is not confirmed. */, "Could not open an email draft. Copy or download the report; delivery is not confirmed.")
 			);
 			return false;
 		}
@@ -567,7 +607,7 @@
 	function reloadMinimal() {
 		if (!writeStorage('sessionStorage', modeKey, buildId)) {
 			status(
-				'Minimal mode could not be selected because session storage is unavailable. No settings were changed.'
+				translate('minimal_failed' /* Minimal mode could not be selected because session storage is unavailable. No settings were changed. */, "Minimal mode could not be selected because session storage is unavailable. No settings were changed.")
 			);
 			return false;
 		}
@@ -578,7 +618,7 @@
 		var options = element('boot-recovery-options');
 		if (options) options.hidden = bootCount < threshold;
 		var mode = element('recovery-mode');
-		if (mode) mode.textContent = minimalMode ? 'Minimal mode selected for this launch.' : '';
+		if (mode) mode.textContent = minimalMode ? translate('minimal_selected' /* Minimal mode selected for this launch. */, "Minimal mode selected for this launch.") : '';
 	}
 	function bind(id, handler) {
 		var target = element(id);
@@ -587,6 +627,7 @@
 	function onReady() {
 		if (ready) return;
 		ready = true;
+		localizeView();
 		bind('recovery-review', review);
 		bind('recovery-copy', copy);
 		bind('recovery-download', download);
@@ -600,7 +641,7 @@
 		var comment = element('crash-user-comment');
 		if (comment)
 			comment.addEventListener('input', function () {
-				invalidateReview('Comment changed. Review the report again before exporting.');
+				invalidateReview(translate('comment_changed' /* Comment changed. Review the report again before exporting. */, "Comment changed. Review the report again before exporting."));
 			});
 		updateBootOptions();
 		updateActions();
@@ -613,6 +654,7 @@
 			return !!firstCause;
 		},
 		minimalMode: minimalMode,
+		setLocale: setLocale,
 		setSnapshot: setSnapshot,
 		setPolicy: setPolicy,
 		setSaveHandler: function (handler) {

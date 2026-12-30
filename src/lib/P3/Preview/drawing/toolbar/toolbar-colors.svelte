@@ -11,6 +11,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from '../drawing-controller.svelte';
 	import ColorMiniPalette from '../color-mini-palette.svelte';
 	import { llog } from '$lib/system/logging/llog';
@@ -59,8 +60,8 @@ CRITICAL:
 			<button
 				class="absolute bottom-0 left-0 w-3 h-3 p-0 z-[33] cursor-pointer"
 				onclick={() => controller.toggleDefaultColors()}
-				title="Toggle default colors (Alt+D)"
-				aria-label="Toggle default colors"
+				title={$uiText("ui.p3.toggle_default_colors_alt_d" /* Toggle default colors (Alt+D) */, "Toggle default colors (Alt+D)")}
+				aria-label={$uiText("ui.p3.toggle_default_colors" /* Toggle default colors */, "Toggle default colors")}
 			>
 				{#if controller.strokeColor === '#ffffff' && controller.fillColor === '#000000'}
 					<!-- currently white-on-top → show target: black-on-top -->
@@ -80,8 +81,8 @@ CRITICAL:
 			<button
 				class="absolute top-0 right-0 w-3 h-3 p-0 z-[33] cursor-pointer opacity-70 hover:opacity-100"
 				onclick={() => controller.swapColors()}
-				title="Swap FG/BG (X)"
-				aria-label="Swap colors"
+				title={$uiText("ui.p3.swap_fg_bg_x" /* Swap FG/BG (X) */, "Swap FG/BG (X)")}
+				aria-label={$uiText("ui.p3.swap_colors" /* Swap colors */, "Swap colors")}
 			>
 				<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="transform: rotate(180deg)">
 					<path d="M13 3.5 A6 6 0 1 0 14 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -94,8 +95,8 @@ CRITICAL:
 					bind:this={bgBtnEl}
 					class={`w-8 h-8 rounded border border-base-300 p-0 cursor-pointer block ${controller.fillColor.length >= 9 && controller.fillColor.endsWith('00') ? 'fill-swatch-transparent' : ''}`}
 					style={controller.fillColor.length >= 9 && controller.fillColor.endsWith('00') ? '' : `background-color:${controller.fillColor};`}
-					title="Fill color"
-					aria-label="Fill color"
+					title={$uiText("ui.common.fill_color", "Fill color")}
+					aria-label={$uiText("ui.common.fill_color", "Fill color")}
 					onclick={openBgPalette}
 				></button>
 			</span>
@@ -105,8 +106,8 @@ CRITICAL:
 					bind:this={fgBtnEl}
 					class="w-8 h-8 rounded border-2 border-base-content/30 p-0 cursor-pointer block"
 					style={`background:${controller.strokeColor};`}
-					title="Foreground color"
-					aria-label="Stroke color"
+					title={$uiText("ui.p3.foreground_color" /* Foreground color */, "Foreground color")}
+					aria-label={$uiText("ui.common.stroke_color", "Stroke color")}
 					onclick={openFgPalette}
 				></button>
 			</span>
@@ -121,21 +122,21 @@ CRITICAL:
 				style={`background:${c};`}
 				onclick={() => controller.setStrokeColor(c)}
 				title={c}
-				aria-label={`Set stroke color ${c}`}
+				aria-label={$uiText("ui.copy.set_stroke_color" /* Set stroke color {value1} */, "Set stroke color {value1}", { value1: (c) })}
 			></button>
 		{/each}
 	</div>
 
 	{#if controller.activeTool === 'fill-bucket' && controller.recentFillColors.length > 0}
 		<div class="flex items-center gap-0.5 pt-0.5 border-t border-base-300/40">
-			<span class="text-[10px] opacity-60 mr-1">Recent</span>
+			<span class="text-[10px] opacity-60 mr-1">{$uiText("recent.title", "Recent")}</span>
 			{#each controller.recentFillColors.slice(0, 6) as c}
 				<button
 					class="w-3.5 h-3.5 rounded-full border border-base-300/60 cursor-pointer hover:scale-110 transition-transform"
 					style={`background:${c};`}
 					onclick={() => controller.setStrokeColor(c)}
-					title={`Use recent fill ${c}`}
-					aria-label={`Use recent fill color ${c}`}
+					title={$uiText("ui.copy.use_recent_fill" /* Use recent fill {value1} */, "Use recent fill {value1}", { value1: (c) })}
+					aria-label={$uiText("ui.copy.use_recent_fill_color" /* Use recent fill color {value1} */, "Use recent fill color {value1}", { value1: (c) })}
 				></button>
 			{/each}
 		</div>
@@ -146,14 +147,14 @@ CRITICAL:
 	{#if controller.activeTool === 'fill-bucket' && controller.fillMode === 'gradient'}
 		<div class="flex flex-col gap-1 border-t border-base-300/50 pt-1">
 			<div class="flex items-center gap-1">
-				<span class="text-[10px] opacity-60 w-7 shrink-0 text-left">Type</span>
+				<span class="text-[10px] opacity-60 w-7 shrink-0 text-left">{$uiText("sortGroup.type", "Type")}</span>
 				<select
 					class="bg-base-200 hover:bg-base-300 focus:bg-base-300 rounded outline-none h-5 min-h-5 text-[10px] px-1 flex-1 min-w-0 cursor-pointer"
 					value={controller.gradientType}
 					onchange={(e) => controller.setGradientType((e.target as HTMLSelectElement).value as 'linear' | 'radial')}
 				>
-					<option value="linear">Linear</option>
-					<option value="radial">Radial</option>
+					<option value="linear">{$uiText("ui.p3.linear" /* Linear */, "Linear")}</option>
+					<option value="radial">{$uiText("ui.p3.radial" /* Radial */, "Radial")}</option>
 				</select>
 			</div>
 			<div class="flex items-center justify-start gap-1">
@@ -164,7 +165,7 @@ CRITICAL:
 						checked={controller.gradientReverse}
 						onchange={(e) => controller.setGradientReverse((e.target as HTMLInputElement).checked)}
 					/>
-					<span class="text-[10px] text-left">Reverse</span>
+					<span class="text-[10px] text-left">{$uiText("ui.p3.reverse" /* Reverse */, "Reverse")}</span>
 				</label>
 			</div>
 		</div>
@@ -172,7 +173,7 @@ CRITICAL:
 </div>
 
 <ColorMiniPalette
-	title={paletteTarget === 'fg' ? 'Foreground color' : 'Background color'}
+	title={paletteTarget === 'fg' ? $uiText("ui.p3.foreground_color" /* Foreground color */, "Foreground color") : $uiText("ui.copy.background_color" /* Background color */, "Background color")}
 	currentColor={paletteTarget === 'fg' ? controller.strokeColor : controller.fillColor}
 	onchange={(c) => paletteTarget === 'fg' ? controller.setStrokeColor(c) : controller.setFillColor(c)}
 	allowTransparent={paletteTarget === 'bg'}

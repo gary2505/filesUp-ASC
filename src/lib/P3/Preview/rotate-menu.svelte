@@ -10,6 +10,7 @@
   ====================================================================
 -->
 <script lang="ts">
+	import { _ } from 'svelte-i18n';
 	import { openRotateMenu, closeRotateMenu, rotateMenuStore } from './rotate-menu.store';
 
 	interface Props {
@@ -67,6 +68,7 @@
 </script>
 
 <!-- Trigger icon in the preview navbar -->
+<!-- Search label: Rotate to any angle or flip. (tooltip) | Rotate / Flip (aria-label) -->
 <div
 	class="relative"
 	role="group"
@@ -74,8 +76,8 @@
 	<button
 		bind:this={triggerEl}
 		class="btn btn-ghost btn-xs rounded-sm px-1.5"
-		title="Rotate to any angle or flip."
-		aria-label="Rotate / Flip"
+		title={$_('preview.toolbar.rotateTitle')}
+		aria-label={$_('preview.toolbar.rotate')}
 		onclick={toggle}
 	>
 		<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

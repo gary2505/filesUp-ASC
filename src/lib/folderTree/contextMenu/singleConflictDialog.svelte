@@ -60,7 +60,10 @@
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick } from 'svelte';
+	import { convertFileSrc } from '@tauri-apps/api/core';
+	import { clearClipboard } from '$lib/features/clipboard/clipboard-panel';
 	import {
 		conflictDialogStore,
 		closeConflictDialog,
@@ -135,18 +138,6 @@
 	let renameInputElement: HTMLInputElement | null = $state(null);
 	let srcPreview: string | null = $state(null);
 	let dstPreview: string | null = $state(null);
-	let convertFileSrcFn: ((path: string) => string) | null = null;
-
-	if (typeof window !== 'undefined') {
-		import('@tauri-apps/api/core')
-			.then((mod: any) => {
-				convertFileSrcFn = typeof mod.convertFileSrc === 'function' ? mod.convertFileSrc : null;
-			})
-			.catch((err) => {
-				console.warn('[ConflictDialog] Failed to load convertFileSrc', err);
-				convertFileSrcFn = null;
-			});
-	}
 
 	const unsubscribe = conflictDialogStore.subscribe(async (value) => {
 		dlgPayload = value;
@@ -320,9 +311,8 @@
 
 	function toPreview(path: string | null): string | null {
 		if (!path) return null;
-		if (!convertFileSrcFn) return null;
 		try {
-			return convertFileSrcFn(path);
+			return convertFileSrc(path);
 		} catch (err) {
 			console.warn('[ConflictDialog] Failed to build preview URL', err);
 			return null;
@@ -358,7 +348,6 @@
 		closeConflictDialog();
 
 		// Clear clipboard state after cancel
-		const { clearClipboard } = await import('$lib/features/clipboard/clipboard-panel');
 		await clearClipboard();
 	}
 
@@ -396,7 +385,7 @@
 			use:draggable
 		>
 			<h3 class="text-lg font-semibold">
-				{dlgPayload.info.title || `Name conflict: ${dlgPayload.info.filename}`}
+				{dlgPayload.info.title || $uiText("ui.copy.name_conflict" /* Name conflict: {value1} */, "Name conflict: {value1}", { value1: (dlgPayload.info.filename) })}
 			</h3>
 
 			{#if dlgPayload.info.message}
@@ -414,7 +403,7 @@
 									{#if srcPreview}
 										<img
 											src={srcPreview}
-											alt={`Source preview of ${dlgPayload.info.filename}`}
+											alt={$uiText("ui.copy.source_preview_of" /* Source preview of {value1} */, "Source preview of {value1}", { value1: (dlgPayload.info.filename) })}
 											class="conflict-thumb"
 											draggable="false"
 										/>
@@ -425,20 +414,20 @@
 								<div class="flex-1 min-w-0">
 									<div class="flex items-start justify-between gap-2">
 										<div class="flex-1 min-w-0">
-											<div class="text-xs font-semibold">Source</div>
+											<div class="text-xs font-semibold">{$uiText("preview.layout.source", "Source")}</div>
 											<div class="mt-0.5 text-[10px] opacity-70 truncate">
-												{dlgPayload.info.src_folder || 'unknown location'}
+												{dlgPayload.info.src_folder || $uiText("ui.copy.unknown_location" /* unknown location */, "unknown location")}
 											</div>
 										</div>
 										<div class="flex flex-wrap justify-end gap-1 text-[10px] flex-shrink-0">
 											{#if comparisons?.srcNewer}<span class="badge badge-success badge-xs"
-													>Newer</span
+													>{$uiText("ui.foldertree.newer" /* Newer */, "Newer")}</span
 												>{/if}
 											{#if comparisons?.srcBigger}<span class="badge badge-success badge-xs"
-													>Larger</span
+													>{$uiText("ui.foldertree.larger" /* Larger */, "Larger")}</span
 												>{/if}
 											{#if comparisons?.srcHigherRes}<span class="badge badge-success badge-xs"
-													>Hi-res</span
+													>{$uiText("ui.foldertree.hi_res" /* Hi-res */, "Hi-res")}</span
 												>{/if}
 										</div>
 									</div>
@@ -450,7 +439,7 @@
 											<div>{dlgPayload.info.src.width}×{dlgPayload.info.src.height} px</div>
 										{/if}
 										{#if dlgPayload.info.src?.owner}
-											<div>Owner: {dlgPayload.info.src.owner}</div>
+											<div>{$uiText("ui.copy.owner" /* Owner: {value1} */, "Owner: {value1}", { value1: (dlgPayload.info.src.owner) })}</div>
 										{/if}
 									</div>
 								</div>
@@ -466,7 +455,7 @@
 									{#if dstPreview}
 										<img
 											src={dstPreview}
-											alt={`Destination preview of ${dlgPayload.info.filename}`}
+											alt={$uiText("ui.copy.destination_preview_of" /* Destination preview of {value1} */, "Destination preview of {value1}", { value1: (dlgPayload.info.filename) })}
 											class="conflict-thumb"
 											draggable="false"
 										/>
@@ -477,20 +466,20 @@
 								<div class="flex-1 min-w-0">
 									<div class="flex items-start justify-between gap-2">
 										<div class="flex-1 min-w-0">
-											<div class="text-xs font-semibold">Destination</div>
+											<div class="text-xs font-semibold">{$uiText("ui.common.destination", "Destination")}</div>
 											<div class="mt-0.5 text-[10px] opacity-70 truncate">
 												{dlgPayload.info.dst_folder}
 											</div>
 										</div>
 										<div class="flex flex-wrap justify-end gap-1 text-[10px] flex-shrink-0">
 											{#if comparisons?.dstNewer}<span class="badge badge-primary badge-xs"
-													>Newer</span
+													>{$uiText("ui.foldertree.newer" /* Newer */, "Newer")}</span
 												>{/if}
 											{#if comparisons?.dstBigger}<span class="badge badge-primary badge-xs"
-													>Larger</span
+													>{$uiText("ui.foldertree.larger" /* Larger */, "Larger")}</span
 												>{/if}
 											{#if comparisons?.dstHigherRes}<span class="badge badge-primary badge-xs"
-													>Hi-res</span
+													>{$uiText("ui.foldertree.hi_res" /* Hi-res */, "Hi-res")}</span
 												>{/if}
 										</div>
 									</div>
@@ -502,7 +491,7 @@
 											<div>{dlgPayload.info.dst.width}×{dlgPayload.info.dst.height} px</div>
 										{/if}
 										{#if dlgPayload.info.dst?.owner}
-											<div>Owner: {dlgPayload.info.dst.owner}</div>
+											<div>{$uiText("ui.copy.owner" /* Owner: {value1} */, "Owner: {value1}", { value1: (dlgPayload.info.dst.owner) })}</div>
 										{/if}
 									</div>
 								</div>
@@ -516,7 +505,7 @@
 				<div
 					class="join join-vertical mt-2 w-full"
 					role="radiogroup"
-					aria-label="Conflict decision"
+					aria-label={$uiText("ui.foldertree.conflict_decision" /* Conflict decision */, "Conflict decision")}
 				>
 					<label
 						class="join-item btn btn-outline btn-sm conflict-choice justify-start gap-2 hover:text-base-content/80"
@@ -530,8 +519,8 @@
 							bind:group={choice}
 						/>
 						<span
-							><span class="opacity-80">Keep source</span>
-							<span class="opacity-30">— Replace the file in destination.</span></span
+							><span class="opacity-80">{$uiText("ui.foldertree.keep_source" /* Keep source */, "Keep source")}</span>
+							<span class="opacity-30">{$uiText("ui.foldertree.replace_the_file_in_destination" /* — Replace the file in destination. */, "— Replace the file in destination.")}</span></span
 						>
 					</label>
 					<label
@@ -546,8 +535,8 @@
 							bind:group={choice}
 						/>
 						<span
-							><span class="opacity-80">Keep destination</span>
-							<span class="opacity-30">— Skip copying this file.</span></span
+							><span class="opacity-80">{$uiText("ui.foldertree.keep_destination" /* Keep destination */, "Keep destination")}</span>
+							<span class="opacity-30">{$uiText("ui.foldertree.skip_copying_this_file" /* — Skip copying this file. */, "— Skip copying this file.")}</span></span
 						>
 					</label>
 					<label
@@ -562,8 +551,8 @@
 							bind:group={choice}
 						/>
 						<span
-							><span class="opacity-80">Keep both</span>
-							<span class="opacity-30">— New file will be named <code>{keepBothName}</code>.</span
+							><span class="opacity-80">{$uiText("ui.foldertree.keep_both" /* Keep both */, "Keep both")}</span>
+							<span class="opacity-30">{$uiText("ui.foldertree.new_file_will_be_named" /* — New file will be named */, "— New file will be named")} <code>{keepBothName}</code>.</span
 							></span
 						>
 					</label>
@@ -578,21 +567,21 @@
 							value="rename"
 							bind:group={choice}
 						/>
-						<span><span class="opacity-80">Rename source…</span></span>
+						<span><span class="opacity-80">{$uiText("ui.foldertree.rename_source" /* Rename source… */, "Rename source…")}</span></span>
 					</label>
 				</div>
 			{/if}
 
 			<div class="mt-2 px-px" style="min-height: 4rem;">
 				{#if choice === 'rename' || dlgPayload.info.showOnlyRename}
-					<div class="text-sm mb-2 opacity-70">{dlgPayload.info.inputLabel || 'New name'}</div>
+					<div class="text-sm mb-2 opacity-70">{dlgPayload.info.inputLabel || $uiText("ui.foldertree.new_name_2" /* New name */, "New name")}</div>
 					<input
 						id="conflict-rename"
 						class="input input-sm w-full"
 						style="border: 0px solid oklch(var(--b3) / 1);"
 						bind:value={renameValue}
 						bind:this={renameInputElement}
-						placeholder="Enter a new file name"
+						placeholder={$uiText("ui.foldertree.enter_a_new_file_name" /* Enter a new file name */, "Enter a new file name")}
 						onkeydown={(e) => {
 							if (e.key === 'Enter' && renameValue.trim()) {
 								e.preventDefault();
@@ -604,13 +593,13 @@
 			</div>
 
 			<div class="modal-action">
-				<button class="btn btn-sm" onclick={cancel}>Cancel</button>
+				<button class="btn btn-sm" onclick={cancel}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button
 					class="btn btn-sm btn-primary"
 					disabled={!choice ||
 						(choice === 'rename' && !renameValue.trim()) ||
 						(dlgPayload.info.showOnlyRename && !renameValue.trim())}
-					onclick={submit}>{dlgPayload.info.showOnlyRename ? 'Rename & Paste' : 'Continue'}</button
+					onclick={submit}>{dlgPayload.info.showOnlyRename ? $uiText("ui.foldertree.rename_paste" /* Rename & Paste */, "Rename & Paste") : $uiText("ui.foldertree.continue" /* Continue */, "Continue")}</button
 				>
 			</div>
 		</div>
@@ -618,7 +607,7 @@
 			class="modal-backdrop"
 			type="button"
 			onclick={cancel}
-			aria-label="Close conflict dialog"
+			aria-label={$uiText("ui.foldertree.close_conflict_dialog" /* Close conflict dialog */, "Close conflict dialog")}
 		></button>
 	</div>
 {/if}

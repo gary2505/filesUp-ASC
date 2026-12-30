@@ -35,6 +35,9 @@
   Summary: Draggable properties dialog with cache-first folder size calculation, metadata display, and attribute editing for files/folders in P2 details view.
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { invoke } from '@tauri-apps/api/core';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { llog } from '$lib/system/logging/llog';
@@ -214,7 +217,7 @@
 			errMsg.includes('no such file')
 		) {
 			folderNotFound = true;
-			error = `The folder "${name}" is no longer at this location.`;
+			error = uiMessage("ui.copy.the_folder_is_no_longer_at_this_location" /* The folder "{value1}" is no longer at this location. */, "The folder \"{value1}\" is no longer at this location.", { value1: (name) });
 		}
 	} });
 
@@ -356,7 +359,7 @@
 					errMsg.includes('No such file')
 				) {
 					folderNotFound = true;
-					error = `The folder "${name}" is no longer at this location.`;
+					error = uiMessage("ui.copy.the_folder_is_no_longer_at_this_location" /* The folder "{value1}" is no longer at this location. */, "The folder \"{value1}\" is no longer at this location.", { value1: (name) });
 					loading = false;
 					return;
 				}
@@ -387,7 +390,7 @@
 				});
 			} catch (err: any) {
 				console.error('[Properties] ❌ Failed to load file metadata:', err, { path });
-				error = err?.message || 'Failed to load properties';
+				error = appNativeMessage(err?.message) || uiMessage("ui.copy.failed_to_load_properties" /* Failed to load properties */, "Failed to load properties");
 			} finally {
 				loading = false;
 			}
@@ -742,7 +745,7 @@
 	<button
 		class="fixed inset-0 z-[72] bg-transparent border-0 p-0 cursor-default"
 		onclick={close}
-		aria-label="Close dialog"
+		aria-label={$uiText("ui.foldertree.close_dialog" /* Close dialog */, "Close dialog")}
 		type="button"
 	></button>
 
@@ -765,7 +768,7 @@
 			<div
 				class="flex items-center gap-3 flex-1 min-w-0 cursor-grab select-none"
 				onmousedown={handleMouseDown}
-				aria-label="Drag to move dialog"
+				aria-label={$uiText("ui.foldertree.drag_to_move_dialog" /* Drag to move dialog */, "Drag to move dialog")}
 				role="presentation"
 			>
 				<span class="text-4xl">{getIcon()}</span>
@@ -778,7 +781,7 @@
 			<button
 				class="btn btn-ghost btn-sm btn-circle"
 				onclick={close}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 				type="button"
 			>
 				✕
@@ -790,7 +793,7 @@
 			{#if loading && !isDirectory}
 				<div class="flex items-center justify-center py-8">
 					<span class="loading loading-spinner loading-md"></span>
-					<span class="ml-3 text-sm text-base-content/60">Loading properties...</span>
+					<span class="ml-3 text-sm text-base-content/60">{$uiText("ui.foldertree.loading_properties" /* Loading properties... */, "Loading properties...")}</span>
 				</div>
 			{:else if error}
 				<div class="alert {folderNotFound ? 'alert-warning' : 'alert-error'}">
@@ -802,7 +805,7 @@
 					<!-- Name -->
 					<div class="flex flex-col gap-1">
 						<div class="flex gap-2 items-center">
-							<span class="font-semibold min-w-[80px]">Name:</span>
+							<span class="font-semibold min-w-[80px]">{$uiText("ui.foldertree.name" /* Name: */, "Name:")}</span>
 
 							{#if isEditingName}
 								<input
@@ -813,17 +816,17 @@
 								/>
 
 								<button class="btn btn-xs btn-primary ml-2" type="button" onclick={submitRename}>
-									OK
+									{$uiText("ui.common.ok", "OK")}
 								</button>
 
 								<button class="btn btn-xs btn-ghost ml-1" type="button" onclick={cancelEditName}>
-									Cancel
+									{$uiText("recent.cancel", "Cancel")}
 								</button>
 							{:else}
 								<span class="flex-1 select-text break-all">{name}</span>
 
 								<button class="btn btn-xs btn-ghost ml-2" type="button" onclick={startEditName}>
-									Edit
+									{$uiText("menu.edit", "Edit")}
 								</button>
 							{/if}
 						</div>
@@ -852,15 +855,15 @@
 
 					<!-- Type -->
 					<div class="flex gap-2">
-						<span class="font-semibold min-w-[80px]">Type:</span>
+						<span class="font-semibold min-w-[80px]">{$uiText("ui.foldertree.type" /* Type: */, "Type:")}</span>
 						<span class="select-text"
-							>{isDirectory ? 'File Folder' : name.split('.').pop()?.toUpperCase() || 'File'}</span
+							>{isDirectory ? $uiText("ui.copy.file_folder" /* File Folder */, "File Folder") : name.split('.').pop()?.toUpperCase() || $uiText("ui.copy.file" /* File */, "File")}</span
 						>
 					</div>
 
 					<!-- Location -->
 					<div class="flex gap-2">
-						<span class="font-semibold min-w-[80px]">Location:</span>
+						<span class="font-semibold min-w-[80px]">{$uiText("ui.foldertree.location" /* Location: */, "Location:")}</span>
 						<span class="break-all flex-1 select-text"
 							>{path.split(/[\\/]/).slice(0, -1).join('/')}</span
 						>
@@ -869,35 +872,35 @@
 					<!-- Contains (for folders) -->
 					{#if isDirectory}
 						<div class="flex gap-2 items-center">
-							<span class="font-semibold min-w-[80px]">Contains:</span>
+							<span class="font-semibold min-w-[80px]">{$uiText("ui.foldertree.contains" /* Contains: */, "Contains:")}</span>
 							{#if cachedFolderStats}
 								<span class="select-text">
 									{cachedFolderStats.file_count}
-									{cachedFolderStats.file_count === 1 ? 'File' : 'Files'},
+									{cachedFolderStats.file_count === 1 ? $uiText("ui.copy.file" /* File */, "File") : $uiText("ui.settings.group.5.name" /* Files */, "Files")},
 									{cachedFolderStats.folder_count}
-									{cachedFolderStats.folder_count === 1 ? 'Folder' : 'Folders'}
+									{cachedFolderStats.folder_count === 1 ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.folders" /* Folders */, "Folders")}
 								</span>
 								<button
 									class="btn btn-ghost btn-xs opacity-60 hover:opacity-100"
 									onclick={forceRescan}
 									disabled={folderLoading}
-									title="Recalculate folder size (ignoring cache)"
+									title={$uiText("ui.foldertree.recalculate_folder_size_ignoring_cache" /* Recalculate folder size (ignoring cache) */, "Recalculate folder size (ignoring cache)")}
 								>
 									🔄
 								</button>
 								{#if cacheStatus === 'cached'}
-									<span class="badge badge-xs badge-ghost opacity-60">Cached</span>
+									<span class="badge badge-xs badge-ghost opacity-60">{$uiText("ui.foldertree.cached" /* Cached */, "Cached")}</span>
 								{:else if cacheStatus === 'scanning'}
 									<span class="loading loading-spinner loading-xs opacity-60"></span>
 								{:else if cacheStatus === 'completed'}
-									<span class="text-success text-xs">✓ Completed</span>
+									<span class="text-success text-xs">{$uiText("ui.foldertree.completed" /* ✓ Completed */, "✓ Completed")}</span>
 								{:else if cacheStatus === 'current'}
 									<span class="text-success text-xs opacity-60">✓</span>
 								{/if}
 							{:else if folderLoading}
 								<span class="text-base-content/60">
 									<span class="loading loading-spinner loading-xs mr-1"></span>
-									Calculating...
+									{$uiText("ui.foldertree.calculating" /* Calculating... */, "Calculating...")}
 								</span>
 							{:else}
 								<span>—</span>
@@ -907,7 +910,7 @@
 
 					<!-- Size -->
 					<div class="flex gap-2 items-center">
-						<span class="font-semibold min-w-[80px]">Size:</span>
+						<span class="font-semibold min-w-[80px]">{$uiText("ui.foldertree.size" /* Size: */, "Size:")}</span>
 						{#if isDirectory && cachedFolderStats}
 							<span class="select-text">{formatBytes(cachedFolderStats.size_bytes)}</span>
 						{:else if fileStats}
@@ -919,8 +922,8 @@
 						<!-- Button for more data -->
 						<button
 							class="btn btn-ghost btn-xs"
-							aria-label="More data"
-							title="More data"
+							aria-label={$uiText("ui.foldertree.more_data" /* More data */, "More data")}
+							title={$uiText("ui.foldertree.more_data" /* More data */, "More data")}
 							onclick={toggleMoreData}
 							type="button"
 						>
@@ -947,17 +950,17 @@
 							class="ml-[88px] space-y-1 text-xs text-base-content/70 bg-base-200 p-2 rounded select-text"
 						>
 							{#if isDirectory && cachedFolderStats}
-								<div>Size: {formatBytesLong(cachedFolderStats.size_bytes)}</div>
-								<div>Size on disk: {formatBytesLong(cachedFolderStats.size_on_disk_bytes)}</div>
+								<div>{$uiText("ui.copy.size_3" /* Size: {value1} */, "Size: {value1}", { value1: (formatBytesLong(cachedFolderStats.size_bytes)) })}</div>
+								<div>{$uiText("ui.copy.size_on_disk" /* Size on disk: {value1} */, "Size on disk: {value1}", { value1: (formatBytesLong(cachedFolderStats.size_on_disk_bytes)) })}</div>
 								{#if cachedFolderStats.max_depth > 0}
 									<div>
-										Max depth: {cachedFolderStats.max_depth} level{cachedFolderStats.max_depth !== 1
+										{$uiText("ui.copy.max_depth_level" /* Max depth: {value1} level{value2} */, "Max depth: {value1} level{value2}", { value1: (cachedFolderStats.max_depth), value2: (cachedFolderStats.max_depth !== 1
 											? 's'
-											: ''}
+											: '') })}
 									</div>
 								{/if}
 							{:else if fileStats}
-								<div>Size: {formatBytesLong(fileStats.size)}</div>
+								<div>{$uiText("ui.copy.size_3" /* Size: {value1} */, "Size: {value1}", { value1: (formatBytesLong(fileStats.size)) })}</div>
 							{/if}
 						</div>
 					{/if}
@@ -968,7 +971,7 @@
 				<!-- Dates (always visible) -->
 				<div class="space-y-2 text-sm select-text">
 					<div>
-						<div class="font-semibold mb-1">Created:</div>
+						<div class="font-semibold mb-1">{$uiText("ui.foldertree.created" /* Created: */, "Created:")}</div>
 						<div class="text-xs text-base-content/80 select-text">
 							{#if fileStats?.created}
 								{formatDate(fileStats.created, true)}
@@ -979,7 +982,7 @@
 					</div>
 
 					<div>
-						<div class="font-semibold mb-1">Modified:</div>
+						<div class="font-semibold mb-1">{$uiText("ui.foldertree.modified" /* Modified: */, "Modified:")}</div>
 						<div class="text-xs text-base-content/80 select-text">
 							{#if fileStats?.modified}
 								{formatDate(fileStats.modified, true)}
@@ -991,7 +994,7 @@
 
 					{#if isWindows}
 						<div>
-							<div class="font-semibold mb-1">Accessed:</div>
+							<div class="font-semibold mb-1">{$uiText("ui.foldertree.accessed" /* Accessed: */, "Accessed:")}</div>
 							<div class="text-xs text-base-content/80 select-text">
 								{#if fileStats?.accessed}
 									{formatDate(fileStats.accessed, true)}
@@ -1007,7 +1010,7 @@
 
 				<!-- Attributes -->
 				<div>
-					<div class="font-semibold text-sm mb-2">Attributes:</div>
+					<div class="font-semibold text-sm mb-2">{$uiText("ui.foldertree.attributes" /* Attributes: */, "Attributes:")}</div>
 					<div class="space-y-1">
 						<!-- Read-only: ONLY for files (not folders), all OS -->
 						{#if !isDirectory}
@@ -1017,21 +1020,21 @@
 									bind:checked={editableReadonly}
 									class="checkbox checkbox-sm"
 								/>
-								<span class="text-sm">Read-only</span>
+								<span class="text-sm">{$uiText("ui.foldertree.read_only" /* Read-only */, "Read-only")}</span>
 							</label>
 						{/if}
 
 						<!-- Hidden: for both files and folders -->
 						<label class="flex items-center gap-2 cursor-pointer">
 							<input type="checkbox" bind:checked={editableHidden} class="checkbox checkbox-sm" />
-							<span class="text-sm">Hidden</span>
+							<span class="text-sm">{$uiText("ui.foldertree.hidden" /* Hidden */, "Hidden")}</span>
 						</label>
 
 						<!-- System: read-only display if present -->
 						{#if fileStats?.isSystem}
 							<label class="flex items-center gap-2 cursor-pointer opacity-60">
 								<input type="checkbox" checked={true} disabled class="checkbox checkbox-sm" />
-								<span class="text-sm">System</span>
+								<span class="text-sm">{$uiText("system.system", "System")}</span>
 							</label>
 						{/if}
 					</div>
@@ -1050,13 +1053,13 @@
 			{#if folderNotFound}
 				<!-- Show Refresh button when folder doesn't exist -->
 				<button class="btn btn-primary btn-sm" onclick={handleRefreshFolderTree}>
-					🔄 Refresh Folder Tree
+					{$uiText("ui.foldertree.refresh_folder_tree" /* 🔄 Refresh Folder Tree */, "🔄 Refresh Folder Tree")}
 				</button>
 			{:else}
 				<!-- Normal action buttons -->
-				<button class="btn btn-sm" onclick={handleCancel}>Cancel</button>
-				<button class="btn btn-sm" onclick={handleApply} disabled={!hasChanges}> Apply </button>
-				<button class="btn btn-primary btn-sm" onclick={close}>OK</button>
+				<button class="btn btn-sm" onclick={handleCancel}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="btn btn-sm" onclick={handleApply} disabled={!hasChanges}> {$uiText("gs.recent.customApply", "Apply")} </button>
+				<button class="btn btn-primary btn-sm" onclick={close}>{$uiText("ui.common.ok", "OK")}</button>
 			{/if}
 		</div>
 	</div>

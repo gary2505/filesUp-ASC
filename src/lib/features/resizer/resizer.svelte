@@ -1,10 +1,23 @@
+<script module lang="ts">
+	export type ResizedPanels = { previous: HTMLElement; next: HTMLElement };
+</script>
+
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, untrack } from 'svelte';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
-	import { onDocument, DisposableBin } from '$lib/shared/eventRegistry';
+	import { onDocument, onWindow, DisposableBin } from '$lib/shared/eventRegistry';
 	import { resizeActivity } from '$lib/features/resizer/resize-activity';
 
-	let { direction = 'vertical' }: { direction?: 'vertical' | 'horizontal' } = $props();
+	let {
+		direction = 'vertical',
+		onresizestart,
+		onresizeend
+	}: {
+		direction?: 'vertical' | 'horizontal';
+		onresizestart?: () => void;
+		onresizeend?: (panels: ResizedPanels | null) => void;
+	} = $props();
 
 	// Create logger for this component
 	const log = createDebugLogger('Resizer');
@@ -13,6 +26,7 @@
 	untrack(() => log.debug(SCOPE, 'init', 'Resizer loading', { direction }));
 
 	let isResizing = $state(false);
+	let didResize = false;
 	let resizer: HTMLElement;
 	let startX = 0;
 	let startY = 0;
@@ -23,6 +37,7 @@
 
 	// ✅ Cache constraints AND widths at resize start (avoid ALL DOM reads)
 	let cachedState: {
+		panels: ResizedPanels;
 		prevMin: number;
 		prevMax: number;
 		nextMin: number;
@@ -30,6 +45,14 @@
 		prevWidth: number;
 		nextWidth: number;
 	} | null = null;
+
+	function getResizePanels(): ResizedPanels | null {
+		let previous = resizer.previousElementSibling;
+		let next = resizer.nextElementSibling;
+		while (previous && !previous.getClientRects().length) previous = previous.previousElementSibling;
+		while (next && !next.getClientRects().length) next = next.nextElementSibling;
+		return previous instanceof HTMLElement && next instanceof HTMLElement ? { previous, next } : null;
+	}
 
 	// ✅ Cleanup on component unmount
 	onDestroy(() => {
@@ -44,9 +67,14 @@
 		}
 		document.body.style.cursor = '';
 		document.body.style.userSelect = '';
+		if (isResizing) onresizeend?.(null);
 	});
 
 	function startResize(e: MouseEvent) {
+		if (e.button !== 0) return;
+		const panels = getResizePanels();
+		if (!panels) return;
+
 		// ✅ Clean up any existing listeners first
 		if (bin) {
 			log.debug(SCOPE, 'resize', 'Disposing previous bin before starting new resize');
@@ -54,29 +82,30 @@
 		}
 
 		isResizing = true;
+		didResize = false;
+		onresizestart?.();
 		startX = e.clientX;
 		startY = e.clientY;
 
 		// ✅ Cache constraints AND initial widths ONCE at start (zero DOM reads during resize!)
-		const prevSibling = resizer.previousElementSibling as HTMLElement;
-		const nextSibling = resizer.nextElementSibling as HTMLElement;
-		if (prevSibling && nextSibling) {
-			const prevStyle = getComputedStyle(prevSibling);
-			const nextStyle = getComputedStyle(nextSibling);
-			cachedState = {
-				prevMin: parseInt(prevStyle.minWidth) || 200,
-				prevMax: parseInt(prevStyle.maxWidth) || 9999,
-				nextMin: parseInt(nextStyle.minWidth) || 200,
-				nextMax: parseInt(nextStyle.maxWidth) || 9999,
-				prevWidth: prevSibling.offsetWidth,
-				nextWidth: nextSibling.offsetWidth
-			};
-		}
+		const { previous, next } = panels;
+		const prevStyle = getComputedStyle(previous);
+		const nextStyle = getComputedStyle(next);
+		cachedState = {
+			panels,
+			prevMin: parseInt(prevStyle.minWidth) || 200,
+			prevMax: parseInt(prevStyle.maxWidth) || 9999,
+			nextMin: parseInt(nextStyle.minWidth) || 200,
+			nextMax: parseInt(nextStyle.maxWidth) || 9999,
+			prevWidth: previous.offsetWidth,
+			nextWidth: next.offsetWidth
+		};
 
 		// ✅ Use event registry to prevent leaks + throttle with RAF
 		bin = new DisposableBin();
 		bin.add(onDocument('mousemove', scheduleResize, { ns: 'Resizer:mousemove' }));
 		bin.add(onDocument('mouseup', stopResize, { ns: 'Resizer:mouseup' }));
+		bin.add(onWindow('blur', stopResize, { ns: 'Resizer:blur' }));
 
 		document.body.style.cursor = direction === 'vertical' ? 'col-resize' : 'row-resize';
 		document.body.style.userSelect = 'none';
@@ -110,10 +139,9 @@
 
 		if (direction === 'vertical') {
 			const deltaX = lastClientX - startX;
-			const prevSibling = resizer.previousElementSibling as HTMLElement;
-			const nextSibling = resizer.nextElementSibling as HTMLElement;
+			const { previous: prevSibling, next: nextSibling } = cachedState.panels;
 
-			if (prevSibling && nextSibling && deltaX !== 0) {
+			if (deltaX !== 0 || didResize) {
 				// ✅ Calculate new widths from cached state + total delta (no DOM reads!)
 				const newPrevWidth = cachedState.prevWidth + deltaX;
 				const newNextWidth = cachedState.nextWidth - deltaX;
@@ -128,6 +156,7 @@
 					// ✅ Apply styles (write-only, no reads = fast!)
 					prevSibling.style.flex = `0 0 ${newPrevWidth}px`;
 					nextSibling.style.flex = `0 0 ${newNextWidth}px`;
+					didResize = true;
 				}
 			}
 		} else {
@@ -138,14 +167,15 @@
 	}
 
 	function stopResize() {
-		isResizing = false;
-		cachedState = null; // ✅ Clear cache
-
-		// ✅ Cancel any pending animation frame
+		// Apply a queued move before reporting the final widths.
 		if (rafId !== null) {
 			cancelAnimationFrame(rafId);
 			rafId = null;
+			performResize();
 		}
+		const panels = didResize ? cachedState?.panels ?? null : null;
+		isResizing = false;
+		cachedState = null;
 
 		// ✅ Dispose event listeners using registry
 		if (bin) {
@@ -155,9 +185,11 @@
 
 		document.body.style.cursor = '';
 		document.body.style.userSelect = '';
+		onresizeend?.(panels);
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
+		if (isResizing) return;
 		if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
 			e.preventDefault();
 			const delta = e.key === 'ArrowLeft' ? -10 : 10;
@@ -172,8 +204,9 @@
 		if (!container) return;
 
 		if (direction === 'vertical') {
-			const prevSibling = resizer.previousElementSibling as HTMLElement;
-			const nextSibling = resizer.nextElementSibling as HTMLElement;
+			const panels = getResizePanels();
+			if (!panels) return;
+			const { previous: prevSibling, next: nextSibling } = panels;
 
 			log.debug(SCOPE, 'keyboard', 'Keyboard resize', { deltaX, deltaY });
 
@@ -208,6 +241,7 @@
 						prevWidth: newPrevWidth,
 						nextWidth: newNextWidth
 					});
+					onresizeend?.(panels);
 				} else {
 					log.debug(SCOPE, 'keyboard', 'Keyboard resize blocked by constraints');
 				}
@@ -223,7 +257,7 @@
 		: ''}"
 	onmousedown={startResize}
 	onkeydown={handleKeyDown}
-	aria-label={direction === 'vertical' ? 'Resize panels horizontally' : 'Resize panels vertically'}
+	aria-label={direction === 'vertical' ? $uiText("ui.copy.resize_panels_horizontally" /* Resize panels horizontally */, "Resize panels horizontally") : $uiText("ui.copy.resize_panels_vertically" /* Resize panels vertically */, "Resize panels vertically")}
 >
 	{#if direction === 'vertical'}
 		<div class="resize-handle-vertical"></div>

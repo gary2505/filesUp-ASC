@@ -11,10 +11,14 @@ function extOf(name: string) {
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
+function nameSortValue({ isDrive, item }: TreeNode): string {
+	return isDrive && /^[a-z]:[\\/]?$/i.test(item.path) ? item.path.slice(0, 2) : item.name;
+}
+
 function cmp(a: TreeNode, b: TreeNode, key: SortKey): number {
 	switch (key) {
 		case 'name':
-			return collator.compare(a.item.name, b.item.name);
+			return collator.compare(nameSortValue(a), nameSortValue(b));
 		case 'type':
 			return collator.compare(extOf(a.item.name), extOf(b.item.name));
 		case 'size': {

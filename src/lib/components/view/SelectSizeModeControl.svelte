@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 
 	let { onchange }: { onchange?: (detail: IconSize) => void; } = $props();
 	import { onMount, onDestroy } from 'svelte';
@@ -11,11 +12,11 @@
 	let bin: DisposableBin | null = null;
 
 	// Size mode options with icons
-	const sizeModes: Array<{ value: IconSize; label: string; icon: string }> = [
-		{ value: 'large', label: 'Large', icon: '🔳' },
-		{ value: 'medium', label: 'Medium', icon: '⬜' },
-		{ value: 'small', label: 'Small', icon: '▫️' }
-	];
+	const sizeModes: Array<{ value: IconSize; label: string; icon: string }> = $derived([
+		{ value: 'large', label: $uiText("ui.components.large" /* Large */, "Large"), icon: '🔳' },
+		{ value: 'medium', label: $uiText("ui.copy.medium" /* Medium */, "Medium"), icon: '⬜' },
+		{ value: 'small', label: $uiText("ui.components.small" /* Small */, "Small"), icon: '▫️' }
+	]);
 
 	let currentSize = $derived(sizeModes.find((size) => size.value === $iconSize) || sizeModes[1]);
 
@@ -70,7 +71,7 @@
 		class="btn btn-sm btn-ghost gap-1 min-h-8 h-8 px-2"
 		class:btn-active={dropdownOpen}
 		onclick={toggleDropdown}
-		aria-label="Select icon size"
+		aria-label={$uiText("ui.components.select_icon_size" /* Select icon size */, "Select icon size")}
 		aria-expanded={dropdownOpen}
 		aria-haspopup="listbox"
 	>
@@ -91,7 +92,7 @@
 		<div
 			class="absolute top-full left-0 mt-1 bg-base-100 border border-base-300 rounded-lg shadow-lg z-50 min-w-32"
 			role="listbox"
-			aria-label="Icon size options"
+			aria-label={$uiText("ui.components.icon_size_options" /* Icon size options */, "Icon size options")}
 		>
 			{#each sizeModes as size}
 				<button

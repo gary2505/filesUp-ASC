@@ -14,9 +14,17 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
+	import { panelVisibilityActions, p2Visible } from '$lib/stores/panelVisibility.store';
 		import PinnedFoldersSection from './PinnedFoldersSection.svelte';
 	import TreeNodeView from '../folderTree/parts/tree-node-view.svelte';
+	import {
+		announceDropFolders,
+		validDropSources,
+		type DropItemsDetail
+	} from '../folderTree/parts/drag-drop';
 	import { isTauriContext } from '$lib/shared/platform';
 	import { getDrives } from '$lib/shared/fs.wrapped';
 	import { invoke } from '@tauri-apps/api/core';
@@ -32,6 +40,7 @@ CRITICAL:
 	import {
 		panelStates,
 		panelStateActions,
+		p1Drives,
 		P1_State
 	} from '$lib/features/sidepanel/side-panel-store';
 	import { activePanel } from '$lib/features/tabs/active-panel-store';
@@ -75,7 +84,7 @@ CRITICAL:
 		dispatchSmartExpand,
 		getTargetName
 	} from '$lib/P1/contextMenu/p1ContextMenu';
-	import { findNodeByPath as findNodeByPathRaw } from '$lib/P1/parts/treeSearch';
+	import { findNodeByPath as findNodeByPathRaw, findNodeByPathCanonical } from '$lib/P1/parts/treeSearch';
 
 	// Delete operations - use same workflow as P2/P3
 	import {
@@ -202,14 +211,13 @@ CRITICAL:
 	// 🔄 Save pinnedExpanded / thisPcExpanded state when it changes
 	$effect(() => {
 		if (pinnedExpanded !== undefined) {
-			const sessionModule = import('$lib/system/operations/session-restore');
-			sessionModule
-				.then(({ sessionActions }) => {
+			queueMicrotask(() => {
+				try {
 					sessionActions.updatePanelState('P1', { pinnedExpanded, thisPcExpanded });
-				})
-				.catch((err) =>
-					log.warn(SCOPE, 'save.pinned', 'Failed to save pinnedExpanded', { error: err })
-				);
+				} catch (error) {
+					log.warn(SCOPE, 'save.pinned', 'Failed to save pinnedExpanded', { error });
+				}
+			});
 		}
 	});
 
@@ -677,9 +685,8 @@ CRITICAL:
 		const handleDeleteKey = async (event: KeyboardEvent) => {
 			if (event.key !== 'Delete') return;
 
-			// Only handle if P1 is the active selection panel
-			const state = globalSelection.getState();
-			if (state.activeSelectionPanel !== 'P1') return;
+			// Only handle if P1 is the focused panel
+			if (activePanel.get().currentPanelFocus !== 'P1') return;
 
 			const paths = getP1SelectionPaths();
 			if (paths.length === 0) return;
@@ -734,8 +741,8 @@ CRITICAL:
 
 		// 🗑️ Clipboard menu delete handler
 		const handleClipboardMenuDelete = async (e: Event) => {
-			const state = globalSelection.getState();
-			if (state.activeSelectionPanel !== 'P1') return;
+			// Only handle if P1 is the focused panel
+			if (activePanel.get().currentPanelFocus !== 'P1') return;
 
 			const paths = getP1SelectionPaths();
 			if (paths.length === 0) return;
@@ -770,6 +777,42 @@ CRITICAL:
 			});
 		};
 
+		// 🔍 SEARCH: "P1 watcher refresh" - external (Explorer) changes update expanded tree rows in place.
+		// CRITICAL for next agent:
+		// 1) Only source 'watcher' events (dispatched by fsWatcher.ts) are handled — app-internal
+		//    flows already update P1 optimistically, so reacting to their refresh events would
+		//    double-refresh the tree.
+		// 2) refreshNodeChildren() busts P1's local childrenCache before re-listing; without that
+		//    the cache would just restore the stale children.
+		// 3) filesup:folder-deleted removes the row entirely (the folder itself vanished).
+		const handleWatcherFoldersChanged = (e: Event) => {
+			const detail = (e as CustomEvent<{ folders: string[]; source?: string }>).detail;
+			if (detail?.source !== 'watcher') return;
+			for (const folder of detail.folders ?? []) {
+				// Canonical-only lookup: covers exact matches too and stays quiet
+				// (findNodeByPath logs the whole node list per call — too loud for events).
+				// Working with node.item.path keeps the childrenCache key and the loader
+				// on the same string the tree was built with.
+				const node = findNodeByPathCanonical(treeNodes, folder);
+				if (node?.expanded) {
+					void refreshNodeChildren(node.item.path);
+				}
+			}
+		};
+		const handleWatcherFolderDeleted = (e: Event) => {
+			const detail = (e as CustomEvent<{ folders: string[]; source?: string }>).detail;
+			if (detail?.source !== 'watcher') return;
+			for (const folder of detail.folders ?? []) {
+				const node = findNodeByPathCanonical(treeNodes, folder);
+				const canonical = node ? node.item.path : folder;
+				childrenCache.delete(canonical);
+				childrenCache.delete(folder);
+				removeNodeByPath(canonical);
+			}
+		};
+
+		window.addEventListener('filesup:refresh-folders', handleWatcherFoldersChanged);
+		window.addEventListener('filesup:folder-deleted', handleWatcherFolderDeleted);
 		window.addEventListener('filesup:item-renamed', handleItemRenamed);
 		window.addEventListener('keydown', handleDeleteKey, true);
 		window.addEventListener('filesup:clipboard-copy', handleClipboardMenuCopy);
@@ -780,6 +823,8 @@ CRITICAL:
 
 		return () => {
 			unsubscribeSelection();
+			window.removeEventListener('filesup:refresh-folders', handleWatcherFoldersChanged);
+			window.removeEventListener('filesup:folder-deleted', handleWatcherFolderDeleted);
 			window.removeEventListener('filesup:item-renamed', handleItemRenamed);
 			window.removeEventListener('p1:pinnedExpandedRestored', handlePinnedExpandedRestored);
 			window.removeEventListener('keydown', handleDeleteKey, true);
@@ -992,6 +1037,7 @@ CRITICAL:
 
 		try {
 			const generation = ++driveBuildGeneration;
+			p1Drives.set(drives);
 			console.log('🚀 [INIT] Creating TreeNodes from drives...');
 			const allDriveNodes = drives
 				.filter((d: any) => d && d.path && d.name)
@@ -1905,6 +1951,24 @@ CRITICAL:
 		await loadDrivesOnce();
 	}
 
+	// Drag-and-drop onto a P1 folder (tree node or pinned row): move/copy, then reload the
+	// expanded nodes that changed and tell P2/P3 which folders changed
+	async function handleP1DropItems(detail: DropItemsDetail) {
+		const sources = validDropSources(detail.sourcePaths, detail.targetPath, detail.operation);
+		if (!sources.length) return;
+		try {
+			if (detail.operation === 'move') await fileOps.movePaths(sources, detail.targetPath);
+			else await fileOps.copyPaths(sources, detail.targetPath);
+		} catch (error: any) {
+			log.error(SCOPE, 'drop-items.failed', 'Failed to drop items', { error });
+			notifyHint({ channel: 'snackbar', severity: 'error', messageKey: 'dragdrop.failed' });
+			return;
+		}
+		for (const folder of announceDropFolders({ ...detail, sourcePaths: sources }, 'P1')) {
+			if (findNodeByPath(treeNodes, folder)?.expanded) await refreshNodeChildren(folder);
+		}
+	}
+
 	const handleContextMenuOpen = (detail: { node: TreeNode; x: number; y: number }) => {
 		// 🔍 SEARCH: "right-click selection P1" - select item before opening context menu (Windows Explorer behavior)
 		const targetPath = detail.node?.item?.path;
@@ -2724,7 +2788,32 @@ CRITICAL:
 		panelStateActions.setSelectedFolder('P1', path, 'folder');
 		log.debug(SCOPE, 'pinned', 'Pinned folder selected', { path, name });
 	}
+
+	function closePanel() {
+		panelVisibilityActions.hideP1();
+		const { currentPanelFocus, isP3Open } = activePanel.get();
+		if (currentPanelFocus === 'P1') {
+			activePanel.setFocus(!$p2Visible && isP3Open ? 'P3' : 'P2');
+		}
+	}
 </script>
+
+<!-- Section chevron (Pinned / This PC headers) — same glyph, size, color and hover as the drive rows'
+     chevron in folderTree/parts/expand-button.svelte -->
+{#snippet sectionChevron(expanded: boolean)}
+	<svg
+		class="chevron-icon"
+		class:expanded
+		width="12"
+		height="12"
+		viewBox="0 0 24 24"
+		fill="none"
+		stroke="currentColor"
+		aria-hidden="true"
+	>
+		<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+	</svg>
+{/snippet}
 
 <section class="mypc-panel" data-testid="mypc-panel-root">
 	<div
@@ -2736,35 +2825,20 @@ CRITICAL:
 		bind:this={panelRoot}
 	>
 		{#if !showFiles}
-			<section class="pinned-block" aria-label="Pinned folders" data-testid="pinned-block">
+			<section class="pinned-block" aria-label={$uiText("ui.p1.pinned_folders" /* Pinned folders */, "Pinned folders")} data-testid="pinned-block">
 				<!-- Pinned header with chevron toggle -->
 				<div class="pinned-header">
 					<button
 						type="button"
 						class="chevron-button"
 						onclick={() => (pinnedExpanded = !pinnedExpanded)}
-						aria-label={pinnedExpanded ? 'Collapse pinned folders' : 'Expand pinned folders'}
+						aria-label={pinnedExpanded ? $uiText("ui.copy.collapse_pinned_folders" /* Collapse pinned folders */, "Collapse pinned folders") : $uiText("ui.copy.expand_pinned_folders" /* Expand pinned folders */, "Expand pinned folders")}
 						aria-expanded={pinnedExpanded}
 					>
-						<svg class="chevron-icon" viewBox="0 0 20 20" fill="currentColor">
-							{#if pinnedExpanded}
-								<!-- Expanded: v chevron -->
-								<path
-									fill-rule="evenodd"
-									d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-									clip-rule="evenodd"
-								/>
-							{:else}
-								<!-- Collapsed: > chevron -->
-								<path
-									fill-rule="evenodd"
-									d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-									clip-rule="evenodd"
-								/>
-							{/if}
-						</svg>
+						{@render sectionChevron(pinnedExpanded)}
 					</button>
-					<h4 class="section-title">Pinned</h4>
+					<h4 class="section-title">{$uiText("ui.p1.pinned" /* Pinned */, "Pinned")}</h4>
+					<PanelCloseButton class="ml-auto" onclick={closePanel} />
 				</div>
 
 				{#if pinnedExpanded}
@@ -2772,53 +2846,37 @@ CRITICAL:
 						bind:this={pinnedSectionRef}
 						onpinnedFolderSelected={onPinnedFolderSelected}
 						onpinnedContextMenu={handlePinnedContextMenu}
+							onpinnedDrop={handleP1DropItems}
 					/>
 				{/if}
 			</section>
 
 			<!-- This PC section: groups the drive list -->
-			<section class="pinned-block" aria-label="This PC drives" data-testid="thispc-block">
+			<section class="pinned-block" aria-label={$uiText("ui.p1.this_pc_drives" /* This PC drives */, "This PC drives")} data-testid="thispc-block">
 				<div class="pinned-header">
 					<button
 						type="button"
 						class="chevron-button"
 						onclick={() => (thisPcExpanded = !thisPcExpanded)}
-						aria-label={thisPcExpanded ? 'Collapse This PC drives' : 'Expand This PC drives'}
+						aria-label={thisPcExpanded ? $uiText("ui.copy.collapse_this_pc_drives" /* Collapse This PC drives */, "Collapse This PC drives") : $uiText("ui.copy.expand_this_pc_drives" /* Expand This PC drives */, "Expand This PC drives")}
 						aria-expanded={thisPcExpanded}
 					>
-						<svg class="chevron-icon" viewBox="0 0 20 20" fill="currentColor">
-							{#if thisPcExpanded}
-								<!-- Expanded: v chevron -->
-								<path
-									fill-rule="evenodd"
-									d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z"
-									clip-rule="evenodd"
-								/>
-							{:else}
-								<!-- Collapsed: > chevron -->
-								<path
-									fill-rule="evenodd"
-									d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-									clip-rule="evenodd"
-								/>
-							{/if}
-						</svg>
+						{@render sectionChevron(thisPcExpanded)}
 					</button>
+					<!-- Click opens the drive overview in P2 (like a click on a drive row); the chevron collapses/expands -->
 					<button
 						type="button"
 						class="section-title thispc-title"
-						onclick={() => (thisPcExpanded = !thisPcExpanded)}
-						ondblclick={() => navigateToP2('This PC', { source: 'thispc-title' })}
-						aria-expanded={thisPcExpanded}
-						title="Click to collapse/expand · Double-click to open Device and Drives in P2"
+						onclick={() => navigateToP2('This PC', { source: 'thispc-title' })}
+						title={$uiText("ui.p1.open_device_and_drives_disk_usage_in_p2" /* Open Device and Drives (disk usage) in P2 */, "Open Device and Drives (disk usage) in P2")}
 					>
-						This PC
+						{$uiText("ui.p1.this_pc" /* This PC */, "This PC")}
 					</button>
 				</div>
 
 					{#if thisPcExpanded}
 						{#if treeNodes.length === 0}
-							<div class="p-3 text-center text-base-content/50 text-xs">No drive detected</div>
+							<div class="p-3 text-center text-base-content/50 text-xs">{$uiText("ui.common.drive_not_detected", "No drive detected")}</div>
 						{:else}
 							<div class="folder-tree">
 								{#key getTreeKey(treeNodes)}
@@ -2834,6 +2892,7 @@ CRITICAL:
 										ontoggle={handleNewToggle}
 											oninlineAction={handleInlineAction}
 											oncontextmenu={handleContextMenuOpen}
+										ondropItems={handleP1DropItems}
 									/>
 								{/key}
 							</div>
@@ -2927,6 +2986,7 @@ CRITICAL:
 		padding: 8px 6px 6px 6px;
 	}
 
+	/* Same button + glyph as the drive rows' chevron (folderTree/parts/expand-button.svelte) */
 	.chevron-button {
 		display: inline-flex;
 		align-items: center;
@@ -2934,18 +2994,19 @@ CRITICAL:
 		width: 16px;
 		height: 16px;
 		padding: 0;
-		background: none;
+		border-radius: 3px;
+		background: transparent;
 		border: none;
 		cursor: pointer;
-		color: hsl(var(--bc) / 0.6);
+		color: oklch(var(--bc) / 0.7);
 		transition:
-			color 0.15s ease,
+			background-color 150ms ease,
 			transform 0.15s ease;
 		flex-shrink: 0;
 	}
 
 	.chevron-button:hover {
-		color: hsl(var(--bc) / 0.9);
+		background: oklch(var(--b3));
 	}
 
 	.chevron-button:active {
@@ -2956,6 +3017,12 @@ CRITICAL:
 		width: 12px;
 		height: 12px;
 		pointer-events: none;
+		transition: transform 0.2s ease;
+		transform: rotate(0deg); /* Default: pointing right (collapsed) */
+	}
+
+	.chevron-icon.expanded {
+		transform: rotate(90deg); /* Expanded: pointing down */
 	}
 
 	.section-title {
@@ -2967,7 +3034,7 @@ CRITICAL:
 		user-select: none;
 	}
 
-	/* Clickable "This PC" title — click toggles the drive list, double-click opens Device and Drives view in P2 */
+	/* Clickable "This PC" title — click opens the Device and Drives (disk usage) view in P2 */
 	.thispc-title {
 		background: none;
 		border: none;

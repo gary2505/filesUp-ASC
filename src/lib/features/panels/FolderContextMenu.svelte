@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import { invoke } from '@tauri-apps/api/core';
-	import { ConfirmDeleteModal } from '$lib/components';
+	import ConfirmDeleteModal from '$lib/folderTree/dialogs/ConfirmDeleteModal.svelte';
 	import { get } from 'svelte/store';
 	import { appSettings } from '$lib/features/settings/settings-store';
 	import { validateName } from '$lib/services/file-ops.service';
@@ -219,7 +220,7 @@
 				d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
 			/>
 		</svg>
-		Rename
+		{$uiText("ui.common.rename", "Rename")}
 	</button>
 	<button
 		class="menu-item w-full px-3 py-2 text-left hover:bg-base-200 flex items-center gap-2"
@@ -233,7 +234,7 @@
 				d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
 			/>
 		</svg>
-		Copy Path
+		{$uiText("ui.panels.copy_path" /* Copy Path */, "Copy Path")}
 	</button>
 	<button
 		class="menu-item w-full px-3 py-2 text-left hover:bg-base-200 text-error flex items-center gap-2"
@@ -247,7 +248,7 @@
 				d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
 			/>
 		</svg>
-		Delete
+		{$uiText("common.delete", "Delete")}
 	</button>
 </div>
 
@@ -255,24 +256,24 @@
 {#if showCreateDialog}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Create New {createType === 'folder' ? 'Folder' : 'File'}</h3>
+			<h3 class="font-bold text-lg">Create New {createType === 'folder' ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")}</h3>
 			<div class="py-4">
 				<label class="label" for="create-name-input">
-					<span class="label-text">Name:</span>
+					<span class="label-text">{$uiText("ui.panels.name" /* Name: */, "Name:")}</span>
 				</label>
 				<input
 					id="create-name-input"
 					type="text"
-					placeholder="Enter name"
+					placeholder={$uiText("ui.panels.enter_name" /* Enter name */, "Enter name")}
 					class="input input-bordered w-full"
 					bind:value={newName}
 					onkeydown={(e) => e.key === 'Enter' && confirmCreate()}
 				/>
 			</div>
 			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={closeMenu}>Cancel</button>
+				<button class="btn btn-ghost" onclick={closeMenu}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button class="btn btn-primary" onclick={confirmCreate} disabled={!newName.trim()}>
-					Create
+					{$uiText("ui.common.create", "Create")}
 				</button>
 			</div>
 		</div>
@@ -283,7 +284,7 @@
 {#if showInvalidNameDialog}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg text-error">Invalid folder name</h3>
+			<h3 class="font-bold text-lg text-error">{$uiText("ui.panels.invalid_folder_name" /* Invalid folder name */, "Invalid folder name")}</h3>
 			<div class="py-4">
 				<p class="text-base-content">{invalidNameMessage}</p>
 			</div>
@@ -295,7 +296,7 @@
 						showCreateDialog = true;
 					}}
 				>
-					OK
+					{$uiText("ui.common.ok", "OK")}
 				</button>
 			</div>
 		</div>
@@ -306,9 +307,9 @@
 {#if showExistsDialog}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg text-error">A folder with that name already exists.</h3>
+			<h3 class="font-bold text-lg text-error">{$uiText("ui.panels.a_folder_with_that_name_already_exists" /* A folder with that name already exists. */, "A folder with that name already exists.")}</h3>
 			<div class="py-4">
-				<p class="text-base-content">Please choose a different name.</p>
+				<p class="text-base-content">{$uiText("ui.panels.please_choose_a_different_name" /* Please choose a different name. */, "Please choose a different name.")}</p>
 			</div>
 			<div class="modal-action">
 				<button
@@ -318,7 +319,7 @@
 						showCreateDialog = true;
 					}}
 				>
-					OK
+					{$uiText("ui.common.ok", "OK")}
 				</button>
 			</div>
 		</div>
@@ -329,11 +330,11 @@
 {#if showRenameDialog}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">Rename Item</h3>
+			<h3 class="font-bold text-lg">{$uiText("ui.panels.rename_item" /* Rename Item */, "Rename Item")}</h3>
 
 			<div class="py-4">
 				<label class="label" for="rename-name-input">
-					<span class="label-text">New name:</span>
+					<span class="label-text">{$uiText("ui.panels.new_name" /* New name: */, "New name:")}</span>
 				</label>
 				<input
 					id="rename-name-input"
@@ -345,9 +346,9 @@
 			</div>
 
 			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={closeMenu}>Cancel</button>
+				<button class="btn btn-ghost" onclick={closeMenu}>{$uiText("recent.cancel", "Cancel")}</button>
 				<button class="btn btn-primary" onclick={confirmRename} disabled={!newName.trim()}>
-					Rename
+					{$uiText("ui.common.rename", "Rename")}
 				</button>
 			</div>
 		</div>
@@ -361,7 +362,7 @@
 	>
 		{#if selectedItem}
 			<div class="selected-item-info px-3 py-1 text-xs text-base-content/60">
-				Selected: {selectedItem.name ?? selectedItem.path ?? 'Unknown'}
+				Selected: {selectedItem.name ?? selectedItem.path ?? $uiText("ui.copy.unknown" /* Unknown */, "Unknown")}
 			</div>
 			<div class="divider my-1 border-t border-base-300"></div>
 		{/if}
@@ -378,7 +379,7 @@
 						d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
 					/></svg
 				>
-				Rename
+				{$uiText("ui.common.rename", "Rename")}
 			</button>
 			<button
 				class="menu-item w-full px-3 py-2 text-left hover:bg-base-200 flex items-center gap-2"
@@ -392,7 +393,7 @@
 						d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
 					/></svg
 				>
-				Copy Path
+				{$uiText("ui.panels.copy_path" /* Copy Path */, "Copy Path")}
 			</button>
 			<button
 				class="menu-item w-full px-3 py-2 text-left hover:bg-base-200 text-error flex items-center gap-2"
@@ -406,7 +407,7 @@
 						d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
 					/></svg
 				>
-				Delete
+				{$uiText("common.delete", "Delete")}
 			</button>
 		</div>
 	</div>

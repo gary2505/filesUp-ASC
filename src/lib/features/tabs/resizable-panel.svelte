@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { coreModule } from '$lib/settings/registry';
 
@@ -116,7 +117,7 @@
 			onpointerdown={startResize}
 			role="separator"
 			aria-orientation="horizontal"
-			aria-label="Resize panels"
+			aria-label={$uiText("ui.tabs.resize_panels" /* Resize panels */, "Resize panels")}
 		></div>
 		<div class="flex-1 panel overflow-hidden" style="min-height: {minSize}px;">
 			<!-- svelte-ignore slot_element_deprecated -->
@@ -137,7 +138,7 @@
 			onpointerdown={startResize}
 			role="separator"
 			aria-orientation="vertical"
-			aria-label="Resize panels"
+			aria-label={$uiText("ui.tabs.resize_panels" /* Resize panels */, "Resize panels")}
 		></div>
 		<div class="flex-1 panel overflow-hidden" style="min-width: {minSize}px;">
 			<!-- svelte-ignore slot_element_deprecated -->

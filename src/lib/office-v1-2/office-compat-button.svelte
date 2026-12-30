@@ -1,12 +1,19 @@
 <svelte:options runes={false} />
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import Button from '$lib/ui/tpl/button.svelte';
 	import Popup from '$lib/ui/tpl/popup.svelte';
 	import type { Finding } from './office-types';
 
 	/** Compatibility findings the office engine reported for the open document. */
 	export let findings: Finding[] = [];
+	export let originalFindingCount: number;
+	// Search label: Document compatibility (original: {original} current: {current})
+	$: title = $uiText('office.compatibilityCounts', 'Document compatibility (original: {original} current: {current})', {
+		original: originalFindingCount,
+		current: findings.length
+	});
 	/** Popup instance prefix; hosts with several bars pass their own to keep IDs unique. */
 	export let id = 'office-compat';
 	let open = false;
@@ -15,13 +22,13 @@
 	$: hasRisk = findings.some((finding) => finding.kind === 'risk');
 </script>
 
-{#if findings.length}
+{#if originalFindingCount || findings.length}
 	<span class="inline-flex" bind:this={anchor}>
 		<Button
 			id="{id}-button"
 			class="btn-xs btn-ghost rounded-sm px-1.5 {hasRisk ? 'text-warning' : ''}"
-			title="Document compatibility ({findings.length})"
-			aria-label="Document compatibility ({findings.length})"
+			title={title}
+			aria-label={title}
 			aria-haspopup="dialog"
 			onclick={() => (open = true)}
 		>
@@ -42,11 +49,11 @@
 	<Popup
 		id={id}
 		bind:open
-		title="Document compatibility ({findings.length})"
-		description="Features the office engine could not fully map for native preview or editing."
+		title={title}
+		description={$uiText("ui.office_v1_2.features_the_office_engine_could_not_fully_map_for_nat" /* Features the office engine could not fully map for native preview or editing. */, "Features the office engine could not fully map for native preview or editing.")}
 		anchorEl={anchor}
 		placement="above"
-		width="440px"
+		width="540px"
 		maxHeight={360}
 		compact
 	>

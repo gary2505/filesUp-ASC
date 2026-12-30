@@ -5,11 +5,11 @@ LINES: ~80
 USED BY: test_orchestrator.rs
 PURPOSE: Scenario tests for AI agent test harness - verify backend operations via debug bundle logs
 TRIGGER: Called by test_orchestrator when running tests from .ai/test-list/
-EVENT FLOW: test_orchestrator → test_cases::<runner>() → delete_engine/clipboard_engine → debug_bundle::log_event → verify llog.md
+EVENT FLOW: test_orchestrator → test_cases::<runner>() → delete_engine/clipboard_engine → debug_bundle::log_event → verify autotest.md
 FUNCTIONS: delete_engine_delete_to_bin, delete_flow_normal_bin, delete_flow_permanent_checkbox
 CRITICAL:
 - Each test creates/cleans up its own test files
-- Tests verify expected log lines exist in .ai/bundles/llog.md
+- Tests verify expected log lines exist in .ai/bundles/autotest.md
 - Returns Result<(), String> where Err = concise failure reason
 ====================================================================
 */
@@ -17,7 +17,7 @@ CRITICAL:
 use std::fs;
 use std::path::PathBuf;
 
-use crate::debug::debug_bundle;
+use crate::debug_bundle;
 
 // Import delete system tests
 pub use super::delete_system_tests::{
@@ -1463,13 +1463,25 @@ pub fn test_integration_metadata(target_path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Validate the fields consumed by the fu:show-error-modal listener.
+fn check_error_modal(payload: serde_json::Value) -> Result<(), String> {
+    for field in ["title", "message"] {
+        if payload[field].as_str().is_none_or(|text| text.trim().is_empty()) {
+            return Err(format!("Missing error modal {field}"));
+        }
+    }
+    if payload.get("details").is_some_and(|value| !value.is_string()) {
+        return Err("Invalid error modal details".into());
+    }
+    Ok(())
+}
+
 /// Test 67: ERROR PATH - Simple Error Logging
 /// - Create test file
 /// - Log detailed error event
-/// - Emit error to UI via ErrorModal
+/// - Validate the error event payload
 /// - Verify error handling works
-pub fn test_error_permission_denied(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_permission_denied(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path);
     if path.exists() {
@@ -1511,18 +1523,12 @@ Possible reasons:
     debug_bundle::log_event("ErrorTest", "TEST_ERROR_LOGGING", &test_file, "Testing error message display");
     debug_bundle::log_event("ErrorTest", "SIMULATED_PERMISSION_DENIED", &test_file, &error_msg);
     
-    // Emit error to UI via ErrorModal popup dialog
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    // Validate the error event payload
+    check_error_modal(serde_json::json!({
         "title": "Permission Denied",
         "message": error_msg,
         "details": format!("File: {}", test_file.to_string_lossy())
-    }));
-    
-    println!("✅ TEST PASS: Error modal displayed on screen - check UI");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    // Wait 7 seconds so user can read the error message on screen
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     
     fs::remove_dir_all(&path).map_err(|e| format!("cleanup: {e}"))?;
     Ok(())
@@ -1531,8 +1537,7 @@ Possible reasons:
 /// Test 70: ERROR PATH - Clipboard Empty
 /// - Try to paste when clipboard is empty
 /// - Show user-friendly error message
-pub fn test_error_clipboard_empty(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_clipboard_empty(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"Cannot paste: The clipboard is empty.
 
@@ -1550,24 +1555,18 @@ To cut (move) files:
     
     debug_bundle::log_event("ErrorTest", "CLIPBOARD_EMPTY_ERROR_TEST", &PathBuf::from("clipboard"), "Testing clipboard empty error");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Clipboard Empty",
         "message": error_msg,
         "details": "No files have been copied or cut to the clipboard."
-    }));
-    
-    println!("✅ TEST PASS: Clipboard empty error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 71: ERROR PATH - Insufficient Disk Space
 /// - Simulate disk full scenario
 /// - Show space requirement details
-pub fn test_error_disk_full(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_disk_full(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path);
     
@@ -1587,24 +1586,18 @@ Tip: Right-click a drive → Properties to check available space."#;
     
     debug_bundle::log_event("ErrorTest", "DISK_FULL_ERROR_TEST", &path, "Testing disk full error message");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Insufficient Disk Space",
         "message": error_msg,
         "details": format!("Destination: {}", target_path)
-    }));
-    
-    println!("✅ TEST PASS: Disk full error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 72: ERROR PATH - Operation Cancelled
 /// - Simulate user cancel during delete
 /// - Show partial completion status
-pub fn test_error_operation_cancelled(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_operation_cancelled(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path);
     if path.exists() {
@@ -1626,16 +1619,11 @@ To resume: Start the operation again - already moved files will be skipped."#;
     
     debug_bundle::log_event("ErrorTest", "OPERATION_CANCELLED_TEST", &path, "Testing cancel mid-operation error");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Operation Cancelled",
         "message": error_msg,
         "details": "User pressed Cancel or Escape during file operation."
-    }));
-    
-    println!("✅ TEST PASS: Operation cancelled modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     
     fs::remove_dir_all(&path).map_err(|e| format!("cleanup: {e}"))?;
     Ok(())
@@ -1644,8 +1632,7 @@ To resume: Start the operation again - already moved files will be skipped."#;
 /// Test 73: ERROR PATH - File Not Found
 /// - Try to access non-existent file
 /// - Show helpful recovery options
-pub fn test_error_file_not_found(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_file_not_found(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path).join("missing_file.txt");
     
@@ -1666,24 +1653,18 @@ Possible solutions:
     
     debug_bundle::log_event("ErrorTest", "FILE_NOT_FOUND_TEST", &path, "Testing file not found error");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "File Not Found",
         "message": error_msg,
         "details": format!("Path: {}", path.to_string_lossy())
-    }));
-    
-    println!("✅ TEST PASS: File not found error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 74: ERROR PATH - Invalid Path Characters
 /// - Path contains illegal characters
 /// - Show which characters are not allowed
-pub fn test_error_invalid_path(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_invalid_path(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"The file name or path contains invalid characters.
 
@@ -1706,24 +1687,18 @@ How to fix:
     
     debug_bundle::log_event("ErrorTest", "INVALID_PATH_TEST", &PathBuf::from("invalid<>path"), "Testing invalid path error");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Invalid File Name",
         "message": error_msg,
         "details": "Attempted path: my<document>:file?.txt"
-    }));
-    
-    println!("✅ TEST PASS: Invalid path error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 75: ERROR PATH - Network Drive Disconnected
 /// - Simulate network path unreachable
 /// - Show reconnection steps
-pub fn test_error_network_disconnected(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_network_disconnected(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"Cannot access network location.
 
@@ -1746,16 +1721,11 @@ Try these solutions:
     
     debug_bundle::log_event("ErrorTest", "NETWORK_DISCONNECTED_TEST", &PathBuf::from("\\\\SERVER\\Share"), "Testing network error");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Network Unavailable",
         "message": error_msg,
         "details": "Path: \\\\SERVER\\SharedFolder\\Documents"
-    }));
-    
-    println!("✅ TEST PASS: Network disconnected error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
@@ -1763,8 +1733,7 @@ Try these solutions:
 /// - Create test file
 /// - Log "file in use" error message
 /// - Show error via ErrorModal popup
-pub fn test_error_file_locked(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_file_locked(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path);
     if path.exists() {
@@ -1787,17 +1756,12 @@ If the problem persists, restart your computer."#;
     debug_bundle::log_event("ErrorTest", "FILE_LOCKED_ERROR_TEST", &test_file, "Testing file-locked error message");
     debug_bundle::log_event("ErrorTest", "SIMULATED_FILE_IN_USE", &test_file, error_msg);
     
-    // Emit error to UI via universal ErrorModal popup
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    // Validate the error event payload
+    check_error_modal(serde_json::json!({
         "title": "File In Use",
         "message": error_msg,
         "details": format!("File: {}", test_file.to_string_lossy())
-    }));
-    
-    println!("✅ TEST PASS: File-in-use error modal displayed on screen - check UI");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     
     fs::remove_dir_all(&path).map_err(|e| format!("cleanup: {e}"))?;
     Ok(())
@@ -1805,8 +1769,7 @@ If the problem persists, restart your computer."#;
 /// Test 76: JS ERROR PATH - Disk Space Error via JS catch
 /// - Simulates what happens when JS catches "not enough space" error
 /// - Shows the real error modal the user would see
-pub fn test_js_error_disk_space(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_js_error_disk_space(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"There isn't enough space on C:\ to copy these items.
 
@@ -1815,23 +1778,17 @@ Free up some space and try again."#;
     debug_bundle::log_event("JsErrorTest", "JS_CATCH_DISK_SPACE", &PathBuf::from("C:\\"), "Testing JS error handler for disk space");
     
     // This is exactly what the JS code does in folderTreePanelClipboard.ts line 1185
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Not enough disk space",
         "message": error_msg,
         "details": "Free space: 2.3 GB\nRequired: 15.7 GB"
-    }));
-    
-    println!("✅ TEST PASS: JS disk space error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 77: JS ERROR PATH - Corrupted Folder Error via JS catch
 /// - Simulates what happens when JS catches circular/corrupted folder error
-pub fn test_js_error_corrupted_folder(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_js_error_corrupted_folder(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"The source folder appears to be corrupted with excessive nesting.
 
@@ -1840,23 +1797,17 @@ This can happen from previous circular copy-paste operations. The folder cannot 
     debug_bundle::log_event("JsErrorTest", "JS_CATCH_CORRUPTED_FOLDER", &PathBuf::from("corrupted"), "Testing JS error handler for corrupted folder");
     
     // This is exactly what the JS code does in folderTreePanelClipboard.ts line 1192
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Corrupted Folder Detected",
         "message": error_msg,
         "details": "Depth 200 detected - excessive nesting indicates circular symlink or corrupted folder structure"
-    }));
-    
-    println!("✅ TEST PASS: JS corrupted folder error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 78: JS ERROR PATH - Paste Timeout Error via JS catch
 /// - Simulates what happens when paste operation times out
-pub fn test_js_error_paste_timeout(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_js_error_paste_timeout(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"The paste operation timed out. It may still be running in the background.
 
@@ -1865,23 +1816,17 @@ Check the target folder to see if files were copied."#;
     debug_bundle::log_event("JsErrorTest", "JS_CATCH_PASTE_TIMEOUT", &PathBuf::from("timeout"), "Testing JS error handler for paste timeout");
     
     // This is exactly what the JS code does in folderTreePanelClipboard.ts line 1206
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Paste Timeout",
         "message": error_msg,
         "details": "Paste timeout (no progress)\nReason: No progress event arrived within the initial 60s watchdog window.\nMeaning: No progress event was received for 60s. This is an inactivity timeout, not a hard total-duration limit.\nOperation runtime: 60s\nInactivity timeout threshold: 60s\nOperation ID: test-timeout-op\nClipboard mode: Copy\nItems queued: 3\nTarget folder: C:\\\\Temp\\\\Target\nCollision policy: SmartRename\nRename pattern: os-default\nMove instead of copy: no\nListener restarts attempted: 1/3\nPending pre-bind progress events: 0\nLast progress event: phase=copy | progress=1/3 (33%) | item=C:\\\\Temp\\\\large-file.bin | message=copying\nPossible causes: backend copy/move is stalled, file system events stopped, a large/locked file is blocking progress, network/external drive is slow, or an operation is still running without emitting progress."
-    }));
-    
-    println!("✅ TEST PASS: JS paste timeout error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 79: JS ERROR PATH - Generic Paste Failed Error via JS catch
 /// - Simulates what happens when paste fails with unknown error
-pub fn test_js_error_paste_failed(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_js_error_paste_failed(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"An error occurred while pasting the items.
 
@@ -1890,24 +1835,18 @@ Please try again."#;
     debug_bundle::log_event("JsErrorTest", "JS_CATCH_PASTE_FAILED", &PathBuf::from("paste_failed"), "Testing JS error handler for generic paste failure");
     
     // This is exactly what the JS code does in folderTreePanelClipboard.ts line 1213
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Paste Operation Failed",
         "message": error_msg,
         "details": "UNKNOWN_ERROR: An unexpected error occurred during paste operation"
-    }));
-    
-    println!("✅ TEST PASS: JS paste failed error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 80: ERROR PATH - Job Cancelled by User
 /// - Simulates worker_pool.rs:367 "job cancelled" error
 /// - Shows what user sees when they cancel a transfer mid-operation
-pub fn test_error_job_cancelled(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_job_cancelled(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"The file operation was cancelled.
 
@@ -1921,24 +1860,18 @@ To complete the operation, start it again."#;
     
     debug_bundle::log_event("ErrorTest", "JOB_CANCELLED", &PathBuf::from("transfer"), "Testing job cancelled error (worker_pool.rs:367)");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Operation Cancelled",
         "message": error_msg,
         "details": "User pressed Cancel or Escape during file transfer"
-    }));
-    
-    println!("✅ TEST PASS: Job cancelled error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 81: ERROR PATH - Unknown Job ID
 /// - Simulates state.rs:123 "unknown job" error
 /// - Shows what happens when job reference is stale/invalid
-pub fn test_error_unknown_job(app: &tauri::AppHandle, _target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_unknown_job(_target_path: &str) -> Result<(), String> {
     
     let error_msg = r#"Cannot find the requested operation.
 
@@ -1951,24 +1884,18 @@ If you started a copy/move operation, check both source and destination folders 
     
     debug_bundle::log_event("ErrorTest", "UNKNOWN_JOB", &PathBuf::from("job_id"), "Testing unknown job error (state.rs:123)");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Operation Not Found",
         "message": error_msg,
         "details": "Job ID: abc123-def456 not found in active operations"
-    }));
-    
-    println!("✅ TEST PASS: Unknown job error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 
 /// Test 82: ERROR PATH - Read-Only File/Folder
 /// - Simulates fs_ops.rs:344 read-only attribute error
 /// - Shows what happens when trying to modify protected files
-pub fn test_error_read_only(app: &tauri::AppHandle, target_path: &str) -> Result<(), String> {
-    use tauri::Emitter;
+pub fn test_error_read_only(target_path: &str) -> Result<(), String> {
     
     let path = PathBuf::from(target_path);
     
@@ -1995,16 +1922,11 @@ For directories: chmod -R +w /path/to/folder"#
     
     debug_bundle::log_event("ErrorTest", "READ_ONLY_ERROR", &path, "Testing read-only file error (fs_ops.rs:344)");
     
-    let _ = app.emit("fu:show-error-modal", serde_json::json!({
+    check_error_modal(serde_json::json!({
         "title": "Read-Only File",
         "message": error_msg,
         "details": format!("File: {}", path.to_string_lossy())
-    }));
-    
-    println!("✅ TEST PASS: Read-only error modal displayed");
-    println!("⏳ Waiting 7 seconds for user to read error message...");
-    
-    std::thread::sleep(std::time::Duration::from_secs(7));
+    }))?;
     Ok(())
 }
 

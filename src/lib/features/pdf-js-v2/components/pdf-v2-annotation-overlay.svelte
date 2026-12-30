@@ -16,6 +16,8 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import { defaultFontPx, fontFamily } from '$lib/office-v1-2/font-defaults';
 	import { llog } from '$lib/system/logging/llog';
 	import type {
 		PdfAnnotationController,
@@ -1394,8 +1396,8 @@ CRITICAL:
 			`min-height:${minHeight}px`,
 			`color:${ann.color}`,
 			`background:${fill}`,
-			`font-size:${Math.max(6, ann.fontSize ?? 24)}px`,
-			`font-family:${ann.fontFamily ?? 'sans-serif'}`,
+			`font-size:${Math.max(6, ann.fontSize ?? defaultFontPx)}px`,
+			`font-family:${fontFamily('pdf', ann.fontFamily)}`,
 			`font-weight:${ann.fontWeight ?? 400}`,
 			`font-style:${ann.fontStyle ?? 'normal'}`,
 			`text-decoration:${decorations}`,
@@ -1428,7 +1430,7 @@ CRITICAL:
 		const decorations = [controller.textUnderline ? 'underline' : '', controller.textStrikethrough ? 'line-through' : ''].filter(Boolean).join(' ') || 'none';
 		return [
 			`font-size:${Math.max(6, controller.textFontSize)}px`,
-			`font-family:${controller.textFontFamily}`,
+			`font-family:${fontFamily('pdf', controller.textFontFamily)}`,
 			`font-weight:${controller.textBold ? 700 : 400}`,
 			`font-style:${controller.textItalic ? 'italic' : 'normal'}`,
 			`text-decoration:${decorations}`,
@@ -1474,7 +1476,7 @@ CRITICAL:
 	style={overlayStyle}
 	role="application"
 	tabindex="-1"
-	aria-label="PDF annotation layer page {pageNumber}"
+	aria-label={$uiText("ui.copy.pdf_annotation_layer_page" /* PDF annotation layer page {value1} */, "PDF annotation layer page {value1}", { value1: (pageNumber) })}
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}
@@ -1779,7 +1781,7 @@ CRITICAL:
 			class="absolute pointer-events-none z-50 rounded bg-base-300/95 px-2 py-0.5 text-[10px] text-base-content/90 shadow-md ring-1 ring-base-content/10 select-none whitespace-nowrap"
 			style="left:{hx}px; top:{hy}px;"
 		>
-			Click endpoint to continue
+			{$uiText("ui.pdf_js_v2.click_endpoint_to_continue" /* Click endpoint to continue */, "Click endpoint to continue")}
 		</div>
 	{/if}
 
@@ -1806,7 +1808,7 @@ CRITICAL:
 			class="absolute pointer-events-none z-50 rounded bg-orange-500/90 px-2 py-0.5 text-[10px] text-white shadow-md select-none whitespace-nowrap"
 			style="left:{cx2}px; top:{cy2}px;"
 		>
-			Loop will close
+			{$uiText("ui.pdf_js_v2.loop_will_close" /* Loop will close */, "Loop will close")}
 		</div>
 	{/if}
 </div>

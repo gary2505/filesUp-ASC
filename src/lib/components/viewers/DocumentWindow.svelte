@@ -1,5 +1,6 @@
 <!-- src/lib/components/viewers/DocumentWindow.svelte -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import { shelveDoc, closeDoc } from '$lib/stores/openDocs';
 	import SimplePreview from './SimplePreview.svelte';
 
@@ -42,9 +43,9 @@
 	<div class="flex items-center justify-between px-3 py-1.5 border-b border-base-300 select-none">
 		<div class="truncate font-medium" title={path}>{title}</div>
 		<div class="flex items-center gap-1">
-			<button class="btn btn-ghost btn-xs" aria-label="Minimize" onclick={onMin}>▁</button>
-			<button class="btn btn-ghost btn-xs" aria-label="Maximize" onclick={onMax}>▭</button>
-			<button class="btn btn-ghost btn-xs text-error" aria-label="Close" onclick={onClose}
+			<button class="btn btn-ghost btn-xs" aria-label={$uiText("ui.common.minimize", "Minimize")} onclick={onMin}>▁</button>
+			<button class="btn btn-ghost btn-xs" aria-label={$uiText("ui.components.maximize" /* Maximize */, "Maximize")} onclick={onMax}>▭</button>
+			<button class="btn btn-ghost btn-xs text-error" aria-label={$uiText("gs.close" /* Close */, "Close")} onclick={onClose}
 				>✕</button
 			>
 		</div>

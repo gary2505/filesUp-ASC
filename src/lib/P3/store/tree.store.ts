@@ -83,7 +83,8 @@ function update(fn: (s: TreeState) => void) {
 /**
  * Initialize root node and load its children
  */
-export async function initRoot(path: string, rootNode?: TreeNode) {
+export async function initRoot(path: string, rootNode?: TreeNode, signal?: AbortSignal) {
+	if (signal?.aborted) return;
 	// Create or update root node
 	let root: TreeNode;
 
@@ -124,14 +125,14 @@ export async function initRoot(path: string, rootNode?: TreeNode) {
 	lru.children.delete(path);
 
 	// Load children in background
-	await loadChildren(root.uid!);
+	await loadChildren(root.uid!, signal);
 	// Silently loaded
 }
 
 /**
  * Load children for a node
  */
-async function loadChildren(id: NodeID) {
+async function loadChildren(id: NodeID, signal?: AbortSignal) {
 	const state = tree.get();
 	const node = state.nodes[id];
 	if (!node) return;
@@ -149,6 +150,7 @@ async function loadChildren(id: NodeID) {
 	// Load from backend
 	try {
 		const items = await readDir(path);
+		if (signal?.aborted) return;
 
 		// ⚡ Backend (Rust) now returns items pre-sorted:
 		//    folders-first + natural name order (natord::compare_ignore_case)
@@ -391,10 +393,11 @@ export function updateNodeChildren(id: NodeID, children: TreeNode[]) {
 export async function setRootItemsFromSeparated(
 	folders: FileItem[],
 	files: FileItem[],
-	sortSettings?: any
+	sortSettings?: any,
+	signal?: AbortSignal
 ) {
-	const state = tree.get();
-	if (!state.root) {
+	const rootId = tree.get().root;
+	if (!rootId) {
 		console.warn('[P3 tree.store] setRootItemsFromSeparated: no root node');
 		return;
 	}
@@ -405,6 +408,7 @@ export async function setRootItemsFromSeparated(
 	// Import index-based sorting
 	const { createIndexedDataset, getItemSlice, insertGroupHeaders } =
 		await import('./tree.sort-index');
+	if (signal?.aborted || tree.get().root !== rootId) return;
 
 	// Create indexed dataset with initial sort (default: name asc, foldersFirst=true)
 	const defaultSettings = sortSettings || {
@@ -475,7 +479,7 @@ export async function setRootItemsFromSeparated(
  * Re-sort all expanded nodes using index-based approach
  * ⚡ PERFORMANCE: Always uses fast index-based sorting (150x faster than legacy applySortGroup)
  */
-export async function resortAllExpanded(sortSettings: any) {
+export async function resortAllExpanded(sortSettings: any, signal?: AbortSignal) {
 	const state = tree.get();
 
 	if (!state.root || !state.rootItems.length) return;
@@ -494,7 +498,7 @@ export async function resortAllExpanded(sortSettings: any) {
 	await setRootItemsFromSeparated(folders, files, {
 		...sortSettings,
 		foldersFirst: true
-	});
+	}, signal);
 
 	const perfElapsed = performance.now() - t0;
 	// Silent: resortAllExpanded complete in ${perfElapsed.toFixed(2)}ms

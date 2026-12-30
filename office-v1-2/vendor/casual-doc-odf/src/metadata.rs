@@ -15,9 +15,15 @@ type MetadataFinding = (String, ModelOutcome, RetentionOutcome);
 
 /// Parses the supported ODT metadata fields and returns explicit findings for
 /// metadata that has no schema-v1 representation.
-pub(crate) fn parse_metadata(
+#[cfg(test)]
+fn parse_metadata(bytes: &[u8], limits: OdfImportLimits) -> Result<(DocumentProperties, Vec<MetadataFinding>), OdfError> {
+    parse_package_metadata(bytes, limits, &[])
+}
+
+pub(crate) fn parse_package_metadata(
     bytes: &[u8],
     limits: OdfImportLimits,
+    content: &[u8],
 ) -> Result<(DocumentProperties, Vec<MetadataFinding>), OdfError> {
     if bytes.len() > limits.max_content_bytes {
         return Err(OdfError::LimitExceeded {
@@ -26,6 +32,7 @@ pub(crate) fn parse_metadata(
             allowed: limits.max_content_bytes,
         });
     }
+    let counts = std::cell::LazyCell::new(|| content_counts(content));
     let mut reader = Reader::from_reader(bytes);
     reader.config_mut().trim_text(false);
     let mut buf = Vec::new();
@@ -83,7 +90,7 @@ pub(crate) fn parse_metadata(
                 let name = start.name();
                 let (_, local) = split_name(name.as_ref());
                 if local == b"document-statistic" {
-                    read_statistics(&start, &mut app, &mut findings);
+                    read_statistics(&start, &counts, &mut app, &mut findings);
                 }
                 if local == b"user-defined" {
                     let mut name = None;
@@ -149,7 +156,7 @@ pub(crate) fn parse_metadata(
                 let name = empty.name();
                 let (_, local) = split_name(name.as_ref());
                 if local == b"document-statistic" {
-                    read_statistics(&empty, &mut app, &mut findings);
+                    read_statistics(&empty, &counts, &mut app, &mut findings);
                 }
             }
             Event::Text(text) => {
@@ -183,16 +190,13 @@ pub(crate) fn parse_metadata(
                         depth = depth.saturating_sub(1);
                         continue;
                     }
-                    if name == "editing-cycles" {
-                        findings.push((
-                            "odf.metadata.editing-cycles".to_owned(),
-                            ModelOutcome::Omitted,
-                            RetentionOutcome::NotRetained,
-                        ));
-                        depth = depth.saturating_sub(1);
-                        continue;
-                    }
                     let target = match name.as_str() {
+                        "editing-cycles" if value.trim().parse::<u32>().is_ok() => Some(&mut core.revision),
+                        "editing-cycles" => {
+                            findings.push(("odf.metadata.editing-cycles".into(),
+                                ModelOutcome::Degraded, RetentionOutcome::NotRetained));
+                            None
+                        }
                         "title" => Some(&mut core.title),
                         "subject" => Some(&mut core.subject),
                         "description" => Some(&mut core.description),
@@ -256,24 +260,37 @@ pub(crate) fn parse_metadata(
 }
 
 fn parse_duration_minutes(value: &str) -> Option<i64> {
-    let body = value.strip_prefix("PT")?;
-    let mut number = String::new();
-    let mut total = 0i64;
-    for character in body.chars() {
-        if character.is_ascii_digit() {
-            number.push(character);
-            continue;
+    let body = value.trim().strip_prefix('P')?;
+    let (days, time) = match body.split_once('D') {
+        Some((days, rest)) => (days.parse::<u64>().ok()?, rest),
+        None => (0, body),
+    };
+    let mut minutes = days.checked_mul(1440)?;
+    if !time.is_empty() {
+        let mut rest = time.strip_prefix('T')?;
+        if rest.is_empty() { return None; }
+        for (unit, factor) in [('H', 60), ('M', 1)] {
+            if let Some((number, suffix)) = rest.split_once(unit) {
+                minutes = minutes.checked_add(number.parse::<u64>().ok()?.checked_mul(factor)?)?;
+                rest = suffix;
+            }
         }
-        let parsed = number.parse::<i64>().ok()?;
-        number.clear();
-        total = total.checked_add(match character {
-            'H' => parsed.checked_mul(60)?,
-            'M' => parsed,
-            'S' => parsed / 60,
-            _ => return None,
-        })?;
+        if !rest.is_empty() {
+            let seconds = rest.strip_suffix('S')?;
+            let whole = if let Some((whole, fraction)) = seconds.split_once('.') {
+                if fraction.is_empty() || !fraction.bytes().all(|b| b.is_ascii_digit()) {
+                    return None;
+                }
+                whole
+            } else {
+                seconds
+            };
+            minutes = minutes.checked_add(whole.parse::<u64>().ok()? / 60)?;
+        }
+    } else if body.is_empty() {
+        return None;
     }
-    if number.is_empty() { Some(total) } else { None }
+    i64::try_from(minutes).ok()
 }
 
 fn parse_custom_value(
@@ -311,8 +328,32 @@ fn parse_custom_value(
     }
 }
 
+// Count elements in the validated source, before repeated cells and rows expand.
+fn content_counts(content: &[u8]) -> (i64, i64) {
+    let mut reader = quick_xml::NsReader::from_reader(content);
+    let mut counts = (0, 0);
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(node) | Event::Empty(node)) => {
+                let (ns, key) = reader.resolver().resolve_element(node.name());
+                if let quick_xml::name::ResolveResult::Bound(uri) = ns {
+                    match (uri.as_ref(), key.as_ref()) {
+                        (b"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0", b"image") => counts.0 += 1,
+                        (b"urn:oasis:names:tc:opendocument:xmlns:table:1.0", b"table") => counts.1 += 1,
+                        _ => {}
+                    }
+                }
+            }
+            Ok(Event::Eof) => return counts,
+            Err(_) => return (-1, -1),
+            _ => {}
+        }
+    }
+}
+
 fn read_statistics(
     start: &BytesStart<'_>,
+    counts: &std::cell::LazyCell<(i64, i64), impl FnOnce() -> (i64, i64)>,
     app: &mut AppProperties,
     findings: &mut Vec<MetadataFinding>,
 ) {
@@ -322,9 +363,14 @@ fn read_statistics(
             .parse::<i64>()
             .ok();
         let target = match attr_name {
+            // Empty optional statistics have no corresponding app property.
+            b"image-count" | b"table-count" | b"object-count" if value == Some(0) => continue,
+            b"image-count" if value == Some(counts.0) => continue,
+            b"table-count" if value == Some(counts.1) => continue,
             b"page-count" => Some(&mut app.pages),
             b"word-count" => Some(&mut app.words),
-            b"character-count" => Some(&mut app.characters),
+            b"character-count" => Some(&mut app.characters_with_spaces),
+            b"non-whitespace-character-count" => Some(&mut app.characters),
             b"paragraph-count" => Some(&mut app.paragraphs),
             _ => None,
         };
@@ -360,6 +406,17 @@ fn split_name(name: &[u8]) -> (&[u8], &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn statistics_are_checked_against_namespaced_content() {
+        let xml = br#"<o:document-meta xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:m="urn:oasis:names:tc:opendocument:xmlns:meta:1.0">
+            <o:meta><m:document-statistic m:image-count="1" m:table-count="2"/></o:meta></o:document-meta>"#;
+        let content = br#"<body xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:table:1.0">
+            <d:image/><t:table></t:table><table/></body>"#;
+        let (_, findings) = parse_package_metadata(xml, OdfImportLimits::default(), content).unwrap();
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].0, "odf.metadata.document-statistic.table-count");
+    }
 
     #[test]
     fn maps_core_and_generator_metadata() {

@@ -1,0 +1,7 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "document-events",
+	"description": "Receive UI scale updates in detached FilesUP documents",
+	"windows": ["doc-*"],
+	"permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

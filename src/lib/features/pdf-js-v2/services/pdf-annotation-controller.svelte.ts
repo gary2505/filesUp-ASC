@@ -14,6 +14,9 @@
  */
 
 import { llog } from '$lib/system/logging/llog';
+import { defaultFontPx, fontDefaults } from '$lib/office-v1-2/font-defaults';
+import { pdfSmartFont, pdfPageFont } from './pdf-smart-font';
+import type { PDFDocumentProxy } from './pdf-v2-loader';
 import { pdfConstrainAngleN, pdfApplyLengthSnap, pdfGetLineContinuationEndpoint } from './pdf-line-draw';
 
 // 🕐 CHANGED: 2026-06-07 00:10 — add text annotation model to pdf controller
@@ -169,8 +172,10 @@ export class PdfAnnotationController {
 	textFillEnabled = $state(false);
 	textStrokeColor = $state('#000000');
 	textStrokeWidth = $state(1);
-	textFontSize    = $state(24);
-	textFontFamily  = $state('sans-serif');
+	textFontSize    = $state(defaultFontPx);
+	textFontFamily  = $state(fontDefaults.pdf[0]);
+	private explicitTextStyle = false;
+	pdfSource?: (page: number) => { document: PDFDocumentProxy; pageNumber: number } | undefined;
 	textBold        = $state(false);
 	textItalic      = $state(false);
 	textUnderline   = $state(false);
@@ -415,6 +420,29 @@ export class PdfAnnotationController {
 			x: Math.max(0, Math.min(1, normX)),
 			y: Math.max(0, Math.min(1, normY)),
 		};
+		if (!this.explicitTextStyle) {
+			const page = this.getPageViewportSize(pageNumber);
+			const style = pdfSmartFont(this.annotations, pageNumber, normX, normY, page?.width ?? 1200, page?.height ?? 1600);
+			this.textFontSize = this._clampTextFontSize(style.fontSize, pageNumber);
+			this.textFontFamily = style.fontFamily;
+			this.textBold = style.fontWeight >= 600;
+			this.textItalic = style.fontStyle === 'italic';
+			this.textUnderline = style.underline;
+			this.textStrikethrough = style.strikethrough;
+			this.textColor = style.color ?? '#000000';
+			const source = this.pdfSource?.(pageNumber);
+			const anchor = this.textAnchor;
+			if (source && style.distance > 0) {
+				void pdfPageFont(source.document, source.pageNumber, anchor.x, anchor.y).then(font => {
+					if (!font || this.textAnchor !== anchor || this.explicitTextStyle || this.textDraftValue) return;
+					if (font.distance >= style.distance) return;
+					this.textFontFamily = font.fontFamily;
+					this.textFontSize = this._clampTextFontSize(font.fontSize, pageNumber);
+				}).catch(() => {
+					// Scanned pages and unavailable text layers use the annotation/default style.
+				});
+			}
+		}
 		this.textDraftValue = '';
 		this.isTextEditing = true;
 	}
@@ -1117,6 +1145,7 @@ export class PdfAnnotationController {
 	// 🔍 SEARCH: "pdf text property setters" | "setTextFontSize setTextColor"
 	// Intent: toolbar text properties must mutate controller state and selected text annotations through explicit methods so text layout, history, and selection stay synchronized.
 	setTextColor(value: string): void {
+		this.explicitTextStyle = true;
 		if (this.textColor === value) return;
 		this.textColor = value;
 		this._patchSelectedText((ann) => ann.color === value ? ann : { ...ann, color: value });
@@ -1152,36 +1181,42 @@ export class PdfAnnotationController {
 	}
 
 	setTextFontSize(value: number): void {
+		this.explicitTextStyle = true;
 		const next = this._clampTextFontSize(value, this._activeTextPageNumber());
 		if (this.textFontSize !== next) this.textFontSize = next;
 		this._patchSelectedText((ann) => this._buildTextAnnotation(ann.pageNumber, ann.x, ann.y, ann.text ?? '', { ...ann, fontSize: next }));
 	}
 
 	setTextFontFamily(value: string): void {
+		this.explicitTextStyle = true;
 		const next = this._normalizeTextFontFamily(value);
 		if (this.textFontFamily !== next) this.textFontFamily = next;
 		this._patchSelectedText((ann) => this._buildTextAnnotation(ann.pageNumber, ann.x, ann.y, ann.text ?? '', { ...ann, fontFamily: next }));
 	}
 
 	setTextBold(value: boolean): void {
+		this.explicitTextStyle = true;
 		if (this.textBold === value) return;
 		this.textBold = value;
 		this._patchSelectedText((ann) => this._buildTextAnnotation(ann.pageNumber, ann.x, ann.y, ann.text ?? '', { ...ann, fontWeight: value ? 700 : 400 }));
 	}
 
 	setTextItalic(value: boolean): void {
+		this.explicitTextStyle = true;
 		if (this.textItalic === value) return;
 		this.textItalic = value;
 		this._patchSelectedText((ann) => this._buildTextAnnotation(ann.pageNumber, ann.x, ann.y, ann.text ?? '', { ...ann, fontStyle: value ? 'italic' : 'normal' }));
 	}
 
 	setTextUnderline(value: boolean): void {
+		this.explicitTextStyle = true;
 		if (this.textUnderline === value) return;
 		this.textUnderline = value;
 		this._patchSelectedText((ann) => ann.underline === value ? ann : { ...ann, underline: value });
 	}
 
 	setTextStrikethrough(value: boolean): void {
+		this.explicitTextStyle = true;
 		if (this.textStrikethrough === value) return;
 		this.textStrikethrough = value;
 		this._patchSelectedText((ann) => ann.strikethrough === value ? ann : { ...ann, strikethrough: value });
@@ -1609,7 +1644,7 @@ export class PdfAnnotationController {
 
 	private _normalizeTextFontFamily(value: string | undefined): string {
 		const next = (value ?? '').trim();
-		return next.length > 0 ? next : 'sans-serif';
+		return next.length > 0 ? next : fontDefaults.pdf[0];
 	}
 
 	private _clampTextLineHeight(value: number): number {

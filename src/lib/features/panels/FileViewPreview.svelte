@@ -4,6 +4,9 @@
   Right side: File preview with our enhanced preview system
 -->
 <script lang="ts">
+	import { appNativeMessage } from "../../../system-v1-0/native-messages";
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { invoke } from '$lib/tauri/ipc';
 	import { globalIsTauri } from '$lib/stores/platform-store';
@@ -225,7 +228,7 @@
 
 			log.debug(SCOPE, 'load.complete', 'Loaded items', { count: files.length, path });
 		} catch (err: any) {
-			error = err.message || 'Failed to load folder contents';
+			error = appNativeMessage(err.message) || uiMessage("ui.copy.failed_to_load_folder_contents" /* Failed to load folder contents */, "Failed to load folder contents");
 			files = [];
 			console.error('[FileViewPreview] Error loading folder:', err);
 		} finally {
@@ -355,7 +358,7 @@
 	onkeydown={handleKeyDown}
 	tabindex="0"
 	role="region"
-	aria-label="File view with preview panel"
+	aria-label={$uiText("ui.panels.file_view_with_preview_panel" /* File view with preview panel */, "File view with preview panel")}
 	aria-live="polite"
 >
 	<!-- Left side: File list -->
@@ -366,16 +369,16 @@
 		<!-- Header with controls -->
 		<div class="flex items-center justify-between p-2 border-b border-base-300 bg-base-100">
 			<div class="text-sm font-medium">
-				{folderName || 'Files'}
+				{folderName || $uiText("ui.settings.group.5.name" /* Files */, "Files")}
 				{#if files.length > 0}
-					<span class="text-xs opacity-60 ml-2">({files.length} items)</span>
+					<span class="text-xs opacity-60 ml-2">{$uiText("ui.copy.items_2" /* ({value1} items) */, "({value1} items)", { value1: (files.length) })}</span>
 				{/if}
 			</div>
 			<div class="flex items-center gap-2">
 				<button
 					class="btn btn-xs btn-ghost"
 					onclick={() => (previewVisible = !previewVisible)}
-					title={previewVisible ? 'Hide preview' : 'Show preview'}
+					title={previewVisible ? $uiText("ui.copy.hide_preview" /* Hide preview */, "Hide preview") : $uiText("ui.copy.show_preview" /* Show preview */, "Show preview")}
 				>
 					{previewVisible ? '📱' : '👁️'}
 				</button>
@@ -387,17 +390,17 @@
 			{#if loading}
 				<div class="flex items-center justify-center h-32">
 					<span class="loading loading-spinner loading-md"></span>
-					<span class="ml-2">Loading...</span>
+					<span class="ml-2">{$uiText("ui.common.loading", "Loading...")}</span>
 				</div>
 			{:else if error}
 				<div class="p-4 text-error">
-					<div class="font-medium">Error loading folder</div>
+					<div class="font-medium">{$uiText("ui.panels.error_loading_folder" /* Error loading folder */, "Error loading folder")}</div>
 					<div class="text-sm opacity-80">{error}</div>
 				</div>
 			{:else if files.length === 0}
 				<div class="p-4 text-base-content/60 text-center">
 					<div class="text-4xl mb-2">📂</div>
-					<div>This folder is empty</div>
+					<div>{$uiText("ui.panels.this_folder_is_empty" /* This folder is empty */, "This folder is empty")}</div>
 				</div>
 			{:else}
 				{#each files as item (item.path)}
@@ -415,12 +418,12 @@
 	{#if previewVisible}
 		<div id="P3-filePreview" class="preview-container w-1/2">
 			<div class="p-2 bg-base-200 border-b text-xs">
-				📋 Preview: {selectedFilePath || 'No file selected'}
+				📋 Preview: {selectedFilePath || $uiText("ui.copy.no_file_selected" /* No file selected */, "No file selected")}
 			</div>
 			{#if selectedFilePath}
 				<P3Preview path={selectedFilePath} />
 			{:else}
-				<div class="p-4 text-center text-gray-500">Select a file to preview</div>
+				<div class="p-4 text-center text-gray-500">{$uiText("folder.this_pc_message", "Select a file to preview")}</div>
 			{/if}
 		</div>
 	{:else}

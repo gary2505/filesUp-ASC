@@ -13,6 +13,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 
 	interface Props {
@@ -34,17 +35,17 @@ CRITICAL:
 	let positionedFromAnchor = $state(false);
 	let historyToggle: 'undo' | 'redo' = $state('undo');
 
-	const tools = [
-		{ key: 'select', label: 'Move', hotkey: 'V' },
-		{ key: 'brush', label: 'Brush', hotkey: 'B' },
-		{ key: 'eraser', label: 'Eraser', hotkey: 'E' },
-		{ key: 'line', label: 'Line', hotkey: 'L' },
-		{ key: 'arrow', label: 'Arrow', hotkey: 'A' },
-		{ key: 'rect', label: 'Rect', hotkey: 'R' },
-		{ key: 'ellipse', label: 'Ellipse', hotkey: 'O' },
-		{ key: 'text', label: 'Text', hotkey: 'T' },
-		{ key: 'picker', label: 'Picker', hotkey: 'I' }
-	] as const;
+	const tools = $derived([
+		{ key: 'select', label: $uiText("ui.common.move" /* Move */, "Move"), hotkey: 'V' },
+		{ key: 'brush', label: $uiText("ui.p3.brush" /* Brush */, "Brush"), hotkey: 'B' },
+		{ key: 'eraser', label: $uiText("ui.p3.eraser" /* Eraser */, "Eraser"), hotkey: 'E' },
+		{ key: 'line', label: $uiText("ui.common.line" /* Line */, "Line"), hotkey: 'L' },
+		{ key: 'arrow', label: $uiText("ui.copy.arrow" /* Arrow */, "Arrow"), hotkey: 'A' },
+		{ key: 'rect', label: $uiText("ui.copy.rect" /* Rect */, "Rect"), hotkey: 'R' },
+		{ key: 'ellipse', label: $uiText("ui.p3.ellipse" /* Ellipse */, "Ellipse"), hotkey: 'O' },
+		{ key: 'text', label: $uiText("ui.copy.text" /* Text */, "Text"), hotkey: 'T' },
+		{ key: 'picker', label: $uiText("ui.copy.picker" /* Picker */, "Picker"), hotkey: 'I' }
+	] as const);
 
 	function clamp(n: number, lo: number, hi: number): number {
 		return Math.max(lo, Math.min(hi, n));
@@ -150,7 +151,7 @@ CRITICAL:
 	onpointermove={onToolbarPointerMove}
 	onpointerup={onToolbarPointerUp}
 	role="toolbar"
-	aria-label="Draw controls"
+	aria-label={$uiText("ui.p3.draw_controls" /* Draw controls */, "Draw controls")}
 	tabindex="-1"
 >
 	<div class="p-1.5 flex gap-1"
@@ -159,8 +160,8 @@ CRITICAL:
 		class:flex-col={tbOrientation === 'v'}
 		class:items-stretch={tbOrientation === 'v'}
 	>
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={tbOrientation === 'g' ? 'Switch toolbar to Vertical layout (G → V)' : 'Switch toolbar to Horizontal layout (V → G)'} aria-label="Toggle toolbar orientation" onclick={toggleOrientation}>⠿</button>
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 opacity-50 hover:opacity-100" title="Close draw toolbar" aria-label="Close draw toolbar" onclick={onClose}>
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={tbOrientation === 'g' ? $uiText("ui.copy.switch_toolbar_to_vertical_layout_g_v" /* Switch toolbar to Vertical layout (G → V) */, "Switch toolbar to Vertical layout (G → V)") : $uiText("ui.copy.switch_toolbar_to_horizontal_layout_v_g" /* Switch toolbar to Horizontal layout (V → G) */, "Switch toolbar to Horizontal layout (V → G)")} aria-label={$uiText("ui.p3.toggle_toolbar_orientation" /* Toggle toolbar orientation */, "Toggle toolbar orientation")} onclick={toggleOrientation}>⠿</button>
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 opacity-50 hover:opacity-100" title={$uiText("ui.p3.close_draw_toolbar" /* Close draw toolbar */, "Close draw toolbar")} aria-label={$uiText("ui.p3.close_draw_toolbar" /* Close draw toolbar */, "Close draw toolbar")} onclick={onClose}>
 				<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<line x1="18" y1="6" x2="6" y2="18" />
 					<line x1="6" y1="6" x2="18" y2="18" />
@@ -237,7 +238,7 @@ CRITICAL:
 				</button>
 			{/each}
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title="Clear all" aria-label="Clear all">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title={$uiText("recent.clearAll", "Clear all")} aria-label={$uiText("recent.clearAll", "Clear all")}>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<path d="M12 2L10 8H4l5 4-2 6 5-4 5 4-2-6 5-4h-6L12 2z" fill="none" stroke="none"/>
 					<!-- broom bristles -->
@@ -252,7 +253,7 @@ CRITICAL:
 					<line x1="11.5" y1="2" x2="11.5" y2="12"/>
 				</svg>
 			</button>
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 disabled:bg-transparent disabled:border-transparent disabled:shadow-none disabled:opacity-40" onclick={runUndoRedo} disabled={!canUndoRedo()} title={historyToggle === 'undo' ? 'Undo/Redo toggle (Ctrl/Cmd+Z)' : 'Redo/Undo toggle (Ctrl/Cmd+Shift+Z)'} aria-label="Undo redo toggle">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 disabled:bg-transparent disabled:border-transparent disabled:shadow-none disabled:opacity-40" onclick={runUndoRedo} disabled={!canUndoRedo()} title={historyToggle === 'undo' ? $uiText("ui.copy.undo_redo_toggle_ctrl_cmd_z" /* Undo/Redo toggle (Ctrl/Cmd+Z) */, "Undo/Redo toggle (Ctrl/Cmd+Z)") : $uiText("ui.copy.redo_undo_toggle_ctrl_cmd_shift_z" /* Redo/Undo toggle (Ctrl/Cmd+Shift+Z) */, "Redo/Undo toggle (Ctrl/Cmd+Shift+Z)")} aria-label={$uiText("ui.p3.undo_redo_toggle" /* Undo redo toggle */, "Undo redo toggle")}>
 				{#if historyToggle === 'undo'}
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14l-4-4 4-4"/><path d="M5 10h8a6 6 0 1 1 0 12h-1"/></svg>
 				{:else}

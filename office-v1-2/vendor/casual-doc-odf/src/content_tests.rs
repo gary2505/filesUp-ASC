@@ -296,6 +296,17 @@ fn inheriting_table_row_style_keeps_its_own_height() {
     let height = &table.rows[0].properties.height;
     assert_eq!(height.rule, Some(HeightRule::Exact));
     assert_eq!(height.value_twips, Some(567)); // 1cm
+    for attrs in [
+        r#"style:row-height="1cm" style:min-row-height="12pt" style:use-optimal-row-height="true""#,
+        r#"style:use-optimal-row-height="true" style:min-row-height="12pt" style:row-height="1cm""#,
+    ] {
+        let optimal = std::str::from_utf8(xml).unwrap().replace(r#"style:row-height="1cm""#, attrs);
+        let result = import_content_xml(optimal.as_bytes(), OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+        let BlockNode::Table(table) = &result.document.body()[0] else { panic!("table") };
+        let height = &table.rows[0].properties.height;
+        assert_eq!(height.rule, Some(HeightRule::AtLeast));
+        assert_eq!(height.value_twips, Some(240));
+    }
 }
 
 #[test]
@@ -2154,8 +2165,8 @@ fn core_text_constructs_map_to_valid_normalized_nodes() {
 fn automatic_styles_map_and_nested_spans_cascade_deterministically() {
     let xml = styled_content(
         r##"<style:style style:name="P" style:family="paragraph"><style:paragraph-properties fo:text-align="center"/></style:style>
-<style:style style:name="T" style:family="text"><style:text-properties fo:font-weight="bold" fo:font-style="italic" style:text-underline-style="solid" style:text-line-through-style="solid" fo:color="#1A2b3C" fo:font-size="10.5pt"/></style:style>
-<style:style style:name="Off" style:family="text"><style:text-properties fo:font-weight="normal" style:text-underline-style="none"/></style:style>"##,
+<style:style style:name="T" style:family="text"><style:text-properties fo:font-weight="bold" fo:font-style="italic" style:text-underline-style="solid" style:text-line-through-style="solid" style:letter-kerning="true" fo:color="#1A2b3C" fo:font-size="10.5pt"/></style:style>
+<style:style style:name="Off" style:family="text"><style:text-properties style:letter-kerning="false" fo:font-weight="normal" style:text-underline-style="none"/></style:style>"##,
         r#"<text:p text:style-name="P">plain <text:span text:style-name="T">styled <text:span text:style-name="Off">off</text:span> after</text:span> end</text:p>"#,
     );
     let first = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
@@ -2186,6 +2197,8 @@ fn automatic_styles_map_and_nested_spans_cascade_deterministically() {
     let InlineNode::Run(off) = &paragraph.inlines[2] else {
         panic!("explicit-off run")
     };
+    assert_eq!(styled.properties.kerning_half_points, Some(0));
+    assert_eq!(off.properties.kerning_half_points, Some(65_534));
     assert_eq!(off.properties.bold, Some(false));
     assert_eq!(off.properties.underline, Some(false));
     assert_eq!(off.properties.italic, Some(true));
@@ -2201,7 +2214,7 @@ fn automatic_styles_map_and_nested_spans_cascade_deterministically() {
 #[test]
 fn unsupported_automatic_style_values_are_reported_without_partial_mapping() {
     let xml = styled_content(
-        r##"<style:style style:name="T" style:family="text"><style:text-properties fo:color="#ééé" fo:font-size="10.25pt" fo:letter-spacing="1pt"/></style:style>"##,
+        r##"<style:style style:name="T" style:family="text"><style:text-properties fo:color="#ééé" fo:font-size="10.25pt" fo:letter-spacing="bad"/></style:style>"##,
         r#"<text:p><text:span text:style-name="T">safe</text:span></text:p>"#,
     );
     let imported = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
@@ -2383,15 +2396,8 @@ fn empty_text_body_and_defaulted_lists_have_explicit_outcomes() {
         if matches!(&link.target, HyperlinkTarget::External(target) if target.url == "https://example.invalid/")
         && matches!(&link.inlines[0], InlineNode::Run(run) if run.text == "visible"))
     );
-    for expected in ["odf.list-style.defaulted", "odf.list-style.missing-level"] {
-        assert!(
-            imported
-                .report
-                .entries
-                .iter()
-                .any(|entry| entry.feature == expected)
-        );
-    }
+    assert!(imported.report.entries.iter().any(|e| e.feature == "odf.list-style.defaulted"));
+    assert!(!imported.report.entries.iter().any(|e| e.feature == "odf.list-style.missing-level"));
 }
 
 #[test]
@@ -2451,7 +2457,7 @@ fn list_limits_and_unsupported_counter_controls_are_explicit() {
         r#"<text:list text:style-name="N" text:continue-numbering="true"><text:list-item text:start-value="7"><text:p>x</text:p></text:list-item></text:list>"#,
     );
     let imported = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
-    // Continuation across lists is still deferred; the item start-value now maps
+    // There is no preceding list to resume; the item start-value now maps
     // to a numbering override rather than being reported as unrepresented.
     assert!(
         imported
@@ -3023,4 +3029,139 @@ fn malformed_or_over_limit_notes_fail_atomically() {
             allowed: 1,
         })
     ));
+}
+
+#[test]
+fn paragraph_and_run_backgrounds_preserve_inheritance_and_extension_losses() {
+    let xml = styled_content(
+        r##"<style:style style:name="Base" style:family="paragraph">
+            <style:paragraph-properties fo:background-color="#112233"/>
+        </style:style>
+        <style:style style:name="Child" style:family="paragraph" style:parent-style-name="Base">
+            <ext:graphic-properties xmlns:ext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0"
+              xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" d:fill-color="#ffeecc" d:fill="solid" ext:unknown="1"/>
+        </style:style>
+        <style:style style:name="Clear" style:family="paragraph" style:parent-style-name="Child">
+            <style:paragraph-properties fo:background-color="transparent"/>
+        </style:style>
+        <style:style style:name="Mark" style:family="text"><style:text-properties fo:background-color="#112233"/></style:style>"##,
+        r#"<text:p text:style-name="Child"><text:span text:style-name="Mark">Mark</text:span></text:p><text:p text:style-name="Clear">Clear</text:p>"#,
+    );
+    let imported = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+    assert!(imported.report.entries.iter().any(|e| e.feature == "odf.attribute.foreign.unknown"));
+    let saved = write_odt(&imported.document, OdfExportLimits::default()).unwrap();
+    let reopened = OdtPackage::open(&saved.bytes, OdfPackageLimits::default()).unwrap()
+        .import_document(OdfImportLimits::default()).unwrap();
+    for doc in [&imported, &reopened] {
+        let p = paragraph(doc, 0);
+        assert_eq!(p.properties.shading.fill, Some(RgbColor { r: 255, g: 238, b: 204 }));
+        assert!(paragraph(doc, 1).properties.shading.fill_none);
+        let InlineNode::Run(run) = &p.inlines[0] else { panic!() };
+        assert_eq!(run.properties.shading.fill, Some(RgbColor { r: 17, g: 34, b: 51 }));
+    }
+}
+
+#[test]
+fn image_translation_inherited_border_and_standalone_insets() {
+    use casual_doc_model::v1::{HorizontalPosition, VerticalPosition};
+    let styles = r##"<style:style style:name="Base" style:family="graphic"><style:graphic-properties
+        fo:border="1pt solid #123456" fo:margin-left="9pt" fo:margin-right="9pt"/></style:style>
+        <style:style style:name="Child" style:family="graphic" style:parent-style-name="Base"/>
+        <style:style style:name="Clear" style:family="graphic" style:parent-style-name="Base">
+        <style:graphic-properties fo:border="none"/></style:style>"##;
+    let xml = styled_content(styles, r#"<text:p xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"
+        xmlns:x="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0">
+        <d:frame d:style-name="Child" text:anchor-type="page" d:transform="translate(-1cm, 2cm)" svg:width="2cm" svg:height="1cm"><d:image x:href="Pictures/p.png"/></d:frame></text:p>
+        <text:p xmlns:d="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:x="http://www.w3.org/1999/xlink"><d:frame d:style-name="Clear" text:anchor-type="as-char"><d:image x:href="Pictures/p.png"/></d:frame></text:p>"#);
+    let doc = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+    let InlineNode::AnchoredDrawing(pic) = paragraph(&doc, 0).inlines.last().unwrap() else { panic!() };
+    assert_eq!(pic.anchor.horizontal.position, HorizontalPosition::Offset(-360000));
+    assert_eq!(pic.anchor.vertical.position, VerticalPosition::Offset(720000));
+    assert!(pic.border.is_some());
+    let p = paragraph(&doc, 1);
+    let InlineNode::Drawing(pic) = &p.inlines[0] else { panic!() };
+    assert!(pic.border.is_none());
+    assert_eq!(p.properties.indentation.as_ref().unwrap().start_twips, Some(180));
+}
+
+#[test]
+fn signed_spacing_and_normal_override() {
+    for (value, expected) in [("1.5pt", 30), ("-0.5pt", -10), ("normal", 0)] {
+        let xml = styled_content(
+            &format!(r#"<style:style style:name="T" style:family="text"><style:text-properties fo:letter-spacing="{value}"/></style:style>"#),
+            r#"<text:p><text:span text:style-name="T">abc</text:span></text:p>"#,
+        );
+        let doc = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+        let InlineNode::Run(run) = &paragraph(&doc, 0).inlines[0] else { panic!("run") };
+        assert_eq!(run.properties.character_spacing_twips, Some(expected));
+    }
+}
+
+#[test]
+fn paragraph_border_overrides_shorthand_and_keeps_padding_after_save() {
+    let xml = styled_content(
+        r##"<style:style style:name="Base" style:family="paragraph">
+            <style:paragraph-properties fo:padding-bottom="4pt" fo:border-bottom="1pt solid #4f81bd" fo:border="none" fo:padding="0pt"/>
+        </style:style>
+        <style:style style:name="Child" style:family="paragraph" style:parent-style-name="Base">
+            <style:paragraph-properties fo:border-top="2pt dotted #123456"/>
+        </style:style>"##,
+        r#"<text:p text:style-name="Child">Title</text:p>"#,
+    );
+    let imported = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+    let saved = write_odt(&imported.document, OdfExportLimits::default()).unwrap();
+    let reopened = OdtPackage::open(&saved.bytes, OdfPackageLimits::default()).unwrap()
+        .import_document(OdfImportLimits::default()).unwrap();
+    for doc in [&imported, &reopened] {
+        let edges = &paragraph(doc, 0).properties.borders;
+        let bottom = edges.bottom.as_ref().unwrap();
+        assert_eq!(bottom.size_eighth_points, Some(8));
+        assert_eq!(bottom.space_points, Some(4));
+        assert_eq!(edges.top.as_ref().unwrap().style, "dotted");
+        assert_eq!(edges.start.as_ref().unwrap().style, "none");
+    }
+}
+
+#[test]
+fn named_table_survives_export_and_reimport() {
+    let xml = content("1.4", r#"<table:table table:name="A &amp; B"><table:table-column/>
+        <table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row>
+        </table:table>"#);
+    let import = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+    let saved = write_odt(&import.document, OdfExportLimits::default()).unwrap();
+    let mut package = OdtPackage::open(&saved.bytes, OdfPackageLimits::default()).unwrap();
+    let reopened = package.import_document(OdfImportLimits::default()).unwrap();
+    let BlockNode::Table(table) = &reopened.document.body()[0] else { panic!("table") };
+    assert_eq!(table.properties.caption.as_deref(), Some("A & B"));
+}
+
+#[test]
+fn inactive_word_spacing_requires_writer_namespace_and_defaults() {
+    for (ns, minimum, supported) in [
+        ("urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0", "75%", true),
+        ("urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0", "60%", false),
+        ("urn:foreign", "75%", false),
+    ] {
+        let xml = styled_content(&format!(r#"<style:style style:name="P" style:family="paragraph">
+            <style:paragraph-properties xmlns:w="{ns}" w:paragraph-composer="false" w:word-spacing-minimum="{minimum}"/>
+            </style:style>"#), r#"<text:p text:style-name="P">x</text:p>"#);
+        let import = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+        assert_eq!(import.report.entries.iter().any(|e| e.feature.ends_with("word-spacing-minimum")), !supported);
+    }
+}
+
+#[test]
+fn conflicting_script_families_use_automatic_fallback() {
+    let xml = styled_content(
+        r#"<style:style style:name="P" style:family="paragraph">
+            <style:text-properties fo:font-family="Example" style:font-family-generic="swiss"
+                style:font-family-complex="Example" style:font-family-generic-complex="system"
+                style:font-pitch="variable"/>
+        </style:style>"#,
+        r#"<text:p text:style-name="P">text</text:p>"#,
+    );
+    let import = import_content_xml(&xml, OdfVersion::V1_4, OdfImportLimits::default()).unwrap();
+    let face = import.document.definitions().font_table.iter().find(|f| f.name == "Example").unwrap();
+    assert_eq!(face.family, Some(casual_doc_model::v1::FontFamilyKind::Auto));
+    assert_eq!(face.pitch, Some(casual_doc_model::v1::FontPitch::Variable));
 }

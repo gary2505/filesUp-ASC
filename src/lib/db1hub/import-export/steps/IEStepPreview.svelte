@@ -6,6 +6,7 @@ PURPOSE: Step 5 — Preview first N rows + validation warnings
          For export: shows a sample of the source rows.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepPreview" | "import-export preview step"
 	// CRITICAL for next agent:
 	// 1) previewRows fetched from backend via safeInvoke — use [] as fallback
@@ -38,26 +39,26 @@ PURPOSE: Step 5 — Preview first N rows + validation warnings
 </script>
 
 <div class="space-y-4 max-w-2xl">
-	<p class="text-sm font-medium">Preview <span class="opacity-50 text-xs">(first {caps.previewRowCount} rows)</span></p>
+	<p class="text-sm font-medium">{$uiText("gs.preview.title" /* Preview */, "Preview")} <span class="opacity-50 text-xs">{$uiText("ui.copy.first_rows" /* (first {value1} rows) */, "(first {value1} rows)", { value1: (caps.previewRowCount) })}</span></p>
 
 	<!-- Validation summary (import only) -->
 	{#if isImport && state.columnMappings.length > 0}
 		<div class="flex gap-4 text-xs">
-			<span class="text-success">✓ {okCount} columns OK</span>
-			{#if warnCount > 0}<span class="text-warning">⚠ {warnCount} warnings</span>{/if}
-			{#if skipCount > 0}<span class="opacity-50">{skipCount} skipped</span>{/if}
+			<span class="text-success">{$uiText("ui.copy.columns_ok" /* ✓ {value1} columns OK */, "✓ {value1} columns OK", { value1: (okCount) })}</span>
+			{#if warnCount > 0}<span class="text-warning">{$uiText("ui.copy.warnings_2" /* ⚠ {value1} warnings */, "⚠ {value1} warnings", { value1: (warnCount) })}</span>{/if}
+			{#if skipCount > 0}<span class="opacity-50">{$uiText("ui.copy.skipped" /* {value1} skipped */, "{value1} skipped", { value1: (skipCount) })}</span>{/if}
 		</div>
 	{/if}
 
 	<!-- Redis preview: key list -->
 	{#if caps.adapterGroup === 'redis'}
 		<div class="border border-base-300 rounded-lg p-3 space-y-2">
-			<p class="text-xs opacity-60">Matching keys preview</p>
+			<p class="text-xs opacity-60">{$uiText("ui.db1hub.matching_keys_preview" /* Matching keys preview */, "Matching keys preview")}</p>
 			<div class="flex flex-col gap-0.5">
 				{#each ['user:1', 'user:2', 'user:3', 'session:abc123'] as key}
 					<div class="font-mono text-xs px-2 py-0.5 rounded bg-base-200">{key}</div>
 				{/each}
-				<div class="text-xs opacity-40 mt-1">... (actual count will appear after scan)</div>
+				<div class="text-xs opacity-40 mt-1">{$uiText("ui.db1hub.actual_count_will_appear_after_scan" /* ... (actual count will appear after scan) */, "... (actual count will appear after scan)")}</div>
 			</div>
 		</div>
 	{:else}
@@ -81,7 +82,7 @@ PURPOSE: Step 5 — Preview first N rows + validation warnings
 					{/each}
 					<tr>
 						<td colspan={placeholderColumns.length} class="text-xs opacity-30 text-center py-2">
-							Live preview loads when backend command is available
+							{$uiText("ui.db1hub.live_preview_loads_when_backend_command_is_available" /* Live preview loads when backend command is available */, "Live preview loads when backend command is available")}
 						</td>
 					</tr>
 				</tbody>

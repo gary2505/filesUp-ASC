@@ -4,6 +4,7 @@ PURPOSE: P3 live log tail for infra-monitor pack.
          Streams mock log entries every ~1.5s. Level + host filter. Auto-scroll toggle. Pause/Resume.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 
 	// 🔍 SEARCH: InfraLogTail live log stream state
@@ -132,28 +133,28 @@ PURPOSE: P3 live log tail for infra-monitor pack.
 <div class="infra-log-tail flex flex-col h-full overflow-hidden bg-base-100 text-xs font-mono">
 	<!-- Header / controls -->
 	<div class="flex items-center gap-2 px-3 py-1.5 border-b border-base-300 bg-base-200 flex-shrink-0 flex-wrap">
-		<span class="font-semibold text-base-content/80 mr-1">Live Logs</span>
+		<span class="font-semibold text-base-content/80 mr-1">{$uiText("ui.db1hub.live_logs" /* Live Logs */, "Live Logs")}</span>
 
 		<!-- Level filter -->
 		<select
 			class="select select-xs select-bordered"
 			bind:value={levelFilter}
-			aria-label="Filter by level"
+			aria-label={$uiText("ui.db1hub.filter_by_level" /* Filter by level */, "Filter by level")}
 		>
-			<option value="ALL">ALL</option>
-			<option value="ERROR">ERROR</option>
-			<option value="WARN">WARN</option>
-			<option value="INFO">INFO</option>
-			<option value="DEBUG">DEBUG</option>
+			<option value="ALL">{$uiText("ui.db1hub.all" /* ALL */, "ALL")}</option>
+			<option value="ERROR">{$uiText("ui.db1hub.error_2" /* ERROR */, "ERROR")}</option>
+			<option value="WARN">{$uiText("ui.db1hub.warn" /* WARN */, "WARN")}</option>
+			<option value="INFO">{$uiText("ui.db1hub.info_2" /* INFO */, "INFO")}</option>
+			<option value="DEBUG">{$uiText("ui.db1hub.debug" /* DEBUG */, "DEBUG")}</option>
 		</select>
 
 		<!-- Host filter -->
 		<select
 			class="select select-xs select-bordered"
 			bind:value={hostFilter}
-			aria-label="Filter by host"
+			aria-label={$uiText("ui.db1hub.filter_by_host" /* Filter by host */, "Filter by host")}
 		>
-			<option value="ALL">All hosts</option>
+			<option value="ALL">{$uiText("ui.db1hub.all_hosts" /* All hosts */, "All hosts")}</option>
 			{#each HOSTS as h (h)}
 				<option value={h}>{h}</option>
 			{/each}
@@ -172,19 +173,19 @@ PURPOSE: P3 live log tail for infra-monitor pack.
 		<!-- Auto-scroll toggle -->
 		<label class="flex items-center gap-1 cursor-pointer select-none opacity-60 hover:opacity-100">
 			<input type="checkbox" class="checkbox checkbox-xs" bind:checked={autoScroll} />
-			<span>Scroll</span>
+			<span>{$uiText("ui.db1hub.scroll" /* Scroll */, "Scroll")}</span>
 		</label>
 
 		<!-- Pause / Resume -->
 		<button
 			class="btn btn-ghost btn-xs"
 			onclick={() => (paused = !paused)}
-			title={paused ? 'Resume stream' : 'Pause stream'}
+			title={paused ? $uiText("ui.copy.resume_stream" /* Resume stream */, "Resume stream") : $uiText("ui.copy.pause_stream" /* Pause stream */, "Pause stream")}
 		>
-			{paused ? '▶ Resume' : '⏸ Pause'}
+			{paused ? $uiText("ui.copy.resume" /* ▶ Resume */, "▶ Resume") : $uiText("ui.copy.pause" /* ⏸ Pause */, "⏸ Pause")}
 		</button>
 
-		<span class="opacity-30">{visible.length} lines</span>
+		<span class="opacity-30">{$uiText("ui.copy.lines" /* {value1} lines */, "{value1} lines", { value1: (visible.length) })}</span>
 	</div>
 
 	<!-- Log output -->

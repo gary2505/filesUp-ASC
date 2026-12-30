@@ -3,6 +3,7 @@
   Visual feedback for grid navigation state and mode
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { GridNavigationState } from '$lib/keyboard/grid-navigation';
 
 	let { navigationState, position = 'bottom-right', showCoordinates = true, showMode = true, showDimensions = false, autoHide = true }: {
@@ -34,14 +35,14 @@
 		class:visible={isVisible}
 		role="status"
 		aria-live="polite"
-		aria-label="Grid navigation indicator"
+		aria-label={$uiText("ui.navigation.grid_navigation_indicator" /* Grid navigation indicator */, "Grid navigation indicator")}
 	>
 		<div
 			class="indicator-content bg-base-300 border border-base-content/20 rounded-lg shadow-lg px-3 py-2 flex items-center gap-3 min-w-[150px]"
 		>
 			<!-- View Mode Icon -->
 			{#if showMode}
-				<div class="view-mode-icon text-base-content/70" title="View mode: {viewMode}">
+				<div class="view-mode-icon text-base-content/70" title={$uiText("ui.copy.view_mode" /* View mode: {value1} */, "View mode: {value1}", { value1: (viewMode) })}>
 					{#if viewMode === 'grid'}
 						<svg
 							width="16"
@@ -93,7 +94,7 @@
 				<div class="dimensions text-xs text-base-content/50">
 					{dimensions.rows}×{dimensions.columns}
 					<span class="total-items ml-1">
-						({dimensions.totalItems} items)
+						{$uiText("ui.copy.items_2" /* ({value1} items) */, "({value1} items)", { value1: (dimensions.totalItems) })}
 					</span>
 				</div>
 			{/if}

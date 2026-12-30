@@ -7,6 +7,7 @@ PURPOSE: Step 2 — Source / target selector
          Adapts labels using driver capabilities (objectTermSingular, databaseTermSingular).
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepSource" | "import-export source step"
 	// CRITICAL for next agent:
 	// 1) Schema selector only shown if caps.supportsSchemas === true
@@ -38,16 +39,16 @@ PURPOSE: Step 2 — Source / target selector
 
 <div class="space-y-4 max-w-lg">
 	<!-- Source header -->
-	<p class="text-sm font-medium">{isImport ? 'Target' : 'Source'}</p>
+	<p class="text-sm font-medium">{isImport ? $uiText("ui.p3.target" /* Target */, "Target") : $uiText("ui.copy.source" /* Source */, "Source")}</p>
 
 	<!-- Schema picker (SQL drivers with schema support) -->
 	{#if caps.supportsSchemas && (isExport || isTransfer)}
 		<label class="form-control">
-			<span class="label-text text-xs mb-1">Schema</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.common.schema", "Schema")}</span>
 			<input
 				class="input input-sm input-bordered w-full"
 				type="text"
-				placeholder="public"
+				placeholder={$uiText("ui.db1hub.public" /* public */, "public")}
 				value={state.schema ?? ''}
 				oninput={(e) => patch({ schema: e.currentTarget.value || null })}
 			/>
@@ -57,7 +58,7 @@ PURPOSE: Step 2 — Source / target selector
 	<!-- Object name / key pattern -->
 	<label class="form-control">
 		<span class="label-text text-xs mb-1">
-			{isRedis ? 'Key pattern' : isImport ? `Target ${caps.objectTermSingular}` : caps.objectTermSingular.charAt(0).toUpperCase() + caps.objectTermSingular.slice(1)}
+			{isRedis ? $uiText("ui.copy.key_pattern" /* Key pattern */, "Key pattern") : isImport ? $uiText("ui.copy.target" /* Target {value1} */, "Target {value1}", { value1: (caps.objectTermSingular) }) : caps.objectTermSingular.charAt(0).toUpperCase() + caps.objectTermSingular.slice(1)}
 		</span>
 		<input
 			class="input input-sm input-bordered w-full"
@@ -67,14 +68,14 @@ PURPOSE: Step 2 — Source / target selector
 			oninput={(e) => patch({ objectName: e.currentTarget.value })}
 		/>
 		{#if isRedis}
-			<span class="text-[11px] opacity-50 mt-1">Use * as wildcard, e.g. <code>user:*</code>, <code>session:*</code></span>
+			<span class="text-[11px] opacity-50 mt-1">{$uiText("ui.db1hub.use_as_wildcard_e_g" /* Use * as wildcard, e.g. */, "Use * as wildcard, e.g.")} <code>user:*</code>, <code>session:*</code></span>
 		{/if}
 	</label>
 
 	<!-- Redis data type filter -->
 	{#if isRedis && (isExport || isTransfer)}
 		<div class="form-control">
-			<span class="label-text text-xs mb-1">Data types to include</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.data_types_to_include" /* Data types to include */, "Data types to include")}</span>
 			<div class="flex flex-wrap gap-2">
 				{#each ['string','hash','list','set','zset','stream'] as dt}
 					<label class="flex items-center gap-1 cursor-pointer">
@@ -102,14 +103,14 @@ PURPOSE: Step 2 — Source / target selector
 				checked={state.redisIncludeTtl}
 				onchange={(e) => patch({ redisIncludeTtl: e.currentTarget.checked })}
 			/>
-			<span class="label-text text-xs">Include TTL values</span>
+			<span class="label-text text-xs">{$uiText("ui.db1hub.include_ttl_values" /* Include TTL values */, "Include TTL values")}</span>
 		</label>
 	{/if}
 
 	<!-- Row source (export only, non-Redis) -->
 	{#if isExport && !isRedis && caps.exportRowSources.length > 1}
 		<div class="form-control">
-			<span class="label-text text-xs mb-1">Rows</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.rows" /* Rows */, "Rows")}</span>
 			<div class="flex flex-col gap-1">
 				{#each caps.exportRowSources as src}
 					<label class="flex items-center gap-2 cursor-pointer">
@@ -128,7 +129,7 @@ PURPOSE: Step 2 — Source / target selector
 
 		{#if state.rowSource === 'custom_query'}
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Custom query</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.custom_query" /* Custom query */, "Custom query")}</span>
 				<textarea
 					class="textarea textarea-bordered w-full min-h-[80px] font-mono text-xs"
 					placeholder="SELECT * FROM {state.objectName || 'table'} WHERE ..."
@@ -142,24 +143,24 @@ PURPOSE: Step 2 — Source / target selector
 	<!-- Transfer: target connection -->
 	{#if isTransfer}
 		<label class="form-control">
-			<span class="label-text text-xs mb-1">Target connection</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.target_connection" /* Target connection */, "Target connection")}</span>
 			<input
 				class="input input-sm input-bordered w-full"
 				type="text"
-				placeholder="Target connection ID"
+				placeholder={$uiText("ui.db1hub.target_connection_id" /* Target connection ID */, "Target connection ID")}
 				value={state.targetConnectionId ?? ''}
 				oninput={(e) => patch({ targetConnectionId: e.currentTarget.value || null })}
 			/>
-			<span class="text-[11px] opacity-50 mt-1">Connection picker coming soon — paste connection ID for now.</span>
+			<span class="text-[11px] opacity-50 mt-1">{$uiText("ui.db1hub.connection_picker_coming_soon_paste_connection_id_for" /* Connection picker coming soon — paste connection ID for now. */, "Connection picker coming soon — paste connection ID for now.")}</span>
 		</label>
 
 		{#if caps.supportsSchemas}
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Target schema</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.target_schema" /* Target schema */, "Target schema")}</span>
 				<input
 					class="input input-sm input-bordered w-full"
 					type="text"
-					placeholder="public"
+					placeholder={$uiText("ui.db1hub.public" /* public */, "public")}
 					value={state.targetSchema ?? ''}
 					oninput={(e) => patch({ targetSchema: e.currentTarget.value || null })}
 				/>
@@ -167,7 +168,7 @@ PURPOSE: Step 2 — Source / target selector
 		{/if}
 
 		<label class="form-control">
-			<span class="label-text text-xs mb-1">Target {caps.objectTermSingular}</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.copy.target" /* Target {value1} */, "Target {value1}", { value1: (caps.objectTermSingular) })}</span>
 			<input
 				class="input input-sm input-bordered w-full"
 				type="text"
@@ -181,7 +182,7 @@ PURPOSE: Step 2 — Source / target selector
 	<!-- Import: target table + conflict mode -->
 	{#if isImport && caps.importConflictModes.length > 0}
 		<div class="form-control">
-			<span class="label-text text-xs mb-1">Conflict handling</span>
+			<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.conflict_handling" /* Conflict handling */, "Conflict handling")}</span>
 			<select
 				class="select select-sm select-bordered w-full"
 				value={state.conflictMode}
@@ -189,10 +190,10 @@ PURPOSE: Step 2 — Source / target selector
 			>
 				{#each caps.importConflictModes as mode}
 					<option value={mode}>{
-						mode === 'append'        ? 'Append rows' :
-						mode === 'replace_table' ? 'Replace table (DROP + CREATE)' :
-						mode === 'skip_bad_rows' ? 'Skip bad rows' :
-						mode === 'upsert'        ? 'Upsert (INSERT OR UPDATE)' : mode
+						mode === 'append'        ? $uiText('ui.db1hub.append_rows' /* Append rows */, 'Append rows') :
+						mode === 'replace_table' ? $uiText('ui.db1hub.replace_import_table' /* Replace table (DROP + CREATE) */, 'Replace table (DROP + CREATE)') :
+						mode === 'skip_bad_rows' ? $uiText('ui.db1hub.skip_bad_rows' /* Skip bad rows */, 'Skip bad rows') :
+						mode === 'upsert'        ? $uiText('ui.db1hub.upsert_rows' /* Upsert (INSERT OR UPDATE) */, 'Upsert (INSERT OR UPDATE)') : mode
 					}</option>
 				{/each}
 			</select>

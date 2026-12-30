@@ -4,6 +4,7 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
          Loads DDL from sqlite_master; generates DML from schema column metadata.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace ddl panel"
 	// CRITICAL for next agent:
 	// 1) SQLite: CREATE DDL from sqlite_master; FK from PRAGMA foreign_key_list
@@ -378,8 +379,8 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
 						<button
 							class="absolute right-1 top-1/2 -translate-y-1/2 p-0.5 rounded opacity-0 group-hover:opacity-70 hover:!opacity-100 transition-opacity {activeId === s.id ? 'text-primary-content' : 'text-base-content'}"
 							onclick={(e) => copyPill(s, e)}
-							title="Copy SQL"
-							aria-label="Copy {s.label} SQL"
+							title={$uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}
+							aria-label={$uiText("ui.copy.copy_sql" /* Copy {value1} SQL */, "Copy {value1} SQL", { value1: (s.label) })}
 						>
 							{#if copiedId === s.id}
 								<span class="text-[10px] font-medium leading-none">✓</span>
@@ -388,7 +389,7 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
 							{/if}
 						</button>
 						{#if copiedId === s.id}
-							<div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-1.5 py-0.5 text-[10px] bg-neutral text-neutral-content rounded pointer-events-none whitespace-nowrap z-50">Copied!</div>
+							<div class="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 px-1.5 py-0.5 text-[10px] bg-neutral text-neutral-content rounded pointer-events-none whitespace-nowrap z-50">{$uiText("ui.db1hub.copied" /* Copied! */, "Copied!")}</div>
 						{/if}
 					</div>
 				{/each}
@@ -397,16 +398,16 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
 			<div class="flex-1"></div>
 		{/if}
 		<div class="ml-auto flex items-center gap-1 shrink-0">
-			<button class="btn btn-ghost btn-xs" onclick={copySnippet} disabled={!activeSnippet} title="Copy SQL">
-				{copied ? '✓' : 'Copy'}
+			<button class="btn btn-ghost btn-xs" onclick={copySnippet} disabled={!activeSnippet} title={$uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}>
+				{copied ? '✓' : $uiText("ui.copy.copy" /* Copy */, "Copy")}
 			</button>
-			<button class="btn btn-ghost btn-xs" onclick={sendToQuery} disabled={!activeSnippet} title="Open in Query Lab">
-				→ Query
+			<button class="btn btn-ghost btn-xs" onclick={sendToQuery} disabled={!activeSnippet} title={$uiText("ui.db1hub.open_in_query_lab" /* Open in Query Lab */, "Open in Query Lab")}>
+				{$uiText("ui.db1hub.query" /* → Query */, "→ Query")}
 			</button>
-			<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title="Refresh" aria-label="Refresh">⟳</button>
+			<button class="btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title={$uiText("system.refresh", "Refresh")} aria-label={$uiText("system.refresh", "Refresh")}>⟳</button>
 			{#if onClose}
 				<div class="w-px h-4 bg-base-300 mx-0.5"></div>
-				<button class="btn btn-ghost btn-xs px-1.5" onclick={onClose} title="Close tab" aria-label="Close tab">
+				<button class="btn btn-ghost btn-xs px-1.5" onclick={onClose} title={$uiText("tabbar.close_tab", "Close tab")} aria-label={$uiText("tabbar.close_tab", "Close tab")}>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
 				</button>
 			{/if}
@@ -416,12 +417,12 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
 	<!-- ── Content ─────────────────────────────────────────────────────── -->
 	{#if loading}
 		<div class="flex items-center gap-2 p-4 text-xs opacity-50">
-			<span class="loading loading-spinner loading-xs"></span><span>Loading…</span>
+			<span class="loading loading-spinner loading-xs"></span><span>{$uiText("diff.status.loading", "Loading…")}</span>
 		</div>
 	{:else if error}
 		<p class="p-4 text-xs text-error">{error}</p>
 	{:else if !activeSnippet}
-		<p class="p-4 text-xs opacity-40 italic">No SQL available.</p>
+		<p class="p-4 text-xs opacity-40 italic">{$uiText("ui.db1hub.no_sql_available" /* No SQL available. */, "No SQL available.")}</p>
 	{:else}
 		<!-- 🔍 SEARCH: "ddl code block" | "ddl stmt copy buttons overlay" — read-only, one snippet at a time -->
 		<!-- CRITICAL for next agent:
@@ -436,7 +437,7 @@ PURPOSE: P2 tab — SQL statements for a table: CREATE, SELECT, SELECT+JOIN, INS
 						<button
 							class="absolute right-1 pointer-events-auto btn btn-ghost btn-xs px-1 opacity-40 hover:opacity-100 font-mono"
 							style="top: {stmtPos.top - ddlScrollTop}px; line-height: 20px;"
-							title={ddlStmtCopied === i ? 'Copied!' : 'Copy statement'}
+							title={ddlStmtCopied === i ? $uiText("ui.db1hub.copied" /* Copied! */, "Copied!") : $uiText("ui.copy.copy_statement" /* Copy statement */, "Copy statement")}
 							onclick={() => {
 								navigator.clipboard.writeText(stmtPos.stmt).catch(() => {});
 								ddlStmtCopied = i;

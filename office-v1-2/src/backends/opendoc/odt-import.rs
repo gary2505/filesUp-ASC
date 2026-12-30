@@ -4,12 +4,20 @@ use casual_doc_io::{CompatibilityEntry, FeatureLocation, ModelOutcome, Retention
 use quick_xml::{Reader, Writer, events::Event};
 use std::collections::BTreeMap;
 
+#[path = "odt-inactive.rs"]
+mod inactive;
+
+#[cfg(feature = "page-rendering")]
+#[path = "odt-animated-gif.rs"]
+mod animated_gif;
+
 const OFFICE: &str = "urn:oasis:names:tc:opendocument:xmlns:office:1.0";
 const NUMBER: &str = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
 const TEXT: &str = "urn:oasis:names:tc:opendocument:xmlns:text:1.0";
 const STYLE: &str = "urn:oasis:names:tc:opendocument:xmlns:style:1.0";
 
 pub(super) struct ImportProjection {
+    pub snapshots: std::collections::BTreeSet<String>,
     pub bytes: Vec<u8>,
     pub findings: Vec<CompatibilityEntry>,
 }
@@ -54,11 +62,12 @@ pub(super) fn projection(
             }
         }
     }
+    let usage = inactive::Usage::scan(&documents);
     let mut changed = Vec::new();
     let mut findings = Vec::new();
     for (name, xml) in &documents {
         let bytes = &source.parts[*name];
-        let mut patches = Vec::new();
+        let mut patches = usage.patches(xml);
         let mut unused_bullets = 0;
         for node in xml.descendants().filter(|n| {
             n.has_tag_name((TEXT, "list-level-style-bullet"))
@@ -103,6 +112,11 @@ pub(super) fn projection(
                     .count()
                     != 1
             {
+                continue;
+            }
+            // Explicit marker-free levels are representable by the native list model.
+            let loext = "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0";
+            if node.attribute((loext, "num-list-format")) == Some(&format!("%{level}%")) {
                 continue;
             }
             patches.push((node.range(), Vec::new()));
@@ -164,11 +178,30 @@ pub(super) fn projection(
         }
         if !patches.is_empty() {
             patches.sort_by_key(|(range, _)| range.start);
-            let mut projected = bytes.clone();
-            for (range, replacement) in patches.into_iter().rev() {
-                projected.splice(range, replacement);
+            let mut projected = Vec::with_capacity(bytes.len());
+            let mut cursor = 0;
+            for (range, replacement) in patches {
+                if range.start < cursor {
+                    return Err(invalid("Overlapping ODT import edits"));
+                }
+                projected.extend_from_slice(&bytes[cursor..range.start]);
+                projected.extend(replacement);
+                cursor = range.end;
             }
+            projected.extend_from_slice(&bytes[cursor..]);
             changed.push((*name, projected));
+        }
+    }
+    #[allow(unused_mut)]
+    let mut snapshots = std::collections::BTreeSet::new();
+    #[cfg(feature = "page-rendering")]
+    if options.odt_writer_pdf_preview || options.odt_writer_png_preview {
+        let mut remaining = options.max_expanded_bytes;
+        for (name, bytes) in &source.parts {
+            if let Some(still) = animated_gif::writer_snapshot(bytes, &mut remaining) {
+                snapshots.insert(name.clone());
+                changed.push((name.as_str(), still));
+            }
         }
     }
     if changed.is_empty() {
@@ -181,7 +214,7 @@ pub(super) fn projection(
                 .map(|(name, bytes)| (*name, bytes.as_slice()))
                 .collect::<Vec<_>>(),
         )
-        .map(|bytes| Some(ImportProjection { bytes, findings }))
+        .map(|bytes| Some(ImportProjection { bytes, findings, snapshots }))
 }
 
 fn catalog_child(node: roxmltree::Node<'_, '_>, root: roxmltree::Node<'_, '_>) -> bool {

@@ -22,8 +22,9 @@ const log = createDebugLogger('PanelStates');
 const SCOPE = 'store' as const;
 
 // Import session actions for integration (synchronous to avoid race condition)
-import { sessionActions } from '$lib/system/operations/session-restore';
+import { sessionActions, setWasRestored } from '$lib/system/operations/session-restore';
 import { llog } from '$lib/system/logging/llog';
+import type { DriveInfo } from '$lib/shared/core-types';
 
 export interface PanelFolderState {
 	panelId: string;
@@ -69,6 +70,7 @@ const initialPanelStates: PanelStatesStore = {
 
 // Create the writable store with debug instrumentation
 export const panelStates = writable<PanelStatesStore>(initialPanelStates);
+export const p1Drives = writable<DriveInfo[]>([]);
 
 // Add store subscription logging
 if (typeof window !== 'undefined') {
@@ -132,22 +134,25 @@ export const panelStateActions = {
 			contextType: PanelFolderState['contextType'] = 'folder',
 			options?: { persistSession?: boolean }
 		) => {
-			// 🔥 DEDUPE: Skip if same folder already set for this panel
-			if (_lastCurrentFolder[panelId] === folder) {
-				return;
-			}
-			_lastCurrentFolder[panelId] = folder;
+				// 🔥 DEDUPE: Skip if same folder already set for this panel
+				if (_lastCurrentFolder[panelId] === folder) {
+					// TCHD: tmp - P2 setCurrentFolder skipped by the same-folder dedupe
+					if (panelId === 'P2') llog('P2R', 'TCHD', folder, 'dedupe-skip (same folder)');
+					return;
+				}
+				_lastCurrentFolder[panelId] = folder;
 
-			log.debug(SCOPE, 'set-current', `SETTING CURRENT FOLDER for ${panelId}`, {
-				folder,
-				contextType
-			});
-			
-			// � CHANGED: 2026-06-16 10:15 — trace P2 folder changes for save/restore debugging
-			// 🔍 SEARCH: "P2 FOLDER CHANGE" - llog every P2 currentFolder change
-			if (panelId === 'P2') {
-				(window as any).llog?.('P2', 'CHG', folder, contextType);
-			}
+				log.debug(SCOPE, 'set-current', `SETTING CURRENT FOLDER for ${panelId}`, {
+					folder,
+					contextType
+				});
+				
+				// � CHANGED: 2026-06-16 10:15 — trace P2 folder changes for save/restore debugging
+				// 🔍 SEARCH: "P2 FOLDER CHANGE" - llog every P2 currentFolder change
+				// TCHG: tmp (replaces the silent window.llog no-op) - P2 path reaching panelStates + session
+				if (panelId === 'P2') {
+					llog('P2R', 'TCHG', folder, `set currentFolder ctx=${contextType}`);
+				}
 
 			// �🔥 PERF FIX: Static import — dynamic import() delayed llog timestamps by ~185ms
 
@@ -174,9 +179,7 @@ export const panelStateActions = {
 				
 				// Mark as restored so future saves work
 				if (wasFirstAction) {
-					import('$lib/system/operations/session-restore').then(({ setWasRestored }) => {
-						setWasRestored(true);
-					});
+					queueMicrotask(() => setWasRestored(true));
 				}
 			}
 

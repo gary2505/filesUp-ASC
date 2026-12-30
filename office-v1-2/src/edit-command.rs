@@ -9,6 +9,15 @@ pub struct TextRange {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PasteFormat {
+    pub start: usize,
+    pub end: usize,
+    pub bold: bool,
+    pub size_half_points: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "kebab-case",
@@ -21,10 +30,17 @@ pub enum EditCommand {
         text: String,
         kind: EditKind,
     },
+    PasteFormatted {
+        selection: Selection,
+        text: String,
+        formats: Vec<PasteFormat>,
+    },
     InsertText {
         at: Position,
         text: String,
     },
+    PastePages { page: usize, after: bool },
+    DeletePages { pages: Vec<usize> },
     DeleteRange {
         range: TextRange,
     },

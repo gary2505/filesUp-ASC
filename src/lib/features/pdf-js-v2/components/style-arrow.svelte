@@ -9,6 +9,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import StylePopupShell from './style-popup-shell.svelte';
 import ColorMiniPalette from '../color-mini-palette.svelte';
 import { isTransparentColor } from './pdf-style-utils';
@@ -25,20 +26,20 @@ onclose: () => void;
 
 let { controller, anchorRect = null, onclose }: Props = $props();
 
-const LINE_STYLE_OPTIONS = [
-{ id: 'solid',    label: 'Solid' },
-{ id: 'dashed',   label: 'Dashed' },
-{ id: 'dash-dot', label: 'Dash·Dot' },
-{ id: 'dotted',   label: 'Dotted' },
-] as const;
+const LINE_STYLE_OPTIONS = $derived([
+{ id: 'solid',    label: $uiText("ui.p3.solid" /* Solid */, "Solid") },
+{ id: 'dashed',   label: $uiText("ui.p3.dashed" /* Dashed */, "Dashed") },
+{ id: 'dash-dot', label: $uiText("ui.copy.dash_dot_2" /* Dash·Dot */, "Dash·Dot") },
+{ id: 'dotted',   label: $uiText("ui.copy.dotted" /* Dotted */, "Dotted") },
+] as const);
 
 const SHADOW_CELLS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
-const ARROW_PRESETS = [
-{ id: 'red-arrow',        label: '▶ Red' },
-{ id: 'blue-double-arrow', label: '⟺ Blue' },
-{ id: 'green-dot-tail',   label: '● Green' },
-] as const;
+const ARROW_PRESETS = $derived([
+{ id: 'red-arrow',        label: $uiText("ui.copy.red" /* ▶ Red */, "▶ Red") },
+{ id: 'blue-double-arrow', label: $uiText("ui.copy.blue" /* ⟺ Blue */, "⟺ Blue") },
+{ id: 'green-dot-tail',   label: $uiText("ui.copy.green" /* ● Green */, "● Green") },
+] as const);
 
 // ── Palette state ────────────────────────────────────────────────────────
 let strokePaletteOpen = $state(false);
@@ -125,7 +126,7 @@ return {
 
 <!-- 🔍 SEARCH: "pdf arrow style popup" - arrow style popup using shared shell -->
 <StylePopupShell
-title="Arrow Style"
+title={$uiText("ui.pdf_js_v2.arrow_style" /* Arrow Style */, "Arrow Style")}
 editTitle="Edit Arrow Preset"
 activeTool="arrow"
 {controller}
@@ -136,11 +137,11 @@ hasSelection={controller.selectedIds.length > 0}
 {onclose}
 >
 {#snippet children(editMode, draftPreset, enterPresetModeIfNeeded)}
-<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Look</div>
+<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("ui.pdf_js_v2.look" /* Look */, "Look")}</div>
 <div class="grid grid-cols-4 gap-2 mb-2">
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Color</div>
-<button bind:this={strokeBtnEl} class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Color">
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+<button bind:this={strokeBtnEl} class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.common.color", "Color")}>
 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <line x1="4" y1="18" x2="20" y2="6" stroke={controller.lineStrokeColor} stroke-width="3" stroke-linecap="round" />
 <polyline points="14,6 20,6 20,12" fill={controller.lineStrokeColor} stroke={controller.lineStrokeColor} stroke-width="2" stroke-linejoin="round" />
@@ -148,19 +149,19 @@ hasSelection={controller.selectedIds.length > 0}
 </button>
 </div>
 <div class="text-center relative">
-<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title="Enable fill">
+<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title={$uiText("ui.p3.enable_fill" /* Enable fill */, "Enable fill")}>
 <input type="checkbox" class="checkbox checkbox-xs border-success" style="--chkbg: white; --chkfg: green;"
 checked={controller.lineFillEnabled}
 onchange={(e) => controller.setLineFillEnabled((e.target as HTMLInputElement).checked)}
-onpointerdown={(e) => e.stopPropagation()} aria-label="Fill enabled" />
+onpointerdown={(e) => e.stopPropagation()} aria-label={$uiText("ui.p3.fill_enabled" /* Fill enabled */, "Fill enabled")} />
 </label>
-<div class="text-[11px] opacity-75 mb-1">Fill</div>
-<button bind:this={fillBtnEl} class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center transition-opacity {controller.lineFillEnabled ? '' : 'opacity-40'}" onclick={openFillPalette} aria-label="Fill color">
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.fill", "Fill")}</div>
+<button bind:this={fillBtnEl} class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center transition-opacity {controller.lineFillEnabled ? '' : 'opacity-40'}" onclick={openFillPalette} aria-label={$uiText("ui.common.fill_color", "Fill color")}>
 <div class="w-5 h-5 rounded-sm border border-neutral/40 {isTransparentColor(controller.lineFillColor) ? 'fill-swatch-transparent' : ''}" style="{isTransparentColor(controller.lineFillColor) ? '' : `background:${controller.lineFillColor};`}"></div>
 </button>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Head</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.pdf_js_v2.head" /* Head */, "Head")}</div>
 <select class="w-full h-10 text-[11px] border border-base-300 rounded-[4px] bg-base-100 px-1 outline-none" value={controller.arrowPreset} onchange={(e) => controller.setArrowPreset((e.target as HTMLSelectElement).value as 'red-arrow' | 'blue-double-arrow' | 'green-dot-tail')}>
 {#each ARROW_PRESETS as p}
 <option value={p.id}>{p.label}</option>
@@ -168,14 +169,14 @@ onpointerdown={(e) => e.stopPropagation()} aria-label="Fill enabled" />
 </select>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Shadow</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.shadow", "Shadow")}</div>
 <div class="h-10 rounded border border-base-content/20 bg-base-200 grid grid-cols-3 grid-rows-3 p-1 gap-[2px]">
 {#each SHADOW_CELLS as cell}
 <label class="w-full h-full rounded-[2px] border border-base-content/10 bg-base-100 hover:bg-base-300 cursor-pointer flex items-center justify-center">
 <input type="checkbox" class="sr-only"
 checked={controller.lineShadowCell === cell}
 onchange={(e) => setShadowCell(cell, (e.target as HTMLInputElement).checked)}
-aria-label={`Shadow cell ${cell + 1}`} />
+aria-label={$uiText("ui.copy.shadow_cell" /* Shadow cell {value1} */, "Shadow cell {value1}", { value1: (cell + 1) })} />
 <div class="w-2 h-2 rounded-[1px] transition-colors {controller.lineShadowCell === cell && controller.lineShadowEnabled && cell !== 4 ? 'bg-primary shadow shadow-primary/40' : 'bg-base-content/20'}"></div>
 </label>
 {/each}
@@ -183,20 +184,20 @@ aria-label={`Shadow cell ${cell + 1}`} />
 </div>
 </div>
 
-<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 
 <div class="flex items-center gap-1">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 <input type="range" min="1" max="40" step="0.5" class="arrow-popup-slider flex-1 min-w-0" style="--pct:{Math.max(0, Math.min(100, ((controller.lineStrokeWidth - 1) / 39) * 100))}%" value={controller.lineStrokeWidth} oninput={(e) => setStrokeWidth(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 <input type="number" min="1" max="40" step="0.5" class="input input-xs w-10 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.lineStrokeWidth} oninput={(e) => setStrokeWidth(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 <input type="range" min="0" max="100" class="arrow-popup-slider flex-1 min-w-0" style="--pct:{controller.lineOpacity}%" value={controller.lineOpacity} oninput={(e) => setOpacity(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 <input type="number" min="0" max="100" class="input input-xs w-10 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.lineOpacity} oninput={(e) => setOpacity(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 <select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.lineLineStyle} onchange={(e) => setLineStyle((e.target as HTMLSelectElement).value as 'solid' | 'dashed' | 'dash-dot' | 'dotted', editMode, draftPreset, enterPresetModeIfNeeded)}>
 {#each LINE_STYLE_OPTIONS as option}
 <option value={option.id}>{option.label}</option>
@@ -204,20 +205,20 @@ aria-label={`Shadow cell ${cell + 1}`} />
 </select>
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Length</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.pdf_js_v2.length" /* Length */, "Length")}</span>
 <input type="number" min="1" max="99999" class="input input-xs flex-1 text-center no-spin border-none rounded-[4px] bg-base-100 px-1 text-[11px]" value={controller.lineLengthPx} oninput={(e) => controller.setLineLengthPx(Number((e.target as HTMLInputElement).value))} />
 <span class="w-7 shrink-0 text-[10px] text-center opacity-60">px</span>
 </div>
 {/snippet}
 
 {#snippet palettes(editMode, draftPreset, enterPresetModeIfNeeded)}
-<ColorMiniPalette title="Arrow color" storageKey="pdf-arrow-stroke-colors"
+<ColorMiniPalette title={$uiText("ui.pdf_js_v2.arrow_color" /* Arrow color */, "Arrow color")} storageKey="pdf-arrow-stroke-colors"
 currentColor={controller.lineStrokeColor} allowTransparent={false}
 open={strokePaletteOpen} anchorRect={strokePaletteAnchor} zIndex={750}
 onchange={(c) => { setStrokeColor(c, editMode, draftPreset, enterPresetModeIfNeeded); strokePaletteOpen = false; }}
 onclose={() => { strokePaletteOpen = false; }}
 />
-<ColorMiniPalette title="Arrow fill color" storageKey="pdf-arrow-fill-colors"
+<ColorMiniPalette title={$uiText("ui.pdf_js_v2.arrow_fill_color" /* Arrow fill color */, "Arrow fill color")} storageKey="pdf-arrow-fill-colors"
 currentColor={controller.lineFillColor} allowTransparent={true}
 open={fillPaletteOpen} anchorRect={fillPaletteAnchor} zIndex={750}
 onchange={(c) => { setFillColor(c, editMode, draftPreset, enterPresetModeIfNeeded); fillPaletteOpen = false; }}

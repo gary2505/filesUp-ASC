@@ -3,7 +3,9 @@ import { writable } from 'svelte/store';
 export interface Tab {
 	id: string;
 	title: string;
+	prefix?: string;
 	layoutType: string;
+	visible?: boolean;
 }
 
 // Export stores that can be used by other components

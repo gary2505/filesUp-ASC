@@ -15,6 +15,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "mysql modal state" | "local remote mode" | "step flow"
 	// CRITICAL for next agent:
 	// 1) steps: 'credentials' → 'pick-database' (after successful test)
@@ -120,8 +121,8 @@ CRITICAL:
 	}
 
 	function validate(): string | null {
-		if (mode === 'remote' && !serverAddress.trim()) return 'Server address is required.';
-		if (!username.trim()) return 'Username is required.';
+		if (mode === 'remote' && !serverAddress.trim()) return $uiText("ui.copy.server_address_is_required" /* Server address is required. */, "Server address is required.");
+		if (!username.trim()) return $uiText("ui.copy.username_is_required" /* Username is required. */, "Username is required.");
 		return null;
 	}
 
@@ -231,7 +232,7 @@ CRITICAL:
 	class="fixed inset-0 z-75 bg-black/50 flex items-center justify-center"
 	role="dialog"
 	aria-modal="true"
-	aria-label="Connect to MySQL"
+	aria-label={$uiText("ui.db1hub.connect_to_mysql" /* Connect to MySQL */, "Connect to MySQL")}
 >
 	<div
 		class="absolute inset-0"
@@ -253,14 +254,14 @@ CRITICAL:
 				class:cursor-grabbing={dragActive}
 				class:cursor-move={!dragActive}
 				onpointerdown={onDialogHeaderPointerDown}
-				aria-label="Drag connect dialog"
+				aria-label={$uiText("ui.db1hub.drag_connect_dialog" /* Drag connect dialog */, "Drag connect dialog")}
 			>
 				<div class="flex items-center gap-2 mb-0.5">
 					<span class="text-lg" aria-hidden="true">🐬</span>
-					<h2 class="text-base font-semibold">Connect to MySQL</h2>
+					<h2 class="text-base font-semibold">{$uiText("ui.db1hub.connect_to_mysql" /* Connect to MySQL */, "Connect to MySQL")}</h2>
 				</div>
 			</button>
-			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label="Close">✕</button>
+			<button class="btn btn-ghost btn-xs shrink-0 mt-0.5" type="button" onclick={onClose} aria-label={$uiText("gs.close" /* Close */, "Close")}>✕</button>
 		</div>
 
 		{#if step === 'credentials'}
@@ -274,14 +275,14 @@ CRITICAL:
 					class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'local' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 					onclick={() => switchMode('local')}
 				>
-					This computer
+					{$uiText("ui.db1hub.this_computer" /* This computer */, "This computer")}
 				</button>
 				<button
 					type="button"
 					class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${mode === 'remote' ? 'bg-base-100 shadow-sm text-base-content' : 'text-base-content/50'}`}
 					onclick={() => switchMode('remote')}
 				>
-					Remote server
+					{$uiText("ui.db1hub.remote_server" /* Remote server */, "Remote server")}
 				</button>
 			</div>
 
@@ -291,32 +292,32 @@ CRITICAL:
 				<div class="space-y-3">
 					{#if mode === 'remote'}
 						<label class="form-control">
-							<span class="label-text text-xs mb-1">Server address</span>
+							<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.server_address" /* Server address */, "Server address")}</span>
 							<input
 								class="input input-sm input-bordered w-full"
 								type="text"
 								bind:value={serverAddress}
 								oninput={markDirty}
-								placeholder="192.168.1.50 or mysql.company.com"
+								placeholder={$uiText("ui.db1hub.192_168_1_50_or_mysql_company_com" /* 192.168.1.50 or mysql.company.com */, "192.168.1.50 or mysql.company.com")}
 								autocomplete="off"
 							/>
 						</label>
 					{/if}
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Username</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.username", "Username")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="text"
 							bind:value={username}
 							oninput={markDirty}
-							placeholder="root"
+							placeholder={$uiText("ui.db1hub.root" /* root */, "root")}
 							autocomplete="username"
 						/>
 					</label>
 
 					<label class="form-control">
-						<span class="label-text text-xs mb-1">Password</span>
+						<span class="label-text text-xs mb-1">{$uiText("ui.common.password", "Password")}</span>
 						<input
 							class="input input-sm input-bordered w-full"
 							type="password"
@@ -333,18 +334,18 @@ CRITICAL:
 					<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
 						<circle cx="12" cy="12" r="10"/><path d="M12 8v4m0 4h.01"/>
 					</svg>
-					<span>{mode === 'local' ? 'Uses localhost:3306' : 'Uses default MySQL port 3306'}</span>
+					<span>{mode === 'local' ? $uiText("ui.copy.uses_localhost_3306" /* Uses localhost:3306 */, "Uses localhost:3306") : $uiText("ui.copy.uses_default_mysql_port_3306" /* Uses default MySQL port 3306 */, "Uses default MySQL port 3306")}</span>
 				</div>
 
 				<!-- Display name -->
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Display name <span class="opacity-40">(optional)</span></span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.common.display_name", "Display name")} <span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span></span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="text"
 						bind:value={displayName}
 						oninput={markDirty}
-						placeholder={mode === 'local' ? 'MySQL (localhost)' : (serverAddress || 'MySQL')}
+						placeholder={mode === 'local' ? $uiText("ui.copy.mysql_localhost" /* MySQL (localhost) */, "MySQL (localhost)") : (serverAddress || $uiText("ui.copy.mysql" /* MySQL */, "MySQL"))}
 					/>
 				</label>
 
@@ -356,14 +357,14 @@ CRITICAL:
 						class="w-full flex items-center justify-between px-3 py-2 text-xs font-medium hover:bg-base-200 transition-colors"
 						onclick={() => (advancedOpen = !advancedOpen)}
 					>
-						<span>Advanced options</span>
+						<span>{$uiText("ui.common.advanced_options", "Advanced options")}</span>
 						<span class="opacity-50 text-[10px]">{advancedOpen ? '▴' : '▾'}</span>
 					</button>
 					{#if advancedOpen}
 						<div class="px-3 pb-3 pt-3 border-t border-base-300 space-y-3" transition:slide={{ duration: 150 }}>
 							<div class="grid grid-cols-2 gap-3">
 								<label class="form-control">
-									<span class="label-text text-xs mb-1">Port</span>
+									<span class="label-text text-xs mb-1">{$uiText("ui.common.port", "Port")}</span>
 									<input
 										class="input input-sm input-bordered w-full"
 										type="number"
@@ -374,13 +375,13 @@ CRITICAL:
 									/>
 								</label>
 								<label class="form-control">
-									<span class="label-text text-xs mb-1">Database <span class="opacity-40">(optional)</span></span>
+									<span class="label-text text-xs mb-1">{$uiText("p0.label.database", "Database")} <span class="opacity-40">{$uiText("ui.common.optional", "(optional)")}</span></span>
 									<input
 										class="input input-sm input-bordered w-full"
 										type="text"
 										bind:value={advancedDatabase}
 										oninput={markDirty}
-										placeholder="Skip to pick after test"
+										placeholder={$uiText("ui.db1hub.skip_to_pick_after_test" /* Skip to pick after test */, "Skip to pick after test")}
 									/>
 								</label>
 							</div>
@@ -391,9 +392,9 @@ CRITICAL:
 									bind:value={advancedSsl}
 									onchange={markDirty}
 								>
-									<option value="auto">Auto</option>
-									<option value="disabled">Disabled</option>
-									<option value="required">Required</option>
+									<option value="auto">{$uiText("gs.menu.results.auto" /* Auto */, "Auto")}</option>
+									<option value="disabled">{$uiText("system.disabled", "Disabled")}</option>
+									<option value="required">{$uiText("ui.common.required", "Required")}</option>
 								</select>
 							</label>
 						</div>
@@ -405,13 +406,13 @@ CRITICAL:
 					<p class="text-error text-xs">{error}</p>
 				{:else if testStatus === 'fail'}
 					<p class="text-error text-xs">
-						✗ Could not connect. Check credentials.
+						{$uiText("ui.db1hub.could_not_connect_check_credentials" /* ✗ Could not connect. Check credentials. */, "✗ Could not connect. Check credentials.")}
 						{#if !advancedOpen}
 							<button
 								type="button"
 								class="underline ml-1 hover:no-underline"
 								onclick={() => (advancedOpen = true)}
-							>Advanced options</button>
+							>{$uiText("ui.common.advanced_options", "Advanced options")}</button>
 						{/if}
 					</p>
 				{/if}
@@ -424,21 +425,21 @@ CRITICAL:
 						disabled={isTestDisabled}
 					>
 						{#if testStatus === 'testing'}
-							<span class="loading loading-spinner loading-xs"></span> Testing…
+							<span class="loading loading-spinner loading-xs"></span> {$uiText("ui.common.testing" /* Testing… */, "Testing…")}
 						{:else}
-							Test &amp; pick database
+							{$uiText("ui.copy.test_pick_database" /* Test & pick database */, "Test & pick database")}
 						{/if}
 					</button>
 
 					<div class="flex gap-2">
-						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
 							disabled={isConnectDisabled || !!validate()}
 							onclick={submit}
 						>
-							Connect
+							{$uiText("ui.common.connect", "Connect")}
 						</button>
 					</div>
 				</div>
@@ -450,13 +451,13 @@ CRITICAL:
 			<!-- CRITICAL for next agent: databases list comes from testConnection(); selectedDatabase drives buildProfile() -->
 
 			<div class="mb-4 flex items-center gap-2">
-				<button type="button" class="btn btn-ghost btn-xs" onclick={goBack} aria-label="Back to credentials">← Back</button>
-				<p class="text-xs text-base-content/50">Connected to <span class="font-mono text-base-content/70">{currentHost()}:{currentPort()}</span></p>
+				<button type="button" class="btn btn-ghost btn-xs" onclick={goBack} aria-label={$uiText("ui.db1hub.back_to_credentials" /* Back to credentials */, "Back to credentials")}>{$uiText("ui.common.back_arrow", "← Back")}</button>
+				<p class="text-xs text-base-content/50">{$uiText("ui.db1hub.connected_to" /* Connected to */, "Connected to")} <span class="font-mono text-base-content/70">{currentHost()}:{currentPort()}</span></p>
 			</div>
 
 			<div class="flex flex-col gap-4">
 				<div>
-					<p class="text-sm font-medium mb-3">Choose database</p>
+					<p class="text-sm font-medium mb-3">{$uiText("ui.db1hub.choose_database" /* Choose database */, "Choose database")}</p>
 
 					{#if dbLoadError}
 						<p class="text-error text-xs">{dbLoadError}</p>
@@ -481,7 +482,7 @@ CRITICAL:
 						</div>
 
 						{#if databases.length === 0}
-							<div class="text-xs text-base-content/50 px-1">No user databases found. You can connect without selecting one.</div>
+							<div class="text-xs text-base-content/50 px-1">{$uiText("ui.db1hub.no_user_databases_found_you_can_connect_without_select" /* No user databases found. You can connect without selecting one. */, "No user databases found. You can connect without selecting one.")}</div>
 						{/if}
 					{/if}
 				</div>
@@ -491,16 +492,16 @@ CRITICAL:
 				{/if}
 
 				<div class="flex items-center justify-between gap-2">
-					<button type="button" class="btn btn-ghost btn-sm" onclick={goBack}>← Back</button>
+					<button type="button" class="btn btn-ghost btn-sm" onclick={goBack}>{$uiText("ui.common.back_arrow", "← Back")}</button>
 					<div class="flex gap-2">
-						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>Cancel</button>
+						<button type="button" class="btn btn-ghost btn-sm" onclick={onClose}>{$uiText("recent.cancel", "Cancel")}</button>
 						<button
 							type="button"
 							class="btn btn-primary btn-sm"
 							disabled={submitting}
 							onclick={submit}
 						>
-							{submitting ? 'Connecting…' : 'Connect'}
+							{submitting ? $uiText("ui.db1hub.connecting" /* Connecting… */, "Connecting…") : $uiText("ui.common.connect" /* Connect */, "Connect")}
 						</button>
 					</div>
 				</div>

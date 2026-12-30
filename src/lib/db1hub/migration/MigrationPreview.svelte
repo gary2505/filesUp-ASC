@@ -3,6 +3,7 @@ FILE: src/lib/db1hub/migration/MigrationPreview.svelte
 PURPOSE: P3 context preview for Migration Studio — shows last dry-run log + visual column mapping.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: MigrationPreview P3 context panel
 
 	type DiffOp = 'added' | 'removed' | 'modified' | 'unchanged';
@@ -28,18 +29,18 @@ PURPOSE: P3 context preview for Migration Studio — shows last dry-run log + vi
 
 <div class="migration-preview flex flex-col h-full overflow-hidden bg-base-200">
 	<div class="px-3 py-1.5 border-b border-base-300 text-xs font-semibold opacity-60 flex-shrink-0">
-		Visual Mapping — users
+		{$uiText("ui.db1hub.visual_mapping_users" /* Visual Mapping — users */, "Visual Mapping — users")}
 	</div>
 
 	<div class="flex-1 overflow-y-auto p-3">
-		<div class="text-xs opacity-40 mb-2">Column diff (current → target)</div>
+		<div class="text-xs opacity-40 mb-2">{$uiText("ui.db1hub.column_diff_current_target" /* Column diff (current → target) */, "Column diff (current → target)")}</div>
 		<table class="table table-xs w-full">
 			<thead>
 				<tr>
 					<th class="w-4"></th>
-					<th>Column</th>
-					<th>Type</th>
-					<th>Note</th>
+					<th>{$uiText("ui.common.column", "Column")}</th>
+					<th>{$uiText("sortGroup.type", "Type")}</th>
+					<th>{$uiText("ui.db1hub.note" /* Note */, "Note")}</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -55,7 +56,7 @@ PURPOSE: P3 context preview for Migration Studio — shows last dry-run log + vi
 		</table>
 
 		<div class="mt-4 text-xs opacity-40">
-			<div class="font-semibold mb-1">Last Dry-run</div>
+			<div class="font-semibold mb-1">{$uiText("ui.db1hub.last_dry_run" /* Last Dry-run */, "Last Dry-run")}</div>
 			<pre class="bg-base-300/50 rounded p-2 text-success text-xs whitespace-pre-wrap">→ Parsing SQL...
 → No syntax errors found.
 → Estimated rows affected: 0 (DDL)

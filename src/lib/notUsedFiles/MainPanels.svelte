@@ -14,6 +14,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { createEventDispatcher } from 'svelte';
 	import PinnedFoldersSection from '$lib/P1/PinnedFoldersSection.svelte';
@@ -674,7 +675,7 @@ CRITICAL:
 <section class="mypc-panel" data-testid="mypc-panel-root">
 	<div class="panel-content" role="tree" tabindex="0" onkeydown={handlePanelKeydown}>
 		{#if !showFiles}
-			<section class="pinned-block" aria-label="Pinned folders" data-testid="pinned-block">
+			<section class="pinned-block" aria-label={$uiText("ui.p1.pinned_folders" /* Pinned folders */, "Pinned folders")} data-testid="pinned-block">
 				<PinnedFoldersSection
 					bind:this={pinnedSectionRef}
 					onpinnedFolderSelected={onPinnedFolderSelected}
@@ -682,7 +683,7 @@ CRITICAL:
 			</section>
 
 			{#if treeNodes.length === 0}
-				<div class="p-3 text-center text-base-content/50 text-xs">No drive detected</div>
+				<div class="p-3 text-center text-base-content/50 text-xs">{$uiText("ui.common.drive_not_detected" /* No drive detected */, "No drive detected")}</div>
 			{:else}
 				<div class="folder-tree">
 					{#key treeNodes.map((n) => n.uid).join(',')}

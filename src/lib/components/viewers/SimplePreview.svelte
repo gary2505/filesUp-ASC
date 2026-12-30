@@ -1,6 +1,9 @@
 <!-- src/lib/components/viewers/SimplePreview.svelte -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
+	import { invoke } from '@tauri-apps/api/core';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 
 	const log = createDebugLogger('SimplePreview');
@@ -37,7 +40,6 @@
 			if (isLikelyText(path)) {
 				// Try to read file content using Tauri
 				try {
-					const { invoke } = await import('@tauri-apps/api/core');
 					const bytes: number[] = await invoke('read_file_head', {
 						path,
 						maxBytes: 256 * 1024 // 256KB limit
@@ -47,14 +49,14 @@
 					text = new TextDecoder('utf-8', { fatal: false }).decode(bin);
 				} catch (e) {
 					log.error(SCOPE, 'file.read', 'Failed to read file', { error: String(e) });
-					error = 'Failed to read file content';
+					error = uiMessage("ui.copy.failed_to_read_file_content" /* Failed to read file content */, "Failed to read file content");
 				}
 			} else {
 				text = `File: ${path}\n\nThis file type is not supported for preview.\nSupported types:\n- Images: .png, .jpg, .gif, .webp, .bmp, .ico, .svg\n- Text files: .txt, .md, .json, .js, .ts, .html, .css, .xml, .yaml, .yml, .log`;
 			}
 		} catch (e) {
 			log.error(SCOPE, 'preview.error', 'Preview error', { error: String(e) });
-			error = e instanceof Error ? e.message : 'Unknown error';
+			error = e instanceof Error ? e.message : uiMessage("ui.copy.unknown_error" /* Unknown error */, "Unknown error");
 		} finally {
 			loading = false;
 		}
@@ -83,11 +85,11 @@
 	{#if loading}
 		<div class="flex items-center justify-center h-32">
 			<span class="loading loading-spinner loading-md"></span>
-			<span class="ml-2">Loading preview...</span>
+			<span class="ml-2">{$uiText("ui.components.loading_preview" /* Loading preview... */, "Loading preview...")}</span>
 		</div>
 	{:else if error}
 		<div class="alert alert-warning">
-			<span class="text-sm">Preview error: {error}</span>
+			<span class="text-sm">{$uiText("ui.copy.preview_error" /* Preview error: {value1} */, "Preview error: {value1}", { value1: (error) })}</span>
 		</div>
 	{:else if isImage}
 		<div class="flex items-center justify-center h-full p-4">
@@ -106,7 +108,7 @@
 		<div class="flex items-center justify-center h-32 text-base-content/60">
 			<div class="text-center">
 				<div class="text-4xl mb-2">📄</div>
-				<div class="text-sm opacity-60">No preview available</div>
+				<div class="text-sm opacity-60">{$uiText("ui.components.no_preview_available" /* No preview available */, "No preview available")}</div>
 				<div class="text-xs mt-1 opacity-40">{path}</div>
 			</div>
 		</div>

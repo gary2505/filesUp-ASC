@@ -1,5 +1,6 @@
 <!-- P3 Sort-Group Control (Portal + Roving Tabindex) - Independent from P2 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { p3Actions, p3SortKey, p3SortDirection, p3State } from '../stores/p3.store';
 	import {
@@ -262,7 +263,7 @@
 			aria-haspopup="menu"
 			aria-expanded={showPopup}
 			aria-controls={popupId}
-			title="Sort and Group options"
+			title={$uiText("sortGroup.tooltip", "Sort and Group options")}
 		>
 			<span class="button-text">{buttonText}</span>
 		</button>
@@ -271,7 +272,7 @@
 			type="button"
 			class="btn btn-ghost btn-sm"
 			onclick={toggleDirection}
-			title="Toggle sort direction ({$p3SortDirection === 'asc' ? 'ascending' : 'descending'})"
+			title={$uiText("ui.copy.toggle_sort_direction" /* Toggle sort direction ({value1}) */, "Toggle sort direction ({value1})", { value1: ($p3SortDirection === 'asc' ? 'ascending' : 'descending') })}
 		>
 			<span class="text-lg font-bold text-primary">{$p3SortDirection === 'asc' ? '⬆' : '⬇'}</span>
 		</button>
@@ -287,10 +288,10 @@
 			tabindex="-1"
 		onkeydown={(e) => { e.stopPropagation(); handlePopupKeydown(e); }}
 			onfocusin={() => positionPopup()}
-			aria-label="Sort and Group menu"
+			aria-label={$uiText("ui.p3.sort_and_group_menu" /* Sort and Group menu */, "Sort and Group menu")}
 		>
 			<div class="tab-section">
-				<div class="tabs" role="tablist" aria-label="Mode">
+				<div class="tabs" role="tablist" aria-label={$uiText("ui.common.mode", "Mode")}>
 					<button
 						class="tab-option"
 						class:active={localMode === 'sort'}
@@ -299,7 +300,7 @@
 						aria-selected={localMode === 'sort'}
 					>
 						<span class="tab-dot">{localMode === 'sort' ? '●' : '○'}</span>
-						<span class="tab-label">Sort</span>
+						<span class="tab-label">{$uiText("sortGroup.sort", "Sort")}</span>
 					</button>
 
 					<button
@@ -310,7 +311,7 @@
 						aria-selected={localMode === 'group'}
 					>
 						<span class="tab-dot">{localMode === 'group' ? '●' : '○'}</span>
-						<span class="tab-label">Group</span>
+						<span class="tab-label">{$uiText("sortGroup.group", "Group")}</span>
 					</button>
 				</div>
 
@@ -318,14 +319,14 @@
 					type="button"
 					class="dir-toggle"
 					onclick={toggleDirection}
-					title="Toggle direction (Asc/Desc)"
-					aria-label="Toggle direction"
+					title={$uiText("ui.p3.toggle_direction_asc_desc" /* Toggle direction (Asc/Desc) */, "Toggle direction (Asc/Desc)")}
+					aria-label={$uiText("ui.p3.toggle_direction" /* Toggle direction */, "Toggle direction")}
 				>
 					{directionIcon}
 				</button>
 			</div>
 
-			<div class="option-section" role="listbox" aria-label="Options">
+			<div class="option-section" role="listbox" aria-label={$uiText("ui.p3.options" /* Options */, "Options")}>
 				{#each availableOptions as option, i}
 					<button
 						data-option="true"

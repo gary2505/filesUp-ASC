@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { _, locale, setLang } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 
@@ -63,7 +64,7 @@
 </script>
 
 <div class="relative inline-block" bind:this={dropdownRef}>
-	<button class="btn btn-sm btn-ghost" aria-label="Language" onclick={toggleDropdown}>
+	<button class="btn btn-sm btn-ghost" aria-label={$uiText("ui.settings.field.language.name" /* Language */, "Language")} onclick={toggleDropdown}>
 		<span style="font-size:1.2em;">{currentLangObj.flag}</span>
 	</button>
 	{#if showLangDropdown}

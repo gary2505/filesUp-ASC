@@ -7,6 +7,7 @@ pub(crate) struct BackendChange {
 pub(crate) struct BackendExport {
     pub bytes: Vec<u8>,
     pub findings: Vec<Finding>,
+    pub current_findings: Option<Vec<Finding>>,
 }
 
 /// This deliberately small private port contains only FilesUP-owned contracts.
@@ -23,6 +24,7 @@ pub(crate) trait DocumentBackend: Send {
     fn findings(&self) -> Vec<Finding>;
     fn capabilities(&self) -> Capabilities;
     fn history(&self) -> (bool, bool);
+    fn selection_changed(&mut self, _previous: Option<&Selection>, _next: Option<&Selection>) {}
     fn apply(
         &mut self,
         command: &EditCommand,
@@ -31,6 +33,9 @@ pub(crate) trait DocumentBackend: Send {
     fn export(&self, format: OfficeFormat, policy: SavePolicy) -> OfficeResult<BackendExport>;
     fn surface(&mut self, _request: &SurfaceRequest, _selection: Option<&Selection>) -> OfficeResult<SurfaceState> {
         Err(OfficeError::new(ErrorCode::BackendUnavailable, "Direct page editing is not enabled"))
+    }
+    fn split_pages(&mut self, _page: usize) -> OfficeResult<[Vec<u8>; 2]> {
+        Err(OfficeError::new(ErrorCode::BackendUnavailable, "Page rendering is not enabled"))
     }
     fn pages(&mut self) -> OfficeResult<Vec<PageInfo>> {
         Err(OfficeError::new(

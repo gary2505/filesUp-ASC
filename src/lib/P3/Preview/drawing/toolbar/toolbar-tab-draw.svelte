@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 // --- Text tool extension menu state ---
 let textMenuOpen = $state(false);
 let textLongPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -408,29 +409,29 @@ $effect(() => {
 	type LineSubtool = 'line' | 'double-line' | 'arc' | 'bezier';
 	type MeasureSubtool = MeasureSubtoolId;
 	type BrushPresetId = 'round-hard' | 'round-soft' | 'pencil' | 'marker' | 'crayon' | 'airbrush' | 'watercolor' | 'oil' | 'calligraphy' | 'flat';
-	const LINE_SUBTOOLS: { id: LineSubtool; label: string; shortcut: string }[] = [
-		{ id: 'line', label: 'Line', shortcut: 'L' },
-		{ id: 'double-line', label: 'Double Line', shortcut: 'F' },
-		{ id: 'arc', label: 'Arc', shortcut: 'A' },
-		{ id: 'bezier', label: 'Bezier', shortcut: 'B' }
-	];
+	const LINE_SUBTOOLS: { id: LineSubtool; label: string; shortcut: string }[] = $derived([
+		{ id: 'line', label: $uiText("ui.common.line" /* Line */, "Line"), shortcut: 'L' },
+		{ id: 'double-line', label: $uiText("ui.p3.double_line" /* Double Line */, "Double Line"), shortcut: 'F' },
+		{ id: 'arc', label: $uiText("ui.p3.arc" /* Arc */, "Arc"), shortcut: 'A' },
+		{ id: 'bezier', label: $uiText("ui.p3.bezier" /* Bezier */, "Bezier"), shortcut: 'B' }
+	]);
 	// 🔍 SEARCH: "measure family toolbar menu" | "guide point button" - grouped Tape Measure family metadata for Draw toolbar parity with Shapes.
 	// CRITICAL for next agent:
 	// 1) Keep all five variants under the single tape-measure controller tool.
 	// 2) Main button click must reopen the remembered activeMeasureSubtool.
 	// 3) do-not-break rule: tooltips here must stay aligned with the user-requested copy.
-	const MEASURE_SUBTOOLS: { id: MeasureSubtool; label: string; shortcut: string; tooltip: string }[] = SHARED_MEASURE_SUBTOOLS;
-	const LINE_STYLES: { id: LineStyle; label: string; dasharray: string }[] = [
-		{ id: 'solid',    label: 'Solid',    dasharray: '' },
-		{ id: 'dashed',   label: 'Dashed',   dasharray: '6 3' },
-		{ id: 'dash-dot', label: 'Dash-Dot', dasharray: '6 2 1 2' },
-		{ id: 'dotted',   label: 'Dotted',   dasharray: '1 3' },
-		{ id: 'center',   label: 'Center',   dasharray: '12 2 1 2' },
-		{ id: 'phantom',  label: 'Phantom',  dasharray: '12 2 1 2 1 2' },
-		{ id: 'hidden',   label: 'Hidden',   dasharray: '3 3' },
-		{ id: 'break',    label: 'Break',    dasharray: '8 2 8' },
-		{ id: 'revision', label: 'Revision', dasharray: '' },
-	];
+	const MEASURE_SUBTOOLS = SHARED_MEASURE_SUBTOOLS;
+	const LINE_STYLES: { id: LineStyle; label: string; dasharray: string }[] = $derived([
+		{ id: 'solid',    label: $uiText("ui.p3.solid" /* Solid */, "Solid"),    dasharray: '' },
+		{ id: 'dashed',   label: $uiText("ui.p3.dashed" /* Dashed */, "Dashed"),   dasharray: '6 3' },
+		{ id: 'dash-dot', label: $uiText("ui.copy.dash_dot" /* Dash-Dot */, "Dash-Dot"), dasharray: '6 2 1 2' },
+		{ id: 'dotted',   label: $uiText("ui.copy.dotted" /* Dotted */, "Dotted"),   dasharray: '1 3' },
+		{ id: 'center',   label: $uiText("ui.settings.field.toolbarPosition.option.center" /* Center */, "Center"),   dasharray: '12 2 1 2' },
+		{ id: 'phantom',  label: $uiText("ui.copy.phantom" /* Phantom */, "Phantom"),  dasharray: '12 2 1 2 1 2' },
+		{ id: 'hidden',   label: $uiText("ui.foldertree.hidden" /* Hidden */, "Hidden"),   dasharray: '3 3' },
+		{ id: 'break',    label: $uiText("ui.copy.break" /* Break */, "Break"),    dasharray: '8 2 8' },
+		{ id: 'revision', label: $uiText("ui.copy.revision" /* Revision */, "Revision"), dasharray: '' },
+	]);
 	let lineStyleMenuOpen = $state(false);
 	let measureMenuOpen = $state(false);
 	let longPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -462,12 +463,12 @@ $effect(() => {
 	let shapeLongPressTimer: ReturnType<typeof setTimeout> | null = null;
 
 	type ShapeSubtool = 'rect' | 'rounded-rect' | 'ellipse' | 'polygon';
-	const SHAPE_OPTIONS: { id: ShapeSubtool; label: string; rx: number }[] = [
-		{ id: 'rect',         label: 'Rectangle',         rx: 0 },
-		{ id: 'rounded-rect', label: 'Rounded Rectangle', rx: 6 },
-		{ id: 'ellipse',      label: 'Ellipse',            rx: 999 },
-		{ id: 'polygon',      label: 'Polygon',            rx: 0 },
-	];
+	const SHAPE_OPTIONS: { id: ShapeSubtool; label: string; rx: number }[] = $derived([
+		{ id: 'rect',         label: $uiText("ui.p3.rectangle" /* Rectangle */, "Rectangle"),         rx: 0 },
+		{ id: 'rounded-rect', label: $uiText("ui.copy.rounded_rectangle" /* Rounded Rectangle */, "Rounded Rectangle"), rx: 6 },
+		{ id: 'ellipse',      label: $uiText("ui.p3.ellipse" /* Ellipse */, "Ellipse"),            rx: 999 },
+		{ id: 'polygon',      label: $uiText("ui.p3.polygon" /* Polygon */, "Polygon"),            rx: 0 },
+	]);
 
 	// ── Extension menu position (fixed, draggable) ──────────────────
 	let emX = $state(0);
@@ -1074,8 +1075,8 @@ $effect(() => {
 		   onpointerdown={tool.icon === 'line' ? linePointerDown : tool.icon === 'tape-measure' ? measurePointerDown : tool.icon === 'brush' ? brushPointerDown : tool.icon === 'retouch' ? retouchPointerDown : tool.icon === 'fill-bucket' ? fillPointerDown : tool.icon === 'rect' ? shapePointerDown : tool.icon === 'select' ? selectPointerDown : tool.icon === 'select-area' ? areaPointerDown : tool.icon === 'eraser' ? eraserPointerDown : tool.icon === 'pen' ? penPointerDown : tool.icon === 'favorites' ? favoritesPointerDown : undefined}
 		   onpointerup={tool.icon === 'line' ? linePointerUp : tool.icon === 'tape-measure' ? measurePointerUp : tool.icon === 'brush' ? brushPointerUp : tool.icon === 'retouch' ? retouchPointerUp : tool.icon === 'fill-bucket' ? fillPointerUp : tool.icon === 'rect' ? shapePointerUp : tool.icon === 'select' ? selectPointerUp : tool.icon === 'select-area' ? areaPointerUp : tool.icon === 'eraser' ? eraserPointerUp : tool.icon === 'pen' ? penPointerUp : tool.icon === 'favorites' ? favoritesPointerUp : undefined}
 		   onpointerleave={tool.icon === 'line' ? linePointerLeave : tool.icon === 'tape-measure' ? measurePointerLeave : tool.icon === 'brush' ? brushPointerLeave : tool.icon === 'retouch' ? retouchPointerLeave : tool.icon === 'fill-bucket' ? fillPointerLeave : tool.icon === 'rect' ? shapePointerLeave : tool.icon === 'select' ? selectPointerLeave : tool.icon === 'select-area' ? areaPointerLeave : tool.icon === 'eraser' ? eraserPointerLeave : tool.icon === 'pen' ? penPointerLeave : tool.icon === 'favorites' ? favoritesPointerLeave : undefined}
-		   title={tool.action === 'undo-redo' ? (undoRedoToggle === 'undo' ? 'Undo (Ctrl+Z)' : 'Redo (Ctrl+Shift+Z)') : tool.tooltip}
-		   aria-label={tool.tooltip}
+		   title={tool.action === 'undo-redo' ? (undoRedoToggle === 'undo' ? $uiText("ui.copy.undo_ctrl_z" /* Undo (Ctrl+Z) */, "Undo (Ctrl+Z)") : $uiText("ui.copy.redo_ctrl_shift_z" /* Redo (Ctrl+Shift+Z) */, "Redo (Ctrl+Shift+Z)")) : $uiText(tool.tooltipKey, tool.tooltip)}
+		   aria-label={$uiText(tool.tooltipKey, tool.tooltip)}
 	   >
 		<span class="w-4 h-4 flex items-center justify-center">
 			{#if tool.icon === 'select'}
@@ -1084,7 +1085,7 @@ $effect(() => {
 				   <div
 					   role="button"
 					   tabindex="0"
-					   aria-label="Selection mode"
+					   aria-label={$uiText("ui.p3.selection_mode" /* Selection mode */, "Selection mode")}
 					   class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					   onclick={(e) => { e.stopPropagation(); openSelectMenu(e); }}
 					   onpointerdown={(e) => e.stopPropagation()}
@@ -1101,63 +1102,63 @@ $effect(() => {
 						   onpointermove={emPointerMove} onpointerup={emPointerUp}>
 						   <!-- svelte-ignore a11y_no_static_element_interactions -->
 						   <div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-							   <span class="text-[10px] font-medium opacity-60">Object Select</span>
-							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); selectMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); selectMenuOpen = false; } }} aria-label="Close">
+							   <span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.object_select" /* Object Select */, "Object Select")}</span>
+							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); selectMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); selectMenuOpen = false; } }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 								   <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 							   </div>
 						   </div>
 						   <div class="py-1">
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'select', true)}
-								   title="Select and move whole objects. Drag handles to resize or rotate."
-								   aria-label="Object Select"
+								   title={$uiText("ui.p3.select_and_move_whole_objects_drag_handles_to_resize_o" /* Select and move whole objects. Drag handles to resize or rotate. */, "Select and move whole objects. Drag handles to resize or rotate.")}
+								   aria-label={$uiText("ui.p3.object_select" /* Object Select */, "Object Select")}
 								   onclick={() => selectMenuAction('object')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('object'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 1-4 7z"/></svg>
-								   <span>Object Select</span>
+								   <span>{$uiText("ui.p3.object_select" /* Object Select */, "Object Select")}</span>
 								   <span class="ml-auto text-[9px] opacity-40" role="presentation">V</span>
 							   </div>
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'select', true)}
-								   title="Drag a rectangle to select multiple objects inside the box."
-								   aria-label="Box Select"
+								   title={$uiText("ui.p3.drag_a_rectangle_to_select_multiple_objects_inside_the" /* Drag a rectangle to select multiple objects inside the box. */, "Drag a rectangle to select multiple objects inside the box.")}
+								   aria-label={$uiText("ui.p3.box_select" /* Box Select */, "Box Select")}
 								   onclick={() => selectMenuAction('box')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('box'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" stroke-dasharray="4 2"/><path d="M8 8h8v8H8z" opacity="0.45"/></svg>
-								   <span>Box Select</span>
+								   <span>{$uiText("ui.p3.box_select" /* Box Select */, "Box Select")}</span>
 							   </div>
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'lasso', true)}
-								   title="Draw a freeform loop to select objects inside it."
-								   aria-label="Lasso Select"
+								   title={$uiText("ui.p3.draw_a_freeform_loop_to_select_objects_inside_it" /* Draw a freeform loop to select objects inside it. */, "Draw a freeform loop to select objects inside it.")}
+								   aria-label={$uiText("ui.p3.lasso_select" /* Lasso Select */, "Lasso Select")}
 								   onclick={() => selectMenuAction('lasso')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('lasso'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6"/><path d="M4 12c0-4 8-8 8-8s8 4 8 8-8 8-8 8-8-4-8-8z" opacity="0.5"/></svg>
-								   <span>Lasso Select</span>
+								   <span>{$uiText("ui.p3.lasso_select" /* Lasso Select */, "Lasso Select")}</span>
 								   <span class="ml-auto text-[9px] opacity-40" role="presentation">Q</span>
 							   </div>
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'select', true)}
-								   title="Select an entire path or shape as one object."
-								   aria-label="Path Select"
+								   title={$uiText("ui.p3.select_an_entire_path_or_shape_as_one_object" /* Select an entire path or shape as one object. */, "Select an entire path or shape as one object.")}
+								   aria-label={$uiText("ui.p3.path_select" /* Path Select */, "Path Select")}
 								   onclick={() => selectMenuAction('path')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('path'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6h12v12H6z" opacity="0.5"/><path d="M9 9c0-1.5 1.5-3 3-3s3 1.5 3 3-1.5 3-3 3-3 1.5-3 3 1.5 3 3 3"/></svg>
-								   <span>Path Select</span>
+								   <span>{$uiText("ui.p3.path_select" /* Path Select */, "Path Select")}</span>
 								   <span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+V</span>
 							   </div>
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'node-edit', true)}
-								   title="Select points and segments of a shape or path."
-								   aria-label="Direct Select"
+								   title={$uiText("ui.p3.select_points_and_segments_of_a_shape_or_path" /* Select points and segments of a shape or path. */, "Select points and segments of a shape or path.")}
+								   aria-label={$uiText("ui.p3.direct_select" /* Direct Select */, "Direct Select")}
 								   onclick={() => selectMenuAction('direct')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('direct'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="7" cy="17" r="2"/><circle cx="17" cy="7" r="2"/><path d="M7 17L17 7"/></svg>
-								   <span>Direct Select</span>
+								   <span>{$uiText("ui.p3.direct_select" /* Direct Select */, "Direct Select")}</span>
 								   <span class="ml-auto text-[9px] opacity-40" role="presentation">A</span>
 							   </div>
 							   <div role="button" tabindex="0"
 								   class={extensionMenuRowClass(controller.activeTool === 'node-edit', true)}
-								   title="Edit nodes and handles to change the shape."
-								   aria-label="Node Edit"
+								   title={$uiText("ui.p3.edit_nodes_and_handles_to_change_the_shape" /* Edit nodes and handles to change the shape. */, "Edit nodes and handles to change the shape.")}
+								   aria-label={$uiText("ui.p3.node_edit" /* Node Edit */, "Node Edit")}
 								   onclick={() => selectMenuAction('node')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectMenuAction('node'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 2v8M12 14v8M2 12h8M14 12h8"/></svg>
-								   <span>Node Edit</span>
+								   <span>{$uiText("ui.p3.node_edit" /* Node Edit */, "Node Edit")}</span>
 								   <span class="ml-auto text-[9px] opacity-40" role="presentation">N</span>
 							   </div>
 						   </div>
@@ -1171,7 +1172,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="0"
-					aria-label="Area Select mode"
+					aria-label={$uiText("ui.p3.area_select_mode" /* Area Select mode */, "Area Select mode")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openAreaMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1190,65 +1191,65 @@ $effect(() => {
 						onpointermove={emPointerMove} onpointerup={emPointerUp}>
 						<!-- svelte-ignore a11y_no_static_element_interactions -->
 						<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-							<span class="text-[10px] font-medium opacity-60">Area Select</span>
-							<div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); areaMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); areaMenuOpen = false; } }} aria-label="Close">
+							<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.area_select" /* Area Select */, "Area Select")}</span>
+							<div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); areaMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); areaMenuOpen = false; } }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 								<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 							</div>
 						</div>
 						<div class="py-1">
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'rect', true)} title="Drag a rectangle to select an area." aria-label="Rectangle Select" onclick={() => areaMenuAction('rect')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('rect'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'rect', true)} title={$uiText("ui.p3.drag_a_rectangle_to_select_an_area" /* Drag a rectangle to select an area. */, "Drag a rectangle to select an area.")} aria-label={$uiText("ui.p3.rectangle_select" /* Rectangle Select */, "Rectangle Select")} onclick={() => areaMenuAction('rect')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('rect'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" stroke-dasharray="4 2"/></svg>
-								<span>Rectangle Select</span>
+								<span>{$uiText("ui.p3.rectangle_select" /* Rectangle Select */, "Rectangle Select")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">M</span>
 							</div>
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'ellipse', true)} title="Drag an ellipse or circle to select an area." aria-label="Ellipse Select" onclick={() => areaMenuAction('ellipse')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('ellipse'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'ellipse', true)} title={$uiText("ui.p3.drag_an_ellipse_or_circle_to_select_an_area" /* Drag an ellipse or circle to select an area. */, "Drag an ellipse or circle to select an area.")} aria-label={$uiText("ui.p3.ellipse_select" /* Ellipse Select */, "Ellipse Select")} onclick={() => areaMenuAction('ellipse')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('ellipse'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="8" ry="6"/></svg>
-								<span>Ellipse Select</span>
+								<span>{$uiText("ui.p3.ellipse_select" /* Ellipse Select */, "Ellipse Select")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+M</span>
 							</div>
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'lasso', true)} title="Draw a freeform shape to select an area." aria-label="Lasso Area" onclick={() => areaMenuAction('lasso')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('lasso'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'lasso', true)} title={$uiText("ui.p3.draw_a_freeform_shape_to_select_an_area" /* Draw a freeform shape to select an area. */, "Draw a freeform shape to select an area.")} aria-label={$uiText("ui.p3.lasso_area" /* Lasso Area */, "Lasso Area")} onclick={() => areaMenuAction('lasso')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('lasso'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12c0-5 4-8 8-8 5 0 8 3 8 8s-3 8-8 8c-4 0-8-3-8-8z"/></svg>
-								<span>Lasso Area</span>
+								<span>{$uiText("ui.p3.lasso_area" /* Lasso Area */, "Lasso Area")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+L</span>
 							</div>
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'polygon', true)} title="Click point by point to create a straight-edge area selection." aria-label="Polygon Select" onclick={() => areaMenuAction('polygon')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('polygon'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'polygon', true)} title={$uiText("ui.p3.click_point_by_point_to_create_a_straight_edge_area_se" /* Click point by point to create a straight-edge area selection. */, "Click point by point to create a straight-edge area selection.")} aria-label={$uiText("ui.p3.polygon_select" /* Polygon Select */, "Polygon Select")} onclick={() => areaMenuAction('polygon')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('polygon'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12,3 21,8.5 21,15.5 12,21 3,15.5 3,8.5"/></svg>
-								<span>Polygon Select</span>
+								<span>{$uiText("ui.p3.polygon_select" /* Polygon Select */, "Polygon Select")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+P</span>
 							</div>
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'wand', true)} title="Select a similar-color area with one click." aria-label="Magic Wand" onclick={() => areaMenuAction('wand')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('wand'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'wand', true)} title={$uiText("ui.p3.select_a_similar_color_area_with_one_click" /* Select a similar-color area with one click. */, "Select a similar-color area with one click.")} aria-label={$uiText("ui.common.magic_wand", "Magic Wand")} onclick={() => areaMenuAction('wand')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('wand'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19l6-6"/><path d="M13 11l6-6"/><path d="M3 21l2-2"/><path d="M11 3l2-2"/><path d="M16 8l5 5"/></svg>
-								<span>Magic Wand</span>
+								<span>{$uiText("ui.common.magic_wand", "Magic Wand")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Y</span>
 							</div>
 							<div class="my-1 border-t border-base-300/60"></div>
-							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'mask', true)} title="Draw a persistent freehand area mask item for export-time masking." aria-label="Area Mask" onclick={() => areaMenuAction('mask')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('mask'); } }}>
+							<div role="button" tabindex="0" class={extensionMenuRowClass(areaMenuMode === 'mask', true)} title={$uiText("ui.p3.draw_a_persistent_freehand_area_mask_item_for_export_t" /* Draw a persistent freehand area mask item for export-time masking. */, "Draw a persistent freehand area mask item for export-time masking.")} aria-label={$uiText("ui.p3.area_mask" /* Area Mask */, "Area Mask")} onclick={() => areaMenuAction('mask')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); areaMenuAction('mask'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8c0-2 2-4 4-4h6c2 0 4 2 4 4v6c0 2-2 4-4 4H9c-2 0-4-2-4-4z" opacity="0.22" fill="currentColor" stroke="none"/><path d="M5 8c0-2 2-4 4-4h6c2 0 4 2 4 4v6c0 2-2 4-4 4H9c-2 0-4-2-4-4z" stroke-dasharray="3 2"/></svg>
-								<span>Area Mask</span>
+								<span>{$uiText("ui.p3.area_mask" /* Area Mask */, "Area Mask")}</span>
 							</div>
 							{#if areaMenuMode === 'wand'}
 								<div class="my-1 border-t border-base-300/60"></div>
 								<div class="px-2 pb-1 text-base-content">
-									<div class="text-[10px] font-medium opacity-65 mb-1">Magic Wand</div>
+									<div class="text-[10px] font-medium opacity-65 mb-1">{$uiText("ui.common.magic_wand", "Magic Wand")}</div>
 									<div class="flex items-center gap-1 mb-1">
 											<span
 												class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help"
 												data-tip={WAND_TOOLTIP_MODE}
-											>Mode</span>
+											>{$uiText("ui.common.mode", "Mode")}</span>
 										<select
 											class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-200 px-1 outline-none"
 											value={controller.fillContiguous ? 'connected' : 'similar'}
 											onchange={(e) => controller.setWandMode((e.target as HTMLSelectElement).value as 'connected' | 'similar')}
 										>
-											<option value="connected">Connected</option>
-											<option value="similar">Similar</option>
+											<option value="connected">{$uiText("ui.common.connected", "Connected")}</option>
+											<option value="similar">{$uiText("ui.p3.similar" /* Similar */, "Similar")}</option>
 										</select>
 									</div>
 									<div class="flex items-center gap-1 mb-1">
 										<span
 											class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help"
 											data-tip={WAND_TOOLTIP_TOL}
-										>Tol.</span>
+										>{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 										<input
 											type="range"
 											class="flex-1 min-w-0"
@@ -1288,7 +1289,7 @@ $effect(() => {
 										<span
 											class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help"
 											data-tip={WAND_TOOLTIP_SAMPLE}
-										>Sample</span>
+										>{$uiText("ui.p3.sample" /* Sample */, "Sample")}</span>
 										<label class="flex items-center gap-2 text-[11px]">
 											<input
 												type="checkbox"
@@ -1318,7 +1319,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Brush preset"
+					aria-label={$uiText("ui.p3.brush_preset" /* Brush preset */, "Brush preset")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openBrushMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1331,7 +1332,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Retouch mode"
+					aria-label={$uiText("ui.p3.retouch_mode" /* Retouch mode */, "Retouch mode")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openRetouchMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1345,7 +1346,7 @@ $effect(() => {
 				   <div
 					   role="button"
 					   tabindex="0"
-					   aria-label="Eraser mode"
+					   aria-label={$uiText("ui.p3.eraser_mode" /* Eraser mode */, "Eraser mode")}
 					   class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					   onclick={(e) => { e.stopPropagation(); openEraserMenu(e); }}
 					   onpointerdown={(e) => e.stopPropagation()}
@@ -1361,8 +1362,8 @@ $effect(() => {
 						   onpointermove={emPointerMove} onpointerup={emPointerUp}>
 						   <!-- svelte-ignore a11y_no_static_element_interactions -->
 						   <div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-							   <span class="text-[10px] font-medium opacity-60">Eraser</span>
-							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); eraserMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuOpen = false; } }} aria-label="Close">
+							   <span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.eraser" /* Eraser */, "Eraser")}</span>
+							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); eraserMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuOpen = false; } }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 								   <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 							   </div>
 						   </div>
@@ -1371,41 +1372,41 @@ $effect(() => {
 								title={ERASER_MENU_TOOLTIPS.smart}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('smart'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('smart'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h7"/><path d="M14 12h6"/><circle cx="12" cy="12" r="2.5"/></svg>
-								   <span>Smart Eraser</span>
-								   <span class="ml-auto text-[9px] opacity-40" role="presentation">Auto</span>
+								   <span>{$uiText("ui.p3.smart_eraser" /* Smart Eraser */, "Smart Eraser")}</span>
+								   <span class="ml-auto text-[9px] opacity-40" role="presentation">{$uiText("gs.menu.results.auto" /* Auto */, "Auto")}</span>
 							   </div>
 							   <div class={extensionMenuRowClass(controller.eraserMode === 'object', true)}
 								title={ERASER_MENU_TOOLTIPS.object}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('object'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('object'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M8 8h8v8H8z" opacity="0.45"/></svg>
-								   <span>Object Eraser</span>
-								   <span class="ml-auto text-[9px] opacity-40" role="presentation">Alt</span>
+								   <span>{$uiText("ui.p3.object_eraser" /* Object Eraser */, "Object Eraser")}</span>
+								   <span class="ml-auto text-[9px] opacity-40" role="presentation">{$uiText("ui.p3.alt" /* Alt */, "Alt")}</span>
 							   </div>
 							   <div class={extensionMenuRowClass(controller.eraserMode === 'background', true)}
 								title={ERASER_MENU_TOOLTIPS.background}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('background'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('background'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18h16"/><path d="M7 15l10-10"/></svg>
-								   <span>Background Eraser</span>
-								   <span class="ml-auto text-[9px] opacity-40" role="presentation">Shift</span>
+								   <span>{$uiText("ui.p3.background_eraser" /* Background Eraser */, "Background Eraser")}</span>
+								   <span class="ml-auto text-[9px] opacity-40" role="presentation">{$uiText("ui.p3.shift" /* Shift */, "Shift")}</span>
 							   </div>
 							<div class={extensionMenuRowClass(controller.eraserMode === 'magic', true)}
 								title={ERASER_MENU_TOOLTIPS.magic}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('magic'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('magic'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20l8-8"/><path d="M11 5l2-2"/><path d="M15 9l2-2"/><path d="M17 13l2-2"/></svg>
-								<span>Magic Eraser</span>
+								<span>{$uiText("ui.p3.magic_eraser" /* Magic Eraser */, "Magic Eraser")}</span>
 							</div>
 							<div class={extensionMenuRowClass(controller.eraserMode === 'segment', true)}
 								title={ERASER_MENU_TOOLTIPS.segment}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('segment'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('segment'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="12" x2="20" y2="12"/><rect x="10" y="10" width="4" height="4"/></svg>
-								<span>Segment Eraser</span>
+								<span>{$uiText("ui.p3.segment_eraser" /* Segment Eraser */, "Segment Eraser")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+E</span>
 							</div>
 							<div class={extensionMenuRowClass(controller.eraserMode === 'point', true)}
 								title={ERASER_MENU_TOOLTIPS.point}
 								role="button" tabindex="0" onpointerdown={(e) => e.stopPropagation()} onclick={(e) => { e.stopPropagation(); eraserMenuAction('point'); }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); eraserMenuAction('point'); } }}>
 								<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><rect x="10" y="10" width="4" height="4" opacity="0.3"/></svg>
-								<span>Point Eraser</span>
+								<span>{$uiText("ui.p3.point_eraser" /* Point Eraser */, "Point Eraser")}</span>
 								<span class="ml-auto text-[9px] opacity-40" role="presentation">Shift+Alt+E</span>
 							</div>
 						   </div>
@@ -1417,7 +1418,7 @@ $effect(() => {
 				   <div
 					   role="button"
 					   tabindex="0"
-					   aria-label="Pen mode"
+					   aria-label={$uiText("ui.p3.pen_mode" /* Pen mode */, "Pen mode")}
 					   class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					   onclick={(e) => { e.stopPropagation(); openPenMenu(e); }}
 					   onpointerdown={(e) => e.stopPropagation()}
@@ -1432,8 +1433,8 @@ $effect(() => {
 						   onpointermove={emPointerMove} onpointerup={emPointerUp}>
 						   <!-- svelte-ignore a11y_no_static_element_interactions -->
 						   <div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-							   <span class="text-[10px] font-medium opacity-60">Pen / Path</span>
-							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); penMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); penMenuOpen = false; } }} aria-label="Close">
+							   <span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.pen_path" /* Pen / Path */, "Pen / Path")}</span>
+							   <div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); penMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); penMenuOpen = false; } }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 								   <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 							   </div>
 						   </div>
@@ -1441,22 +1442,22 @@ $effect(() => {
 							   <div class={extensionMenuRowClass(controller.penMode === 'pen')}
 								   role="button" tabindex="0" onclick={() => penMenuAction('pen')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); penMenuAction('pen'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838.838-2.872a2 2 0 0 1 .506-.855z"/></svg>
-								   <span>Pen</span>
+								   <span>{$uiText("ui.p3.pen" /* Pen */, "Pen")}</span>
 							   </div>
 							   <div class={extensionMenuRowClass(controller.penMode === 'bezier')}
 								   role="button" tabindex="0" onclick={() => penMenuAction('bezier')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); penMenuAction('bezier'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20C4 8 20 8 20 20"/><circle cx="4" cy="20" r="1.5"/><circle cx="20" cy="20" r="1.5"/></svg>
-								   <span>Bezier</span>
+								   <span>{$uiText("ui.p3.bezier" /* Bezier */, "Bezier")}</span>
 							   </div>
 							   <div class={extensionMenuRowClass(controller.penMode === 'arc')}
 								   role="button" tabindex="0" onclick={() => penMenuAction('arc')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); penMenuAction('arc'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20A8 8 0 0 1 20 20"/></svg>
-								   <span>Arc</span>
+								   <span>{$uiText("ui.p3.arc" /* Arc */, "Arc")}</span>
 							   </div>
 							   <div class={extensionMenuRowClass(controller.penMode === 'pie')}
 								   role="button" tabindex="0" onclick={() => penMenuAction('pie')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); penMenuAction('pie'); } }}>
 								   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 12L20 20A8 8 0 1 1 12 4v8z"/></svg>
-								   <span>Pie</span>
+								   <span>{$uiText("ui.p3.pie" /* Pie */, "Pie")}</span>
 							   </div>
 						   </div>
 					   </div>
@@ -1467,7 +1468,7 @@ $effect(() => {
 			<div
 				role="button"
 				tabindex="0"
-				aria-label="Text mode"
+				aria-label={$uiText("ui.p3.text_mode" /* Text mode */, "Text mode")}
 				class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 				onclick={(e) => { e.stopPropagation(); openTextMenu(e); }}
 				onpointerdown={(e) => e.stopPropagation()}
@@ -1482,8 +1483,8 @@ $effect(() => {
 					onpointermove={emPointerMove} onpointerup={emPointerUp}>
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-						<span class="text-[10px] font-medium opacity-60">Text</span>
-						<div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); textMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); textMenuOpen = false; } }} aria-label="Close">
+						<span class="text-[10px] font-medium opacity-60">{$uiText("gs.mode.text" /* Text */, "Text")}</span>
+						<div role="button" tabindex="0" class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100 flex items-center justify-center" onpointerdown={(e) => { e.stopPropagation(); textMenuOpen = false; }} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); textMenuOpen = false; } }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 							<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 						</div>
 					</div>
@@ -1491,12 +1492,12 @@ $effect(() => {
 						<div class={extensionMenuRowClass(controller.textMode === 'text')}
 							role="button" tabindex="0" onclick={() => textMenuAction('text')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); textMenuAction('text'); } }}>
 							<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V4h16v16"/><path d="M9 4v16"/></svg>
-							<span>Text</span>
+							<span>{$uiText("gs.mode.text" /* Text */, "Text")}</span>
 						</div>
 						<div class={extensionMenuRowClass(controller.textMode === 'vector-annotation')}
 							role="button" tabindex="0" onclick={() => textMenuAction('vector-annotation')} onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); textMenuAction('vector-annotation'); } }}>
 							<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
-							<span>Vector Annotation</span>
+							<span>{$uiText("ui.p3.vector_annotation" /* Vector Annotation */, "Vector Annotation")}</span>
 						</div>
 					</div>
 				</div>
@@ -1521,7 +1522,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Line type"
+					aria-label={$uiText("ui.p3.line_type" /* Line type */, "Line type")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openLineMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1553,7 +1554,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Measure mode"
+					aria-label={$uiText("ui.p3.measure_mode" /* Measure mode */, "Measure mode")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openMeasureMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1583,7 +1584,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Shape type"
+					aria-label={$uiText("ui.p3.shape_type" /* Shape type */, "Shape type")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openShapeMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1608,7 +1609,7 @@ $effect(() => {
 			<div
 				role="button"
 				tabindex="-1"
-				aria-label="Fill mode"
+				aria-label={$uiText("ui.p3.fill_mode_2" /* Fill mode */, "Fill mode")}
 				class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 				onclick={(e) => { e.stopPropagation(); openFillMenu(e); }}
 				onpointerdown={(e) => e.stopPropagation()}
@@ -1631,7 +1632,7 @@ $effect(() => {
 				<div
 					role="button"
 					tabindex="-1"
-					aria-label="Favorites list"
+					aria-label={$uiText("ui.p3.favorites_list" /* Favorites list */, "Favorites list")}
 					class="absolute bottom-0 right-0 w-4 h-4 flex items-end justify-end cursor-pointer outline-none focus:outline-none"
 					onclick={(e) => { e.stopPropagation(); openFavoritesMenu(e); }}
 					onpointerdown={(e) => e.stopPropagation()}
@@ -1651,8 +1652,8 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Shapes</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); shapeMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.shapes" /* Shapes */, "Shapes")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); shapeMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
@@ -1676,7 +1677,7 @@ $effect(() => {
 			{/each}
 				{#if controller.activeShapeSubtool === 'rect' || controller.activeShapeSubtool === 'rounded-rect'}
 					<div class="mt-1 px-2 pt-1 border-t border-base-300/60 text-[10px] opacity-70">
-						Alt-click edge to cut and continue.
+						{$uiText("ui.p3.alt_click_edge_to_cut_and_continue" /* Alt-click edge to cut and continue. */, "Alt-click edge to cut and continue.")}
 					</div>
 				{/if}
 			</div>
@@ -1689,8 +1690,8 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Line</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lineStyleMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.common.line", "Line")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); lineStyleMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
@@ -1729,8 +1730,8 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Tape Measure</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); measureMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.tape_measure" /* Tape Measure */, "Tape Measure")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); measureMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
@@ -1739,7 +1740,7 @@ $effect(() => {
 				<button
 					class={extensionMenuRowClass(controller.activeMeasureSubtool === opt.id, true)}
 					onclick={() => selectMeasureSubtool(opt.id)}
-					title={opt.tooltip}
+					title={$uiText(opt.tooltipKey, opt.tooltip)}
 				>
 					<svg class="w-5 h-4 shrink-0" viewBox="0 0 20 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 						{#if opt.id === 'guide-point'}
@@ -1763,7 +1764,7 @@ $effect(() => {
 							<circle cx="18" cy="2" r="1.3" fill="currentColor" stroke="none"/>
 						{/if}
 					</svg>
-					<span>{opt.label}</span>
+					<span>{$uiText(opt.labelKey, opt.label)}</span>
 					<span class="ml-auto text-[9px] opacity-40">{opt.shortcut}</span>
 				</button>
 			{/each}
@@ -1777,8 +1778,8 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Fill Mode</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); fillMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.fill_mode" /* Fill Mode */, "Fill Mode")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); fillMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
@@ -1788,21 +1789,21 @@ $effect(() => {
 				onclick={() => selectFillMode('bucket')}
 			>
 				<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 14c0 2.2-1.8 4-4 8-2.2-4-4-5.8-4-8a4 4 0 0 1 8 0z"/><path d="M3 3l18 18"/><path d="M5 5C3.5 6.5 3 8.3 3 10c0 3.9 3.1 7 7 7"/><path d="M10.5 2.5 20 12l-5 5"/></svg>
-				<span>Bucket</span>
+				<span>{$uiText("ui.p3.bucket" /* Bucket */, "Bucket")}</span>
 			</button>
 			<button
 				class={extensionMenuRowClass(controller.fillMode === 'gradient')}
 				onclick={() => selectFillMode('gradient')}
 			>
 				<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2" opacity="0.5"/><line x1="3" y1="21" x2="21" y2="3" stroke-width="1.2" stroke-dasharray="3 2"/></svg>
-				<span>Gradient</span>
+				<span>{$uiText("ui.p3.gradient" /* Gradient */, "Gradient")}</span>
 			</button>
 			<button
 				class={extensionMenuRowClass(controller.fillMode === 'smart')}
 				onclick={() => selectFillMode('smart')}
 			>
 				<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/></svg>
-				<span>Smart Fill</span>
+				<span>{$uiText("ui.p3.smart_fill" /* Smart Fill */, "Smart Fill")}</span>
 			</button>
 			</div>
 		</div>
@@ -1814,8 +1815,8 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Favorites</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); favoritesMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.favorites" /* Favorites */, "Favorites")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); favoritesMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
@@ -1824,11 +1825,11 @@ $effect(() => {
 					class={extensionMenuRowClass(false, true)}
 					onclick={toggleCurrentToolFavorite}
 				>
-					<span>{isActiveToolFavorited() ? 'Remove current tool from Favorites' : 'Add current tool to Favorites'}</span>
+					<span>{isActiveToolFavorited() ? $uiText("ui.copy.remove_current_tool_from_favorites" /* Remove current tool from Favorites */, "Remove current tool from Favorites") : $uiText("ui.copy.add_current_tool_to_favorites" /* Add current tool to Favorites */, "Add current tool to Favorites")}</span>
 				</button>
 				<div class="my-1 border-t border-base-300/60"></div>
 				{#if drawFavorites.length === 0}
-					<div class="px-2 py-1 text-[11px] opacity-70">No favorites yet</div>
+					<div class="px-2 py-1 text-[11px] opacity-70">{$uiText("ui.p3.no_favorites_yet" /* No favorites yet */, "No favorites yet")}</div>
 				{:else}
 					<div class="max-h-40 overflow-auto flex flex-col gap-1 px-1">
 						{#each drawFavorites as favorite (favorite.key)}
@@ -1842,7 +1843,7 @@ $effect(() => {
 								<button
 									type="button"
 									class="h-7 w-7 rounded-[4px] border border-base-300 bg-base-100 hover:bg-base-200 text-[11px]"
-									aria-label={`Remove ${favorite.label} from Favorites`}
+									aria-label={$uiText("ui.copy.remove_from_favorites_2" /* Remove {value1} from Favorites */, "Remove {value1} from Favorites", { value1: (favorite.label) })}
 									onclick={() => removeFavoriteFromMenu(favorite.key)}
 								>×</button>
 							</div>
@@ -1859,23 +1860,23 @@ $effect(() => {
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Brush</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); brushPresetMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.brush" /* Brush */, "Brush")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); brushPresetMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
 			<div class="py-1">
 				<button class={extensionMenuRowClass(controller.activeBrushSubtool === 'brush')} onclick={() => selectBrushSubtool('brush')}>
-					<span>Brush</span><span class="ml-auto text-[9px] opacity-40">B</span>
+					<span>{$uiText("ui.p3.brush" /* Brush */, "Brush")}</span><span class="ml-auto text-[9px] opacity-40">B</span>
 				</button>
 				<button class={extensionMenuRowClass(controller.activeBrushSubtool === 'pencil')} onclick={() => selectBrushSubtool('pencil')}>
-					<span>Pencil</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
+					<span>{$uiText("ui.p3.pencil" /* Pencil */, "Pencil")}</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
 				</button>
 				<button class={extensionMenuRowClass(controller.activeBrushSubtool === 'marker')} onclick={() => selectBrushSubtool('marker')}>
-					<span>Marker</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
+					<span>{$uiText("ui.p3.marker" /* Marker */, "Marker")}</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
 				</button>
 				<button class={extensionMenuRowClass(controller.activeBrushSubtool === 'color-replacement')} onclick={() => selectBrushSubtool('color-replacement')}>
-					<span>Color Replacement</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
+					<span>{$uiText("ui.p3.color_replacement" /* Color Replacement */, "Color Replacement")}</span><span class="ml-auto text-[9px] opacity-40">Shift+B</span>
 				</button>
 			</div>
 		</div>
@@ -1886,25 +1887,25 @@ $effect(() => {
 			style={`left:${emX}px; top:${emY}px;`}
 			onpointermove={emPointerMove} onpointerup={emPointerUp}>
 			<div class="flex items-center justify-between px-2 py-0.5 border-b border-base-300/50 cursor-grab active:cursor-grabbing" onpointerdown={emGripDown}>
-				<span class="text-[10px] font-medium opacity-60">Retouch</span>
-				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); retouchMenuOpen = false; }} aria-label="Close">
+				<span class="text-[10px] font-medium opacity-60">{$uiText("ui.p3.retouch" /* Retouch */, "Retouch")}</span>
+				<button class="btn btn-ghost btn-xs w-4 h-4 min-h-4 p-0 opacity-50 hover:opacity-100" onpointerdown={(e) => { e.stopPropagation(); retouchMenuOpen = false; }} aria-label={$uiText("gs.close" /* Close */, "Close")}>
 					<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
 				</button>
 			</div>
 			<div class="py-1">
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'spot-healing-brush', true)} onclick={() => selectRetouchSubtool('spot-healing-brush')}><span>Spot Healing Brush</span><span class="ml-auto text-[9px] opacity-40">J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'healing-brush', true)} onclick={() => selectRetouchSubtool('healing-brush')}><span>Healing Brush</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'magic-replace', true)} onclick={() => selectRetouchSubtool('magic-replace')}><span>Magic Replace</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'patch', true)} onclick={() => selectRetouchSubtool('patch')}><span>Patch</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'red-eye', true)} onclick={() => selectRetouchSubtool('red-eye')}><span>Red Eye</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'content-aware-move', true)} onclick={() => selectRetouchSubtool('content-aware-move')}><span>Content-Aware Move</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'clone-tool', true)} onclick={() => selectRetouchSubtool('clone-tool')}><span>Clone Tool</span><span class="ml-auto text-[9px] opacity-40">S</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'blur', true)} onclick={() => selectRetouchSubtool('blur')}><span>Blur</span><span class="ml-auto text-[9px] opacity-40">R</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'sharpen', true)} onclick={() => selectRetouchSubtool('sharpen')}><span>Sharpen</span><span class="ml-auto text-[9px] opacity-40">Shift+R</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'smudge', true)} onclick={() => selectRetouchSubtool('smudge')}><span>Smudge</span><span class="ml-auto text-[9px] opacity-40">Shift+R</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'dodge', true)} onclick={() => selectRetouchSubtool('dodge')}><span>Dodge</span><span class="ml-auto text-[9px] opacity-40">O</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'burn', true)} onclick={() => selectRetouchSubtool('burn')}><span>Burn</span><span class="ml-auto text-[9px] opacity-40">Shift+O</span></button>
-				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'sponge', true)} onclick={() => selectRetouchSubtool('sponge')}><span>Sponge</span><span class="ml-auto text-[9px] opacity-40">Shift+O</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'spot-healing-brush', true)} onclick={() => selectRetouchSubtool('spot-healing-brush')}><span>{$uiText("ui.p3.spot_healing_brush" /* Spot Healing Brush */, "Spot Healing Brush")}</span><span class="ml-auto text-[9px] opacity-40">J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'healing-brush', true)} onclick={() => selectRetouchSubtool('healing-brush')}><span>{$uiText("ui.p3.healing_brush" /* Healing Brush */, "Healing Brush")}</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'magic-replace', true)} onclick={() => selectRetouchSubtool('magic-replace')}><span>{$uiText("ui.p3.magic_replace" /* Magic Replace */, "Magic Replace")}</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'patch', true)} onclick={() => selectRetouchSubtool('patch')}><span>{$uiText("ui.p3.patch" /* Patch */, "Patch")}</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'red-eye', true)} onclick={() => selectRetouchSubtool('red-eye')}><span>{$uiText("ui.p3.red_eye" /* Red Eye */, "Red Eye")}</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'content-aware-move', true)} onclick={() => selectRetouchSubtool('content-aware-move')}><span>{$uiText("ui.p3.content_aware_move" /* Content-Aware Move */, "Content-Aware Move")}</span><span class="ml-auto text-[9px] opacity-40">Shift+J</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'clone-tool', true)} onclick={() => selectRetouchSubtool('clone-tool')}><span>{$uiText("ui.p3.clone_tool" /* Clone Tool */, "Clone Tool")}</span><span class="ml-auto text-[9px] opacity-40">S</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'blur', true)} onclick={() => selectRetouchSubtool('blur')}><span>{$uiText("ui.p3.blur" /* Blur */, "Blur")}</span><span class="ml-auto text-[9px] opacity-40">R</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'sharpen', true)} onclick={() => selectRetouchSubtool('sharpen')}><span>{$uiText("ui.p3.sharpen" /* Sharpen */, "Sharpen")}</span><span class="ml-auto text-[9px] opacity-40">Shift+R</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'smudge', true)} onclick={() => selectRetouchSubtool('smudge')}><span>{$uiText("ui.p3.smudge" /* Smudge */, "Smudge")}</span><span class="ml-auto text-[9px] opacity-40">Shift+R</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'dodge', true)} onclick={() => selectRetouchSubtool('dodge')}><span>{$uiText("ui.p3.dodge" /* Dodge */, "Dodge")}</span><span class="ml-auto text-[9px] opacity-40">O</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'burn', true)} onclick={() => selectRetouchSubtool('burn')}><span>{$uiText("ui.p3.burn" /* Burn */, "Burn")}</span><span class="ml-auto text-[9px] opacity-40">Shift+O</span></button>
+				<button class={extensionMenuRowClass(controller.activeRetouchSubtool === 'sponge', true)} onclick={() => selectRetouchSubtool('sponge')}><span>{$uiText("ui.p3.sponge" /* Sponge */, "Sponge")}</span><span class="ml-auto text-[9px] opacity-40">Shift+O</span></button>
 			</div>
 		</div>
 	{/if}
@@ -1930,8 +1931,8 @@ $effect(() => {
 						controller.setFillColor('#ffffff');
 					}
 				}}
-				title="Toggle default colors"
-				aria-label="Toggle default colors"
+				title={$uiText("ui.p3.toggle_default_colors" /* Toggle default colors */, "Toggle default colors")}
+				aria-label={$uiText("ui.p3.toggle_default_colors" /* Toggle default colors */, "Toggle default colors")}
 			>
 				{#if controller.strokeColor === '#ffffff' && controller.fillColor === '#000000'}
 					<svg viewBox="0 0 12 12" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -1948,8 +1949,8 @@ $effect(() => {
 			<button
 				class="absolute top-0 right-0 w-3 h-3 p-0 z-20 cursor-pointer opacity-70 hover:opacity-100"
 				onclick={() => controller.swapColors()}
-				title="Swap FG/BG (X)"
-				aria-label="Swap colors"
+				title={$uiText("ui.p3.swap_fg_bg_x" /* Swap FG/BG (X) */, "Swap FG/BG (X)")}
+				aria-label={$uiText("ui.p3.swap_colors" /* Swap colors */, "Swap colors")}
 			>
 				<svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="transform: rotate(180deg)">
 					<path d="M13 3.5 A6 6 0 1 0 14 9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>
@@ -1958,10 +1959,10 @@ $effect(() => {
 			</button>
 			<input type="color" class="absolute bottom-0 right-0 w-8 h-8 rounded border border-base-300 p-0 cursor-pointer"
 				value={controller.fillColor} oninput={(e) => controller.setFillColor((e.target as HTMLInputElement).value)}
-				title="Fill color" />
+				title={$uiText("ui.common.fill_color", "Fill color")} />
 			<input type="color" class="absolute top-0 left-0 w-8 h-8 rounded border-2 border-base-content/30 p-0 cursor-pointer z-10"
 				value={controller.strokeColor} oninput={(e) => controller.setStrokeColor((e.target as HTMLInputElement).value)}
-				title="Stroke color" />
+				title={$uiText("ui.common.stroke_color", "Stroke color")} />
 		</div>
 		<!-- Preset colors: 3-col grid (col 10) -->
 		<div class="grid grid-cols-3 gap-0.5 content-start shrink-0 pt-1">
@@ -1971,7 +1972,7 @@ $effect(() => {
 					style={`background:${c};`}
 					onclick={() => controller.setStrokeColor(c)}
 					title={c}
-					aria-label={`Set stroke color ${c}`}
+					aria-label={$uiText("ui.copy.set_stroke_color" /* Set stroke color {value1} */, "Set stroke color {value1}", { value1: (c) })}
 				></button>
 			{/each}
 		</div>
@@ -1983,7 +1984,7 @@ $effect(() => {
 				min="1" max="99"
 				value={controller.strokeWidth}
 				oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v >= 1) controller.setWidthManual(v); }}
-				title={(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? 'Size' : 'Stroke width'}
+				title={(controller.activeTool === 'brush' || controller.activeTool === 'eraser') ? $uiText("ui.settings.field.sortBy.option.size" /* Size */, "Size") : $uiText("ui.copy.stroke_width" /* Stroke width */, "Stroke width")}
 			/>
 			<input
 				type="number"
@@ -1991,12 +1992,12 @@ $effect(() => {
 				min="1" max="100"
 				value={Math.round(controller.opacity * 100)}
 				oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (v >= 1 && v <= 100) controller.setOpacity(v / 100); }}
-				title="Opacity %"
+				title={$uiText("ui.p3.opacity" /* Opacity % */, "Opacity %")}
 			/>
 		</div>
 		<!-- Clear all broom / brush-->
 		<div class="flex items-start pt-1 shrink-0">
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title="Clear all" aria-label="Clear all">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title={$uiText("recent.clearAll", "Clear all")} aria-label={$uiText("recent.clearAll", "Clear all")}>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 					<!-- broom bristles -->
 					<path d="M7 14l-3 8h4l1-4"/>
@@ -2015,7 +2016,7 @@ $effect(() => {
 	<div class="grid grid-cols-2 gap-0.5">
 		{#each TOOLBAR_DRAW_TOOLS as tool (tool.id)}{@render toolButton(tool)}{/each}
 		<!-- 16th cell: sits in the empty right slot of the last row -->
-		<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title="Clear all" aria-label="Clear all">
+		<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" onclick={() => controller.clear()} title={$uiText("recent.clearAll", "Clear all")} aria-label={$uiText("recent.clearAll", "Clear all")}>
 			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<!-- broom bristles -->
 				<path d="M7 14l-3 8h4l1-4"/>

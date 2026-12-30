@@ -11,6 +11,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import ExpandButton from './ExpandButton.svelte';
 	import IconSelect from '$lib/folderTree/parts/IconSelect.svelte';
@@ -136,7 +137,8 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 	// Selection state for CSS class binding
 	let isSelected = $derived(triState === 'checked' || triState === 'mixed');
 	// Preview active: highlight in P2 when this file is open in P3 preview
-	let isPreviewActive = $derived(!node.item.is_directory && $p3PreviewPath != null && $p3PreviewPath.toLowerCase() === node.item.path?.toLowerCase());
+	const isPreviewActive = $derived(!node.item.is_directory && !!$p3PreviewPath &&
+		normalizePathId($p3PreviewPath) === rowIdN);
 
 	// 🔍 SEARCH: "dirty file dot" - warning circle for unsaved text edits; click saves without dialog
 	let isDirtyFile = $derived(!node.item.is_directory && !!node.item.path && dirtyFiles.isDirty(node.item.path, $dirtyFiles));
@@ -471,7 +473,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 					}
 				}}
 				aria-expanded={node.expanded}
-				aria-label="Toggle group"
+				aria-label={$uiText("ui.common.toggle_group", "Toggle group")}
 			>
 				<svg
 					class="group-header-chevron"
@@ -573,7 +575,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 				class="dirty-save-dot"
 				role="button"
 				tabindex="-1"
-				title="Unsaved changes — click to save"
+				title={$uiText("preview.toolbar.dirtyTitle", "Unsaved changes — click to save")}
 				onclick={handleDirtyDotClick}
 				ondblclick={(e) => { e.stopPropagation(); e.preventDefault(); }}
 			></span>
@@ -623,7 +625,7 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 	/* 2. Active/keyboard focus (not selected) → b3 bg + b4 border */
 	.tree-row.focused:not(.selected) {
 		background: oklch(var(--b3)) !important;
-		outline: 2px solid oklch(var(--b4));
+		outline: var(--preview-row-outline, 2px solid oklch(var(--b4)));
 		outline-offset: -2px;
 	}
 
@@ -637,12 +639,6 @@ CRITICAL: High perf, zebra/selection/focus, no heavy init
 	/* Hover on focused+selected → same as other selected rows */
 	.tree-row.focused.selected:hover {
 		background: var(--row-selected-hover-bg);
-	}
-
-	/* Preview active → blue ring to show this file is open in P3 */
-	.tree-row.preview-active {
-		outline: 1px solid oklch(var(--p) / 0.8);
-		outline-offset: -1px;
 	}
 
 	/* 🔍 SEARCH: "dirty save dot style" - warning circle, click = save (no dialog) */

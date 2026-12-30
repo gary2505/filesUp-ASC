@@ -3,6 +3,7 @@
   Visual indicator for active type-ahead search
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TypeAheadSearchState } from '$lib/keyboard/type-ahead-search';
 
 	let { searchState, position = 'top-right', showMatchCount = true, autoHide = true }: {
@@ -34,7 +35,7 @@
 		class:has-matches={hasMatches}
 		role="status"
 		aria-live="polite"
-		aria-label="Type-ahead search"
+		aria-label={$uiText("ui.navigation.type_ahead_search" /* Type-ahead search */, "Type-ahead search")}
 	>
 		<div
 			class="search-content bg-base-300 border border-base-content/20 rounded-lg shadow-lg px-3 py-2 flex items-center gap-2 min-w-[200px]"
@@ -66,7 +67,7 @@
 					{#if hasMatches}
 						<span class="text-success">{matchText}</span>
 					{:else}
-						<span class="text-error">No matches</span>
+						<span class="text-error">{$uiText("ui.navigation.no_matches" /* No matches */, "No matches")}</span>
 					{/if}
 				</div>
 			{/if}
@@ -74,9 +75,9 @@
 
 		<!-- Help Text -->
 		<div class="search-help mt-1 text-xs text-base-content/50 text-center">
-			<kbd class="kbd kbd-xs">F3</kbd> next •
-			<kbd class="kbd kbd-xs">Esc</kbd> clear •
-			<kbd class="kbd kbd-xs">⌫</kbd> backspace
+			<kbd class="kbd kbd-xs">F3</kbd> {$uiText("ui.navigation.next" /* next • */, "next •")}
+			<kbd class="kbd kbd-xs">Esc</kbd> {$uiText("ui.navigation.clear" /* clear • */, "clear •")}
+			<kbd class="kbd kbd-xs">⌫</kbd> {$uiText("ui.navigation.backspace" /* backspace */, "backspace")}
 		</div>
 	</div>
 {/if}

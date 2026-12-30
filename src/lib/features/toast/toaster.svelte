@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { toasts, toast, type Toast } from '$lib/shared/toast';
 	let list: Toast[] = $derived($toasts);
@@ -73,7 +74,7 @@
 					<button
 						class="btn btn-ghost btn-xs btn-circle shrink-0"
 						onclick={() => toast.remove(t.id)}
-						aria-label="Close"
+						aria-label={$uiText("gs.close" /* Close */, "Close")}
 					>
 						✕
 					</button>
@@ -88,7 +89,7 @@
 					<button
 						class="btn btn-ghost btn-xs btn-circle shrink-0"
 						onclick={() => toast.remove(t.id)}
-						aria-label="Close"
+						aria-label={$uiText("gs.close" /* Close */, "Close")}
 					>
 						✕
 					</button>

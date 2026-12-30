@@ -173,3 +173,11 @@ excluded from the changed-source ZIP.
 - Explicit manual artifact test: complex image/table/header package and upstream `floating-chart.docx`, `wrapped-pictures.docx`, `mixed-unicode.docx` passed edit → normal Save → Save copy → part comparison → FilesUP reopen. Upstream `unknown-safe-part.docx` was rejected before editing: its original `word/document.xml` has an undeclared `w` prefix (also confirmed independently with .NET XML parsing).
 - Word: installed but blocked by its product activation screen; repair prompts and visual fidelity remain unverified. No licensing/authentication interaction was attempted.
 - Single development-build benchmark, 2,000 paragraphs, assessment plus save: preserving 215 ms, one changed part, 8,757-byte output; existing semantic exporter 12 ms, 11 changed/removed/added parts, 196,401-byte output (8,748-byte source). Full admission/reimport validation has a measured time cost; this is not a speedup claim. Sampled process high-water working set was approximately 21 MiB for the combined comparison; not an isolated per-writer memory measurement. No new cache or dependency was added.
+## Document locks
+
+Text and PDF draft exports require a new filename because drafts lack a verified revision for an existing destination.
+
+FilesUP checks LibreOffice and OpenOffice `.~lock.<filename>#` files, Microsoft Office `~$<filename>` owner files and OS write access. These are signals. An editor can open a document after a check or use a different locking scheme. PDF and CAD editors have no assumed lock convention.
+
+When a check fails, preview remains available if the file is readable. Reopen the document after closing the other editor. FilesUP offers confirmed cleanup only for matching local LibreOffice/OpenOffice owners with a lock at least 24 hours old and no detected editor process. Other locks stay in place.
+

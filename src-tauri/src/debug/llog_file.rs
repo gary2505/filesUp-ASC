@@ -54,15 +54,16 @@ fn app_start() -> Instant {
 /// - Ensures `.ai/bundles/llog.md` exists
 /// - Truncates the log file exactly once per process lifetime
 fn log_file() -> &'static Mutex<PathBuf> {
-    LOG_FILE.get_or_init(|| {
-        // Use ".." to go from src-tauri/ to project root
-        let base = PathBuf::from("..").join(".ai").join("bundles");
+    init_log_file(PathBuf::from("../.ai/bundles/llog.md"))
+}
 
-        if let Err(e) = fs::create_dir_all(&base) {
+fn init_log_file(file_path: PathBuf) -> &'static Mutex<PathBuf> {
+    LOG_FILE.get_or_init(|| {
+        let base = file_path.parent().expect("Log path must include a directory");
+
+        if let Err(e) = fs::create_dir_all(base) {
             eprintln!("[DebugBundle] ❌ failed to create .ai/bundles directory: {e}");
         }
-
-        let file_path = base.join("llog.md");
 
         // Truncate once at process startup (or on first use)
         LOG_TRUNCATED.get_or_init(|| {
@@ -72,9 +73,9 @@ fn log_file() -> &'static Mutex<PathBuf> {
                 .truncate(true)
                 .open(&file_path)
             {
-                eprintln!("[DebugBundle] ❌ failed to truncate llog.md on init: {e}");
+                eprintln!("[DebugBundle] ❌ failed to truncate {} on init: {e}", file_path.display());
             } else {
-                eprintln!("[DebugBundle] ✅ llog.md initialized");
+                eprintln!("[DebugBundle] ✅ {} initialized", file_path.display());
             }
         });
 
@@ -86,6 +87,13 @@ fn log_file() -> &'static Mutex<PathBuf> {
 ///
 /// Safe to call multiple times (idempotent); invoked from `src-tauri/src/lib.rs`
 /// at app startup.
+#[cfg(test)]
+pub fn init_autotest(path: PathBuf) {
+    let _ = app_start();
+    let _ = init_log_file(path);
+}
+
+#[allow(dead_code)]
 pub fn init() {
     let _ = app_start();
     let _ = log_file();
@@ -131,6 +139,7 @@ pub fn log_event(component: &str, event: &str, path: &Path, note: &str) {
 ///
 /// Primarily intended for internal tests (`test_cases.rs`,
 /// `delete_system_tests.rs`) that assert on specific events being logged.
+#[cfg(test)]
 pub fn read_all() -> Option<String> {
     let guard = match log_file().lock() {
         Ok(g) => g,
@@ -153,6 +162,7 @@ pub fn read_all() -> Option<String> {
 ///
 /// This does NOT reset the app start time; timestamps continue from the
 /// original `APP_START`. Only the file contents are truncated.
+#[allow(dead_code)]
 pub fn clear_for_refresh() -> Result<(), String> {
     let guard = match log_file().lock() {
         Ok(g) => g,

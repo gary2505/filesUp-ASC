@@ -47,6 +47,7 @@
 </script>
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { removeClipboardItem } from '$lib/features/clipboard/clipboard.store';
@@ -164,12 +165,12 @@
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
 						d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
 				</svg>
-				<h3 id="clip-update-title" class="font-semibold text-base">Update your copy?</h3>
+				<h3 id="clip-update-title" class="font-semibold text-base">{$uiText("ui.clipboard.update_your_copy" /* Update your copy? */, "Update your copy?")}</h3>
 			</div>
 			<button
 				class="btn btn-ghost btn-xs btn-circle"
 				onclick={closeClipboardUpdateModal}
-				aria-label="Close"
+				aria-label={$uiText("gs.close" /* Close */, "Close")}
 			>
 				<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
@@ -180,8 +181,8 @@
 		<!-- Body -->
 		<div class="px-5 py-4 space-y-4">
 			<p class="text-sm leading-relaxed">
-				You've unselected <span class="font-medium">{itemLabel}</span> that was part of your copied items.<br />
-				Should it be removed from the clipboard as well?
+				{$uiText("ui.clipboard.you_ve_unselected" /* You've unselected */, "You've unselected")} <span class="font-medium">{itemLabel}</span> {$uiText("ui.clipboard.that_was_part_of_your_copied_items" /* that was part of your copied items. */, "that was part of your copied items.")}<br />
+				{$uiText("ui.clipboard.should_it_be_removed_from_the_clipboard_as_well" /* Should it be removed from the clipboard as well? */, "Should it be removed from the clipboard as well?")}
 			</p>
 
 			<!-- Remember choice -->
@@ -191,7 +192,7 @@
 					class="checkbox checkbox-sm"
 					bind:checked={rememberChoice}
 				/>
-				<span>Remember my choice and don't ask again</span>
+				<span>{$uiText("ui.clipboard.remember_my_choice_and_don_t_ask_again" /* Remember my choice and don't ask again */, "Remember my choice and don't ask again")}</span>
 			</label>
 
 			<!-- Buttons -->
@@ -200,13 +201,13 @@
 					class="btn btn-ghost btn-sm"
 					onclick={onNoKeep}
 				>
-					No, Keep it
+					{$uiText("ui.clipboard.no_keep_it" /* No, Keep it */, "No, Keep it")}
 				</button>
 				<button
 					class="btn btn-primary btn-sm"
 					onclick={onYesRemove}
 				>
-					Yes, Remove
+					{$uiText("ui.clipboard.yes_remove" /* Yes, Remove */, "Yes, Remove")}
 				</button>
 			</div>
 		</div>

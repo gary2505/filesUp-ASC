@@ -1669,7 +1669,7 @@ export class DrawingController {
 				gridMajorEvery: this.gridMajorEvery,
 				guides: this.guides
 			}};
-			void drawing.saveSettings({ imagePrefs: updated });
+			return drawing.saveSettings({ imagePrefs: updated });
 		}).catch(() => { /* skip */ });
 	}
 
@@ -1881,7 +1881,7 @@ export class DrawingController {
 				rulerScaleFactor: this.rulerScaleFactor,
 				colorMemory,
 			};
-			void drawing.saveSettings({ toolPrefs: prefs });
+			void drawing.saveSettings({ toolPrefs: prefs }).catch(() => { /* logged by the settings write queue */ });
 		} catch {
 			// prefs serialization error — silently skip
 		}
@@ -6319,7 +6319,13 @@ export class DrawingController {
 				x: clamp01(layout.dimensionEndPx.x / Math.max(1, imageWidth)),
 				y: clamp01(layout.dimensionEndPx.y / Math.max(1, imageHeight))
 			};
-			if (this.pointToSegmentDistance(point, lineStart, lineEnd) <= hitRadius) return candidate.item;
+			const bodyDistance = this.pointToSegmentDistance(point, lineStart, lineEnd);
+			const sourceDistance = this.pointToSegmentDistance(
+				point,
+				{ x: candidate.item.x1, y: candidate.item.y1 },
+				{ x: candidate.item.x2, y: candidate.item.y2 }
+			);
+			if (bodyDistance <= hitRadius && bodyDistance < sourceDistance) return candidate.item;
 		}
 		return null;
 	}
@@ -7744,13 +7750,13 @@ export class DrawingController {
 		point: PointN,
 		radius = this.getLineEndpointToleranceNorm(),
 		includeLastLineEndpoint = true,
-		maxPointerDistancePx: number | null = null
+		options: { maxPointerDistancePx?: number; lineItemsOnly?: boolean } = {}
 	): LineContinuationEndpointCandidate | null {
 		const size = this.getDisplaySizeForPointerMath();
 		const hitRadius = Math.max(radius, this.getLineEndpointToleranceNorm(), 0.001);
 		const baseTolerancePx = Math.max(1, hitRadius * size.short);
-		const pointerDistanceCapPx = Number.isFinite(maxPointerDistancePx)
-			? Math.max(0, maxPointerDistancePx ?? 0)
+		const pointerDistanceCapPx = Number.isFinite(options.maxPointerDistancePx)
+			? Math.max(0, options.maxPointerDistancePx ?? 0)
 			: Number.POSITIVE_INFINITY;
 		const last = this.lastLineEndpoint;
 		const lastItem = this.getLastLine();
@@ -7789,6 +7795,7 @@ export class DrawingController {
 					dist: nearestDistPx / size.short
 				};
 			}
+			if (options.lineItemsOnly) continue;
 			if (hit.item.type === 'stroke') {
 				const nearestStrokeEndpoint = this.nearestOpenEndpointForStroke(hit.item, point);
 				if (!nearestStrokeEndpoint) continue;
@@ -9302,11 +9309,7 @@ export class DrawingController {
 			this.getObjectSelectClickToleranceNorm(),
 			this.getLineEndpointToleranceNorm()
 		);
-		const candidate = this.getLineContinuationEndpointAtPoint(point, snapRadius, false);
-		if (!candidate) return null;
-		const item = this.getItemById(candidate.itemId);
-		if (!item || !this.isLineLikeEndpointItem(item) || !this.isGeometryEdgeItem(item)) return null;
-		return candidate;
+		return this.getLineContinuationEndpointAtPoint(point, snapRadius, false, { lineItemsOnly: true });
 	}
 
 	private resolveSelectionClickTargetAtPoint(point: PointN, useLineLikeHitPriority: boolean): SelectionClickTarget {

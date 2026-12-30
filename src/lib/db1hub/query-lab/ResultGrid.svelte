@@ -4,6 +4,7 @@ PURPOSE: P3 result grid — renders queryResult from store. Columns + scrollable
          Shows error state, empty state, and row count + duration in footer.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: ResultGrid queryResult store consumer
 	import { queryResult, queryRunning } from '../stores/query-lab.store';
 	import type { QueryRow } from '../stores/query-lab.store';
@@ -40,12 +41,12 @@ PURPOSE: P3 result grid — renders queryResult from store. Columns + scrollable
 	{#if running}
 		<div class="flex-1 flex items-center justify-center gap-2 text-base-content/50">
 			<span class="loading loading-spinner loading-sm"></span>
-			<span>Running query…</span>
+			<span>{$uiText("ui.db1hub.running_query" /* Running query… */, "Running query…")}</span>
 		</div>
 
 	{:else if result === null}
 		<div class="flex-1 flex items-center justify-center text-base-content/30 text-xs">
-			Run a query to see results
+			{$uiText("ui.db1hub.run_a_query_to_see_results" /* Run a query to see results */, "Run a query to see results")}
 		</div>
 
 	{:else if result.error}
@@ -57,7 +58,7 @@ PURPOSE: P3 result grid — renders queryResult from store. Columns + scrollable
 
 	{:else if result.rows.length === 0}
 		<div class="flex-1 flex items-center justify-center text-base-content/40 text-xs">
-			Query returned 0 rows
+			{$uiText("ui.db1hub.query_returned_0_rows" /* Query returned 0 rows */, "Query returned 0 rows")}
 		</div>
 
 	{:else}
@@ -87,12 +88,12 @@ PURPOSE: P3 result grid — renders queryResult from store. Columns + scrollable
 
 		<!-- Footer: row count + duration + export -->
 		<div class="flex items-center gap-3 px-3 py-1 border-t border-base-300 bg-base-200 text-xs opacity-60 flex-shrink-0">
-			<span>{result.rowCount} row{result.rowCount !== 1 ? 's' : ''}</span>
+			<span>{$uiText("ui.copy.row" /* {value1} row{value2} */, "{value1} row{value2}", { value1: (result.rowCount), value2: (result.rowCount !== 1 ? 's' : '') })}</span>
 			<span>·</span>
 			<span>{result.durationMs} ms</span>
 			<span class="flex-1"></span>
-			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={copyCSV} title="Copy as CSV">CSV</button>
-			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={copyJSON} title="Copy as JSON">JSON</button>
+			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={copyCSV} title={$uiText("ui.db1hub.copy_as_csv" /* Copy as CSV */, "Copy as CSV")}>CSV</button>
+			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={copyJSON} title={$uiText("ui.db1hub.copy_as_json" /* Copy as JSON */, "Copy as JSON")}>JSON</button>
 		</div>
 	{/if}
 </div>

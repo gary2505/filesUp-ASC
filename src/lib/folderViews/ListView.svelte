@@ -8,6 +8,7 @@ Functions: handleClick(item, ev), handleDblClick(item), handleContextMenu(item, 
 -->
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import type { ViewProps, ViewEvents, FileItem } from './view.types';
 	import { formatDate } from './format';
 	import IconForFile from '$lib/components/Icon-for-file.svelte';
@@ -92,7 +93,7 @@ Functions: handleClick(item, ev), handleDblClick(item), handleContextMenu(item, 
 
 <div role="list" class="flex flex-col divide-y divide-base-300">
 	{#if loading}
-		<div class="p-4 text-sm opacity-70">Loading…</div>
+		<div class="p-4 text-sm opacity-70">{$uiText("diff.status.loading", "Loading…")}</div>
 	{:else if items.length > 0}
 		{#each items as item (item.id)}
 			<div role="listitem">
@@ -126,7 +127,7 @@ Functions: handleClick(item, ev), handleDblClick(item), handleContextMenu(item, 
 						<div class="truncate {fontClasses}">{item.name}</div>
 						{#if iconSize !== 'small'}
 							<div class="{fontClasses} opacity-60 truncate">
-								{item.kind === 'folder' ? 'Folder' : 'File'} • {formatDate(item.modifiedAt)}
+								{item.kind === 'folder' ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")} • {formatDate(item.modifiedAt)}
 							</div>
 						{/if}
 					</div>

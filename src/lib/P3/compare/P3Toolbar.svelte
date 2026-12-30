@@ -18,6 +18,7 @@ PATTERN:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 		import CompareButton from './CompareButton.svelte';
 	import CompareFilter from './CompareFilter.svelte';
 	import CompareActions from './CompareActions.svelte';
@@ -103,7 +104,7 @@ PATTERN:
 		class="resize-handle absolute right-0 top-0 bottom-0 w-1 cursor-ew-resize hover:bg-primary/30 transition-colors"
 		onmousedown={handleResizeStart}
 		role="slider"
-		aria-label="Resize toolbar"
+		aria-label={$uiText("ui.p3.resize_toolbar" /* Resize toolbar */, "Resize toolbar")}
 		aria-orientation="horizontal"
 		aria-valuenow={width}
 		aria-valuemin={minWidth}

@@ -95,6 +95,11 @@ pub fn reset_all_module_data() -> Result<(), String> {
         ("db1hub", "settings"),
         ("popular-font-family", "settings"),
         ("recent", "session"),
+        ("ui-scale", "settings"),
+        ("disk-analyzer", "session"),
+        ("installed-apps", "session"),
+        ("quick-scan", "session"),
+        ("recent-changes", "session"),
     ];
     for (module, kind) in &modules {
         if let Ok(path) = module_path(module, kind) {

@@ -15,6 +15,8 @@ CRITICAL:
 -->
 
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "WorkspaceSpPanel" | "table context sp generator"
 	// CRITICAL for next agent:
 	// 1) This is a table-context SP generator tab that reuses the Queries split layout: left editor/notes, right generator controls.
@@ -1903,7 +1905,7 @@ CRITICAL:
 			sql = definition.replace(/CREATE\s+PROCEDURE\b/i, 'CREATE OR ALTER PROCEDURE');
 			existingSpMode = true;
 		} else {
-			errorMsg = `Definition not found for ${objectSqlSchema || 'dbo'}.${objectName}.`;
+			errorMsg = uiMessage("ui.copy.definition_not_found_for" /* Definition not found for {value1}.{value2}. */, "Definition not found for {value1}.{value2}.", { value1: (objectSqlSchema || 'dbo'), value2: (objectName) });
 		}
 	}
 
@@ -1931,7 +1933,7 @@ CRITICAL:
 			procedureNameInput = `${schema}.${procName}`;
 		} else {
 			openedFromRelatedList = false;
-			errorMsg = `Definition not found for ${schema}.${procName}.`;
+			errorMsg = uiMessage("ui.copy.definition_not_found_for" /* Definition not found for {value1}.{value2}. */, "Definition not found for {value1}.{value2}.", { value1: (schema), value2: (procName) });
 		}
 	}
 
@@ -2019,7 +2021,7 @@ CRITICAL:
 		const schema = await safeInvoke<BackendSchemaObject[] | null>('db_schema', { connectionId: dbId }, () => null);
 		if (!schema) {
 			loading = false;
-			errorMsg = 'Failed to load table metadata for the SP generator.';
+			errorMsg = uiMessage("ui.copy.failed_to_load_table_metadata_for_the_sp_generator" /* Failed to load table metadata for the SP generator. */, "Failed to load table metadata for the SP generator.");
 			return;
 		}
 		const next = new Map<string, BackendSchemaObject>();
@@ -2567,22 +2569,22 @@ CRITICAL:
 				<!-- 🔍 SEARCH: "related SPs loading spinner" -->
 				<div class="flex items-center justify-center h-full gap-2 text-base-content/50 text-xs">
 					<span class="loading loading-spinner loading-xs"></span>
-					Checking for related stored procedures…
+					{$uiText("ui.db1hub.checking_for_related_stored_procedures" /* Checking for related stored procedures… */, "Checking for related stored procedures…")}
 				</div>
 			{:else if pickerMode}
 				<!-- 🔍 SEARCH: "related SPs picker grid" — shown when >1 SP references this table -->
 				<div class="flex flex-col h-full overflow-hidden">
 					<div class="flex items-center gap-2 px-3 py-2 border-b border-base-300 bg-base-200 shrink-0">
 						<svg class="w-3.5 h-3.5 opacity-60 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
-						<span class="text-xs font-medium">Related stored procedures for <span class="font-mono text-primary">{objectSqlSchema || 'dbo'}.{objectName}</span></span>
+						<span class="text-xs font-medium">{$uiText("ui.db1hub.related_stored_procedures_for" /* Related stored procedures for */, "Related stored procedures for")} <span class="font-mono text-primary">{objectSqlSchema || 'dbo'}.{objectName}</span></span>
 					</div>
 					<div class="flex-1 overflow-y-auto">
 						<table class="table table-xs w-full">
 							<thead class="sticky top-0 bg-base-200 z-[1]">
 								<tr>
-									<th class="text-xs font-medium py-1.5">Procedure</th>
-									<th class="text-xs font-medium py-1.5">Usage</th>
-									<th class="text-xs font-medium py-1.5">Modified</th>
+									<th class="text-xs font-medium py-1.5">{$uiText("ui.db1hub.procedure" /* Procedure */, "Procedure")}</th>
+									<th class="text-xs font-medium py-1.5">{$uiText("ui.db1hub.usage" /* Usage */, "Usage")}</th>
+									<th class="text-xs font-medium py-1.5">{$uiText("ui.db1hub.modified" /* Modified */, "Modified")}</th>
 									<th class="w-6"></th>
 								</tr>
 							</thead>
@@ -2613,7 +2615,7 @@ CRITICAL:
 											<div
 												class="opacity-0 group-hover/sprow:opacity-100 transition-opacity"
 												onclick={(e) => { e.stopPropagation(); void dropRelatedSp(sp.schemaName, sp.procedureName); }}
-												title="Drop procedure"
+												title={$uiText("ui.db1hub.drop_procedure_2" /* Drop procedure */, "Drop procedure")}
 												role="button"
 												tabindex="-1"
 											>
@@ -2628,10 +2630,10 @@ CRITICAL:
 										<button
 											class="btn btn-ghost btn-xs gap-1 text-xs w-full justify-start opacity-60 hover:opacity-100"
 											onclick={() => { relatedSpsLoaded = false; relatedSps = []; }}
-											title="Create a new stored procedure for this table"
+											title={$uiText("ui.db1hub.create_a_new_stored_procedure_for_this_table" /* Create a new stored procedure for this table */, "Create a new stored procedure for this table")}
 										>
 											<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-											Add New SP
+											{$uiText("ui.db1hub.add_new_sp" /* Add New SP */, "Add New SP")}
 										</button>
 									</td>
 								</tr>
@@ -2651,16 +2653,16 @@ CRITICAL:
 					<button
 						class="btn btn-ghost btn-xs p-0 opacity-40 hover:opacity-100"
 						style="width:24px;height:24px;min-height:unset;"
-						title="Back to list"
-						aria-label="Back to list"
+						title={$uiText("ui.common.back_to_list", "Back to list")}
+						aria-label={$uiText("ui.common.back_to_list", "Back to list")}
 						onclick={returnToRelatedSpList}
 					><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
 				{/if}
 				<button
 					class="btn btn-ghost btn-xs p-0 opacity-40 hover:opacity-100"
 					style="width:24px;height:24px;min-height:unset;"
-					title={spSqlCopied ? 'Copied!' : 'Copy SQL'}
-					aria-label={spSqlCopied ? 'SQL copied' : 'Copy SQL'}
+					title={spSqlCopied ? $uiText("ui.db1hub.copied" /* Copied! */, "Copied!") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}
+					aria-label={spSqlCopied ? $uiText("ui.copy.sql_copied" /* SQL copied */, "SQL copied") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}
 					onclick={copySql}
 				>{#if spSqlCopied}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>{:else}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>{/if}</button>
 			</div>
@@ -2678,7 +2680,7 @@ CRITICAL:
 				spellcheck="false"
 				autocomplete="off"
 				autocapitalize="off"
-				aria-label="Stored procedure template editor"
+				aria-label={$uiText("ui.db1hub.stored_procedure_template_editor" /* Stored procedure template editor */, "Stored procedure template editor")}
 			></textarea>
 			{/if}
 		</div>
@@ -2688,8 +2690,8 @@ CRITICAL:
 			onpointerdown={onVDividerDown}
 			role="separator"
 			aria-orientation="horizontal"
-			aria-label="Resize SP editor and notes"
-			title="Drag to resize"
+			aria-label={$uiText("ui.db1hub.resize_sp_editor_and_notes" /* Resize SP editor and notes */, "Resize SP editor and notes")}
+			title={$uiText("ui.common.drag_to_resize", "Drag to resize")}
 		>
 			<div class="w-8 h-0.5 rounded-full bg-base-content/20"></div>
 		</div>
@@ -2698,38 +2700,38 @@ CRITICAL:
 			<div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-base-300 bg-base-200 shrink-0">
 				<button class="btn btn-ghost btn-xs" onclick={parseGeneratedProcedure} disabled={!!spActionRunning}>
 					{#if spActionRunning === 'parse'}
-						SP Parsing…
+						{$uiText("ui.db1hub.sp_parsing" /* SP Parsing… */, "SP Parsing…")}
 					{:else}
-						SP Parse{#if parseButtonIcon(spParseIndicator)} <span class={spParseIndicator === 'success' ? 'text-success' : spParseIndicator === 'warning' ? 'text-warning' : spParseIndicator === 'error' ? 'text-error' : ''}>{parseButtonIcon(spParseIndicator)}</span>{/if}
+						{$uiText("ui.db1hub.sp_parse" /* SP Parse */, "SP Parse")}{#if parseButtonIcon(spParseIndicator)} <span class={spParseIndicator === 'success' ? 'text-success' : spParseIndicator === 'warning' ? 'text-warning' : spParseIndicator === 'error' ? 'text-error' : ''}>{parseButtonIcon(spParseIndicator)}</span>{/if}
 					{/if}
 				</button>
 				<button class="btn btn-ghost btn-xs" onclick={preTestGeneratedProcedure} disabled={!!spActionRunning || !parseGatePassed}>
-					{spActionRunning === 'pretest' ? 'SP PreTesting…' : 'SP PreTest'}
+					{spActionRunning === 'pretest' ? $uiText("ui.copy.sp_pretesting" /* SP PreTesting… */, "SP PreTesting…") : $uiText("ui.copy.sp_pretest" /* SP PreTest */, "SP PreTest")}
 				</button>
 				<button class="btn btn-primary btn-xs" onclick={createStoredProcedure} disabled={!!spActionRunning || !preTestGatePassed}>
-					{spActionRunning === 'create' ? 'Creating SP…' : 'Create SP'}
+					{spActionRunning === 'create' ? $uiText("ui.copy.creating_sp" /* Creating SP… */, "Creating SP…") : $uiText("ui.copy.create_sp" /* Create SP */, "Create SP")}
 				</button>
 				<div class="ml-auto"></div>
 				<button
 					class="btn btn-ghost btn-xs p-0 opacity-60 hover:opacity-100"
 					style="width:24px;height:24px;min-height:unset;"
-					title={div2Expanded ? 'Toggle Panel (collapse)' : 'Toggle Panel (expand)'}
-					aria-label={div2Expanded ? 'Collapse panel' : 'Expand panel'}
+					title={div2Expanded ? $uiText("ui.copy.toggle_panel_collapse" /* Toggle Panel (collapse) */, "Toggle Panel (collapse)") : $uiText("ui.copy.toggle_panel_expand" /* Toggle Panel (expand) */, "Toggle Panel (expand)")}
+					aria-label={div2Expanded ? $uiText("ui.copy.collapse_panel" /* Collapse panel */, "Collapse panel") : $uiText("ui.copy.expand_panel" /* Expand panel */, "Expand panel")}
 					onclick={toggleDiv2Expand}
 				>{#if div2Expanded}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>{:else}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>{/if}</button>
 				<button
 					class="btn btn-ghost btn-xs p-0 opacity-60 hover:opacity-100"
 					style="width:24px;height:24px;min-height:unset;"
-					title="Back to list"
-					aria-label="Back to list"
+					title={$uiText("ui.common.back_to_list", "Back to list")}
+					aria-label={$uiText("ui.common.back_to_list", "Back to list")}
 					onclick={returnToRelatedSpList}
 					hidden={!showBackToRelatedList}
 				><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg></button>
 				<button
 					class="btn btn-ghost btn-xs p-0 opacity-60 hover:opacity-100"
 					style="width:24px;height:24px;min-height:unset;"
-					title={spSqlCopied ? 'Copied!' : 'Copy SQL'}
-					aria-label={spSqlCopied ? 'SQL copied' : 'Copy SQL'}
+					title={spSqlCopied ? $uiText("ui.db1hub.copied" /* Copied! */, "Copied!") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}
+					aria-label={spSqlCopied ? $uiText("ui.copy.sql_copied" /* SQL copied */, "SQL copied") : $uiText("ui.db1hub.copy_sql" /* Copy SQL */, "Copy SQL")}
 					onclick={copySql}
 				>{#if spSqlCopied}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>{:else}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>{/if}</button>
 			</div>
@@ -2737,7 +2739,7 @@ CRITICAL:
 				{#if loading}
 					<div class="flex items-center gap-2 opacity-70">
 						<span class="loading loading-spinner loading-xs"></span>
-						<span>Loading tables…</span>
+						<span>{$uiText("ui.db1hub.loading_tables" /* Loading tables… */, "Loading tables…")}</span>
 					</div>
 				{:else}
 					{#if errorMsg}
@@ -2745,16 +2747,16 @@ CRITICAL:
 					{/if}
 					<div class="rounded border border-base-300 bg-base-100 p-3 space-y-2">
 						<div class="flex flex-wrap items-center gap-2">
-							<div class="font-semibold opacity-70">{spActionStatus === 'warning' ? `Parsed with ${spStructureChecks.filter((item) => !item.ok).length} warning${spStructureChecks.filter((item) => !item.ok).length === 1 ? '' : 's'}.` : 'SP test status'}</div>
+							<div class="font-semibold opacity-70">{spActionStatus === 'warning' ? $uiText("ui.copy.parsed_with_warning" /* Parsed with {value1} warning{value2}. */, "Parsed with {value1} warning{value2}.", { value1: (spStructureChecks.filter((item) => !item.ok).length), value2: (spStructureChecks.filter((item) => !item.ok).length === 1 ? '' : 's') }) : $uiText("ui.copy.sp_test_status" /* SP test status */, "SP test status")}</div>
 							{#if spActionStatus !== 'warning'}
-								<span class={`badge badge-xs ${spActionStatus === 'success' ? 'badge-success' : spActionStatus === 'error' ? 'badge-error' : 'badge-ghost'}`}>{spActionRunning ? 'running' : spActionStatus}</span>
+								<span class={`badge badge-xs ${spActionStatus === 'success' ? 'badge-success' : spActionStatus === 'error' ? 'badge-error' : 'badge-ghost'}`}>{spActionRunning ? $uiText("ui.copy.running" /* running */, "running") : spActionStatus}</span>
 							{/if}
 							<span class={`badge badge-xs ${preTestGatePassed ? 'badge-success' : spActionStatus === 'error' && spActionMessage.includes('PreTest') ? 'badge-error' : 'badge-ghost'}`}>
-								{preTestGatePassed ? '✅ PreTest OK' : spActionStatus === 'error' && spActionMessage.includes('PreTest') ? '❌ PreTest Failed' : 'PreTest pending'}
+								{preTestGatePassed ? $uiText("ui.copy.pretest_ok" /* ✅ PreTest OK */, "✅ PreTest OK") : spActionStatus === 'error' && spActionMessage.includes('PreTest') ? $uiText("ui.copy.pretest_failed" /* ❌ PreTest Failed */, "❌ PreTest Failed") : $uiText("ui.copy.pretest_pending" /* PreTest pending */, "PreTest pending")}
 							</span>
 							{#if spTestResult}
-								<span class="badge badge-ghost badge-xs">rows {spTestResult.row_count}</span>
-								<span class="badge badge-ghost badge-xs">cols {spTestResult.columns.length}</span>
+								<span class="badge badge-ghost badge-xs">{$uiText("ui.copy.rows_2" /* rows {value1} */, "rows {value1}", { value1: (spTestResult.row_count) })}</span>
+								<span class="badge badge-ghost badge-xs">{$uiText("ui.copy.cols_2" /* cols {value1} */, "cols {value1}", { value1: (spTestResult.columns.length) })}</span>
 								<span class="badge badge-ghost badge-xs">{spTestResult.duration_ms}ms</span>
 							{/if}
 						</div>
@@ -2779,7 +2781,7 @@ CRITICAL:
 						{/if}
 						{#if spExecutionFlow.length > 0}
 							<div class="rounded border border-base-300 bg-base-100 p-2 space-y-2">
-								<div class="font-semibold opacity-70">Execution Flow</div>
+								<div class="font-semibold opacity-70">{$uiText("ui.db1hub.execution_flow" /* Execution Flow */, "Execution Flow")}</div>
 								<div class="space-y-1.5">
 									{#each spExecutionFlow as flow}
 										<div class={`rounded border px-2 py-1.5 ${flow.status === 'failed' ? 'border-error/40 bg-error/10' : flow.status === 'skipped' ? 'border-base-300 bg-base-200/40 opacity-50' : 'border-success/30 bg-success/10'}`}>
@@ -2790,9 +2792,9 @@ CRITICAL:
 													<div class="font-mono text-[11px] opacity-80 truncate">{flow.sql}</div>
 													{#if flow.status === 'failed'}
 														<div class="mt-1 text-[11px]">
-															{flow.errorCode ? `Code ${flow.errorCode}` : 'Code n/a'} · {(flow.errorText || '').slice(0, 50)}{(flow.errorText || '').length > 50 ? '…' : ''}
+															{flow.errorCode ? $uiText("ui.copy.code" /* Code {value1} */, "Code {value1}", { value1: (flow.errorCode) }) : $uiText("ui.copy.code_n_a" /* Code n/a */, "Code n/a")} · {(flow.errorText || '').slice(0, 50)}{(flow.errorText || '').length > 50 ? '…' : ''}
 															{#if (flow.errorText || '').length > 50}
-																<button class="btn btn-link btn-xs px-1 min-h-0 h-auto align-baseline" onclick={() => togglePreTestErrorExpanded(flow.index)}>{preTestErrorExpanded.has(flow.index) ? 'Less' : 'More…'}</button>
+																<button class="btn btn-link btn-xs px-1 min-h-0 h-auto align-baseline" onclick={() => togglePreTestErrorExpanded(flow.index)}>{preTestErrorExpanded.has(flow.index) ? $uiText("ui.copy.less" /* Less */, "Less") : $uiText("ui.p3.more_4" /* More… */, "More…")}</button>
 															{/if}
 														</div>
 														{#if preTestErrorExpanded.has(flow.index)}
@@ -2809,23 +2811,23 @@ CRITICAL:
 					</div>
 					<div class="rounded border border-base-300 bg-base-100 p-3">
 						<div class="flex items-center justify-between gap-2 mb-1">
-							<div class="font-semibold opacity-70">PreTest SQL preview</div>
+							<div class="font-semibold opacity-70">{$uiText("ui.db1hub.pretest_sql_preview" /* PreTest SQL preview */, "PreTest SQL preview")}</div>
 							<button
 								class="btn btn-ghost btn-xs p-0 opacity-50 hover:opacity-100"
 								style="width:24px;height:24px;min-height:unset;"
-								title={pretestSqlCopied ? 'Copied!' : 'Copy SP Pretest SQL'}
-								aria-label={pretestSqlCopied ? 'PreTest SQL copied' : 'Copy SP Pretest SQL'}
+								title={pretestSqlCopied ? $uiText("ui.db1hub.copied" /* Copied! */, "Copied!") : $uiText("ui.copy.copy_sp_pretest_sql" /* Copy SP Pretest SQL */, "Copy SP Pretest SQL")}
+								aria-label={pretestSqlCopied ? $uiText("ui.copy.pretest_sql_copied" /* PreTest SQL copied */, "PreTest SQL copied") : $uiText("ui.copy.copy_sp_pretest_sql" /* Copy SP Pretest SQL */, "Copy SP Pretest SQL")}
 								onclick={copyPretestSql}
 							>{#if pretestSqlCopied}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>{:else}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>{/if}</button>
 						</div>
 						<pre class="font-mono whitespace-pre-wrap leading-5">{notesPreviewSql}</pre>
 					</div>
 					<div class="rounded border border-base-300 bg-base-100 p-3">
-						<div class="font-semibold opacity-70 mb-1">Procedure parameters</div>
+						<div class="font-semibold opacity-70 mb-1">{$uiText("ui.db1hub.procedure_parameters" /* Procedure parameters */, "Procedure parameters")}</div>
 						<pre class="font-mono whitespace-pre-wrap leading-5">{formatParameterBlock(parameterRows)}</pre>
 					</div>
 					<div class="rounded border border-base-300 bg-base-100 p-3">
-						<div class="font-semibold opacity-70 mb-1">Notes</div>
+						<div class="font-semibold opacity-70 mb-1">{$uiText("ui.db1hub.notes" /* Notes */, "Notes")}</div>
 						<ul class="space-y-1 list-disc pl-4">
 							{#each generationNotes as note}
 								<li>{note}</li>
@@ -2842,8 +2844,8 @@ CRITICAL:
 		onpointerdown={onHDividerDown}
 		role="separator"
 		aria-orientation="vertical"
-		aria-label="Resize SP panels"
-		title="Drag to resize"
+		aria-label={$uiText("ui.db1hub.resize_sp_panels" /* Resize SP panels */, "Resize SP panels")}
+		title={$uiText("ui.common.drag_to_resize", "Drag to resize")}
 	>
 		<div class="h-8 w-0.5 rounded-full bg-base-content/20"></div>
 	</div>
@@ -2853,20 +2855,20 @@ CRITICAL:
 			{#if existingSpLoading}
 				<div class="flex items-center gap-2 text-xs opacity-60 py-1">
 					<span class="loading loading-spinner loading-xs"></span>
-					Loading definition…
+					{$uiText("ui.db1hub.loading_definition" /* Loading definition… */, "Loading definition…")}
 				</div>
 			{:else if existingSpMode}
 				<div class="flex items-center justify-between gap-1 rounded bg-info/10 border border-info/30 px-2 py-1">
-					<span class="text-[11px] text-info font-medium">Loaded from database</span>
+					<span class="text-[11px] text-info font-medium">{$uiText("ui.db1hub.loaded_from_database" /* Loaded from database */, "Loaded from database")}</span>
 					<button
 						class="btn btn-ghost btn-xs text-[10px] h-5 min-h-unset px-1"
-						title="Discard loaded script and re-generate from a template"
+						title={$uiText("ui.db1hub.discard_loaded_script_and_re_generate_from_a_template" /* Discard loaded script and re-generate from a template */, "Discard loaded script and re-generate from a template")}
 						onclick={() => { existingSpMode = false; templateId = templateId || 'empty-procedure'; }}
-					>Re-generate</button>
+					>{$uiText("ui.db1hub.re_generate" /* Re-generate */, "Re-generate")}</button>
 				</div>
 			{/if}
 			<label class="form-control gap-1">
-				<span class="label-text text-[11px]">Template</span>
+				<span class="label-text text-[11px]">{$uiText("ui.common.template", "Template")}</span>
 				<select class="select select-xs select-bordered font-mono" bind:value={templateId}>
 					{#each SP_TEMPLATE_OPTIONS as option}
 						<option value={option.id}>{option.label}</option>
@@ -2874,22 +2876,22 @@ CRITICAL:
 				</select>
 			</label>
 			<label class="form-control gap-1">
-				<span class="label-text text-[11px]">Procedure name</span>
-				<input class="input input-xs input-bordered font-mono" bind:value={procedureNameInput} placeholder="dbo.usp_Company" />
+				<span class="label-text text-[11px]">{$uiText("ui.db1hub.procedure_name" /* Procedure name */, "Procedure name")}</span>
+				<input class="input input-xs input-bordered font-mono" bind:value={procedureNameInput} placeholder={$uiText("ui.db1hub.dbo_usp_company" /* dbo.usp_Company */, "dbo.usp_Company")} />
 			</label>
 		</div>
 
 		<div class="px-3 py-2 border-b border-base-300 shrink-0 space-y-2 bg-base-100">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold uppercase tracking-wide opacity-60">Parameters</span>
-				<button class="btn btn-ghost btn-xs" onclick={addManualParam}>+ Add new</button>
+				<span class="text-[11px] font-semibold uppercase tracking-wide opacity-60">{$uiText("ui.db1hub.parameters" /* Parameters */, "Parameters")}</span>
+				<button class="btn btn-ghost btn-xs" onclick={addManualParam}>{$uiText("ui.db1hub.add_new" /* + Add new */, "+ Add new")}</button>
 			</div>
 			<div class="max-h-44 overflow-auto rounded border border-base-300 bg-base-200/40 p-2 space-y-2">
 				{#if autoParameterOptions.length === 0 && manualParameterRows.length === 0}
-					<div class="text-xs opacity-40 italic">No parameters yet.</div>
+					<div class="text-xs opacity-40 italic">{$uiText("ui.db1hub.no_parameters_yet" /* No parameters yet. */, "No parameters yet.")}</div>
 				{:else}
 					{#if autoParameterOptions.length > 0}
-						<div class="text-[10px] font-semibold uppercase tracking-wide opacity-50">Auto parameters</div>
+						<div class="text-[10px] font-semibold uppercase tracking-wide opacity-50">{$uiText("ui.db1hub.auto_parameters" /* Auto parameters */, "Auto parameters")}</div>
 						{#each autoParameterOptions as option (option.autoKey ?? option.id)}
 							{@const autoKey = option.autoKey || buildAutoParamKey(option.name, option.type)}
 							{@const activeRow = getAutoParamRow(autoKey)}
@@ -2910,7 +2912,7 @@ CRITICAL:
 						{/each}
 					{/if}
 					{#if manualParameterRows.length > 0}
-						<div class="text-[10px] font-semibold uppercase tracking-wide opacity-50 {autoParameterOptions.length > 0 ? 'pt-2' : ''}">Manual parameters</div>
+						<div class="text-[10px] font-semibold uppercase tracking-wide opacity-50 {autoParameterOptions.length > 0 ? 'pt-2' : ''}">{$uiText("ui.db1hub.manual_parameters" /* Manual parameters */, "Manual parameters")}</div>
 						{#each manualParameterRows as row (row.id)}
 							<label class="flex items-center gap-2 text-xs">
 								<input
@@ -2932,13 +2934,13 @@ CRITICAL:
 		</div>
 
 		<div class="px-3 py-2 border-b border-base-300 shrink-0 space-y-2 bg-base-100">
-			<div class="text-[11px] font-semibold uppercase tracking-wide opacity-60">Table</div>
+			<div class="text-[11px] font-semibold uppercase tracking-wide opacity-60">{$uiText("ui.db1hub.table_2" /* Table */, "Table")}</div>
 			<select
 				class="select select-xs select-bordered w-full font-mono"
 				bind:value={rightTableName}
 				onchange={() => syncSelectedColumnsForTable(currentTable)}
 			>
-				<option value="">— table —</option>
+				<option value="">{$uiText("ui.db1hub.table_3" /* — table — */, "— table —")}</option>
 				{#each tableNames as tableName}
 					<option value={tableName}>{tableName}</option>
 				{/each}
@@ -2947,14 +2949,14 @@ CRITICAL:
 
 		<div class="flex-1 overflow-y-auto py-2 px-3 space-y-2 bg-base-100">
 			<div class="flex items-center justify-between">
-				<span class="text-[11px] font-semibold uppercase tracking-wide opacity-60">Columns</span>
+				<span class="text-[11px] font-semibold uppercase tracking-wide opacity-60">{$uiText("ui.common.columns", "Columns")}</span>
 				<div class="flex gap-1">
-					<button class="btn btn-ghost btn-xs" onclick={selectAllColumns}>All</button>
-					<button class="btn btn-ghost btn-xs" onclick={clearAllColumns}>None</button>
+					<button class="btn btn-ghost btn-xs" onclick={selectAllColumns}>{$uiText("diff.actions.all", "All")}</button>
+					<button class="btn btn-ghost btn-xs" onclick={clearAllColumns}>{$uiText("system.none", "None")}</button>
 				</div>
 			</div>
 			{#if currentColumns.length === 0}
-				<p class="text-xs opacity-30 italic pt-2">Select a table to show columns.</p>
+				<p class="text-xs opacity-30 italic pt-2">{$uiText("ui.db1hub.select_a_table_to_show_columns" /* Select a table to show columns. */, "Select a table to show columns.")}</p>
 			{:else}
 				<div class="rounded border border-base-300 bg-base-200/40 overflow-hidden">
 					{#each currentColumns as col}

@@ -26,6 +26,7 @@ if ((globalThis as any).__filesup_main_initialized) {
 }
 
 import './app.css';
+import { invoke } from '@tauri-apps/api/core';
 import { recoveryShell } from '$lib/system/bug/recovery-state';
 const optionalBoot = !recoveryShell()?.minimalMode && !recoveryShell()?.isFatal();
 
@@ -105,6 +106,11 @@ if (optionalBoot) void import('$lib/system').catch(() => {});
 import { setupLifecycleTokenHooks } from '$lib/shared/lifecycleToken';
 setupLifecycleTokenHooks();
 
+// In-app drag-and-drop runs with Tauri's native drag-drop off (dragDropEnabled in tauri.conf.json);
+// this keeps a file or URL dropped from outside the app from navigating the webview
+import { installForeignDropGuard } from '$lib/folderTree/parts/drag-drop';
+installForeignDropGuard();
+
 // Detect if running in Tauri desktop app or web
 import { isTauriContextAsync, setTauriDetectionResult } from '$lib/shared/platform';
 import { initializePlatform, initializeOSInfo, globalIsTauri } from '$lib/stores/platform-store';
@@ -127,7 +133,6 @@ const SCOPE = 'app' as const;
 				await initializePlatform();
 				await initializeOSInfo();
 
-				const { invoke } = await import('@tauri-apps/api/core');
 				// Only log if startup is slow (>2s)
 				const elapsed = performance.now();
 				if (elapsed > 2000) {

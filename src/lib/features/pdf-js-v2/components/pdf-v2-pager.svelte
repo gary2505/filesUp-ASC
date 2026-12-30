@@ -5,6 +5,7 @@ PURPOSE: Draggable pager widget — prev / page-input / next. Dockable anywhere.
 CRITICAL: draggable=true wrapper; input must set draggable=false to avoid stealing drag.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { llog } from '$lib/system/logging/llog';
 
 	interface Props {
@@ -47,7 +48,7 @@ CRITICAL: draggable=true wrapper; input must set draggable=false to avoid steali
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<span
 		class="opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing px-0.5 flex items-center"
-		title="Drag to reposition"
+		title={$uiText("ui.pdf_js_v2.drag_to_reposition" /* Drag to reposition */, "Drag to reposition")}
 		onmousedown={(e) => { e.preventDefault(); llog('V2P','DG','grip','mousedown fired'); onDragStart?.(e.clientX, e.clientY); }}
 	>
 		<svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor">
@@ -60,8 +61,8 @@ CRITICAL: draggable=true wrapper; input must set draggable=false to avoid steali
 		class="btn btn-xs btn-ghost rounded px-1.5 disabled:opacity-30"
 		onclick={onPagePrev}
 		disabled={currentPage <= 1}
-		title="Previous page (←)"
-		aria-label="Previous page"
+		title={$uiText("ui.pdf_js_v2.previous_page" /* Previous page (←) */, "Previous page (←)")}
+		aria-label={$uiText("ui.common.previous_page", "Previous page")}
 	>
 		<svg class="w-3.5 h-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
 			<polyline points="9,2 4,7 9,12" />
@@ -83,7 +84,7 @@ CRITICAL: draggable=true wrapper; input must set draggable=false to avoid steali
 			if (e.key === 'Escape') { pageInputFocus = false; pageInputVal = String(currentPage); }
 		}}
 		onpointerdown={(e) => e.stopPropagation()}
-		aria-label="Current page"
+		aria-label={$uiText("ui.pdf_js_v2.current_page" /* Current page */, "Current page")}
 	/>
 
 	<span class="opacity-50 px-1 tabular-nums">/ {numPages}</span>
@@ -92,8 +93,8 @@ CRITICAL: draggable=true wrapper; input must set draggable=false to avoid steali
 		class="btn btn-xs btn-ghost rounded px-1.5 disabled:opacity-30"
 		onclick={onPageNext}
 		disabled={currentPage >= numPages}
-		title="Next page (→)"
-		aria-label="Next page"
+		title={$uiText("ui.pdf_js_v2.next_page" /* Next page (→) */, "Next page (→)")}
+		aria-label={$uiText("ui.common.next_page", "Next page")}
 	>
 		<svg class="w-3.5 h-3.5" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
 			<polyline points="5,2 10,7 5,12" />

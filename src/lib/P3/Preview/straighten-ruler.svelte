@@ -11,6 +11,7 @@
   USED BY: P3-preview.svelte (shown below image when transform.straightenOpen)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	interface Props {
 		angle:    number;
 		onchange: (deg: number) => void;
@@ -94,19 +95,19 @@
 <div
 	class="flex flex-col items-center gap-1.5 py-2 select-none"
 	role="group"
-	aria-label="Straighten ruler"
+	aria-label={$uiText("ui.p3.straighten_ruler" /* Straighten ruler */, "Straighten ruler")}
 	data-rotate-companion
 >
 	<!-- Label row -->
 	<div class="flex items-center gap-3 text-xs text-base-content/70">
-		<span>Straighten</span>
+		<span>{$uiText("ui.p3.straighten" /* Straighten */, "Straighten")}</span>
 		<span class="font-mono font-semibold text-base-content w-14 text-center">{displayAngle}</span>
 		{#if angle !== 0}
 			<button
 				class="btn btn-ghost btn-xs"
 				onclick={() => onchange(0)}
-				aria-label="Reset angle"
-			>Reset</button>
+				aria-label={$uiText("ui.p3.reset_angle" /* Reset angle */, "Reset angle")}
+			>{$uiText("diff.filters.reset", "Reset")}</button>
 		{/if}
 	</div>
 
@@ -120,7 +121,7 @@
 		aria-valuemin={MIN}
 		aria-valuemax={MAX}
 		aria-valuenow={angle}
-		aria-label="Straighten angle"
+		aria-label={$uiText("ui.p3.straighten_angle" /* Straighten angle */, "Straighten angle")}
 		bind:this={sliderEl}
 		onpointerdown={pDown}
 		onpointermove={pMove}
@@ -157,5 +158,5 @@
 		></div>
 	</div>
 
-	<p class="text-[10px] text-base-content/40">Drag or ← → keys (Shift for 1°) • 0 to reset</p>
+	<p class="text-[10px] text-base-content/40">{$uiText("ui.p3.drag_or_keys_shift_for_1_0_to_reset" /* Drag or ← → keys (Shift for 1°) • 0 to reset */, "Drag or ← → keys (Shift for 1°) • 0 to reset")}</p>
 </div>

@@ -78,6 +78,11 @@ Props:
 		| 'open-in-terminal'
 		| 'zip'
 		| 'select-for-compare'
+		| 'compare-with-selected' // File compare: the clicked file against the one selected for compare
+		| 'compare-with' // File compare: choose the other file
+		| 'compare-selected' // File compare: the two checked files of the panel
+		| 'compare-files' // File compare: the file checked in P2 against the one checked in P3
+		| 'compare-contents' // Folder comparison: both sides of a file that differs
 		| 'copy-as-path'
 		| 'properties'
 		| 'share' // generic (OneDrive/Share/etc.)
@@ -87,6 +92,7 @@ Props:
 		| 'collapse-all' // Collapse all tree nodes
 		| 'smart-expand' // Smart expand (small folders fully, big folders 1-3 levels)
 		| 'smart-expand-selected' // Smart expand only selected folders
+		| 'close-panel' // Close the panel (P2 hides its column, P3 hides itself) — last menu item, P2/P3 only
 		| 'add-to-pinned'
 		| 'select-all'
 		| 'unselect-all'
@@ -127,6 +133,7 @@ Props:
 </script>
 
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { get, type Readable } from 'svelte/store';
 	import { llog } from '$lib/system/logging/llog';
@@ -136,12 +143,20 @@ Props:
 		undoLatest as p2UndoLatest,
 		redoLatest as p2RedoLatest
 	} from '$lib/P2/services/history.service';
+	import { imageTrashBusy, imageTrashHistory, redoImageTrash, undoImageTrash } from '$lib/P3/Preview/image-trash';
+	import { p3PreviewPath } from '$lib/P3/Preview/stores/p3.store';
 	import { globalClipboard } from '$lib/features/clipboard/clipboard.store';
 	import {
 		openClipboardListSnackbar,
 		closeClipboardListSnackbar,
 		clipboardListSnackbarStore
 	} from '$lib/features/statusbar/clipboard-list-snackbar.store';
+	import { _ } from '$lib/features/languages/i18n';
+	import { fileCompare } from '$lib/compare-v1/store.svelte';
+	import { compareModeCtrl } from '$lib/features/compare/compare-mode-controller.svelte';
+	import { getNodeForAbsPath } from '$lib/features/compare/compare-adapter';
+	import { globalSelection, type PanelId } from '$lib/stores/globalSelection.store';
+	import { converter } from '$lib/file-converter/converter-v1-0/store.svelte';
 
 	// ——————————— History State Type ———————————
 	type HistoryStateValue = {
@@ -218,6 +233,52 @@ Props:
 	let historyState = $derived(customHistoryState ?? p2HistoryState);
 	let undoLatest = $derived(customUndoLatest ?? p2UndoLatest);
 	let redoLatest = $derived(customRedoLatest ?? p2RedoLatest);
+	const imageDeleteActions = $derived(ownerPanelId === 'P2' ? [
+		$imageTrashHistory.canUndo ? {
+			label: $uiText('preview.toolbar.undoImageDelete', 'Undo image delete'),
+			summary: $imageTrashHistory.nextUndoSummary,
+			run: undoImageTrash
+		} : null,
+		!$p3PreviewPath && $imageTrashHistory.canRedo ? {
+			label: $uiText('preview.toolbar.redoImageDelete', 'Redo image delete'),
+			summary: $imageTrashHistory.nextRedoSummary,
+			run: redoImageTrash
+		} : null
+	].filter((action) => action !== null) : []);
+
+	// ——————————— File compare (compare-v1): what the file menu offers ———————————
+	/**
+	 * Checked paths of a panel. The global selection is read first so that a $derived
+	 * calling this re-evaluates whenever a selection changes.
+	 */
+	function checkedIn(panel: PanelId): string[] {
+		void $globalSelection.counts;
+		return globalSelection.getSelectedPaths(panel);
+	}
+	let conversionPaths = $derived.by(() => {
+		if (ownerPanelId !== 'P2' || !target?.isFile) return [];
+		const checked = checkedIn('P2');
+		return checked.includes(target.path) ? checked : [target.path];
+	});
+	/** The file kept by "Select for Compare", when it is another one than the clicked file. */
+	let compareRemembered = $derived(target?.isFile ? fileCompare.rememberedOtherThan(target.path) : null);
+	/** Exactly two files checked in the panel the menu belongs to. */
+	let compareTwoChecked = $derived(
+		!!target?.isFile &&
+			!!ownerPanelId &&
+			ownerPanelId !== 'P1' &&
+			checkedIn(ownerPanelId as PanelId).length === 2
+	);
+	/** One file checked in P2 and one in P3. */
+	let compareOneEach = $derived(!!target?.isFile && checkedIn('P2').length === 1 && checkedIn('P3').length === 1);
+	/** Folder comparison: the clicked file differs on both sides. */
+	let compareContents = $derived.by(() => {
+		if (!target?.isFile || !compareModeCtrl.compareModeActive) return false;
+		const side = ownerPanelId === 'P2' ? 'left' : ownerPanelId === 'P3' ? 'right' : null;
+		if (!side) return false;
+		const node = getNodeForAbsPath(target.path, side);
+		return !!node && !node.isDir && node.status === 'diff';
+	});
 
 	// ——————————— Internal state ———————————
 
@@ -427,6 +488,7 @@ Props:
 	function onDocPointerDown(e: PointerEvent) {
 		if (!visible) return;
 		if (!rootEl) return;
+		if (converter.menu?.anchorEl && rootEl.contains(converter.menu.anchorEl)) return;
 		const targetEl = e.target as HTMLElement | null;
 		if (targetEl?.closest?.('.clipboard-snackbar')) {
 			return;
@@ -437,6 +499,7 @@ Props:
 	}
 	function onKeydown(e: KeyboardEvent) {
 		if (!visible) return;
+		if (converter.menu?.anchorEl && rootEl?.contains(converter.menu.anchorEl)) return;
 		const key = e.key;
 		if (key === 'Shift') {
 			shiftHeld = true;
@@ -672,7 +735,7 @@ Props:
 		<div
 			class="ctx-menu-grip flex justify-center items-center py-1 cursor-grab active:cursor-grabbing select-none hover:bg-base-200/50 transition-colors"
 			onmousedown={handleDragStart}
-			title="Drag to move menu"
+			title={$uiText("ui.foldertree.drag_to_move_menu" /* Drag to move menu */, "Drag to move menu")}
 			role="button"
 			tabindex="-1"
 		>
@@ -699,10 +762,10 @@ Props:
 							class="btn btn-ghost btn-sm rounded-xl flex-1 min-w-0 h-14 flex flex-col flex-nowrap items-center justify-center gap-0.5 px-1"
 							onclick={() => fire('copy')}
 							{...dataAttrs()}
-							title="Copy"
+							title={$uiText("gs.menu.copy" /* Copy */, "Copy")}
 						>
 							<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">📋</span>
-							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Copy</span>
+							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("gs.menu.copy" /* Copy */, "Copy")}</span>
 						</button>
 					{/if}
 
@@ -711,10 +774,10 @@ Props:
 							class="btn btn-ghost btn-sm rounded-xl flex-1 min-w-0 h-14 flex flex-col flex-nowrap items-center justify-center gap-0.5 px-1"
 							onclick={() => fire('cut')}
 							{...dataAttrs()}
-							title="Cut"
+							title={$uiText("gs.menu.cut" /* Cut */, "Cut")}
 						>
 							<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">✂️</span>
-							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Cut</span>
+							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("gs.menu.cut" /* Cut */, "Cut")}</span>
 						</button>
 					{/if}
 
@@ -726,10 +789,10 @@ Props:
 									class="btn btn-ghost btn-sm rounded-xl w-full min-w-0 h-14 flex flex-col flex-nowrap items-center justify-center gap-0.5 px-1"
 									onclick={() => fire('paste')}
 									{...dataAttrs()}
-									title="Paste"
+									title={$uiText("gs.menu.paste" /* Paste */, "Paste")}
 								>
 									<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">📥</span>
-									<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Paste</span>
+									<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("gs.menu.paste" /* Paste */, "Paste")}</span>
 									{#if showPasteLabel}
 										<span
 											class="w-full text-center truncate text-[10px] leading-none opacity-70 px-0.5"
@@ -745,7 +808,7 @@ Props:
 											class="btn btn-ghost btn-sm btn-circle kebab-btn"
 											onclick={(e) => { e.stopPropagation(); toggleClipboardList(); }}
 											{...dataAttrs()}
-											title="Show clipboard items"
+											title={$uiText("ui.clipboard.show_clipboard_items" /* Show clipboard items */, "Show clipboard items")}
 										>
 											⋮
 										</button>
@@ -754,7 +817,7 @@ Props:
 										class="btn btn-ghost btn-sm btn-circle clear-btn"
 										onclick={() => fire('cancel')}
 										{...dataAttrs()}
-										title="Clear Clipboard"
+										title={$uiText("ui.foldertree.clear_clipboard" /* Clear Clipboard */, "Clear Clipboard")}
 									>
 										<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 											<path d="M7 14l-3 8h4l1-4"/>
@@ -778,10 +841,10 @@ Props:
 											if (!showPasteDisabled) fire('paste');
 										}}
 										{...dataAttrs(showPasteDisabled)}
-										title="Paste"
+										title={$uiText("gs.menu.paste" /* Paste */, "Paste")}
 									>
 										<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">📥</span>
-										<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Paste</span>
+										<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("gs.menu.paste" /* Paste */, "Paste")}</span>
 										<span
 											class="w-full text-center truncate text-[10px] leading-none opacity-70 px-0.5"
 											title={clipboardPrimaryName || clipboardLabel}
@@ -794,7 +857,7 @@ Props:
 											class="btn btn-ghost btn-sm btn-circle kebab-btn"
 											onclick={(e) => { e.stopPropagation(); toggleClipboardList(); }}
 											{...dataAttrs()}
-											title="Show clipboard items"
+											title={$uiText("ui.clipboard.show_clipboard_items" /* Show clipboard items */, "Show clipboard items")}
 										>
 											⋮
 										</button>
@@ -808,10 +871,10 @@ Props:
 											if (!showPasteDisabled) fire('paste');
 										}}
 										{...dataAttrs(showPasteDisabled)}
-										title="Paste"
+										title={$uiText("gs.menu.paste" /* Paste */, "Paste")}
 									>
 										<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">📥</span>
-										<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Paste</span>
+										<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("gs.menu.paste" /* Paste */, "Paste")}</span>
 									</button>
 							{/if}
 						{/if}
@@ -822,10 +885,10 @@ Props:
 							class="btn btn-ghost btn-sm rounded-xl flex-1 min-w-0 h-14 flex flex-col flex-nowrap items-center justify-center gap-0.5 px-1"
 							onclick={() => fire('rename')}
 							{...dataAttrs()}
-							title="Rename"
+							title={$uiText("ui.common.rename" /* Rename */, "Rename")}
 						>
 							<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">✏️</span>
-							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Rename</span>
+							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("ui.common.rename", "Rename")}</span>
 						</button>
 					{/if}
 
@@ -837,13 +900,13 @@ Props:
 							onmouseenter={() => (deleteHovered = true)}
 							onmouseleave={() => (deleteHovered = false)}
 							{...dataAttrs()}
-							title={'Delete\nPermanently delete Shift+Click'}
+							title={$uiText("ui.copy.delete_permanently_delete_shift_click" /* Delete Permanently delete Shift+Click */, "Delete\nPermanently delete Shift+Click")}
 						>
 							<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">🗑️</span>
 							{#if permanentDeleteArmed}
-								<span class="text-[9px] leading-tight tracking-tight text-center max-w-full">Permanently delete</span>
+								<span class="text-[9px] leading-tight tracking-tight text-center max-w-full">{$uiText("ui.foldertree.permanently_delete" /* Permanently delete */, "Permanently delete")}</span>
 							{:else}
-								<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Delete</span>
+								<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("common.delete" /* Delete */, "Delete")}</span>
 							{/if}
 						</button>
 					{/if}
@@ -853,10 +916,10 @@ Props:
 							class="btn btn-ghost btn-sm rounded-xl flex-1 min-w-0 h-14 flex flex-col flex-nowrap items-center justify-center gap-0.5 px-1"
 							onclick={() => fire('bookmark')}
 							{...dataAttrs()}
-							title="Bookmark"
+							title={$uiText("ui.foldertree.bookmark" /* Bookmark */, "Bookmark")}
 						>
 							<span class="inline-flex shrink-0 items-center justify-center w-4 h-4 text-lg leading-none">⭐</span>
-							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">Bookmark</span>
+							<span class="text-[10px] leading-none tracking-tight whitespace-nowrap">{$uiText("ui.foldertree.bookmark" /* Bookmark */, "Bookmark")}</span>
 						</button>
 					{/if}
 				</div>
@@ -868,7 +931,7 @@ Props:
 				<div
 					class="ctx-menu-grip px-2 py-1 cursor-grab active:cursor-grabbing select-none hover:bg-base-200/40 transition-colors"
 					onmousedown={handleDragStart}
-					title="Drag to move menu"
+					title={$uiText("ui.foldertree.drag_to_move_menu" /* Drag to move menu */, "Drag to move menu")}
 					role="button"
 					tabindex="-1"
 				>
@@ -887,59 +950,59 @@ Props:
 									{...dataAttrs()}
 									onclick={() => fire('select-all')}
 								>
-									<span>Select All / Unselect All</span>
+									<span>{$uiText("ui.foldertree.select_all_unselect_all" /* Select All / Unselect All */, "Select All / Unselect All")}</span>
 								</button>
 							</li>
 							<li>
 								<details>
-									<summary class="justify-between">View</summary>
+									<summary class="justify-between">{$uiText("ui.foldertree.view" /* View */, "View")}</summary>
 									<ul>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-details')}><span>Details</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-list')}><span>List</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-grid')}><span>Grid</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-gallery')}><span>Gallery</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-details')}><span>{$uiText("system.details", "Details")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-list')}><span>{$uiText("ui.foldertree.list" /* List */, "List")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-grid')}><span>{$uiText("preview.toolbar.grid", "Grid")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('view-gallery')}><span>{$uiText("ui.foldertree.gallery" /* Gallery */, "Gallery")}</span></button></li>
 									</ul>
 								</details>
 							</li>
 							<li>
 								<details>
-									<summary class="justify-between">Size</summary>
+									<summary class="justify-between">{$uiText("sortGroup.size", "Size")}</summary>
 									<ul>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-xl')}><span>XL - Extra-large</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-l')}><span>L - Large</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-m')}><span>M - Medium</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-s')}><span>S - Small</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-xl')}><span>{$uiText("ui.foldertree.xl_extra_large" /* XL - Extra-large */, "XL - Extra-large")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-l')}><span>{$uiText("ui.foldertree.l_large" /* L - Large */, "L - Large")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-m')}><span>{$uiText("ui.foldertree.m_medium" /* M - Medium */, "M - Medium")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('size-s')}><span>{$uiText("ui.foldertree.s_small" /* S - Small */, "S - Small")}</span></button></li>
 									</ul>
 								</details>
 							</li>
 							<li>
 								<details>
-									<summary class="justify-between">Sort by</summary>
+									<summary class="justify-between">{$uiText("recent.sortBy", "Sort by")}</summary>
 									<ul>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-name')}><span>Name</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-date-modified')}><span>Date modified</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-size')}><span>Size</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-type')}><span>Type</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-date-created')}><span>Date created</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-name')}><span>{$uiText("sortGroup.name", "Name")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-date-modified')}><span>{$uiText("sortGroup.dateModified", "Date modified")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-size')}><span>{$uiText("sortGroup.size", "Size")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-type')}><span>{$uiText("sortGroup.type", "Type")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('sort-by-date-created')}><span>{$uiText("sortGroup.dateCreated", "Date created")}</span></button></li>
 									</ul>
 								</details>
 							</li>
 							<li>
 								<details>
-									<summary class="justify-between">Group by</summary>
+									<summary class="justify-between">{$uiText("ui.foldertree.group_by" /* Group by */, "Group by")}</summary>
 									<ul>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-name')}><span>Name</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-date-modified')}><span>Date modified</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-size')}><span>Size</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-type')}><span>Type</span></button></li>
-										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-date-created')}><span>Date created</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-name')}><span>{$uiText("sortGroup.name", "Name")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-date-modified')}><span>{$uiText("sortGroup.dateModified", "Date modified")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-size')}><span>{$uiText("sortGroup.size", "Size")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-type')}><span>{$uiText("sortGroup.type", "Type")}</span></button></li>
+										<li><button class="justify-between" {...dataAttrs()} onclick={() => fire('group-by-date-created')}><span>{$uiText("sortGroup.dateCreated", "Date created")}</span></button></li>
 									</ul>
 								</details>
 							</li>
 						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('properties')}>
-								<span>Properties</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
+								<span>{$uiText("gs.ctx.properties", "Properties")}</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
 							</button>
 						</li>
 						<li>
@@ -950,21 +1013,20 @@ Props:
 								{...dataAttrs(!hasSelection && targetIsExpanded)}
 								onclick={() => { if (hasSelection || !targetIsExpanded) fire(hasSelection ? 'smart-expand-selected' : 'smart-expand'); }}
 							>
-								<span>{hasSelection ? 'Smart Expand Selection' : 'Smart Expand'}</span>
-								<span class="tooltip tooltip-left" data-tip="Expands up to 5 screens.
-Skips folders that only contain files and folders with lots of files (>10) plus subfolders.">
-									<span class="info-bubble" style="background: rgb(59 130 246); color: white;" aria-label="Smart Expand rules">?</span>
+								<span>{hasSelection ? $uiText("ui.copy.smart_expand_selection" /* Smart Expand Selection */, "Smart Expand Selection") : $uiText("ui.copy.smart_expand" /* Smart Expand */, "Smart Expand")}</span>
+								<span class="tooltip tooltip-left" data-tip={$uiText("ui.foldertree.expands_up_to_5_screens_skips_folders_that_only_contain_files_an" /* Expands up to 5 screens. Skips folders that only contain files and folders with lots of files (>10) plus subfolders. */, "Expands up to 5 screens. Skips folders that only contain files and folders with lots of files (>10) plus subfolders.")}>
+									<span class="info-bubble" style="background: rgb(59 130 246); color: white;" aria-label={$uiText("ui.foldertree.smart_expand_rules" /* Smart Expand rules */, "Smart Expand rules")}>?</span>
 								</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" class:opacity-40={!showCollapseAll} {...dataAttrs(!showCollapseAll)} onclick={() => { if (showCollapseAll) fire('collapse-all'); }}>
-								<span>Collapse All</span>
+								<span>{$uiText("gs.ctx.collapseAll", "Collapse All")}</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('refresh')}>
-								<span>Refresh</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
+								<span>{$uiText("system.refresh", "Refresh")}</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
 							</button>
 						</li>
 					{:else if target?.isFolder}
@@ -972,11 +1034,11 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-in-panel')}>
 								<span>
 									{#if ownerPanelId === 'P1'}
-										Open in Left Panel
+										{$uiText("ui.foldertree.open_in_left_panel" /* Open in Left Panel */, "Open in Left Panel")}
 									{:else if ownerPanelId === 'P3'}
-										Open in this Panel
+										{$uiText("ui.foldertree.open_in_this_panel" /* Open in this Panel */, "Open in this Panel")}
 									{:else}
-										Open in Panel
+										{$uiText("ui.foldertree.open_in_panel" /* Open in Panel */, "Open in Panel")}
 									{/if}
 								</span>
 								<kbd class="kbd kbd-xs opacity-60">Space</kbd>
@@ -985,28 +1047,28 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 						{#if ownerPanelId === 'P1'}
 							<li>
 								<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-in-p3')}>
-									<span>Open in Right Panel</span><kbd class="kbd kbd-xs opacity-60">Alt+Space</kbd>
+									<span>{$uiText("ui.foldertree.open_in_right_panel" /* Open in Right Panel */, "Open in Right Panel")}</span><kbd class="kbd kbd-xs opacity-60">Alt+Space</kbd>
 								</button>
 							</li>
 						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-in-window')}>
-								<span>Open in Window</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Space</kbd>
+								<span>{$uiText("ui.foldertree.open_in_window" /* Open in Window */, "Open in Window")}</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Space</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('reveal-in-explorer')}>
-								<span>Reveal in File Explorer</span>
+								<span>{$uiText("gs.ctx.revealInExplorer", "Reveal in File Explorer")}</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('copy-as-path')}>
-								<span>Copy as path</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Shift+C</kbd>
+								<span>{$uiText("ui.foldertree.copy_as_path" /* Copy as path */, "Copy as path")}</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Shift+C</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('properties')}>
-								<span>Properties</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
+								<span>{$uiText("gs.ctx.properties", "Properties")}</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
 							</button>
 						</li>
 						<li>
@@ -1015,13 +1077,8 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 							</button>
 						</li>
 						<li>
-							<button class="justify-between" {...dataAttrs()} onclick={() => fire('select-for-compare')}>
-								<span>Select for Compare</span>
-							</button>
-						</li>
-						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('zip')}>
-								<span>Compress to ZIP</span>
+								<span>{$uiText("ui.foldertree.compress_to_zip" /* Compress to ZIP */, "Compress to ZIP")}</span>
 							</button>
 						</li>
 						<li>
@@ -1032,65 +1089,84 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 								{...dataAttrs(!hasSelection && targetIsExpanded)}
 								onclick={() => { if (hasSelection || !targetIsExpanded) fire(hasSelection ? 'smart-expand-selected' : 'smart-expand'); }}
 							>
-								<span>{hasSelection ? 'Smart Expand Selection' : 'Smart Expand'}</span>
-								<span class="tooltip tooltip-left" data-tip="Expands up to 5 screens.
-Skips folders that only contain files and folders with lots of files (>10) plus subfolders.">
-									<span class="info-bubble" style="background: rgb(59 130 246); color: white;" aria-label="Smart Expand rules">?</span>
+								<span>{hasSelection ? $uiText("ui.copy.smart_expand_selection" /* Smart Expand Selection */, "Smart Expand Selection") : $uiText("ui.copy.smart_expand" /* Smart Expand */, "Smart Expand")}</span>
+								<span class="tooltip tooltip-left" data-tip={$uiText("ui.foldertree.expands_up_to_5_screens_skips_folders_that_only_contain_files_an" /* Expands up to 5 screens. Skips folders that only contain files and folders with lots of files (>10) plus subfolders. */, "Expands up to 5 screens. Skips folders that only contain files and folders with lots of files (>10) plus subfolders.")}>
+									<span class="info-bubble" style="background: rgb(59 130 246); color: white;" aria-label={$uiText("ui.foldertree.smart_expand_rules" /* Smart Expand rules */, "Smart Expand rules")}>?</span>
 								</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" class:opacity-40={!showCollapseAll} {...dataAttrs(!showCollapseAll)} onclick={() => { if (showCollapseAll) fire('collapse-all'); }}>
-								<span>Collapse All</span>
+								<span>{$uiText("gs.ctx.collapseAll", "Collapse All")}</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('refresh')}>
-								<span>Refresh</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
+								<span>{$uiText("system.refresh", "Refresh")}</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-in-terminal')}>
-								<span>Open in Terminal</span>
+								<span>{$uiText("ui.foldertree.open_in_terminal" /* Open in Terminal */, "Open in Terminal")}</span>
 							</button>
 						</li>
 					{:else if target?.isFile}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-preview')}>
-								<span>Preview</span><kbd class="kbd kbd-xs opacity-60">Space</kbd>
+								<span>{$uiText("gs.preview.title" /* Preview */, "Preview")}</span><kbd class="kbd kbd-xs opacity-60">Space</kbd>
 							</button>
 						</li>
 						{#if target?.path?.toLowerCase().endsWith('.pdf')}
 						<!-- 🔍 SEARCH: "pdf viewer 1 context menu item" - explicit legacy PDF viewer entry remains available after default PDF open moved to viewer v2. -->
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-pdf-v1')}>
-								<span>PDF Viewer 1</span>
+								<span>{$uiText("ui.foldertree.pdf_viewer_1" /* PDF Viewer 1 */, "PDF Viewer 1")}</span>
 							</button>
 						</li>
 						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('preview-in-window')}>
-								<span>Preview in Window</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Space</kbd>
+								<span>{$uiText("ui.foldertree.preview_in_window" /* Preview in Window */, "Preview in Window")}</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Space</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-with')}>
-								<span>Open with</span><kbd class="kbd kbd-xs opacity-60">Shift+Enter</kbd>
+								<span>{$uiText("ui.foldertree.open_with" /* Open with */, "Open with")}</span><kbd class="kbd kbd-xs opacity-60">Shift+Enter</kbd>
 							</button>
 						</li>
+						{#if conversionPaths.some((path) => converter.targets(path).length)}
+							<li>
+								<button class="justify-between" {...dataAttrs()} aria-haspopup="dialog"
+									onclick={(event) => {
+										const anchorEl = event.currentTarget;
+										const rect = anchorEl.getBoundingClientRect();
+										anchorEl.focus();
+										converter.showMenu({
+											paths: conversionPaths,
+											anchorEl,
+											point: { x: rect.right + 4, y: rect.top },
+											optionsInPreview: false,
+											onSelect: safeClose
+										});
+									}}
+								>
+									<span>{$_('converter.convertTo')}</span><span aria-hidden="true">›</span>
+								</button>
+							</li>
+						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('reveal-in-explorer')}>
-								<span>Reveal in File Explorer</span>
+								<span>{$uiText("gs.ctx.revealInExplorer", "Reveal in File Explorer")}</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('copy-as-path')}>
-								<span>Copy as path</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Shift+C</kbd>
+								<span>{$uiText("ui.foldertree.copy_as_path" /* Copy as path */, "Copy as path")}</span><kbd class="kbd kbd-xs opacity-60">Ctrl+Shift+C</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('properties')}>
-								<span>Properties</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
+								<span>{$uiText("gs.ctx.properties", "Properties")}</span><kbd class="kbd kbd-xs opacity-60">Alt+Enter</kbd>
 							</button>
 						</li>
 						<li>
@@ -1098,30 +1174,70 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 								<span>{sidebarPinLabel}</span>
 							</button>
 						</li>
+						<!-- 🔍 File compare (compare-v1) -->
+						{#if compareRemembered}
+							<li>
+								<button class="justify-between" {...dataAttrs()} onclick={() => fire('compare-with-selected')}>
+									<!-- Search label: Compare with Selected -->
+									<span>{$_('diff.menu.withSelected')}</span>
+								</button>
+							</li>
+						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('select-for-compare')}>
-								<span>Select for Compare</span>
+								<!-- Search label: Select for Compare -->
+								<span>{$_('diff.menu.select')}</span>
 							</button>
 						</li>
+						{#if compareTwoChecked}
+							<li>
+								<button class="justify-between" {...dataAttrs()} onclick={() => fire('compare-selected')}>
+									<!-- Search label: Compare Selected Files -->
+									<span>{$_('diff.menu.selected')}</span>
+								</button>
+							</li>
+						{/if}
+						{#if compareOneEach}
+							<li>
+								<button class="justify-between" {...dataAttrs()} onclick={() => fire('compare-files')}>
+									<!-- Search label: Compare Files -->
+									<span>{$_('diff.menu.files')}</span>
+								</button>
+							</li>
+						{/if}
+						<li>
+							<button class="justify-between" {...dataAttrs()} onclick={() => fire('compare-with')}>
+								<!-- Search label: Compare with… -->
+								<span>{$_('diff.menu.with')}</span>
+							</button>
+						</li>
+						{#if compareContents}
+							<li>
+								<button class="justify-between" {...dataAttrs()} onclick={() => fire('compare-contents')}>
+									<!-- Search label: Compare File Contents -->
+									<span>{$_('diff.menu.contents')}</span>
+								</button>
+							</li>
+						{/if}
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('zip')}>
-								<span>Compress to ZIP</span>
+								<span>{$uiText("ui.foldertree.compress_to_zip" /* Compress to ZIP */, "Compress to ZIP")}</span>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('refresh')}>
-								<span>Refresh</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
+								<span>{$uiText("system.refresh", "Refresh")}</span><kbd class="kbd kbd-xs opacity-60">F5</kbd>
 							</button>
 						</li>
 						<li>
 							<button class="justify-between" {...dataAttrs()} onclick={() => fire('open-in-terminal')}>
-								<span>Open in Terminal</span>
+								<span>{$uiText("ui.foldertree.open_in_terminal" /* Open in Terminal */, "Open in Terminal")}</span>
 							</button>
 						</li>
 					{/if}
 
-					{#if $historyState.canUndo || $historyState.canRedo}
-						<li class="menu-title mt-1 opacity-60"><span>History</span></li>
+					{#if $historyState.canUndo || $historyState.canRedo || imageDeleteActions.length}
+						<li class="menu-title mt-1 opacity-60"><span>{$uiText("converter.historyAction", "History")}</span></li>
 					{/if}
 
 					{#if $historyState.canUndo}
@@ -1131,7 +1247,7 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 								onclick={(e) => { e.stopPropagation(); handleUndoClick(); }}
 								{...dataAttrs()}
 							>
-								<span>{$historyState.nextUndoLabel ?? 'Undo'}</span>
+								<span>{$historyState.nextUndoLabel ?? $uiText("common.undo" /* Undo */, "Undo")}</span>
 								<span class="flex items-center gap-2">
 									<kbd class="kbd kbd-xs opacity-60">Ctrl+Z</kbd>
 									{#if $historyState.nextUndoSummary}
@@ -1148,6 +1264,16 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 						</li>
 					{/if}
 
+					{#each imageDeleteActions as action (action.run)}
+						<li>
+							<button class="justify-between" {...dataAttrs($imageTrashBusy)} disabled={$imageTrashBusy}
+								title={action.summary ?? undefined}
+								onclick={(event) => { event.stopPropagation(); safeClose(); void action.run(); }}>
+								<span>{action.label}</span>
+							</button>
+						</li>
+					{/each}
+
 					{#if $historyState.canRedo}
 						<li>
 							<button
@@ -1155,7 +1281,7 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 								onclick={(e) => { e.stopPropagation(); handleRedoClick(); }}
 								{...dataAttrs()}
 							>
-								<span>{$historyState.nextRedoLabel ?? 'Redo'}</span>
+								<span>{$historyState.nextRedoLabel ?? $uiText("common.redo" /* Redo */, "Redo")}</span>
 								<span class="flex items-center gap-2">
 									<kbd class="kbd kbd-xs opacity-60">Ctrl+Y</kbd>
 									{#if $historyState.nextRedoSummary}
@@ -1174,7 +1300,7 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 
 
 				{#if extraItems?.length}
-					<li class="menu-title mt-1 opacity-60"><span>Integrations</span></li>
+					<li class="menu-title mt-1 opacity-60"><span>{$uiText("ui.foldertree.integrations" /* Integrations */, "Integrations")}</span></li>
 					{#each extraItems as item (item.id)}
 							<li>
 								<button
@@ -1189,6 +1315,15 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 							</li>
 						{/each}
 					{/if}
+
+					{#if ownerPanelId === 'P2' || ownerPanelId === 'P3'}
+						<li class="menu-title mt-1 opacity-60"><span>{$uiText("ui.foldertree.panel" /* Panel */, "Panel")}</span></li>
+						<li>
+							<button class="justify-between" {...dataAttrs()} onclick={() => fire('close-panel')}>
+								<span>{$uiText("ui.foldertree.close_the_panel" /* Close the panel */, "Close the panel")}</span>
+							</button>
+						</li>
+					{/if}
 				</ul>
 			</div>
 
@@ -1201,8 +1336,7 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 							class="btn btn-outline btn-xs rounded-lg grow justify-start text-xs h-7"
 							{...dataAttrs()}
 							onclick={() => fire('new-folder')}
-							>
-							+ New Folder
+							>{$uiText("ui.foldertree.new_folder" /* + New Folder */, "+ New Folder")}
 							</button>
 						{/if}
 						{#if showNewFile}
@@ -1210,8 +1344,7 @@ Skips folders that only contain files and folders with lots of files (>10) plus 
 							class="btn btn-outline btn-xs rounded-lg grow justify-start text-xs h-7"
 							{...dataAttrs()}
 							onclick={() => fire('new-file')}
-							>
-							+ New File
+							>{$uiText("ui.foldertree.new_file" /* + New File */, "+ New File")}
 							</button>
 						{/if}
 					</div>

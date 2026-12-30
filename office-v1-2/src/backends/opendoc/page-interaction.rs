@@ -69,10 +69,54 @@ impl OpenDocBackend {
 
     pub(super) fn interact(&mut self, request: &SurfaceRequest, previous: Option<&Selection>) -> OfficeResult<SurfaceState> {
         self.ensure_layout()?;
+        if matches!(request, SurfaceRequest::PageText { .. } | SurfaceRequest::CopyPages { .. }) {
+            let selected_text = match request {
+                SurfaceRequest::PageText { pages } => self.page_plan(pages)?.text,
+                SurfaceRequest::CopyPages { pages, cut } => {
+                    self.copy_pages(pages, *cut)?;
+                    String::new()
+                }
+                _ => unreachable!(),
+            };
+            return Ok(SurfaceState {
+                range_rects: Vec::new(), selection: previous.cloned(), caret: None, highlights: Vec::new(),
+                selected_text, goal_x: None, preview: None, damage: None,
+            });
+        }
+        if let SurfaceRequest::RangeRects { ranges } = request {
+            if ranges.len() > 200 {
+                return Err(OfficeError::limit("Read at most 200 ranges per request"));
+            }
+            let layout = LayoutSnapshot::new(&self.viewer.as_ref().unwrap().layout);
+            let mut range_rects = Vec::with_capacity(ranges.len());
+            for range in ranges {
+                let start = self.position(&range.start)?;
+                let end = self.position(&range.end)?;
+                let a = ModelPos::new(start.node, start.offset);
+                let b = ModelPos::new(end.node, end.offset);
+                let mut rects: Vec<_> = if start == end {
+                    Vec::new()
+                } else {
+                    layout.selection_rects(ModelRange::new(a, b))
+                        .into_iter().map(|(page, rect)| page_rect(page, rect)).collect()
+                };
+                if rects.is_empty() {
+                    if let Some((page, rect)) = layout.caret_rect(a) {
+                        rects.push(page_rect(page, rect));
+                    }
+                }
+                range_rects.push(rects);
+            }
+            return Ok(SurfaceState {
+                range_rects, selection: previous.cloned(), caret: None, highlights: Vec::new(),
+                selected_text: String::new(), goal_x: None, preview: None, damage: None,
+            });
+        }
         let first = self.body_entries().first().map(|(p, _)| Position { paragraph: self.public_id(p.id), utf8_offset: 0 });
         let mut selection = previous.cloned().or_else(|| first.map(|p| Selection { anchor: p.clone(), focus: p }));
         let mut goal = None;
         match request {
+            SurfaceRequest::RangeRects { .. } | SurfaceRequest::PageText { .. } | SurfaceRequest::CopyPages { .. } => unreachable!(),
             SurfaceRequest::Selection { selection: next } => { if next.is_some() { selection = next.clone(); } },
             SurfaceRequest::HitTest { page, x, y, extend, clicks } => {
                 if !x.is_finite() || !y.is_finite() || x.abs() > 100_000.0 || y.abs() > 100_000.0 {
@@ -127,7 +171,7 @@ impl OpenDocBackend {
                 self.last_edit = None;
             },
         }
-        let mut result = SurfaceState { selection: selection.clone(), caret: None, highlights: Vec::new(), selected_text: String::new(), goal_x: goal, preview: None, damage: None };
+        let mut result = SurfaceState { range_rects: Vec::new(), selection: selection.clone(), caret: None, highlights: Vec::new(), selected_text: String::new(), goal_x: goal, preview: None, damage: None };
         if let Some(selection) = &selection {
             let (start, end) = self.ordered_selection(selection)?;
             let focus = self.position(&selection.focus)?;

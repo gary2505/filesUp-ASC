@@ -69,10 +69,6 @@ mod metrics;
 // ✅ Debug Bundle: Machine-parsable event logging to .ai/bundles/llog.md
 mod debug;
 
-// ✅ AI Agent Test Harness: .ai/test-list/ → run_next_test → .ai/test-history/
-mod testing;
-use testing::run_next_test;
-
 // ✅ NEW: Staged transfer system (copy/paste with staging + smart delete)
 mod transfer;
 use transfer::TransferState;
@@ -80,6 +76,7 @@ use metrics::{start_metrics_loop, get_disk_free_space};
 mod settings;
 use settings::{get_settings, get_settings_path_cmd, reset_settings, save_settings};
 mod settings_manager;
+mod ui_scale;
 use settings_manager::{
     load_module_settings, save_module_settings, reset_module_settings,
     load_module_session, save_module_session, reset_all_module_data,
@@ -120,6 +117,66 @@ use registry::RegistryOpState;
 // 🔍 Folder/File Comparison Engine (2-way + 3-way)
 mod compare;
 use compare::manager::CompareManager;
+
+// 🔍 File comparison (text diff) — independent of the folder comparison above
+mod compare_v1;
+#[path = "startup-app/mod.rs"]
+mod startup_app;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/startup-approval.rs"]
+mod startup_approval;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/packaged-startup-state.rs"]
+mod packaged_startup_state;
+#[cfg(windows)]
+pub use startup_app::run_impact_reader;
+#[path = "../../src/lib/file-converter/converter-v1-0/backend.rs"]
+mod converter_backend;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/disk-cleanup.rs"]
+mod disk_cleanup;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/cleanup-files.rs"]
+mod cleanup_files;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/browser-profiles.rs"]
+mod browser_profiles;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/browser-privacy.rs"]
+mod browser_privacy;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/windows-scan.rs"]
+mod windows_scan;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/windows-packages.rs"]
+mod windows_packages;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/app-inventory.rs"]
+mod app_inventory;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/winget-apps.rs"]
+mod winget_apps;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/installed-apps.rs"]
+mod installed_apps;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/duplicate-files.rs"]
+mod duplicate_files;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/recycle-copy.rs"]
+mod recycle_copy;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/volume-reader.rs"]
+mod volume_reader;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/disk-usage.rs"]
+mod disk_usage;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/change-snapshots.rs"]
+mod change_snapshots;
+#[cfg(windows)]
+#[path = "../../src/system-v1-0/recent-changes.rs"]
+mod recent_changes;
 
 use serde::Serialize;
 use std::env::consts::{ARCH, FAMILY, OS};
@@ -188,6 +245,7 @@ pub fn run() {
     );
 
     let builder = tauri::Builder::default()
+        .on_page_load(|webview, _| ui_scale::restore(webview))
         .manage(ClipboardState::new())
         .manage(std::sync::Arc::new(office_adapter::OfficeRegistry::default()))
         .manage(AbortFlags::default())
@@ -259,6 +317,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ui_scale::ui_scale_get,
+            ui_scale::ui_scale_change,
             office_adapter::office_v2_open,
             office_adapter::office_v2_cancel_open,
             office_adapter::office_v2_info,
@@ -268,6 +328,11 @@ pub fn run() {
             office_adapter::office_v2_surface,
             office_adapter::office_v2_assess_save,
             office_adapter::office_v2_save,
+            office_adapter::office_v2_cleanup,
+            office_adapter::office_v2_recheck,
+            office_adapter::office_v2_stage_export,
+            office_adapter::office_v2_finish_export,
+            office_adapter::office_v2_split_odt,
             office_adapter::office_v2_layout,
             office_adapter::office_v2_render_page,
             office_adapter::office_v2_close,
@@ -281,8 +346,6 @@ pub fn run() {
             debug::debug_bundle::create_debug_report_id,
             debug::debug_bundle::set_diagnostic_policy,
             debug::debug_bundle::get_native_diagnostic_tail,
-            // AI Agent Test Harness: run tests from .ai/test-list/
-            run_next_test,
             // New Settings Management System
             get_settings,
             save_settings,
@@ -352,15 +415,26 @@ pub fn run() {
             get_system_info,
             // Document Management Operations
             open_url,
+            commands::terminal::run_terminal_command,
             open_in_os,
             pdf_print_file,
             open_doc_window,
             set_window_visible,
             read_file_head,
+            commands::document_text::read_rtf_document,
+            commands::document_files::pick_document_files,
+            commands::document_files::pick_document_save,
+            commands::document_files::create_blank_document,
+            commands::document_drafts::list_document_drafts,
+            commands::document_drafts::prepare_document_draft,
+            commands::document_drafts::backup_document_draft,
+            commands::document_drafts::remove_document_draft,
+            commands::document_drafts::save_document_draft_file,
             // File Preview Operations
             read_text_file,
             read_text_slice,
             read_file_bytes_base64,
+            document_access,
             write_text_file,
             get_app_data_dir,
             // ✅ NEW: File Opening System
@@ -369,12 +443,61 @@ pub fn run() {
             get_file_info,
             get_file_metadata,
             read_directory,
+            read_picker_directory,
             // Cross-platform Path Classification
             path_kind,
             path_kinds,
             // OS Integration
             reveal_in_folder,
             open_with_default_app,
+            open_system_tool,
+            startup_app::startup_list,
+            startup_app::startup_read_impact,
+            startup_app::startup_set_enabled,
+            startup_app::startup_add,
+            startup_app::startup_history,
+            list_cleanup_browsers,
+            open_cleanup_browser,
+            #[cfg(windows)]
+            disk_cleanup::scan_disk_cleanup,
+            #[cfg(windows)]
+            disk_cleanup::scan_cleanup_estimate,
+            #[cfg(windows)]
+            disk_cleanup::clean_disk_categories,
+            #[cfg(windows)]
+            disk_usage::scan_disk_usage,
+            #[cfg(windows)]
+            disk_usage::scan_system_disk_capacity,
+            #[cfg(windows)]
+            recent_changes::read_recent_changes,
+            #[cfg(windows)]
+            recent_changes::refresh_recent_changes,
+            #[cfg(windows)]
+            browser_profiles::list_browser_profiles,
+            #[cfg(windows)]
+            browser_profiles::open_browser_privacy_settings,
+            #[cfg(windows)]
+            browser_privacy::scan_browser_privacy,
+            #[cfg(windows)]
+            browser_privacy::clear_browser_cache,
+            #[cfg(windows)]
+            installed_apps::scan_installed_apps,
+            #[cfg(windows)]
+            installed_apps::scan_installed_app_summary,
+            #[cfg(windows)]
+            installed_apps::check_installed_app_updates,
+            #[cfg(windows)]
+            installed_apps::change_installed_app,
+            #[cfg(windows)]
+            installed_apps::open_installed_app_details,
+            #[cfg(windows)]
+            duplicate_files::duplicate_scan_folders,
+            #[cfg(windows)]
+            duplicate_files::scan_duplicate_files,
+            #[cfg(windows)]
+            duplicate_files::scan_duplicate_summary,
+            #[cfg(windows)]
+            duplicate_files::recycle_duplicate_copies,
             // Advanced File Listing & Streaming
             list_dir,
             list_dir_recursive, // 🌳 +Tree: Recursive directory listing
@@ -432,6 +555,7 @@ pub fn run() {
             ops::fs_ops::paste_from_clipboard,
             ops::fs_ops::cancel_file_operation,
             ops::fs_ops::delete_to_trash,
+            ops::preview_trash::recycle_preview_file,
             ops::fs_ops::delete_permanent,
             // ✅ NEW: Staged Transfer System (Plan→Stage→Commit→Cleanup)
             transfer::transfer_clip_set,
@@ -456,6 +580,20 @@ pub fn run() {
             // 🔍 Folder/File Comparison Engine
             compare::commands::compare_start,
             compare::commands::compare_cancel,
+            // 🔍 File comparison (compare_v1)
+            compare_v1::commands::compare_text,
+            compare_v1::commands::compare_stamp,
+            compare_v1::commands::compare_pick_file,
+            compare_v1::save::compare_save,
+            converter_backend::converter_capabilities,
+            converter_backend::converter_pick_files,
+            converter_backend::converter_inputs,
+            converter_backend::converter_pdf_page_selection,
+            converter_backend::pdf_render::converter_run_rendered_pdf,
+            converter_backend::pdf_render::converter_render_reply,
+            converter_backend::windows_ocr::converter_ocr_plan,
+            converter_backend::windows_ocr::converter_ocr_page,
+            converter_backend::converter_run,
             // ✂️ Crop tool
             commands::crop::crop_image,
             commands::crop::crop_image_start,
@@ -474,6 +612,7 @@ pub fn run() {
             commands::pdf::pdf_delete_pages,
             commands::pdf::pdf_extract_pages,
             commands::pdf::pdf_reorder_pages,
+            commands::pdf::pdf_access,
             commands::pdf::pdf_rotate_pages,
             commands::pdf::pdf_split,
             commands::pdf::pdf_merge,
@@ -488,6 +627,18 @@ pub fn run() {
             commands::pdf::pdf_export_highlights,
             commands::pdf::pdf_fill_form_fields,
             commands::pdf::pdf_export_signature_stamp,
+            // 🔍 Global Search (global-search-v1)
+            commands::search::search_names,
+            commands::search::search_text,
+            commands::search::search_largest,
+            commands::search::search_recent,
+            commands::search::search_has_subfolders,
+            commands::search::search_exclusion_probe,
+            // 🔍 Global Search: ignore rules store (.search-ignore.json) + root .ignore (editor + matcher)
+            commands::search_ignore::search_ignore_file_write,
+            commands::search_ignore::search_ignore_read,
+            commands::search_ignore::search_ignore_write,
+            commands::search_ignore::search_ignore_explain,
             commands::pdf::pdf_save_docx,
             commands::pdf::pdf_save_odt,
             // 🗄️ DB1Hub commands — database management hub
@@ -573,6 +724,7 @@ pub fn run() {
             }
             // Disconnect all DB pools on exit
             if let tauri::RunEvent::Exit = event {
+                commands::document_drafts::clean_working_files(app_handle);
                 debug::debug_bundle::clean_exit();
                 tauri::async_runtime::block_on(db1hub_pool::disconnect_all());
                 tauri::async_runtime::block_on(mssql_backend::disconnect_all());

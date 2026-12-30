@@ -7,6 +7,7 @@ NOTE: SVG defs ids are document-global — every id/url(#ref) carries idSuffix b
 	multiple instances render at once (same collision P1 hit with the indicator svg).
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { currentTheme } from '$lib/features/settings/settings-store';
 
 	// DaisyUI dark themes from the theme switcher — same set as paletteForTheme (syntax-colors.ts)
@@ -37,9 +38,9 @@ NOTE: SVG defs ids are document-global — every id/url(#ref) carries idSuffix b
 	aria-labelledby="drv-title-{idSuffix} drv-desc-{idSuffix}"
 	class={cls}
 >
-	<title id="drv-title-{idSuffix}">Glowing green database hard drive</title>
+	<title id="drv-title-{idSuffix}">{$uiText("ui.p2.glowing_green_database_hard_drive" /* Glowing green database hard drive */, "Glowing green database hard drive")}</title>
 	<desc id="drv-desc-{idSuffix}">
-		Vector illustration of a metallic external disk drive with a green database icon, front drive slot, and green indicator light.
+		{$uiText("ui.p2.vector_illustration_of_a_metallic_external_disk_drive" /* Vector illustration of a metallic external disk drive with a green database icon, front drive slot, and green indicator light. */, "Vector illustration of a metallic external disk drive with a green database icon, front drive slot, and green indicator light.")}
 	</desc>
 	<defs>
 		<radialGradient id="drv-bg-{idSuffix}" cx="49%" cy="59%" r="78%">

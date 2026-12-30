@@ -1,5 +1,6 @@
 <!-- Icon with Selection Checkbox Component -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import { tri } from './tri';
 	import { fade } from 'svelte/transition';
@@ -105,7 +106,7 @@
 	data-is-folder={node.item.is_directory}
 	role="button"
 	tabindex="0"
-	aria-label={isDrive ? 'Drive' : isDirectory ? 'Folder' : 'File'}
+	aria-label={isDrive ? $uiText("ui.copy.drive" /* Drive */, "Drive") : isDirectory ? $uiText("ui.copy.folder" /* Folder */, "Folder") : $uiText("ui.copy.file" /* File */, "File")}
 	{title}
 	onclick={(e) => { e.stopPropagation(); toggleSelection(e); }}
 	onmouseenter={() => (isHovered = true)}
@@ -140,10 +141,10 @@
 			tabindex="0"
 			aria-checked={triState === 'mixed' ? 'mixed' : triState === 'checked' ? 'true' : 'false'}
 			aria-label={triState === 'checked'
-				? 'Selected'
+				? $uiText("ui.copy.selected" /* Selected */, "Selected")
 				: triState === 'mixed'
-					? 'Partially selected'
-					: 'Not selected'}
+					? $uiText("ui.copy.partially_selected" /* Partially selected */, "Partially selected")
+					: $uiText("ui.foldertree.not_selected" /* Not selected */, "Not selected")}
 			in:fade={{ duration: 140 }}
 			out:fade={{ duration: 110 }}
 			onclick={(e) => { e.stopPropagation(); toggleSelection(e); }}
@@ -166,7 +167,7 @@
 				{:else if triState === 'mixed'}
 					<span class="text-warning">–</span>
 				{:else}
-					<span class="sr-only">Not selected</span>
+					<span class="sr-only">{$uiText("ui.foldertree.not_selected" /* Not selected */, "Not selected")}</span>
 				{/if}
 			</div>
 		</div>

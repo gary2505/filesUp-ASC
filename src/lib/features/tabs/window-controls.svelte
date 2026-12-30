@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		initializeWindow,
 		minimizeWindow,
@@ -81,8 +82,8 @@
 	<div id="WindowControls" class="flex items-center gap-1 mr-2 select-none">
 		<button
 			class="w-8 h-8 flex items-center justify-center hover:bg-base-300 transition-colors border-none bg-transparent"
-			title="Minimize"
-			aria-label="Minimize window"
+			title={$uiText("ui.common.minimize", "Minimize")}
+			aria-label={$uiText("ui.tabs.minimize_window" /* Minimize window */, "Minimize window")}
 			onclick={handleMinimize}
 		>
 			<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -92,8 +93,8 @@
 
 		<button
 			class="w-8 h-8 flex items-center justify-center hover:bg-base-300 transition-colors border-none bg-transparent"
-			title={maximized ? 'Restore' : 'Maximize'}
-			aria-label={maximized ? 'Restore window' : 'Maximize window'}
+			title={maximized ? $uiText("ui.copy.restore" /* Restore */, "Restore") : $uiText("ui.components.maximize" /* Maximize */, "Maximize")}
+			aria-label={maximized ? $uiText("ui.copy.restore_window" /* Restore window */, "Restore window") : $uiText("ui.copy.maximize_window" /* Maximize window */, "Maximize window")}
 			onclick={handleMaximize}
 		>
 			{#if maximized}
@@ -137,8 +138,8 @@
 
 		<button
 			class="w-8 h-8 flex items-center justify-center hover:bg-error hover:text-error-content transition-colors border-none bg-transparent"
-			title="Close"
-			aria-label="Close window"
+			title={$uiText("gs.close" /* Close */, "Close")}
+			aria-label={$uiText("ui.tabs.close_window" /* Close window */, "Close window")}
 			onclick={handleClose}
 		>
 			<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">

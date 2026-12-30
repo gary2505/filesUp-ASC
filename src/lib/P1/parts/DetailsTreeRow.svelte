@@ -1,5 +1,6 @@
 <!-- Details Tree Row - Table row with hierarchy and columns -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import ExpandButton from '../../folderTree/parts/expand-button.svelte';
 	import IconSelect from '../../folderTree/parts/IconSelect.svelte';
@@ -315,7 +316,7 @@
 		class="size-column text-right {secondaryFontClass} opacity-80 {paddingClass} border-r border-base-300 cursor-pointer hover:text-primary transition-colors"
 		style="width: {columnWidths.size}px; max-width: {columnWidths.size}px;"
 		onclick={handleSizeClick}
-		title="Click to open properties"
+		title={$uiText("ui.common.open_properties", "Click to open properties")}
 	>
 		<!-- P1 only shows folders, no size needed. Click to see properties. -->
 	</td>

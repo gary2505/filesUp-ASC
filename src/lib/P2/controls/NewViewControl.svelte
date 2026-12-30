@@ -1,9 +1,11 @@
 <!-- New Custom View Control for P2 Navbar -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { viewState, setViewMode, setIconSize } from '$lib/P2/store/view.store';
 	import type { ViewMode, IconSize } from '$lib/P2/store/view.store';
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { get } from 'svelte/store';
+	import { createViewControlClicks, viewOptions } from '$lib/folderTree/view-control-clicks';
 	import { createDebugLogger } from '$lib/system/logging/unified-logger';
 	import { llog } from '$lib/system/logging/llog';
 
@@ -132,6 +134,17 @@
 		onClose?.();
 	}
 
+	const viewClicks = createViewControlClicks({
+		isDisabled: () => destroyed || disabled || switching,
+		getMode: () => get(viewState).mode,
+		togglePopup: () => {
+			llog('P2-View', 'BTN_CLICK', `wasOpen=${showPopup}`);
+			if (showPopup) closePopup('btn');
+			else openPopup();
+		},
+		selectView
+	});
+
 	function onKeyDown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			closePopup('escape');
@@ -150,44 +163,16 @@
 		}
 	}
 
-	// Safe select that avoids redundant writes & UI thrash
-	async function selectView(next: 'grid' | 'gallery' | 'list' | 'details') {
-		const current = get(viewState).mode;
-		if (switching) {
-			return;
-		}
+	async function selectView(next: ViewMode) {
+		if (switching || get(viewState).mode === next) return;
+		if (debounceTimer) clearTimeout(debounceTimer);
+		hasUserMadeSelection = true;
 		switching = true;
-
-		// Debounce rapid view changes
-		if (debounceTimer) {
-			clearTimeout(debounceTimer);
-		}
-
 		try {
-			if (current === next) {
-				return; // ignore noop
-			}
-
-			// Mark that user has made a selection
-			hasUserMadeSelection = true;
-
-			// Use debounced execution for store update
-			debounceTimer = setTimeout(async () => {
-				// write atomically; store has no-op guard
-				const storeViewMode: ViewMode =
-					next === 'grid'
-						? 'grid'
-						: next === 'gallery'
-							? 'gallery'
-							: next === 'details'
-								? 'details'
-								: 'list';
-				setViewMode(storeViewMode);
-
-				// let layout settle before closing the popup (avoids HMR re-create during close)
-				await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-				closePopup('view-select');
-			}, 100); // 100ms debounce
+			setViewMode(next);
+			// Let the new view settle before dismissing the popup.
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			if (!destroyed) closePopup('view-select');
 		} finally {
 			switching = false;
 		}
@@ -310,36 +295,12 @@
 
 	// State monitor removed — all values are now $derived, no cascading writes
 
-	// View options configuration
-	const viewOptions = [
-		{
-			id: 'gallery' as const,
-			label: 'Gallery',
-			description: 'Clean thumbnails without labels'
-		},
-		{
-			id: 'grid' as const,
-			label: 'Grid',
-			description: 'Thumbnail grid with labels'
-		},
-		{
-			id: 'list' as const,
-			label: 'List',
-			description: 'Compact list with icons'
-		},
-		{
-			id: 'details' as const,
-			label: 'Dets',
-			description: 'Detailed information columns'
-		}
-	];
-
-	const sizeOptions: { value: IconSize; label: string }[] = [
-		{ value: 'xlarge', label: 'XL - Extra-large' },
-		{ value: 'large', label: 'L - Large' },
-		{ value: 'medium', label: 'M - Medium' },
-		{ value: 'small', label: 'S - Small' }
-	];
+	const sizeOptions: { value: IconSize; label: string }[] = $derived([
+		{ value: 'xlarge', label: $uiText("ui.foldertree.xl_extra_large" /* XL - Extra-large */, "XL - Extra-large") },
+		{ value: 'large', label: $uiText("ui.foldertree.l_large" /* L - Large */, "L - Large") },
+		{ value: 'medium', label: $uiText("ui.foldertree.m_medium" /* M - Medium */, "M - Medium") },
+		{ value: 'small', label: $uiText("ui.foldertree.s_small" /* S - Small */, "S - Small") }
+	]);
 
 	// Helper functions
 	function getButtonViewName(viewMode: string): string {
@@ -444,13 +405,16 @@
 		class="btn btn-ghost btn-sm select-none pl-0 pr-2"
 		data-open={showPopup}
 		disabled={disabled || switching}
-		onclick={() => {llog('P2-View', 'BTN_CLICK', `wasOpen=${showPopup}`); showPopup ? closePopup('btn') : openPopup(); }}
-		title="View and size options"
+		onclick={viewClicks.onClick}
+		ondblclick={viewClicks.onDoubleClick}
+		onauxclick={viewClicks.onAuxClick}
+		oncontextmenu={viewClicks.onContextMenu}
+		title={$uiText("ui.common.view_size_options", "View and size options")}
 		aria-expanded={showPopup}
 		aria-controls="vc-menu"
 		aria-haspopup="dialog"
 	>
-		<span class="flex items-center gap-0.5">
+		<span class="pointer-events-none flex items-center gap-0.5">
 			<span class="min-w-[2.5rem]">{buttonDisplayText}</span>
 			{#if showVisualSquare}
 				<div class="size-square-button {buttonSizeClass}"></div>
@@ -464,7 +428,7 @@
 			id="vc-menu"
 			class="view-popup"
 			role="menu"
-			aria-label="View options"
+			aria-label={$uiText("ui.common.view_options", "View options")}
 			tabindex="-1"
 			onclick={(e) => e.stopPropagation()}
 			onkeydown={handlePopupKeydown}
@@ -498,13 +462,13 @@
 			{/each}
 
 			<div class="size-row">
-				<span class="size-label">Size</span>
+				<span class="size-label">{$uiText("sortGroup.size", "Size")}</span>
 				<select
 					class="select select-xs size-select"
 					disabled={switching}
 					value={selectedSize}
 				onchange={(e) => selectSize((e.target as HTMLSelectElement).value as IconSize)}
-					aria-label="Size"
+					aria-label={$uiText("sortGroup.size", "Size")}
 				>
 					{#each sizeOptions as option}
 						<option value={option.value}>{option.label}</option>

@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { globalClipboard, clearClipboard } from '$lib/features/clipboard/clipboard.store';
+	import BroomIcon from '$lib/ui/icons/broom.svelte';
 	import {
 		clipboardMenuPosition,
 		type ClipboardMenuPosition
 	} from '$lib/features/clipboard/menu-position-store';
 	import { globalSelection } from '$lib/stores/globalSelection.store';
+	import { currentPanelFocus } from '$lib/features/tabs/active-panel-store';
 	import { onMount } from 'svelte';
 	import { openClipboardListSnackbar, closeClipboardListSnackbar, clipboardListSnackbarStore } from '$lib/features/statusbar/clipboard-list-snackbar.store';
 
@@ -29,8 +32,8 @@
 	let isCutMode = $derived(clipState.kind === 'Cut');
 	let isCopyMode = $derived(clipState.kind === 'Copy');
 
-	// Get selection count from global selection coordinator (works with both P2 and P3)
-	let selectionCount = $derived($globalSelection.selectionCount);
+	// Copy/cut/delete act on the FOCUSED panel, so enable icons by its count
+	let selectionCount = $derived($globalSelection.counts[$currentPanelFocus] ?? 0);
 	let hasSelection = $derived(selectionCount > 0);
 	let hasSingleSelection = $derived(selectionCount === 1);
 
@@ -371,8 +374,8 @@
 		class="btn btn-ghost btn-xs btn-square opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing"
 		class:opacity-20={!isFloating}
 		onmousedown={handleStartDrag}
-		title={isFloating ? 'Drag to move' : 'Drag to undock'}
-		aria-label={isFloating ? 'Drag to move' : 'Drag to undock'}
+		title={isFloating ? $uiText("ui.common.drag_to_move" /* Drag to move */, "Drag to move") : $uiText("ui.copy.drag_to_undock" /* Drag to undock */, "Drag to undock")}
+		aria-label={isFloating ? $uiText("ui.common.drag_to_move" /* Drag to move */, "Drag to move") : $uiText("ui.copy.drag_to_undock" /* Drag to undock */, "Drag to undock")}
 	>
 		<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
 			<circle cx="8" cy="6" r="2" />
@@ -392,8 +395,8 @@
 			class:btn-disabled={!hasSelection}
 			onclick={handleCopy}
 			disabled={!hasSelection}
-			title={hasSelection ? 'Copy selected items (Ctrl+C)' : 'Select items to copy'}
-			aria-label="Copy"
+			title={hasSelection ? $uiText("ui.copy.copy_selected_items_ctrl_c" /* Copy selected items (Ctrl+C) */, "Copy selected items (Ctrl+C)") : $uiText("ui.copy.select_items_to_copy" /* Select items to copy */, "Select items to copy")}
+			aria-label={$uiText("gs.menu.copy" /* Copy */, "Copy")}
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 				<path
@@ -408,8 +411,8 @@
 			class:btn-disabled={!hasSelection}
 			onclick={handleCut}
 			disabled={!hasSelection}
-			title={hasSelection ? 'Cut selected items (Ctrl+X)' : 'Select items to cut'}
-			aria-label="Cut"
+			title={hasSelection ? $uiText("ui.copy.cut_selected_items_ctrl_x" /* Cut selected items (Ctrl+X) */, "Cut selected items (Ctrl+X)") : $uiText("ui.copy.select_items_to_cut" /* Select items to cut */, "Select items to cut")}
+			aria-label={$uiText("gs.menu.cut" /* Cut */, "Cut")}
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 				<path
@@ -430,13 +433,13 @@
 				title={hasClipboard
 					? clipState.items.length === 1
 						? isCutMode
-							? `Move ${clipState.items[0].path.split(/[/\\]/).pop() || 'item'} (Ctrl+V)`
-							: `Paste ${clipState.items[0].path.split(/[/\\]/).pop() || 'item'} (Ctrl+V)`
+							? $uiText("ui.copy.move_ctrl_v" /* Move {value1} (Ctrl+V) */, "Move {value1} (Ctrl+V)", { value1: (clipState.items[0].path.split(/[/\\]/).pop() || 'item') })
+							: $uiText("ui.copy.paste_ctrl_v" /* Paste {value1} (Ctrl+V) */, "Paste {value1} (Ctrl+V)", { value1: (clipState.items[0].path.split(/[/\\]/).pop() || 'item') })
 						: isCutMode
-							? `Move ${clipState.items.length} items (Ctrl+V)`
-							: `Paste ${clipState.items.length} items (Ctrl+V)`
-					: 'Nothing to paste'}
-				aria-label="Paste"
+							? $uiText("ui.copy.move_items_ctrl_v" /* Move {value1} items (Ctrl+V) */, "Move {value1} items (Ctrl+V)", { value1: (clipState.items.length) })
+							: $uiText("ui.copy.paste_items_ctrl_v" /* Paste {value1} items (Ctrl+V) */, "Paste {value1} items (Ctrl+V)", { value1: (clipState.items.length) })
+					: $uiText("ui.copy.nothing_to_paste" /* Nothing to paste */, "Nothing to paste")}
+				aria-label={$uiText("gs.menu.paste" /* Paste */, "Paste")}
 			>
 				<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 					<path
@@ -454,8 +457,8 @@
 				<button
 					class="btn btn-ghost btn-xs btn-square"
 					onclick={(e) => { e.stopPropagation(); showClipboardList ? closeClipboardListSnackbar() : openClipboardListSnackbar(); }}
-					title="Show clipboard items"
-					aria-label="Show clipboard items"
+					title={$uiText("ui.clipboard.show_clipboard_items" /* Show clipboard items */, "Show clipboard items")}
+					aria-label={$uiText("ui.clipboard.show_clipboard_items" /* Show clipboard items */, "Show clipboard items")}
 				>
 					<svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor">
 						<circle cx="12" cy="5" r="2" />
@@ -467,20 +470,10 @@
 				<button
 					class="btn btn-ghost btn-xs btn-square opacity-40 hover:opacity-100 hover:text-warning transition-all duration-150"
 					onclick={handleClearClipboard}
-					title="Clear clipboard"
-					aria-label="Clear clipboard"
+					title={$uiText("gs.results.clear", "Clear clipboard")}
+					aria-label={$uiText("gs.results.clear", "Clear clipboard")}
 				>
-					<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-						<!-- broom bristles -->
-						<path d="M7 14l-3 8h4l1-4"/>
-						<path d="M10 14l0 8"/>
-						<path d="M13 14l0 8"/>
-						<path d="M16 14l2 8"/>
-						<!-- broom head -->
-						<rect x="5" y="12" width="13" height="3" rx="1"/>
-						<!-- handle -->
-						<line x1="11.5" y1="2" x2="11.5" y2="12"/>
-					</svg>
+				<BroomIcon size={16} title="" />
 				</button>
 			{/if}
 		</div>
@@ -493,8 +486,8 @@
 			class:btn-disabled={!hasSingleSelection}
 			onclick={handleRename}
 			disabled={!hasSingleSelection}
-			title={hasSingleSelection ? 'Rename (F2)' : 'Select one item to rename'}
-			aria-label="Rename"
+			title={hasSingleSelection ? $uiText("ui.copy.rename_f2" /* Rename (F2) */, "Rename (F2)") : $uiText("ui.copy.select_one_item_to_rename" /* Select one item to rename */, "Select one item to rename")}
+			aria-label={$uiText("ui.common.rename", "Rename")}
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 				<path
@@ -509,8 +502,8 @@
 			class:btn-disabled={!hasSelection}
 			onclick={(e) => handleDelete(e)}
 			disabled={!hasSelection}
-			title={hasSelection ? 'Delete (Del), Shift+Click for permanent' : 'Select items to delete'}
-			aria-label="Delete"
+			title={hasSelection ? $uiText("ui.copy.delete_del_shift_click_for_permanent" /* Delete (Del), Shift+Click for permanent */, "Delete (Del), Shift+Click for permanent") : $uiText("ui.copy.select_items_to_delete" /* Select items to delete */, "Select items to delete")}
+			aria-label={$uiText("common.delete", "Delete")}
 		>
 			<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
 				<path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
@@ -522,8 +515,8 @@
 			<button
 				class="btn btn-ghost btn-xs btn-square opacity-50 hover:opacity-100"
 				onclick={handleCancelFloating}
-				title="Pin to navbar"
-				aria-label="Pin to navbar"
+				title={$uiText("ui.clipboard.pin_to_navbar" /* Pin to navbar */, "Pin to navbar")}
+				aria-label={$uiText("ui.clipboard.pin_to_navbar" /* Pin to navbar */, "Pin to navbar")}
 			>
 				<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
 					<path
@@ -539,8 +532,8 @@
 		<button
 			class="btn btn-ghost btn-xs btn-square opacity-50 hover:opacity-100"
 			onclick={handleCancelFloating}
-			title="Pin to navbar"
-			aria-label="Pin to navbar"
+			title={$uiText("ui.clipboard.pin_to_navbar" /* Pin to navbar */, "Pin to navbar")}
+			aria-label={$uiText("ui.clipboard.pin_to_navbar" /* Pin to navbar */, "Pin to navbar")}
 		>
 			<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
 				<path
@@ -553,14 +546,14 @@
 	<!-- Pin options dropdown (right-click or long press) -->
 	{#if showPinOptions}
 		<ul class="menu menu-sm bg-base-100 rounded-box shadow-lg absolute top-full right-0 mt-1 z-50">
-			<li><button onclick={() => handlePinTo('navbar-left')}>Pin to Navbar (Left)</button></li>
-			<li><button onclick={() => handlePinTo('navbar-center')}>Pin to Navbar (Center)</button></li>
-			<li><button onclick={() => handlePinTo('navbar-right')}>Pin to Navbar (Right)</button></li>
+			<li><button onclick={() => handlePinTo('navbar-left')}>{$uiText("ui.clipboard.pin_to_navbar_left" /* Pin to Navbar (Left) */, "Pin to Navbar (Left)")}</button></li>
+			<li><button onclick={() => handlePinTo('navbar-center')}>{$uiText("ui.clipboard.pin_to_navbar_center" /* Pin to Navbar (Center) */, "Pin to Navbar (Center)")}</button></li>
+			<li><button onclick={() => handlePinTo('navbar-right')}>{$uiText("ui.clipboard.pin_to_navbar_right" /* Pin to Navbar (Right) */, "Pin to Navbar (Right)")}</button></li>
 			<li>
-				<button onclick={() => handlePinTo('statusbar-left')}>Pin to Status Bar (Left)</button>
+				<button onclick={() => handlePinTo('statusbar-left')}>{$uiText("ui.clipboard.pin_to_status_bar_left" /* Pin to Status Bar (Left) */, "Pin to Status Bar (Left)")}</button>
 			</li>
 			<li>
-				<button onclick={() => handlePinTo('statusbar-right')}>Pin to Status Bar (Right)</button>
+				<button onclick={() => handlePinTo('statusbar-right')}>{$uiText("ui.clipboard.pin_to_status_bar_right" /* Pin to Status Bar (Right) */, "Pin to Status Bar (Right)")}</button>
 			</li>
 		</ul>
 	{/if}

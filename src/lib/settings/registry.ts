@@ -33,7 +33,10 @@ export const coreModule = createModuleSettings(
 		panelSizes: {} as Record<string, number>,
 		clipboardMenuPosition: null as unknown,
 		pastePerformanceMetrics: null as unknown,
-		deletionPerformanceMetrics: null as unknown
+		deletionPerformanceMetrics: null as unknown,
+		// full panel session (P1/P2/P3 paths + expanded) — lives here, NOT settings.json:
+		// typed Rust save_settings drops unknown keys, wiping it on every theme/language save
+		sessionState: null as unknown
 	}
 );
 
@@ -42,7 +45,8 @@ export const folderTree = createModuleSettings(
 	'folder-tree',
 	{} as Record<string, unknown>,
 	{
-		p1ColumnWidths: {} as Record<string, number>
+		p1ColumnWidths: {} as Record<string, number>,
+		tabPreferences: {} as Record<string, unknown>
 	}
 );
 
@@ -113,7 +117,9 @@ export const preview = createModuleSettings(
 		enhanceFavoritePresets: [] as string[]
 	},
 	{
-		p3State: null as unknown
+		p3State: null as unknown,
+		// dock/floating position of the txt doc-view zoom bar (doc-zoom-position.store.ts)
+		docZoomCtlPosition: null as unknown
 	}
 );
 

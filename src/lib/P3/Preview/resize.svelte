@@ -5,6 +5,7 @@
   SEARCH TAGS: "resize image", "save as", "resize popup"
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import { onMount, onDestroy } from 'svelte';
 import { invoke } from '@tauri-apps/api/core';
 import { tWithFallback } from '$lib/features/languages/i18n';
@@ -588,7 +589,7 @@ bind:this={popoverEl}
 class="resize-popup absolute z-[80] w-[400px] bg-base-200 border border-base-300 rounded-xl shadow-2xl flex flex-col overflow-visible text-base-content text-sm"
 style="left:{posX}px; top:{posY}px;"
 role="dialog"
-aria-label="Resize"
+aria-label={$uiText("preview.toolbar.resize" /* Resize */, "Resize")}
 tabindex="-1"
 onpointerdown={(e) => e.stopPropagation()}
 >
@@ -599,12 +600,12 @@ onpointerdown={onHeaderPointerDown}
 onpointermove={onHeaderPointerMove}
 onpointerup={onHeaderPointerUp}
 >
-<span class="w-full text-center text-sm font-semibold">Resize</span>
+<span class="w-full text-center text-sm font-semibold">{$uiText("preview.toolbar.resize", "Resize")}</span>
 <button
 onpointerdown={(e) => e.stopPropagation()}
 onclick={(e) => { e.stopPropagation(); onClose(); }}
 class="btn btn-xs btn-circle btn-ghost absolute right-3"
-aria-label="Close"
+aria-label={$uiText("gs.close" /* Close */, "Close")}
 >
 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 <line x1="18" y1="6" x2="6" y2="18" />
@@ -620,9 +621,9 @@ aria-label="Close"
 
 {#if srcWidth && srcHeight}
 <div class="flex items-baseline gap-1.5">
-<span class="shrink-0 text-xs font-medium">Current:</span>
+<span class="shrink-0 text-xs font-medium">{$uiText("ui.p3.current" /* Current: */, "Current:")}</span>
 <span>{srcWidth} x {srcHeight} px</span>
-<span class="text-xs font-medium">Size {srcFilesize > 0 ? fmtSize(srcFilesize) : '-'}</span>
+<span class="text-xs font-medium">{$uiText("ui.copy.size" /* Size {value1} */, "Size {value1}", { value1: (srcFilesize > 0 ? fmtSize(srcFilesize) : '-') })}</span>
 {#if srcFormat}
 <span class="opacity-60">{srcFormat}</span>
 {/if}
@@ -632,16 +633,16 @@ aria-label="Close"
 <!-- 🔍 SEARCH: "new resize block container" - groups width/height labels, inputs, and profile helpers -->
 <!-- Intent: Visually separate Current metadata from editable New resize controls. -->
 <fieldset class="border border-gray-400/80 rounded-lg px-2.5 pb-3 pt-1.5 mt-2.5 mb-1">
-<legend class="px-1 text-xs font-medium text-base-content">New</legend>
+<legend class="px-1 text-xs font-medium text-base-content">{$uiText("preview.toolbar.new", "New")}</legend>
 
 <!-- Labels row -->
 <!-- 🔍 SEARCH: "resize row layout" - compact 4-column geometry to avoid right-side clipping -->
 <!-- Intent: Keep width/height/size controls fully visible and baseline-aligned in 400px popup. -->
 <div class="grid items-baseline gap-x-1 grid-cols-[6.5rem_1.75rem_6.5rem_minmax(0,1fr)] text-xs mt-2">
-<span class="font-medium justify-self-start">Width (px)</span>
+<span class="font-medium justify-self-start">{$uiText("ui.p3.width_px" /* Width (px) */, "Width (px)")}</span>
 <span></span>
-<span class="font-medium justify-self-start">Height (px)</span>
-<span class="font-medium text-xs self-baseline whitespace-nowrap pl-0 justify-self-start">Size: ~{estSize}</span>
+<span class="font-medium justify-self-start">{$uiText("ui.p3.height_px" /* Height (px) */, "Height (px)")}</span>
+<span class="font-medium text-xs self-baseline whitespace-nowrap pl-0 justify-self-start">{$uiText("ui.copy.size_2" /* Size: ~{value1} */, "Size: ~{value1}", { value1: (estSize) })}</span>
 </div>
 
 <!-- Inputs + chain + zoom -->
@@ -661,8 +662,8 @@ oninput={(e) => onWidthChange(Number((e.target as HTMLInputElement).value))}
 <button
 class="btn btn-xs btn-ghost w-8 h-8 min-h-0 p-0 self-center justify-self-start -ml-1 leading-none hover:bg-primary/15 hover:text-primary border-0 {keepAspect ? 'text-primary' : 'text-base-content/35'}"
 onclick={() => (keepAspect = !keepAspect)}
-title={keepAspect ? 'Aspect locked - click to unlock' : 'Aspect unlocked - click to lock'}
-aria-label="Toggle aspect ratio lock"
+title={keepAspect ? $uiText("ui.copy.aspect_locked_click_to_unlock" /* Aspect locked - click to unlock */, "Aspect locked - click to unlock") : $uiText("ui.copy.aspect_unlocked_click_to_lock" /* Aspect unlocked - click to lock */, "Aspect unlocked - click to lock")}
+aria-label={$uiText("ui.p3.toggle_aspect_ratio_lock" /* Toggle aspect ratio lock */, "Toggle aspect ratio lock")}
 >
 {#if keepAspect}
 <svg class="w-7 h-4" viewBox="0 0 36 16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
@@ -691,27 +692,27 @@ oninput={(e) => onHeightChange(Number((e.target as HTMLInputElement).value))}
 <!-- 🔍 SEARCH: "quick percent controls" - [-] [percent dropdown] [+] -->
 <!-- Intent: Keep full [-][100%][+] visible without clipping in 400px popup width. -->
 <div class="flex items-center justify-end gap-0.5 pr-0.5 min-w-0">
-<button class="btn btn-xs btn-ghost border border-base-200 px-2 h-8 min-h-0 leading-none" onclick={() => stepQuick(-1)} title="Step smaller">-</button>
+<button class="btn btn-xs btn-ghost border border-base-200 px-2 h-8 min-h-0 leading-none" onclick={() => stepQuick(-1)} title={$uiText("ui.p3.step_smaller" /* Step smaller */, "Step smaller")}>-</button>
 <select
 class="select select-xs w-[74px] h-8 min-h-0"
 value={currentZoomPct}
 onchange={(e) => applyPct(Number((e.target as HTMLSelectElement).value))}
-title="Percent"
+title={$uiText("ui.p3.percent" /* Percent */, "Percent")}
 >
 {#each zoomPctOptions as pct}
 <option value={pct}>{pct}%</option>
 {/each}
 </select>
-<button class="btn btn-xs btn-ghost border border-base-200 px-2 h-8 min-h-0 leading-none" onclick={() => stepQuick(1)} title="Step larger">+</button>
+<button class="btn btn-xs btn-ghost border border-base-200 px-2 h-8 min-h-0 leading-none" onclick={() => stepQuick(1)} title={$uiText("ui.p3.step_larger" /* Step larger */, "Step larger")}>+</button>
 </div>
 </div>
 
 <!-- 🔍 SEARCH: "presets chip dropdown" - no visible profile text; smart target-size picker -->
 <!-- Intent: Show suggested preset as chip text while still allowing full custom dimensions. -->
 <div class="flex items-center gap-2 flex-wrap pt-3 pb-1">
-<span class="text-xs font-medium">Presets:</span>
+<span class="text-xs font-medium">{$uiText("ui.p3.presets" /* Presets: */, "Presets:")}</span>
 <div bind:this={presetDropdownEl} class="dropdown dropdown-bottom" class:dropdown-open={presetsOpen}>
-<button class="btn btn-xs btn-outline border-base-300 bg-base-100 text-base-content min-h-0 h-7 px-2 gap-1 max-w-[130px]" onclick={() => (presetsOpen = !presetsOpen)} title="Quick target sizes. Picking a preset fills Width/Height. You can still type any size.">
+<button class="btn btn-xs btn-outline border-base-300 bg-base-100 text-base-content min-h-0 h-7 px-2 gap-1 max-w-[130px]" onclick={() => (presetsOpen = !presetsOpen)} title={$uiText("ui.p3.quick_target_sizes_picking_a_preset_fills_width_height_you_can_s" /* Quick target sizes. Picking a preset fills Width/Height. You can still type any size. */, "Quick target sizes. Picking a preset fills Width/Height. You can still type any size.")}>
 <span class="truncate min-w-0">{presetChipLabel}</span>
 <svg class="w-3 h-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="2,4 6,8 10,4"/></svg>
 </button>
@@ -725,7 +726,7 @@ title="Percent"
 <li>
 <button
 aria-disabled={p.disabled}
-title={p.disabled ? (p.tooltip ?? 'Original is smaller') : p.label}
+title={p.disabled ? (p.tooltip ?? $uiText("ui.copy.original_is_smaller" /* Original is smaller */, "Original is smaller")) : p.label}
 class="flex justify-between w-full {p.disabled ? 'opacity-50 cursor-not-allowed' : ''}"
 onpointerdown={(e) => { e.stopPropagation(); e.preventDefault(); }}
 onclick={(e) => { e.stopPropagation(); e.preventDefault(); applyResolvedPreset(p); }}
@@ -737,7 +738,7 @@ onclick={(e) => { e.stopPropagation(); e.preventDefault(); applyResolvedPreset(p
 </ul>
 {/if}
 </div>
-<button class="btn btn-xs btn-ghost border border-base-200 min-h-0 h-7" title="Swap width and height." onclick={swapSides}>Swap sides</button>
+<button class="btn btn-xs btn-ghost border border-base-200 min-h-0 h-7" title={$uiText("ui.p3.swap_width_and_height" /* Swap width and height. */, "Swap width and height.")} onclick={swapSides}>{$uiText("ui.p3.swap_sides" /* Swap sides */, "Swap sides")}</button>
 </div>
 
 {#if presetWarn}
@@ -756,33 +757,32 @@ onclick={() => (showPrint = !showPrint)}
 >
 <svg class="w-3 h-3 transition-transform {showPrint ? 'rotate-90' : ''}" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
 <polyline points="4,2 9,6 4,10"/>
-</svg>
-Need to resize for printing?
+</svg>{$uiText("ui.p3.need_to_resize_for_printing" /* Need to resize for printing? */, "Need to resize for printing?")}
 </button>
 
 {#if showPrint}
 <div class="border border-base-300 rounded-lg px-3 py-2 flex flex-col gap-2 bg-base-200 text-xs">
-<p class="text-xs leading-snug text-base-content/75">DPI affects print metadata (paper size), not pixels.</p>
+<p class="text-xs leading-snug text-base-content/75">{$uiText("ui.p3.dpi_affects_print_metadata_paper_size_not_pixels" /* DPI affects print metadata (paper size), not pixels. */, "DPI affects print metadata (paper size), not pixels.")}</p>
 <div class="flex items-center gap-2">
-<span class="shrink-0 w-16 font-medium">DPI / Res.</span>
+<span class="shrink-0 w-16 font-medium">{$uiText("ui.p3.dpi_res" /* DPI / Res. */, "DPI / Res.")}</span>
 <input
 type="number"
 bind:value={dpi}
 min="1" max="1200"
 class="input input-sm w-20 text-right text-xs {dpi < 1 || dpi > 1200 ? 'input-error' : ''}"
 />
-<span class="text-xs">px/in</span>
+<span class="text-xs">{$uiText("ui.p3.px_in" /* px/in */, "px/in")}</span>
 </div>
 <div class="flex gap-1 flex-wrap">
 {#each QUICK_DPI as d}
 <button
 class="btn btn-xs px-2 {dpi === d ? 'btn-primary' : 'btn-ghost border border-base-300'}"
 onclick={() => (dpi = d)}
->{d}{#if d === 300}&nbsp;<span class="opacity-50">rec.</span>{/if}</button>
+>{d}{#if d === 300}&nbsp;<span class="opacity-50">{$uiText("ui.p3.rec" /* rec. */, "rec.")}</span>{/if}</button>
 {/each}
 </div>
 <p class="text-xs">
-Print: {printIn.w}" x {printIn.h}" ({printCm.w} x {printCm.h} cm)
+{$uiText("ui.copy.print_x_x_cm" /* Print: {value1}" x {value2}" ({value3} x {value4} cm) */, "Print: {value1}\" x {value2}\" ({value3} x {value4} cm)", { value1: (printIn.w), value2: (printIn.h), value3: (printCm.w), value4: (printCm.h) })}
 </p>
 </div>
 {/if}
@@ -793,7 +793,7 @@ Print: {printIn.w}" x {printIn.h}" ({printCm.w} x {printCm.h} cm)
 <!-- Save As (bottom) -->
 <div class="flex flex-col gap-1">
 <div class="flex items-center gap-2">
-<span class="shrink-0 w-16 font-medium">Save As</span>
+<span class="shrink-0 w-16 font-medium">{$uiText("ui.p3.save_as_2" /* Save As */, "Save As")}</span>
 <input
 type="text"
 class="input input-sm text-xs flex-1 min-w-0"
@@ -815,12 +815,12 @@ class="select select-sm w-[72px] shrink-0"
 
 {#if hasQuality}
 <div class="flex items-center gap-2">
-<span class="shrink-0 w-16 font-medium">Quality</span>
+<span class="shrink-0 w-16 font-medium">{$uiText("converter.quality", "Quality")}</span>
 <select bind:value={quality} class="select select-sm text-xs flex-1">
-<option value="low">Low</option>
-<option value="medium">Medium</option>
-<option value="high">High</option>
-<option value="best">Best</option>
+<option value="low">{$uiText("system.low" /* Low */, "Low")}</option>
+<option value="medium">{$uiText("system.medium" /* Medium */, "Medium")}</option>
+<option value="high">{$uiText("system.high" /* High */, "High")}</option>
+<option value="best">{$uiText("ui.p3.best" /* Best */, "Best")}</option>
 </select>
 </div>
 {/if}
@@ -836,14 +836,13 @@ class="btn btn-sm btn-primary w-full min-h-0 h-8"
 onclick={doSave}
 disabled={isSaving || !isValid}
 >
-{isSaving ? 'Saving...' : 'Save'}
+{isSaving ? $uiText("ui.copy.saving" /* Saving... */, "Saving...") : $uiText("common.save" /* Save */, "Save")}
 </button>
 <button
 class="btn btn-sm btn-outline border-base-300 text-base-content w-full min-h-0 h-8"
 onclick={onClose}
 disabled={isSaving}
->
-Cancel
+>{$uiText("recent.cancel", "Cancel")}
 </button>
 </div>
 

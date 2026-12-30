@@ -311,7 +311,7 @@ export async function saveCacheToStorage(force = false): Promise<void> {
 				const startWrite = now();
 				await safeInvoke<void>(
 					'write_text_file',
-					{ path: filePath, contents: jsonContent },
+					{ replaceInternal: true, path: filePath, contents: jsonContent },
 					() => {},
 					new CancelToken()
 				);

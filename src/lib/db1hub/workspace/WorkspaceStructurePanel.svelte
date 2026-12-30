@@ -4,6 +4,8 @@ PURPOSE: P2 tab — Structure view for a table. Shows column definitions from db
          Read-only in Phase 1; editable ALTER TABLE in next phase.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace structure panel"
 	import { safeInvoke } from '../system/ipc';
 	import type { BackendSchemaColumn, BackendSchemaObject } from '../types/db1hub.types';
@@ -34,9 +36,9 @@ PURPOSE: P2 tab — Structure view for a table. Shows column definitions from db
 		if (schema) {
 			const obj = schema.find((o) => o.name === name);
 			columns = obj?.columns ?? [];
-			if (!obj) error = `Table "${name}" not found in schema.`;
+			if (!obj) error = uiMessage("ui.copy.table_not_found_in_schema" /* Table "{value1}" not found in schema. */, "Table \"{value1}\" not found in schema.", { value1: (name) });
 		} else {
-			error = 'Failed to load schema.';
+			error = uiMessage("ui.copy.failed_to_load_schema" /* Failed to load schema. */, "Failed to load schema.");
 		}
 		loading = false;
 	}
@@ -57,28 +59,28 @@ PURPOSE: P2 tab — Structure view for a table. Shows column definitions from db
 			<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/>
 		</svg>
 		<span class="text-sm font-medium">{objectName}</span>
-		<span class="text-xs opacity-40">Structure</span>
-		<button class="ml-auto btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title="Refresh" aria-label="Refresh structure">⟳</button>
+		<span class="text-xs opacity-40">{$uiText("ui.db1hub.structure" /* Structure */, "Structure")}</span>
+		<button class="ml-auto btn btn-ghost btn-xs" onclick={() => void load(dbId, objectName)} disabled={loading} title={$uiText("system.refresh", "Refresh")} aria-label={$uiText("ui.db1hub.refresh_structure" /* Refresh structure */, "Refresh structure")}>⟳</button>
 	</div>
 
 	{#if loading}
 		<div class="flex items-center gap-2 p-4 text-xs opacity-50">
-			<span class="loading loading-spinner loading-xs"></span><span>Loading…</span>
+			<span class="loading loading-spinner loading-xs"></span><span>{$uiText("diff.status.loading", "Loading…")}</span>
 		</div>
 	{:else if error}
 		<p class="p-4 text-xs text-error">{error}</p>
 	{:else if columns.length === 0}
-		<p class="p-4 text-xs opacity-40 italic">No columns found.</p>
+		<p class="p-4 text-xs opacity-40 italic">{$uiText("ui.db1hub.no_columns_found" /* No columns found. */, "No columns found.")}</p>
 	{:else}
 		<div class="flex-1 overflow-auto">
 			<table class="table table-xs table-pin-rows w-full text-xs">
 				<thead>
 					<tr class="bg-base-200">
 						<th class="w-8"></th>
-						<th>Name</th>
-						<th>Type</th>
+						<th>{$uiText("sortGroup.name", "Name")}</th>
+						<th>{$uiText("sortGroup.type", "Type")}</th>
 						<th class="text-center">PK</th>
-						<th class="text-center">Nullable</th>
+						<th class="text-center">{$uiText("ui.db1hub.nullable" /* Nullable */, "Nullable")}</th>
 					</tr>
 				</thead>
 				<tbody>

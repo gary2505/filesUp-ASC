@@ -4,6 +4,7 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
          severity, channel config. Shows fired-alert history and silencing controls.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { createDebugLogger } from '../system/logger';
 
 	// 🔍 SEARCH: AlertEngine rule types
@@ -195,37 +196,37 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 <div class="alert-engine flex flex-col h-full bg-base-100 overflow-hidden">
 	<!-- Header -->
 	<div class="flex items-center gap-3 px-4 py-2.5 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<span class="font-semibold text-sm">Alert Engine</span>
+		<span class="font-semibold text-sm">{$uiText("ui.db1hub.alert_engine" /* Alert Engine */, "Alert Engine")}</span>
 		{#if unackedCount > 0}
-			<span class="badge badge-error badge-sm animate-pulse">{unackedCount} unacked</span>
+			<span class="badge badge-error badge-sm animate-pulse">{$uiText("ui.copy.unacked" /* {value1} unacked */, "{value1} unacked", { value1: (unackedCount) })}</span>
 		{/if}
 		<div class="flex-1"></div>
 		<!-- Tabs -->
 		<div class="tabs tabs-boxed tabs-xs">
-			<button class="tab {activeTab === 'rules' ? 'tab-active' : ''}" onclick={() => (activeTab = 'rules')}>Rules</button>
+			<button class="tab {activeTab === 'rules' ? 'tab-active' : ''}" onclick={() => (activeTab = 'rules')}>{$uiText("preview.toolbar.rules.title", "Rules")}</button>
 			<button class="tab {activeTab === 'history' ? 'tab-active' : ''}" onclick={() => (activeTab = 'history')}>
-				History {unackedCount > 0 ? `(${unackedCount})` : ''}
+				{$uiText("ui.copy.history_2" /* History {value1} */, "History {value1}", { value1: (unackedCount > 0 ? `(${unackedCount})` : '') })}
 			</button>
 		</div>
 		{#if activeTab === 'rules'}
-			<button class="btn btn-primary btn-xs" onclick={openNew}>+ Rule</button>
+			<button class="btn btn-primary btn-xs" onclick={openNew}>{$uiText("ui.db1hub.rule_2" /* + Rule */, "+ Rule")}</button>
 		{/if}
 		{#if activeTab === 'history' && unackedCount > 0}
-			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={ackAll}>Ack All</button>
+			<button class="btn btn-ghost btn-xs opacity-60 hover:opacity-100" onclick={ackAll}>{$uiText("ui.db1hub.ack_all" /* Ack All */, "Ack All")}</button>
 		{/if}
 	</div>
 
 	<!-- New/Edit Rule Form -->
 	{#if showNewForm}
 		<div class="flex-shrink-0 border-b border-base-300 bg-base-200/60 px-4 py-3">
-			<p class="text-xs font-semibold uppercase opacity-50 mb-2">{editingId ? 'Edit Rule' : 'New Rule'}</p>
+			<p class="text-xs font-semibold uppercase opacity-50 mb-2">{editingId ? $uiText("ui.copy.edit_rule" /* Edit Rule */, "Edit Rule") : $uiText("ui.copy.new_rule" /* New Rule */, "New Rule")}</p>
 			<div class="grid grid-cols-2 gap-2 text-xs mb-2">
 				<label class="flex flex-col gap-0.5">
-					<span class="opacity-60">Name</span>
-					<input type="text" class="input input-xs w-full" bind:value={formName} placeholder="e.g. High CPU" />
+					<span class="opacity-60">{$uiText("sortGroup.name", "Name")}</span>
+					<input type="text" class="input input-xs w-full" bind:value={formName} placeholder={$uiText("ui.db1hub.e_g_high_cpu" /* e.g. High CPU */, "e.g. High CPU")} />
 				</label>
 				<label class="flex flex-col gap-0.5">
-					<span class="opacity-60">Metric</span>
+					<span class="opacity-60">{$uiText("ui.db1hub.metric" /* Metric */, "Metric")}</span>
 					<select class="select select-xs w-full" bind:value={formMetric}>
 						{#each Object.entries(METRIC_LABELS) as [k, v]}
 							<option value={k}>{v}</option>
@@ -233,7 +234,7 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 					</select>
 				</label>
 				<label class="flex flex-col gap-0.5">
-					<span class="opacity-60">Operator</span>
+					<span class="opacity-60">{$uiText("ui.db1hub.operator" /* Operator */, "Operator")}</span>
 					<select class="select select-xs w-full" bind:value={formOperator}>
 						{#each (['>', '>=', '<', '<=', '=='] as Operator[]) as op}
 							<option value={op}>{op}</option>
@@ -241,19 +242,19 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 					</select>
 				</label>
 				<label class="flex flex-col gap-0.5">
-					<span class="opacity-60">Threshold</span>
+					<span class="opacity-60">{$uiText("ui.db1hub.threshold" /* Threshold */, "Threshold")}</span>
 					<input type="number" class="input input-xs w-full" bind:value={formThreshold} />
 				</label>
 				<label class="flex flex-col gap-0.5">
-					<span class="opacity-60">Severity</span>
+					<span class="opacity-60">{$uiText("ui.db1hub.severity" /* Severity */, "Severity")}</span>
 					<select class="select select-xs w-full" bind:value={formSeverity}>
-						<option value="critical">Critical</option>
-						<option value="warning">Warning</option>
-						<option value="info">Info</option>
+						<option value="critical">{$uiText("ui.db1hub.critical" /* Critical */, "Critical")}</option>
+						<option value="warning">{$uiText("ui.db1hub.warning" /* Warning */, "Warning")}</option>
+						<option value="info">{$uiText("ui.db1hub.info" /* Info */, "Info")}</option>
 					</select>
 				</label>
 				<div class="flex flex-col gap-0.5">
-					<span class="opacity-60">Channels</span>
+					<span class="opacity-60">{$uiText("ui.db1hub.channels" /* Channels */, "Channels")}</span>
 					<div class="flex gap-2 flex-wrap mt-0.5">
 						{#each (['in-app', 'email', 'slack', 'pagerduty'] as Channel[]) as ch}
 							<label class="flex items-center gap-1 cursor-pointer">
@@ -266,9 +267,9 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 			</div>
 			<div class="flex gap-2">
 				<button class="btn btn-primary btn-xs" onclick={saveForm} disabled={!formName.trim()}>
-					{editingId ? 'Update' : 'Create'}
+					{editingId ? $uiText("ui.copy.update" /* Update */, "Update") : $uiText("ui.common.create" /* Create */, "Create")}
 				</button>
-				<button class="btn btn-ghost btn-xs" onclick={cancelForm}>Cancel</button>
+				<button class="btn btn-ghost btn-xs" onclick={cancelForm}>{$uiText("recent.cancel", "Cancel")}</button>
 			</div>
 		</div>
 	{/if}
@@ -277,16 +278,16 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 	<div class="flex-1 overflow-y-auto">
 		{#if activeTab === 'rules'}
 			{#if rules.length === 0}
-				<p class="text-xs opacity-40 italic p-4">No alert rules — click + Rule to add one.</p>
+				<p class="text-xs opacity-40 italic p-4">{$uiText("ui.db1hub.no_alert_rules_click_rule_to_add_one" /* No alert rules — click + Rule to add one. */, "No alert rules — click + Rule to add one.")}</p>
 			{:else}
 				<table class="w-full text-xs">
 					<thead class="sticky top-0 bg-base-200 border-b border-base-300">
 						<tr>
-							<th class="text-left py-1.5 px-3 font-semibold opacity-60">Name</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Condition</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Severity</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Channels</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Last Fired</th>
+							<th class="text-left py-1.5 px-3 font-semibold opacity-60">{$uiText("sortGroup.name", "Name")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.condition" /* Condition */, "Condition")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.severity" /* Severity */, "Severity")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.channels" /* Channels */, "Channels")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.last_fired" /* Last Fired */, "Last Fired")}</th>
 							<th class="py-1.5 px-2 w-24"></th>
 						</tr>
 					</thead>
@@ -295,10 +296,10 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 							<tr class="border-b border-base-200 hover:bg-base-200/40 {!rule.enabled ? 'opacity-40' : ''}">
 								<td class="py-1.5 px-3">
 									<div class="flex items-center gap-1.5">
-										<input type="checkbox" class="toggle toggle-xs" checked={rule.enabled} onchange={() => toggleRule(rule.id)} aria-label="Enable rule" />
+										<input type="checkbox" class="toggle toggle-xs" checked={rule.enabled} onchange={() => toggleRule(rule.id)} aria-label={$uiText("ui.db1hub.enable_rule" /* Enable rule */, "Enable rule")} />
 										<span class="font-medium">{rule.name}</span>
 										{#if isSilenced(rule)}
-											<span class="badge badge-neutral badge-xs">silenced</span>
+											<span class="badge badge-neutral badge-xs">{$uiText("ui.db1hub.silenced" /* silenced */, "silenced")}</span>
 										{/if}
 									</div>
 								</td>
@@ -314,13 +315,13 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 								</td>
 								<td class="py-1.5 px-2">
 									<div class="flex gap-1 justify-end">
-										<button class="btn btn-ghost btn-xs px-1" onclick={() => openEdit(rule)} title="Edit">✎</button>
+										<button class="btn btn-ghost btn-xs px-1" onclick={() => openEdit(rule)} title={$uiText("menu.edit", "Edit")}>✎</button>
 										{#if isSilenced(rule)}
-											<button class="btn btn-ghost btn-xs px-1" onclick={() => unsilenceRule(rule.id)} title="Unsilence">🔔</button>
+											<button class="btn btn-ghost btn-xs px-1" onclick={() => unsilenceRule(rule.id)} title={$uiText("ui.db1hub.unsilence" /* Unsilence */, "Unsilence")}>🔔</button>
 										{:else}
-											<button class="btn btn-ghost btn-xs px-1 opacity-60" onclick={() => silenceRule(rule.id, 60)} title="Silence 1h">🔕</button>
+											<button class="btn btn-ghost btn-xs px-1 opacity-60" onclick={() => silenceRule(rule.id, 60)} title={$uiText("ui.db1hub.silence_1h" /* Silence 1h */, "Silence 1h")}>🔕</button>
 										{/if}
-										<button class="btn btn-ghost btn-xs px-1 text-error opacity-50 hover:opacity-100" onclick={() => deleteRule(rule.id)} title="Delete">×</button>
+										<button class="btn btn-ghost btn-xs px-1 text-error opacity-50 hover:opacity-100" onclick={() => deleteRule(rule.id)} title={$uiText("common.delete", "Delete")}>×</button>
 									</div>
 								</td>
 							</tr>
@@ -331,15 +332,15 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 		{:else}
 			<!-- Alert history -->
 			{#if firedHistory.length === 0}
-				<p class="text-xs opacity-40 italic p-4">No alerts have fired.</p>
+				<p class="text-xs opacity-40 italic p-4">{$uiText("ui.db1hub.no_alerts_have_fired" /* No alerts have fired. */, "No alerts have fired.")}</p>
 			{:else}
 				<table class="w-full text-xs">
 					<thead class="sticky top-0 bg-base-200 border-b border-base-300">
 						<tr>
-							<th class="text-left py-1.5 px-3 font-semibold opacity-60">Rule</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Value</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Severity</th>
-							<th class="text-left py-1.5 px-2 font-semibold opacity-60">Fired At</th>
+							<th class="text-left py-1.5 px-3 font-semibold opacity-60">{$uiText("ui.db1hub.rule" /* Rule */, "Rule")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.value" /* Value */, "Value")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.severity" /* Severity */, "Severity")}</th>
+							<th class="text-left py-1.5 px-2 font-semibold opacity-60">{$uiText("ui.db1hub.fired_at" /* Fired At */, "Fired At")}</th>
 							<th class="py-1.5 px-2 w-16"></th>
 						</tr>
 					</thead>
@@ -348,7 +349,7 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 							<tr class="border-b border-base-200 hover:bg-base-200/40 {alert.acked ? 'opacity-40' : ''}">
 								<td class="py-1.5 px-3 font-medium">
 									{alert.ruleName}
-									{#if !alert.acked}<span class="badge badge-error badge-xs ml-1">new</span>{/if}
+									{#if !alert.acked}<span class="badge badge-error badge-xs ml-1">{$uiText("ui.db1hub.new" /* new */, "new")}</span>{/if}
 								</td>
 								<td class="py-1.5 px-2 font-mono">
 									{fmtValue(alert.metric, alert.value)} {alert.metric.includes('pct') ? '(>{alert.threshold}%)' : ''}
@@ -359,9 +360,9 @@ PURPOSE: Phase 5 — Alert rule management. Create/edit/delete alert rules with 
 								<td class="py-1.5 px-2 opacity-60">{fmtTime(alert.firedAt)}</td>
 								<td class="py-1.5 px-2">
 									{#if !alert.acked}
-										<button class="btn btn-ghost btn-xs" onclick={() => ackAlert(alert.id)}>Ack</button>
+										<button class="btn btn-ghost btn-xs" onclick={() => ackAlert(alert.id)}>{$uiText("ui.db1hub.ack" /* Ack */, "Ack")}</button>
 									{:else}
-										<span class="opacity-30 text-[10px]">acked</span>
+										<span class="opacity-30 text-[10px]">{$uiText("ui.db1hub.acked" /* acked */, "acked")}</span>
 									{/if}
 								</td>
 							</tr>

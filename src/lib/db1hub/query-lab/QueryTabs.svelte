@@ -4,6 +4,7 @@ PURPOSE: Tab bar for multi-query editor — add, close, rename tabs.
          Used inside QueryLab above the SQL textarea.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { queryTabs, activeTabId, newTab, closeTab, renameTab, type QueryTab } from '../stores/query-tabs.store';
 
 	// 🔍 SEARCH: QueryTabs inline rename state
@@ -49,7 +50,7 @@ PURPOSE: Tab bar for multi-query editor — add, close, rename tabs.
 					bind:value={renameValue}
 					onblur={commitRename}
 					onkeydown={handleRenameKey}
-					aria-label="Rename tab"
+					aria-label={$uiText("ui.db1hub.rename_tab" /* Rename tab */, "Rename tab")}
 				/>
 			{:else}
 				<button
@@ -57,7 +58,7 @@ PURPOSE: Tab bar for multi-query editor — add, close, rename tabs.
 						{current === tab.id ? 'text-base-content' : 'text-base-content/50 hover:text-base-content/80'}"
 					onclick={() => activeTabId.set(tab.id)}
 					ondblclick={() => startRename(tab)}
-					title="Double-click to rename"
+					title={$uiText("ui.db1hub.double_click_to_rename" /* Double-click to rename */, "Double-click to rename")}
 				>
 					{tab.label}{tab.dirty ? ' ●' : ''}
 				</button>
@@ -68,8 +69,8 @@ PURPOSE: Tab bar for multi-query editor — add, close, rename tabs.
 				<button
 					class="btn btn-ghost w-4 h-4 min-h-0 p-0 text-xs opacity-0 group-hover:opacity-50 hover:!opacity-100 mr-1 flex-shrink-0"
 					onclick={(e) => { e.stopPropagation(); closeTab(tab.id); }}
-					title="Close tab"
-					aria-label="Close {tab.label}"
+					title={$uiText("tabbar.close_tab", "Close tab")}
+					aria-label={$uiText("ui.copy.close" /* Close {value1} */, "Close {value1}", { value1: (tab.label) })}
 				>×</button>
 			{/if}
 		</div>
@@ -79,8 +80,8 @@ PURPOSE: Tab bar for multi-query editor — add, close, rename tabs.
 	<button
 		class="px-3 py-1.5 text-xs opacity-40 hover:opacity-80 transition-opacity flex-shrink-0"
 		onclick={() => newTab()}
-		title="New query tab (max 12)"
-		aria-label="New tab"
+		title={$uiText("ui.db1hub.new_query_tab_max_12" /* New query tab (max 12) */, "New query tab (max 12)")}
+		aria-label={$uiText("ui.db1hub.new_tab" /* New tab */, "New tab")}
 	>+</button>
 
 	<div class="flex-1"></div>

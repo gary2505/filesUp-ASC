@@ -3,7 +3,7 @@ use crate::*;
 use casual_doc_io::{DetectionRequest, FormatSelection, ImportArtifact, builtin_registry};
 use casual_doc_model::{
     IdGenerator, NodeId as NativeId,
-    v1::{BlockNode, InlineNode, node_plain_text},
+    v1::{BlockNode, node_plain_text},
 };
 use casual_doc_transaction::RevisionLog;
 use std::collections::BTreeMap;
@@ -25,22 +25,33 @@ mod odt_import;
 #[path = "page-interaction.rs"]
 mod page_interaction;
 #[cfg(feature = "page-rendering")]
+#[path = "page-actions.rs"]
+mod page_actions;
+#[cfg(feature = "page-rendering")]
+#[path = "page-package.rs"]
+mod page_package;
+#[cfg(feature = "page-rendering")]
 #[path = "page-render.rs"]
 mod page_render;
 #[path = "source-package.rs"]
 mod source_package;
 #[path = "source-xml.rs"]
 mod source_xml;
+#[path = "smart-font.rs"]
+mod smart_font;
 
 pub(super) struct OriginalParagraph {
     id: NativeId,
     text: String,
     fingerprint: Vec<u8>,
     properties: Vec<u8>,
-    uniform_format: Option<Vec<u8>>,
 }
 
 pub(crate) struct OpenDocBackend {
+    #[cfg(feature = "page-rendering")]
+    gradients: page_render::gradient::Catalog,
+    #[cfg(feature = "page-rendering")]
+    snapshot_media: std::collections::BTreeSet<String>,
     artifact: ImportArtifact,
     format: OfficeFormat,
     source: Option<source_package::SourcePackage>,
@@ -57,8 +68,11 @@ pub(crate) struct OpenDocBackend {
     transaction_id: u128,
     options: EngineOptions,
     last_edit: Option<(std::time::Instant, Position, EditKind)>,
+    smart_font: smart_font::SmartFont,
     #[cfg(feature = "page-rendering")]
     viewer: Option<page_render::NativePageLayout>,
+    #[cfg(feature = "page-rendering")]
+    pages_state: page_package::PageState,
 }
 
 pub(crate) fn open(
@@ -66,6 +80,12 @@ pub(crate) fn open(
     name: &str,
     options: &EngineOptions,
 ) -> OfficeResult<Box<dyn DocumentBackend>> {
+    Ok(Box::new(load_document(bytes, name, options)?))
+}
+
+fn load_document(bytes: &[u8], name: &str, options: &EngineOptions) -> OfficeResult<OpenDocBackend> {
+    #[cfg(feature = "page-rendering")]
+    let mut snapshot_media = std::collections::BTreeSet::new();
     let legacy = bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
     let (artifact, source, format) = if legacy {
         #[cfg(feature = "legacy-doc")]
@@ -107,6 +127,13 @@ pub(crate) fn open(
             )
             .map_err(source_package::invalid)?;
         if let Some(projected) = projected {
+            #[cfg(feature = "page-rendering")]
+            for (_, media) in artifact.document.definitions().media.iter() {
+                let source = media.relationship_id.strip_prefix("./").unwrap_or(&media.relationship_id);
+                if projected.snapshots.contains(source) {
+                    snapshot_media.insert(media.part_name.clone());
+                }
+            }
             artifact.report.entries.extend(projected.findings);
             artifact.report.entries.sort_by(|left, right| {
                 left.feature
@@ -151,14 +178,13 @@ pub(crate) fn open(
             .collect()
     };
     let originals = paragraphs
-        .into_iter()
+        .iter()
         .map(|p| {
             Ok(OriginalParagraph {
                 id: p.id,
                 text: node_plain_text(&p.inlines),
                 fingerprint: encode(p)?,
                 properties: encode(&p.properties)?,
-                uniform_format: uniform_format(&p.inlines)?,
             })
         })
         .collect::<OfficeResult<Vec<_>>>()?;
@@ -169,11 +195,16 @@ pub(crate) fn open(
             "Imported document exceeds paragraph/text budget",
         ));
     }
-    let source_paragraphs = source
+    let mut source_paragraphs = source
         .as_ref()
         .map(|s| source_xml::inspect(s, format, options))
         .transpose()?
         .unwrap_or_default();
+    for (paragraph, source) in paragraphs.iter().zip(&mut source_paragraphs) {
+        if let Some(mapping) = &mut source.mapping {
+            mapping.bind_styles(&paragraph.inlines);
+        }
+    }
     let mut allocator = IdGenerator::new(0xf115_0ff1_ce02);
     allocator.reserve_through(
         artifact
@@ -186,6 +217,20 @@ pub(crate) fn open(
         .map(|(index, paragraph)| (paragraph.id, index))
         .collect();
     let mut backend = OpenDocBackend {
+        #[cfg(feature = "page-rendering")]
+        gradients: {
+            let mut paints = page_render::gradient::Catalog::default();
+            if format == OfficeFormat::Odt && let Some(package) = source.as_ref() {
+                for (key, bytes) in artifact.resources.as_map() {
+                    if key.ends_with(".svg") && !package.parts.contains_key(key) {
+                        paints.insert(key, bytes);
+                    }
+                }
+            }
+            paints
+        },
+        #[cfg(feature = "page-rendering")]
+        snapshot_media,
         original_structure: docx_text::structure(artifact.document.body())?,
         original_other_blocks: artifact
             .document
@@ -208,33 +253,36 @@ pub(crate) fn open(
         transaction_id: 0,
         options: options.clone(),
         last_edit: None,
+        smart_font: Default::default(),
         #[cfg(feature = "page-rendering")]
         viewer: None,
+        #[cfg(feature = "page-rendering")]
+        pages_state: Default::default(),
     };
     backend.sync_ids();
-    Ok(Box::new(backend))
+    Ok(backend)
 }
 
 pub(super) fn encode(value: &impl serde::Serialize) -> OfficeResult<Vec<u8>> {
     serde_json::to_vec(value).map_err(source_package::invalid)
 }
 
-pub(super) fn uniform_format(inlines: &[InlineNode]) -> OfficeResult<Option<Vec<u8>>> {
-    let mut first = None;
-    for inline in inlines {
-        let InlineNode::Run(run) = inline else {
-            return Ok(None);
-        };
-        let properties = encode(&run.properties)?;
-        if first.as_ref().is_some_and(|p| *p != properties) {
-            return Ok(None);
-        }
-        first = Some(properties);
-    }
-    Ok(first)
+fn compatibility_findings(artifact: &ImportArtifact) -> Vec<Finding> {
+    artifact.report.entries.iter()
+        .filter(|entry| !matches!(entry.model_outcome, casual_doc_io::ModelOutcome::Mapped))
+        .map(|entry| Finding {
+            code: entry.feature.clone(),
+            kind: FindingKind::Unsupported,
+            part: entry.location.part_name.clone(),
+            message: "Feature is retained in source where possible; native editing/preview may be partial".into(),
+        })
+        .collect()
 }
 
 impl DocumentBackend for OpenDocBackend {
+    fn selection_changed(&mut self, previous: Option<&Selection>, next: Option<&Selection>) {
+        self.smart_font.selection_changed(previous, next);
+    }
     fn format(&self) -> OfficeFormat {
         self.format
     }
@@ -264,11 +312,7 @@ impl DocumentBackend for OpenDocBackend {
             .collect()
     }
     fn findings(&self) -> Vec<Finding> {
-        let mut findings: Vec<_> = self.artifact.report.entries.iter().filter(|e|
-            !matches!(e.model_outcome, casual_doc_io::ModelOutcome::Mapped)).map(|entry| Finding {
-                code: entry.feature.clone(), kind: FindingKind::Unsupported, part: entry.location.part_name.clone(),
-                message: "Feature is retained in source where possible; native editing/preview may be partial".into(),
-            }).collect();
+        let mut findings: Vec<_> = compatibility_findings(&self.artifact);
         if self.format == OfficeFormat::Doc {
             findings.push(Finding::new("doc-text-projection", FindingKind::Unsupported,
             "DOC preview/editing currently projects text only; original-format edited save requires semantic Save As with loss authorization"));
@@ -298,17 +342,23 @@ impl DocumentBackend for OpenDocBackend {
         }
     }
     fn history(&self) -> (bool, bool) {
-        (
-            self.history.undo_target().is_some(),
-            self.history.redo_target().is_some(),
-        )
+        let native = (self.history.undo_target().is_some(), self.history.redo_target().is_some());
+        #[cfg(feature = "page-rendering")]
+        return (native.0 || !self.pages_state.undo.is_empty(), native.1 || !self.pages_state.redo.is_empty());
+        #[cfg(not(feature = "page-rendering"))]
+        native
     }
     fn apply(
         &mut self,
         command: &EditCommand,
         selection: Option<&Selection>,
     ) -> OfficeResult<BackendChange> {
-        self.apply_command(command, selection)
+        #[cfg(feature = "page-rendering")]
+        if let Some(result) = self.page_command(command) { return result; }
+        let change = self.apply_command(command, selection)?;
+        #[cfg(feature = "page-rendering")]
+        self.pages_state.after_edit(command);
+        Ok(change)
     }
     fn export(&self, format: OfficeFormat, policy: SavePolicy) -> OfficeResult<BackendExport> {
         self.export_document(format, policy)
@@ -320,6 +370,10 @@ impl DocumentBackend for OpenDocBackend {
         selection: Option<&Selection>,
     ) -> OfficeResult<SurfaceState> {
         self.interact(request, selection)
+    }
+    #[cfg(feature = "page-rendering")]
+    fn split_pages(&mut self, page: usize) -> OfficeResult<[Vec<u8>; 2]> {
+        self.split_odt(page)
     }
     #[cfg(feature = "page-rendering")]
     fn pages(&mut self) -> OfficeResult<Vec<PageInfo>> {

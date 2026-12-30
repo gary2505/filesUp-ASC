@@ -1,5 +1,7 @@
 <!-- P1 Version: Click-to-open kebab menu only, no auto-expand -->
 <script lang="ts">
+	import { rowToolbarButtons as overflowButtons } from '$lib/folderTree/parts/row-toolbar-buttons';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import InlineThumb from './InlineThumb.svelte';
 	import { tick, onDestroy } from 'svelte';
 	import {
@@ -82,13 +84,6 @@
 
 	type ToolbarAction = InlineToolbarAction;
 
-	const overflowButtons: Array<{ action: ToolbarAction; icon: string; label: string }> = [
-		{ action: 'copy', icon: '📋', label: 'Copy' },
-		{ action: 'cut', icon: '✂️', label: 'Cut' },
-		{ action: 'rename', icon: '✏️', label: 'Rename' },
-		{ action: 'delete', icon: '🗑️', label: 'Delete' },
-		{ action: 'bookmark', icon: '⭐', label: 'Add to Bookmarks' }
-	];
 
 	function handleClick(event: MouseEvent) {
 		if (editing) return;
@@ -284,21 +279,22 @@
 					onclick={(e) => { e.stopPropagation(); toggleMenu(e); }}
 					aria-haspopup="true"
 					aria-expanded={menuOpen}
-					title="More actions"
-					aria-label="More actions"
+					title={$uiText("ui.common.more_actions", "More actions")}
+					aria-label={$uiText("ui.common.more_actions", "More actions")}
 				>
 					⋮
 				</button>
 				{#if menuOpen}
 					<div class="row-mini-toolbar" role="menu">
 						{#each overflowButtons as item (item.action)}
+							{@const actionLabel = $uiText(item.labelKey, item.label)}
 							<button
 								type="button"
 								class="row-mini-toolbar-btn"
 								class:danger={item.action === 'delete'}
 								onclick={(e) => { e.stopPropagation(); handleOverflowAction(item.action); }}
-								title={item.label}
-								aria-label={item.label}
+								title={actionLabel}
+								aria-label={actionLabel}
 								role="menuitem"
 							>
 								{item.icon}

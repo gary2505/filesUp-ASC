@@ -12,6 +12,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController, ObjectSelectHaloStyle } from './drawing-controller.svelte';
 	import type { DimensionMeasureFrom, DrawingItem, StrokeAlign } from './drawing-model';
 	import { getItemBounds } from './drawing-selection';
@@ -271,74 +272,74 @@ CRITICAL:
 		tooltip: string;
 		requiresObjects?: boolean;
 	};
-	const ERASER_PRIMARY_MODES: EraserPrimaryMode[] = [
+	const ERASER_PRIMARY_MODES: EraserPrimaryMode[] = $derived([
 		{
 			id: 'smart',
-			label: 'Smart',
-			tooltip: 'Smart Eraser (E). Click an object to remove it. Drag on background pixels to erase. Hold Alt to force Object. Hold Shift to force Background.'
+			label: $uiText("ui.p3.smart" /* Smart */, "Smart"),
+			tooltip: $uiText("ui.copy.smart_eraser_e_click_an_object_to_remove_it_drag_2" /* Smart Eraser (E). Click an object to remove it. Drag on background pixels to erase. Hold Alt to force Object. Hold Shift to force Background. */, "Smart Eraser (E). Click an object to remove it. Drag on background pixels to erase. Hold Alt to force Object. Hold Shift to force Background.")
 		},
 		{
 			id: 'object',
-			label: 'Object',
+			label: $uiText("ui.p3.object" /* Object */, "Object"),
 			requiresObjects: true,
-			tooltip: 'Object Eraser. Removes the whole object under the cursor. Use Hit Size to control pick range.'
+			tooltip: $uiText("ui.copy.object_eraser_removes_the_whole_object_under_the_cursor_use" /* Object Eraser. Removes the whole object under the cursor. Use Hit Size to control pick range. */, "Object Eraser. Removes the whole object under the cursor. Use Hit Size to control pick range.")
 		},
 		{
 			id: 'background',
-			label: 'BG',
-			tooltip: 'Background Eraser. Erases image or background pixels only. Does not remove whole objects.'
+			label: $uiText("ui.copy.bg" /* BG */, "BG"),
+			tooltip: $uiText("ui.copy.background_eraser_erases_image_or_background_pixels_only_does_not" /* Background Eraser. Erases image or background pixels only. Does not remove whole objects. */, "Background Eraser. Erases image or background pixels only. Does not remove whole objects.")
 		},
 		{
 			id: 'magic',
-			label: 'Magic',
-			tooltip: 'Magic Eraser. Removes pixels by color match. Use Connected for touching areas only, or Similar for matching areas anywhere.'
+			label: $uiText("ui.copy.magic" /* Magic */, "Magic"),
+			tooltip: $uiText("ui.copy.magic_eraser_removes_pixels_by_color_match_use_connected_for" /* Magic Eraser. Removes pixels by color match. Use Connected for touching areas only, or Similar for matching areas anywhere. */, "Magic Eraser. Removes pixels by color match. Use Connected for touching areas only, or Similar for matching areas anywhere.")
 		},
 		{
 			id: 'segment',
-			label: 'Segment',
+			label: $uiText("ui.copy.segment" /* Segment */, "Segment"),
 			requiresObjects: true,
-			tooltip: 'Segment Eraser (Shift+E). Removes one path edge or stroke segment without deleting the whole shape.'
+			tooltip: $uiText("ui.copy.segment_eraser_shift_e_removes_one_path_edge_or_stroke" /* Segment Eraser (Shift+E). Removes one path edge or stroke segment without deleting the whole shape. */, "Segment Eraser (Shift+E). Removes one path edge or stroke segment without deleting the whole shape.")
 		},
 		{
 			id: 'point',
-			label: 'Point',
+			label: $uiText("ui.copy.point" /* Point */, "Point"),
 			requiresObjects: true,
-			tooltip: 'Point Eraser (Shift+Alt+E). Removes one node from a path or polygon and rebuilds the shape.'
+			tooltip: $uiText("ui.copy.point_eraser_shift_alt_e_removes_one_node_from_a" /* Point Eraser (Shift+Alt+E). Removes one node from a path or polygon and rebuilds the shape. */, "Point Eraser (Shift+Alt+E). Removes one node from a path or polygon and rebuilds the shape.")
 		}
-	];
-	const ERASER_TARGET_OPTIONS: { id: EraserTargetId; label: string }[] = [
-		{ id: 'auto', label: 'Auto' },
-		{ id: 'object', label: 'Object' },
-		{ id: 'pixels', label: 'BG' }
-	];
-	const ERASER_SEGMENT_AFFECTED_OPTIONS: { id: EraserSegmentAffectedTarget; label: string; requiresPolygon?: boolean }[] = [
-		{ id: 'path', label: 'Path' },
-		{ id: 'stroke', label: 'Stroke' },
-		{ id: 'polygon-edge', label: 'Polygon Edge', requiresPolygon: true }
-	];
-	const ERASER_TOOLTIP_TARGET = 'Auto follows Smart behavior. Object deletes whole objects. BG erases pixels only.';
-	const ERASER_TOOLTIP_HIT_SIZE = 'Controls how close the cursor must be to pick an object, segment, or point.';
-	const ERASER_TOOLTIP_HARDNESS = 'Brush edge softness. Lower is softer. Higher is sharper.';
-	const ERASER_TOOLTIP_OPACITY = 'Controls erase strength on pixel-based modes.';
-	const ERASER_TOOLTIP_KEEP_FILL = 'Keeps the fill after cutting a segment when possible.';
-	const ERASER_TOOLTIP_AUTO_CLOSE = 'Auto Close Shape after a segment cut when endpoints can be rejoined.';
-	const ERASER_TOOLTIP_PREVIEW = 'Shows the affected segment or point before applying erase.';
-	const ERASER_TOOLTIP_MORE = 'Shows advanced geometry options.';
-	const ERASER_TOOLTIP_AFFECTED = 'Limits segment erase to Path, Stroke, or Polygon Edge.';
-	const ERASER_TOOLTIP_SNAP_NODE = 'Snap to nearby node for cleaner geometric cuts.';
-	const ERASER_TOOLTIP_RECONNECT = 'Reconnect neighboring points after deleting a node when possible.';
-	const ERASER_TOOLTIP_KEEP_CLOSED = 'Keep the shape closed after point deletion when possible.';
-	const ERASER_TOOLTIP_POINT_TYPE = 'Limit point erase to Corner, Smooth, or Any node type.';
-	const ERASER_TOOLTIP_BG = 'Background pixels only.';
+	]);
+	const ERASER_TARGET_OPTIONS: { id: EraserTargetId; label: string }[] = $derived([
+		{ id: 'auto', label: $uiText("ui.copy.auto" /* Auto */, "Auto") },
+		{ id: 'object', label: $uiText("ui.p3.object" /* Object */, "Object") },
+		{ id: 'pixels', label: $uiText("ui.copy.bg" /* BG */, "BG") }
+	]);
+	const ERASER_SEGMENT_AFFECTED_OPTIONS: { id: EraserSegmentAffectedTarget; label: string; requiresPolygon?: boolean }[] = $derived([
+		{ id: 'path', label: $uiText("ui.copy.path" /* Path */, "Path") },
+		{ id: 'stroke', label: $uiText("ui.pdf_js_v2.stroke" /* Stroke */, "Stroke") },
+		{ id: 'polygon-edge', label: $uiText("ui.copy.polygon_edge" /* Polygon Edge */, "Polygon Edge"), requiresPolygon: true }
+	]);
+	const ERASER_TOOLTIP_TARGET = $derived($uiText("ui.copy.auto_follows_smart_behavior_object_deletes_whole_objects_bg_erases" /* Auto follows Smart behavior. Object deletes whole objects. BG erases pixels only. */, "Auto follows Smart behavior. Object deletes whole objects. BG erases pixels only."));
+	const ERASER_TOOLTIP_HIT_SIZE = $derived($uiText("ui.copy.controls_how_close_the_cursor_must_be_to_pick_an" /* Controls how close the cursor must be to pick an object, segment, or point. */, "Controls how close the cursor must be to pick an object, segment, or point."));
+	const ERASER_TOOLTIP_HARDNESS = $derived($uiText("ui.copy.brush_edge_softness_lower_is_softer_higher_is_sharper" /* Brush edge softness. Lower is softer. Higher is sharper. */, "Brush edge softness. Lower is softer. Higher is sharper."));
+	const ERASER_TOOLTIP_OPACITY = $derived($uiText("ui.copy.controls_erase_strength_on_pixel_based_modes" /* Controls erase strength on pixel-based modes. */, "Controls erase strength on pixel-based modes."));
+	const ERASER_TOOLTIP_KEEP_FILL = $derived($uiText("ui.copy.keeps_the_fill_after_cutting_a_segment_when_possible" /* Keeps the fill after cutting a segment when possible. */, "Keeps the fill after cutting a segment when possible."));
+	const ERASER_TOOLTIP_AUTO_CLOSE = $derived($uiText("ui.copy.auto_close_shape_after_a_segment_cut_when_endpoints_can" /* Auto Close Shape after a segment cut when endpoints can be rejoined. */, "Auto Close Shape after a segment cut when endpoints can be rejoined."));
+	const ERASER_TOOLTIP_PREVIEW = $derived($uiText("ui.copy.shows_the_affected_segment_or_point_before_applying_erase" /* Shows the affected segment or point before applying erase. */, "Shows the affected segment or point before applying erase."));
+	const ERASER_TOOLTIP_MORE = $derived($uiText("ui.copy.shows_advanced_geometry_options" /* Shows advanced geometry options. */, "Shows advanced geometry options."));
+	const ERASER_TOOLTIP_AFFECTED = $derived($uiText("ui.copy.limits_segment_erase_to_path_stroke_or_polygon_edge" /* Limits segment erase to Path, Stroke, or Polygon Edge. */, "Limits segment erase to Path, Stroke, or Polygon Edge."));
+	const ERASER_TOOLTIP_SNAP_NODE = $derived($uiText("ui.copy.snap_to_nearby_node_for_cleaner_geometric_cuts" /* Snap to nearby node for cleaner geometric cuts. */, "Snap to nearby node for cleaner geometric cuts."));
+	const ERASER_TOOLTIP_RECONNECT = $derived($uiText("ui.copy.reconnect_neighboring_points_after_deleting_a_node_when_possible" /* Reconnect neighboring points after deleting a node when possible. */, "Reconnect neighboring points after deleting a node when possible."));
+	const ERASER_TOOLTIP_KEEP_CLOSED = $derived($uiText("ui.copy.keep_the_shape_closed_after_point_deletion_when_possible" /* Keep the shape closed after point deletion when possible. */, "Keep the shape closed after point deletion when possible."));
+	const ERASER_TOOLTIP_POINT_TYPE = $derived($uiText("ui.copy.limit_point_erase_to_corner_smooth_or_any_node_type" /* Limit point erase to Corner, Smooth, or Any node type. */, "Limit point erase to Corner, Smooth, or Any node type."));
+	const ERASER_TOOLTIP_BG = $derived($uiText("ui.copy.background_pixels_only" /* Background pixels only. */, "Background pixels only."));
 	// 🔍 SEARCH: "tooltip width compact" | "tooltip multiline wrap" - compact multi-line helper text for Magic Eraser property labels
 	// CRITICAL for next agent:
 	// 1) Keep these tooltip strings short + line-broken because tooltip width is intentionally narrow.
 	// 2) Keep labels on data-tip + tooltip classes (native title tooltips cannot wrap).
 	// 3) do-not-break rule: if copy changes, preserve 2-3 line readability and compact width behavior.
-	const ERASER_MAGIC_TOOLTIP_MODE = 'Connected = touching areas only.\nSimilar = matching areas anywhere.';
-	const ERASER_MAGIC_TOOLTIP_TOL = 'Color match tolerance.\nLower is stricter.\nHigher is broader.';
-	const ERASER_MAGIC_TOOLTIP_AA = 'Anti-alias selection edges\nto reduce jagged pixels.';
-	const ERASER_MAGIC_TOOLTIP_SAMPLE = 'Sample visible layers for color matching.\nOff = current layer only.';
+	const ERASER_MAGIC_TOOLTIP_MODE = $derived($uiText("ui.copy.connected_touching_areas_only_similar_matching_areas_anywhere" /* Connected = touching areas only. Similar = matching areas anywhere. */, "Connected = touching areas only.\nSimilar = matching areas anywhere."));
+	const ERASER_MAGIC_TOOLTIP_TOL = $derived($uiText("ui.copy.color_match_tolerance_lower_is_stricter_higher_is_broader" /* Color match tolerance. Lower is stricter. Higher is broader. */, "Color match tolerance.\nLower is stricter.\nHigher is broader."));
+	const ERASER_MAGIC_TOOLTIP_AA = $derived($uiText("ui.copy.anti_alias_selection_edges_to_reduce_jagged_pixels" /* Anti-alias selection edges to reduce jagged pixels. */, "Anti-alias selection edges\nto reduce jagged pixels."));
+	const ERASER_MAGIC_TOOLTIP_SAMPLE = $derived($uiText("ui.copy.sample_visible_layers_for_color_matching_off_current_layer_only" /* Sample visible layers for color matching. Off = current layer only. */, "Sample visible layers for color matching.\nOff = current layer only."));
 	let eraserMoreOpen = $state(false);
 
 	function hasPolygonItems(items: DrawingItem[]): boolean {
@@ -407,13 +408,13 @@ CRITICAL:
 	const showEraserLookSection = $derived(!isSegmentEraser && !isPointEraser);
 
 	type ShapeSubtoolId = 'rect' | 'rounded-rect' | 'ellipse' | 'polygon' | 'wall';
-	const SHAPE_SUBTOOL_OPTIONS: { id: ShapeSubtoolId; label: string }[] = [
-		{ id: 'rect',         label: 'Rectangle' },
-		{ id: 'rounded-rect', label: 'Rounded Rectangle' },
-		{ id: 'ellipse',      label: 'Ellipse' },
-		{ id: 'polygon',      label: 'Polygon' },
-		{ id: 'wall',         label: 'Wall' },
-	];
+	const SHAPE_SUBTOOL_OPTIONS: { id: ShapeSubtoolId; label: string }[] = $derived([
+		{ id: 'rect',         label: $uiText("ui.p3.rectangle" /* Rectangle */, "Rectangle") },
+		{ id: 'rounded-rect', label: $uiText("ui.copy.rounded_rectangle" /* Rounded Rectangle */, "Rounded Rectangle") },
+		{ id: 'ellipse',      label: $uiText("ui.p3.ellipse" /* Ellipse */, "Ellipse") },
+		{ id: 'polygon',      label: $uiText("ui.p3.polygon" /* Polygon */, "Polygon") },
+		{ id: 'wall',         label: $uiText("ui.copy.wall" /* Wall */, "Wall") },
+	]);
 
 	type LineStyle = 'solid' | 'dashed' | 'dash-dot' | 'dotted' | 'center' | 'phantom' | 'hidden' | 'break' | 'revision';
 		type GuideLineStyle = 'solid' | 'dashed' | 'dash-dot' | 'dotted' | 'center' | 'phantom';
@@ -444,37 +445,37 @@ CRITICAL:
 		label: string;
 		builtIn: boolean;
 	};
-	const LINE_STYLES: { id: LineStyle; label: string; dash: string }[] = [
-		{ id: 'solid',    label: 'Solid',    dash: '────────────' },
-		{ id: 'dashed',   label: 'Dashed',   dash: '— — — — —' },
-		{ id: 'dash-dot', label: 'Dash-Dot', dash: '— · — · —' },
-		{ id: 'dotted',   label: 'Dotted',   dash: '· · · · · · ·' },
-		{ id: 'center',   label: 'Center',   dash: '── · ── · ──' },
-		{ id: 'phantom',  label: 'Phantom',  dash: '── · · ── · ·' },
-		{ id: 'hidden',   label: 'Hidden',   dash: '– – – – – – –' },
-		{ id: 'break',    label: 'Break',    dash: '──   ──   ──' },
-		{ id: 'revision', label: 'Revision', dash: '﹏﹏﹏﹏﹏' }
-	];
+	const LINE_STYLES: { id: LineStyle; label: string; dash: string }[] = $derived([
+		{ id: 'solid',    label: $uiText("ui.p3.solid" /* Solid */, "Solid"),    dash: '────────────' },
+		{ id: 'dashed',   label: $uiText("ui.p3.dashed" /* Dashed */, "Dashed"),   dash: '— — — — —' },
+		{ id: 'dash-dot', label: $uiText("ui.copy.dash_dot" /* Dash-Dot */, "Dash-Dot"), dash: '— · — · —' },
+		{ id: 'dotted',   label: $uiText("ui.copy.dotted" /* Dotted */, "Dotted"),   dash: '· · · · · · ·' },
+		{ id: 'center',   label: $uiText("ui.settings.field.toolbarPosition.option.center" /* Center */, "Center"),   dash: '── · ── · ──' },
+		{ id: 'phantom',  label: $uiText("ui.copy.phantom" /* Phantom */, "Phantom"),  dash: '── · · ── · ·' },
+		{ id: 'hidden',   label: $uiText("ui.foldertree.hidden" /* Hidden */, "Hidden"),   dash: '– – – – – – –' },
+		{ id: 'break',    label: $uiText("ui.copy.break" /* Break */, "Break"),    dash: '──   ──   ──' },
+		{ id: 'revision', label: $uiText("ui.copy.revision" /* Revision */, "Revision"), dash: '﹏﹏﹏﹏﹏' }
+	]);
 	const GUIDE_LINE_STYLE_IDS: GuideLineStyle[] = ['solid', 'dashed', 'dash-dot', 'dotted', 'center', 'phantom'];
-	const GUIDE_LINE_STYLES = LINE_STYLES.filter((style): style is { id: GuideLineStyle; label: string; dash: string } => GUIDE_LINE_STYLE_IDS.includes(style.id as GuideLineStyle));
+	const GUIDE_LINE_STYLES = $derived(LINE_STYLES.filter((style): style is { id: GuideLineStyle; label: string; dash: string } => GUIDE_LINE_STYLE_IDS.includes(style.id as GuideLineStyle)));
 	const SHADOW_CELLS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
-	const POLYGON_SIDE_PRESETS = [
-		{ value: 3, label: '3 - Triangle' },
-		{ value: 4, label: '4 - Diamond' },
-		{ value: 5, label: '5 - Pentagom (lay on side)' },
-		{ value: 6, label: '6 - Hexagon' },
-		{ value: 7, label: '7 - Heptagon' },
-		{ value: 8, label: '8 - Octagon (lay on side)' },
-		{ value: 9, label: '9 - Nonagon' },
-		{ value: 10, label: '10 - Star' },
-		{ value: 11, label: '11 - Hendecagon' },
-		{ value: 12, label: '12 - Hexagram' }
-	] as const;
-	const STROKE_ALIGN_OPTIONS: Array<{ id: StrokeAlign; label: string }> = [
-		{ id: 'center', label: 'Center' },
-		{ id: 'inside', label: 'Inside' },
-		{ id: 'outside', label: 'Outside' }
-	];
+	const POLYGON_SIDE_PRESETS = $derived([
+		{ value: 3, label: $uiText("ui.copy.3_triangle" /* 3 - Triangle */, "3 - Triangle") },
+		{ value: 4, label: $uiText("ui.copy.4_diamond" /* 4 - Diamond */, "4 - Diamond") },
+		{ value: 5, label: $uiText("ui.copy.5_pentagom_lay_on_side" /* 5 - Pentagom (lay on side) */, "5 - Pentagom (lay on side)") },
+		{ value: 6, label: $uiText("ui.copy.6_hexagon" /* 6 - Hexagon */, "6 - Hexagon") },
+		{ value: 7, label: $uiText("ui.copy.7_heptagon" /* 7 - Heptagon */, "7 - Heptagon") },
+		{ value: 8, label: $uiText("ui.copy.8_octagon_lay_on_side" /* 8 - Octagon (lay on side) */, "8 - Octagon (lay on side)") },
+		{ value: 9, label: $uiText("ui.copy.9_nonagon" /* 9 - Nonagon */, "9 - Nonagon") },
+		{ value: 10, label: $uiText("ui.copy.10_star" /* 10 - Star */, "10 - Star") },
+		{ value: 11, label: $uiText("ui.copy.11_hendecagon" /* 11 - Hendecagon */, "11 - Hendecagon") },
+		{ value: 12, label: $uiText("ui.copy.12_hexagram" /* 12 - Hexagram */, "12 - Hexagram") }
+	] as const);
+	const STROKE_ALIGN_OPTIONS: Array<{ id: StrokeAlign; label: string }> = $derived([
+		{ id: 'center', label: $uiText("ui.settings.field.toolbarPosition.option.center" /* Center */, "Center") },
+		{ id: 'inside', label: $uiText("ui.copy.inside" /* Inside */, "Inside") },
+		{ id: 'outside', label: $uiText("ui.copy.outside" /* Outside */, "Outside") }
+	]);
 	const DEFAULT_SHAPE_TEMPLATES: Record<ShapeSubtoolId, BuiltInShapeTemplate> = {
 		rect: {
 			strokeColor: '#3b82f6', fillColor: '#00000000', fillEnabled: false, strokeWidth: 2, strokeAlign: 'center', opacity: 1,
@@ -1319,11 +1320,13 @@ CRITICAL:
 	}
 
 	function measurePresetLabel(mode: MeasureSubtoolId): string {
-		return getMeasureSubtool(mode).label;
+		const entry = getMeasureSubtool(mode);
+		return $uiText(entry.labelKey, entry.label);
 	}
 
 	function measurePresetTooltip(mode: MeasureSubtoolId): string {
-		return getMeasureSubtool(mode).tooltip;
+		const entry = getMeasureSubtool(mode);
+		return $uiText(entry.tooltipKey, entry.tooltip);
 	}
 
 	function applyMeasurePreset(mode: MeasureSubtoolId): void {
@@ -2386,14 +2389,14 @@ CRITICAL:
 	onpointerup={onPopupPointerUp}
 	onfocusin={onPopupInputFocusIn}
 	role="dialog"
-	aria-label="Quick Styles popup"
+	aria-label={$uiText("ui.p3.quick_styles_popup" /* Quick Styles popup */, "Quick Styles popup")}
 	tabindex="0"
 >
 	<div class="px-3 py-2 border-b border-base-300/70 flex items-center justify-between">
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="draw-style-popup-grip flex items-center justify-between w-full cursor-grab active:cursor-grabbing" onpointerdown={onGripPointerDown}>
 			{#if templateEditMode}
-				<div class="text-sm font-semibold text-base-content/85">Edit</div>
+				<div class="text-sm font-semibold text-base-content/85">{$uiText("menu.edit", "Edit")}</div>
 			{:else}
 				<!-- 🔍 SEARCH: "inspector tab visibility" | "inspector tab css" | "lib tab" - keep Style/Lib/Tree header tabs visually aligned with the main tab system -->
 				<!-- CRITICAL for next agent: -->
@@ -2404,40 +2407,40 @@ CRITICAL:
 					<button
 						class={`tab-btn fu-tab-btn ${activeHeaderTab === 'style' ? 'fu-tab-btn-active' : 'fu-tab-btn-inactive'}`}
 						type="button"
-						aria-label={isSelectTool ? 'Object Select tab' : 'Style tab'}
+						aria-label={isSelectTool ? $uiText("ui.copy.object_select_tab" /* Object Select tab */, "Object Select tab") : $uiText("ui.p3.style_tab" /* Style tab */, "Style tab")}
 						onclick={() => { activeHeaderTab = 'style'; }}
 					>
-						{isSelectTool ? 'Object Select' : 'Style'}
+						{isSelectTool ? $uiText("ui.p3.object_select" /* Object Select */, "Object Select") : $uiText("ui.common.style" /* Style */, "Style")}
 					</button>
 					{#if showLibraryTabInHeader && !isTextTool}
 						<button
 							class={`tab-btn fu-tab-btn ${activeHeaderTab === 'lib' ? 'fu-tab-btn-active' : 'fu-tab-btn-inactive'}`}
 							type="button"
-							aria-label="Lib tab"
+							aria-label={$uiText("ui.p3.lib_tab" /* Lib tab */, "Lib tab")}
 							onclick={() => { activeHeaderTab = 'lib'; }}
 						>
-							Lib
+							{$uiText("ui.p3.lib" /* Lib */, "Lib")}
 						</button>
 					{/if}
 					{#if showStructureTabInHeader}
 						<button
 							class="tab-btn fu-tab-btn fu-tab-btn-inactive"
 							type="button"
-							aria-label="Tree tab"
+							aria-label={$uiText("ui.p3.tree_tab" /* Tree tab */, "Tree tab")}
 							onclick={() => onOpenStructureTab?.()}
 						>
-							Tree
+							{$uiText("ui.p3.tree" /* Tree */, "Tree")}
 						</button>
 					{/if}
 				</div>
 			{/if}
 			<div class="flex items-center gap-1">
 				{#if templateEditMode}
-					<button class="btn btn-info btn-xs h-6 min-h-6 px-2 rounded-[4px]" aria-label="Apply template edit" onclick={applyTemplateEdit} onpointerdown={(e) => e.stopPropagation()}>
-						Apply
+					<button class="btn btn-info btn-xs h-6 min-h-6 px-2 rounded-[4px]" aria-label={$uiText("ui.p3.apply_template_edit" /* Apply template edit */, "Apply template edit")} onclick={applyTemplateEdit} onpointerdown={(e) => e.stopPropagation()}>
+						{$uiText("gs.recent.customApply", "Apply")}
 					</button>
 				{/if}
-					<button class="btn btn-ghost btn-xs p-0 min-h-6 h-6 w-6 rounded-[4px]" title={templateEditMode ? 'Exit edit mode' : 'Close popup'} aria-label={templateEditMode ? 'Exit edit mode' : 'Close popup'} onclick={() => { if (templateEditMode) cancelTemplateEdit(); else visible = false; }} onpointerdown={(e) => e.stopPropagation()}>
+					<button class="btn btn-ghost btn-xs p-0 min-h-6 h-6 w-6 rounded-[4px]" title={templateEditMode ? $uiText("ui.copy.exit_edit_mode" /* Exit edit mode */, "Exit edit mode") : $uiText("ui.copy.close_popup" /* Close popup */, "Close popup")} aria-label={templateEditMode ? $uiText("ui.copy.exit_edit_mode" /* Exit edit mode */, "Exit edit mode") : $uiText("ui.copy.close_popup" /* Close popup */, "Close popup")} onclick={() => { if (templateEditMode) cancelTemplateEdit(); else visible = false; }} onpointerdown={(e) => e.stopPropagation()}>
 			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<line x1="18" y1="6" x2="6" y2="18" />
 				<line x1="6" y1="6" x2="18" y2="18" />
@@ -2454,9 +2457,9 @@ CRITICAL:
 			{#if hasLibraryTabContent}
 			{#if placingDrawingLibraryAsset}
 				<div class="rounded-[4px] border border-primary/30 bg-primary/10 px-2 py-1.5 text-[10px] text-primary flex items-center justify-between gap-2">
-					<div class="truncate">Placing {getLibraryAssetPreviewTitle(placingDrawingLibraryAsset)} · {placingDrawingLibraryAsset.placement.mode === 'edge-attach' ? 'click edge to insert' : 'click to insert'}{controller.drawingLibraryPlacementSession?.previewSize.width?.display ? ` · W${controller.drawingLibraryPlacementSession.previewSize.width.display}` : ''}{controller.drawingLibraryPlacementSession?.previewSize.height?.display ? ` · H${controller.drawingLibraryPlacementSession.previewSize.height.display}` : ''}</div>
+					<div class="truncate">Placing {getLibraryAssetPreviewTitle(placingDrawingLibraryAsset)} · {placingDrawingLibraryAsset.placement.mode === 'edge-attach' ? $uiText("ui.copy.click_edge_to_insert" /* click edge to insert */, "click edge to insert") : $uiText("ui.copy.click_to_insert" /* click to insert */, "click to insert")}{controller.drawingLibraryPlacementSession?.previewSize.width?.display ? ` · W${controller.drawingLibraryPlacementSession.previewSize.width.display}` : ''}{controller.drawingLibraryPlacementSession?.previewSize.height?.display ? ` · H${controller.drawingLibraryPlacementSession.previewSize.height.display}` : ''}</div>
 					<button type="button" class="btn btn-ghost btn-xs min-h-5 h-5 px-1.5" onclick={() => controller.cancelDrawingLibraryAssetPlacement()}>
-						Esc
+						{$uiText("ui.p3.esc" /* Esc */, "Esc")}
 					</button>
 				</div>
 				{#if placingDrawingLibraryAsset.placement.allowDimensionOverride && controller.drawingLibraryPlacementSession}
@@ -2499,7 +2502,7 @@ CRITICAL:
 						class="w-full h-7 px-2 rounded-[4px] border border-base-300 bg-base-100 hover:bg-base-200 text-[11px] font-medium text-left"
 						onclick={saveCurrentSelectionAsLibraryAsset}
 					>
-						Save selection as ...
+						{$uiText("ui.p3.save_selection_as" /* Save selection as ... */, "Save selection as ...")}
 					</button>
 					<div class="grid grid-cols-2 gap-1.5">
 						<button
@@ -2507,14 +2510,14 @@ CRITICAL:
 							class="h-6 px-2 rounded-[4px] border border-base-300 bg-base-100 hover:bg-base-200 text-[10px] font-medium"
 							onclick={saveCurrentSelectionAsDoorAsset}
 						>
-							Save as door
+							{$uiText("ui.p3.save_as_door" /* Save as door */, "Save as door")}
 						</button>
 						<button
 							type="button"
 							class="h-6 px-2 rounded-[4px] border border-base-300 bg-base-100 hover:bg-base-200 text-[10px] font-medium"
 							onclick={saveCurrentSelectionAsWindowAsset}
 						>
-							Save as window
+							{$uiText("ui.p3.save_as_window" /* Save as window */, "Save as window")}
 						</button>
 					</div>
 				</div>
@@ -2523,11 +2526,11 @@ CRITICAL:
 				<div class="space-y-1">
 					<div class="flex items-center justify-between gap-2">
 						<div class="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-70 truncate">{library.name}</div>
-						<button type="button" class="btn btn-ghost btn-xs min-h-5 h-5 px-1.5" onclick={() => toggleDrawingLibraryActive(library.id, false)}>Hide</button>
+						<button type="button" class="btn btn-ghost btn-xs min-h-5 h-5 px-1.5" onclick={() => toggleDrawingLibraryActive(library.id, false)}>{$uiText("ui.p3.hide" /* Hide */, "Hide")}</button>
 					</div>
 					{#if library.items.length === 0}
 						<div class="h-10 rounded-[4px] border border-base-300 bg-base-100 flex items-center justify-center text-[10px] text-base-content/55">
-							No assets yet
+							{$uiText("ui.p3.no_assets_yet" /* No assets yet */, "No assets yet")}
 						</div>
 					{:else}
 						<div class="grid grid-cols-4 gap-1.5">
@@ -2551,7 +2554,7 @@ CRITICAL:
 			{/each}
 			{#if inactiveDrawingLibraries.length > 0}
 				<div class="space-y-1">
-					<div class="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-60">{inactiveDrawingLibraries.length === 1 ? 'Inactive library' : 'Inactive libraries'}</div>
+					<div class="text-[10px] font-semibold uppercase tracking-[0.08em] opacity-60">{inactiveDrawingLibraries.length === 1 ? $uiText("ui.copy.inactive_library" /* Inactive library */, "Inactive library") : $uiText("ui.copy.inactive_libraries" /* Inactive libraries */, "Inactive libraries")}</div>
 					<div class="flex flex-wrap gap-1">
 						{#each inactiveDrawingLibraries as library (library.id)}
 							<button
@@ -2567,7 +2570,7 @@ CRITICAL:
 			{/if}
 			{:else}
 				<div class="h-12 rounded-[4px] border border-base-300 bg-base-100 flex items-center justify-center text-[11px] text-base-content/70">
-					No libraries yet
+					{$uiText("ui.p3.no_libraries_yet" /* No libraries yet */, "No libraries yet")}
 				</div>
 			{/if}
 		</div>
@@ -2583,7 +2586,7 @@ CRITICAL:
 	<div class="px-3 pt-2 pb-3">
 		{#if favoritePresetEntries.length === 0}
 			<div class="h-12 rounded-[4px] border border-base-300 bg-base-100 flex items-center justify-center text-[11px] text-base-content/70">
-				No favorites yet
+				{$uiText("ui.p3.no_favorites_yet" /* No favorites yet */, "No favorites yet")}
 			</div>
 		{:else}
 			<div class="grid grid-cols-3 gap-1.5">
@@ -2626,8 +2629,8 @@ CRITICAL:
 				class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden ${isSingleLineTool ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`}
 				onclick={() => controller.setLineSubtool?.('line')}
 				oncontextmenu={openToolFavoriteMenu}
-				aria-label="Line preset"
-				title="Line"
+				aria-label={$uiText("ui.p3.line_preset" /* Line preset */, "Line preset")}
+				title={$uiText("ui.common.line", "Line")}
 			>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 					<line x1="12" y1="28" x2="88" y2="12" stroke="currentColor" stroke-width="4" stroke-linecap={currentLineEndShape() === 'round' ? 'round' : 'butt'} stroke-dasharray={currentLineStyle() === 'solid' ? undefined : dashArrayForStyle(currentLineStyle(), 2)} />
@@ -2638,8 +2641,8 @@ CRITICAL:
 				class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden ${isDoubleLineTool ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`}
 				onclick={() => controller.setLineSubtool?.('double-line')}
 				oncontextmenu={openToolFavoriteMenu}
-				aria-label="Double line preset"
-				title="Double Line"
+				aria-label={$uiText("ui.p3.double_line_preset" /* Double line preset */, "Double line preset")}
+				title={$uiText("ui.p3.double_line" /* Double Line */, "Double Line")}
 			>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 					<line x1="12" y1="24" x2="88" y2="8" stroke="currentColor" stroke-width="3" stroke-linecap={currentLineEndShape() === 'round' ? 'round' : 'butt'} stroke-dasharray={currentLineStyle() === 'solid' ? undefined : dashArrayForStyle(currentLineStyle(), 1.5)} />
@@ -2651,8 +2654,8 @@ CRITICAL:
 				class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden ${isArcLineTool ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`}
 				onclick={() => controller.setLineSubtool?.('arc')}
 				oncontextmenu={openToolFavoriteMenu}
-				aria-label="Arc preset"
-				title="Arc"
+				aria-label={$uiText("ui.p3.arc_preset" /* Arc preset */, "Arc preset")}
+				title={$uiText("ui.p3.arc" /* Arc */, "Arc")}
 			>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 					<path d="M12 26 Q 54 4 88 20" stroke="currentColor" stroke-width="4" stroke-linecap={currentLineEndShape() === 'round' ? 'round' : 'butt'} fill="none" />
@@ -2663,8 +2666,8 @@ CRITICAL:
 				class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden ${isBezierLineTool ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`}
 				onclick={() => controller.setLineSubtool?.('bezier')}
 				oncontextmenu={openToolFavoriteMenu}
-				aria-label="Bezier preset"
-				title="Bezier"
+				aria-label={$uiText("ui.p3.bezier_preset" /* Bezier preset */, "Bezier preset")}
+				title={$uiText("ui.p3.bezier" /* Bezier */, "Bezier")}
 			>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 					<path d="M12 28 C 26 4 72 34 88 10" stroke="currentColor" stroke-width="4" stroke-linecap={currentLineEndShape() === 'round' ? 'round' : 'butt'} fill="none" />
@@ -2699,8 +2702,8 @@ CRITICAL:
 					onkeydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggleShapePresetFavorite(preset.id); } }}
 						role="button"
 						tabindex="-1"
-						title={isFavoritePreset ? 'Remove from Favorites' : 'Add to Favorites'}
-						aria-label={isFavoritePreset ? 'Remove from Favorites' : 'Add to Favorites'}
+						title={isFavoritePreset ? $uiText("ui.copy.remove_from_favorites" /* Remove from Favorites */, "Remove from Favorites") : $uiText("ui.copy.add_to_favorites" /* Add to Favorites */, "Add to Favorites")}
+						aria-label={isFavoritePreset ? $uiText("ui.copy.remove_from_favorites" /* Remove from Favorites */, "Remove from Favorites") : $uiText("ui.copy.add_to_favorites" /* Add to Favorites */, "Add to Favorites")}
 					>
 						<svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill={isFavoritePreset ? 'currentColor' : 'none'} stroke="currentColor" stroke-width="1.8" aria-hidden="true"><polygon points="12,2 15,9 22,9 16.5,14 18.5,21 12,17 5.5,21 7.5,14 2,9 9,9"/></svg>
 					</div>
@@ -2797,14 +2800,14 @@ CRITICAL:
 			</button>
 		</div>
 		<div class="grid grid-cols-3 gap-1.5">
-			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'red-arrow' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('red-arrow')} oncontextmenu={openToolFavoriteMenu} aria-label="Red arrow preset">
+			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'red-arrow' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('red-arrow')} oncontextmenu={openToolFavoriteMenu} aria-label={$uiText("ui.p3.red_arrow_preset" /* Red arrow preset */, "Red arrow preset")}>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 				<line x1="10" y1="20" x2="78" y2="20" stroke="#ef4444" stroke-width="4" stroke-linecap="round"/>
 				<path d="M74 10L92 20L74 30" stroke="#ef4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 				</svg>
 			</button>
 
-			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'blue-double-arrow' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('blue-double-arrow')} oncontextmenu={openToolFavoriteMenu} aria-label="Blue double arrow preset">
+			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'blue-double-arrow' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('blue-double-arrow')} oncontextmenu={openToolFavoriteMenu} aria-label={$uiText("ui.p3.blue_double_arrow_preset" /* Blue double arrow preset */, "Blue double arrow preset")}>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 				<path d="M16 20H84" stroke="#2563eb" stroke-width="4" stroke-linecap="round"/>
 				<path d="M16 20L28 10M16 20L28 30" stroke="#2563eb" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -2812,7 +2815,7 @@ CRITICAL:
 				</svg>
 			</button>
 
-			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'green-dot-tail' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('green-dot-tail')} oncontextmenu={openToolFavoriteMenu} aria-label="Green arrow with dot tail preset">
+			<button class={`relative w-full h-12 rounded-[4px] border flex items-center justify-center overflow-hidden transition-colors ${selectedPreset === 'green-dot-tail' ? 'border-primary/60 bg-primary/12 shadow-inner' : 'border-base-300 bg-base-100 hover:bg-base-100/80'}`} onclick={() => applyStylePreset('green-dot-tail')} oncontextmenu={openToolFavoriteMenu} aria-label={$uiText("ui.p3.green_arrow_with_dot_tail_preset" /* Green arrow with dot tail preset */, "Green arrow with dot tail preset")}>
 				<svg viewBox="0 0 100 40" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
 				<circle cx="14" cy="20" r="6" fill="#16a34a"/>
 				<line x1="22" y1="20" x2="78" y2="20" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>
@@ -2908,8 +2911,8 @@ CRITICAL:
 					class={`h-8 rounded-[4px] border text-[11px] font-medium transition-colors ${isSelectPresetActive(preset.id) ? 'border-primary/60 bg-primary/12 text-primary' : 'border-base-300 bg-base-100 hover:bg-base-200 text-base-content/85'}`}
 					onclick={() => applySelectPreset(preset.id)}
 					oncontextmenu={openToolFavoriteMenu}
-					title={`Select ${preset.label} preset`}
-					aria-label={`Select ${preset.label} preset`}
+					title={$uiText("ui.copy.select_preset" /* Select {value1} preset */, "Select {value1} preset", { value1: (preset.label) })}
+					aria-label={$uiText("ui.copy.select_preset" /* Select {value1} preset */, "Select {value1} preset", { value1: (preset.label) })}
 				>{preset.label}</button>
 			{/each}
 		</div>
@@ -2963,13 +2966,13 @@ CRITICAL:
 				class={`h-8 rounded-[4px] border text-[11px] font-medium transition-colors ${activeMovePreset === 'objects' ? 'border-primary/60 bg-primary/12 text-primary' : 'border-base-300 bg-base-100 hover:bg-base-200 text-base-content/85'}`}
 				onclick={() => applyMovePreset('objects')}
 				oncontextmenu={openToolFavoriteMenu}
-			>Objects</button>
+			>{$uiText("ui.p3.objects" /* Objects */, "Objects")}</button>
 			<button
 				type="button"
 				class={`h-8 rounded-[4px] border text-[11px] font-medium transition-colors ${activeMovePreset === 'selection-area' ? 'border-primary/60 bg-primary/12 text-primary' : 'border-base-300 bg-base-100 hover:bg-base-200 text-base-content/85'}`}
 				onclick={() => applyMovePreset('selection-area')}
 				oncontextmenu={openToolFavoriteMenu}
-			>Sel Area</button>
+			>{$uiText("ui.p3.sel_area" /* Sel Area */, "Sel Area")}</button>
 		</div>
 	</div>
 	{:else if isPenTool}
@@ -3050,7 +3053,7 @@ CRITICAL:
 					onclick={() => setEraserMode(mode.id)}
 					oncontextmenu={openToolFavoriteMenu}
 					title={mode.tooltip}
-					aria-label={`${mode.label} eraser style`}
+					aria-label={$uiText("ui.copy.eraser_style" /* {value1} eraser style */, "{value1} eraser style", { value1: (mode.label) })}
 				>
 					{mode.label}
 				</button>
@@ -3069,24 +3072,24 @@ CRITICAL:
 					!controller.textBold && !controller.textItalic ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'
 				}`}
 				onclick={() => { controller.setTextBold(false); controller.setTextItalic(false); }}
-			>Normal</button>
+			>{$uiText("ui.p3.normal" /* Normal */, "Normal")}</button>
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] font-bold border border-base-300 transition-colors ${
 					controller.textBold && !controller.textItalic ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'
 				}`}
 				onclick={() => { controller.setTextBold(true); controller.setTextItalic(false); }}
-			>Bold</button>
+			>{$uiText("ui.p3.bold" /* Bold */, "Bold")}</button>
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] italic border border-base-300 transition-colors ${
 					controller.textItalic && !controller.textBold ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'
 				}`}
 				onclick={() => { controller.setTextBold(false); controller.setTextItalic(true); }}
-			>Italic</button>
+			>{$uiText("ui.p3.italic" /* Italic */, "Italic")}</button>
 		</div>
 		{/if}
 		{#if !isEraserTool || showEraserLookSection}
 		<div id="draw-popup-propertise" class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200 flex items-center gap-1.5">
-			<span>Look</span>
+			<span>{$uiText("ui.p3.look" /* Look */, "Look")}</span>
 			{#if isSelectTool}
 				<button
 					type="button"
@@ -3103,13 +3106,13 @@ CRITICAL:
 			{#if isMeasureTool}
 			<div class="grid grid-cols-2 gap-2 mb-2">
 				<div class="text-center relative" bind:this={strokeControlEl}>
-					<div class="text-[11px] opacity-75 mb-1">{isGuideMeasureTool ? 'Guide color' : 'Measure color'}</div>
-					<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Measure color">
+					<div class="text-[11px] opacity-75 mb-1">{isGuideMeasureTool ? $uiText("ui.copy.guide_color" /* Guide color */, "Guide color") : $uiText("ui.p3.measure_color" /* Measure color */, "Measure color")}</div>
+					<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.measure_color" /* Measure color */, "Measure color")}>
 						<div class={`w-5 h-5 rounded-sm ${currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? 'border border-neutral/40 fill-swatch-transparent' : 'border-[5px]'}`} style={currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? '' : `border-color:${currentStrokeColor()};`}></div>
 					</button>
 				</div>
 				<div class="text-center">
-					<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+					<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 					<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 						<input
 							type="range"
@@ -3125,13 +3128,13 @@ CRITICAL:
 				</div>
 			</div>
 
-			<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Tool Properties</div>
+			<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("ui.p3.tool_properties" /* Tool Properties */, "Tool Properties")}</div>
 			<div class="flex items-center gap-1">
-				<span class="text-[11px] opacity-80 w-10 shrink-0">Readout</span>
+				<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.readout" /* Readout */, "Readout")}</span>
 				<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.measureReadoutPosition} onchange={(e) => controller.setMeasureReadoutPosition((e.target as HTMLSelectElement).value as 'near-cursor' | 'status-bar' | 'both')}>
-					<option value="near-cursor">Near cursor</option>
-					<option value="status-bar">In status bar</option>
-					<option value="both">Both places</option>
+					<option value="near-cursor">{$uiText("ui.p3.near_cursor" /* Near cursor */, "Near cursor")}</option>
+					<option value="status-bar">{$uiText("ui.p3.in_status_bar" /* In status bar */, "In status bar")}</option>
+					<option value="both">{$uiText("ui.p3.both_places" /* Both places */, "Both places")}</option>
 				</select>
 			</div>
 			{#if isDimensionMeasureTool}
@@ -3142,35 +3145,35 @@ CRITICAL:
 				3) Wall layout dimensions must stay on one consistent wall face.
 				4) do-not-break rule: keep persisting the chosen mode even before geometry-specific face projection is implemented. -->
 				<div class="flex items-center gap-1 mt-1.5">
-					<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-16 shrink-0 cursor-help" data-tip="Choose which part of the object the dimension is measured from.">Measure from</span>
+					<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-16 shrink-0 cursor-help" data-tip={$uiText("ui.p3.choose_which_part_of_the_object_the_dimension_is_measu" /* Choose which part of the object the dimension is measured from. */, "Choose which part of the object the dimension is measured from.")}>{$uiText("ui.p3.measure_from" /* Measure from */, "Measure from")}</span>
 					<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={currentDimensionMeasureFrom()} onchange={(e) => setCurrentDimensionMeasureFrom((e.target as HTMLSelectElement).value as DimensionMeasureFrom)}>
-						<option value="centerline">Centerline</option>
-						<option value="inner-face">Inner face</option>
-						<option value="outer-face">Outer face</option>
+						<option value="centerline">{$uiText("ui.p3.centerline" /* Centerline */, "Centerline")}</option>
+						<option value="inner-face">{$uiText("ui.p3.inner_face" /* Inner face */, "Inner face")}</option>
+						<option value="outer-face">{$uiText("ui.p3.outer_face" /* Outer face */, "Outer face")}</option>
 					</select>
 				</div>
 			{/if}
 			<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
-				<span class="opacity-80">Measure continuously</span>
+				<span class="opacity-80">{$uiText("ui.p3.measure_continuously" /* Measure continuously */, "Measure continuously")}</span>
 				<input type="checkbox" class="toggle toggle-xs toggle-info" checked={controller.measureContinuous} onchange={(e) => controller.setMeasureContinuous((e.target as HTMLInputElement).checked)} />
 			</div>
 			<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
-				<span class="opacity-80">Show delta X / Y</span>
+				<span class="opacity-80">{$uiText("ui.p3.show_delta_x_y" /* Show delta X / Y */, "Show delta X / Y")}</span>
 				<input type="checkbox" class="toggle toggle-xs toggle-info" checked={controller.measureShowDeltas} onchange={(e) => controller.setMeasureShowDeltas((e.target as HTMLInputElement).checked)} />
 			</div>
 			<div class="flex items-center justify-between gap-2 mt-1.5 text-[11px]">
-				<span class="opacity-80">Scale by reference</span>
+				<span class="opacity-80">{$uiText("ui.p3.scale_by_reference" /* Scale by reference */, "Scale by reference")}</span>
 				<input type="checkbox" class="toggle toggle-xs toggle-info" checked={controller.measureScaleByReference} onchange={(e) => controller.setMeasureScaleByReference((e.target as HTMLInputElement).checked)} />
 			</div>
 
-			<div class="text-sm font-semibold text-base-content/85 mb-1.5 mt-2.5 -mx-3 px-3 py-1 bg-base-200">Display / Style Properties</div>
+			<div class="text-sm font-semibold text-base-content/85 mb-1.5 mt-2.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("ui.p3.display_style_properties" /* Display / Style Properties */, "Display / Style Properties")}</div>
 			<div class="flex items-center gap-1">
-				<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+				<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 				<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.max(0, Math.min(100, ((Math.max(1, Math.min(currentStrokeWidth(), 99)) - 1) / 98) * 100))}%`} min="1" max="99" value={Math.max(1, Math.min(currentStrokeWidth(), 99))} oninput={(e) => setCurrentStrokeWidth(Number((e.target as HTMLInputElement).value), true)} />
 				<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="1" max="99" value={currentStrokeWidth()} oninput={(e) => setCurrentStrokeWidth(Number((e.target as HTMLInputElement).value), true)} />
 			</div>
 			<div class="flex items-center gap-1 mt-1.5">
-				<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+				<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 				<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={currentLineStyle()} onchange={(e) => setCurrentLineStyle((e.target as HTMLSelectElement).value as LineStyle)}>
 					{#each GUIDE_LINE_STYLES as style}
 						<option value={style.id}>{style.label}</option>
@@ -3180,36 +3183,36 @@ CRITICAL:
 		{:else if isSelectTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Color</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Selection color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.selection_color" /* Selection color */, "Selection color")}>
 					<div class="w-5 h-5 rounded-sm border-[5px]" style={`border-color:${currentObjectSelectLineColor()};`}></div>
 				</button>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Mode</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.mode", "Mode")}</div>
 				<select
 					class="w-full h-10 text-[11px] border-none rounded-[4px] bg-base-100 px-2 outline-none"
 					value={currentSelectPresetValue()}
 					onchange={(e) => applySelectPreset((e.target as HTMLSelectElement).value as SelectPresetId)}
 				>
-					<option value="object">Object</option>
-					<option value="box">Box</option>
-					<option value="lasso">Lasso</option>
-					<option value="path">Path</option>
-					<option value="direct">Direct</option>
-					<option value="node">Node</option>
+					<option value="object">{$uiText("ui.p3.object" /* Object */, "Object")}</option>
+					<option value="box">{$uiText("ui.p3.box" /* Box */, "Box")}</option>
+					<option value="lasso">{$uiText("ui.p3.lasso" /* Lasso */, "Lasso")}</option>
+					<option value="path">{$uiText("path", "Path")}</option>
+					<option value="direct">{$uiText("ui.p3.direct" /* Direct */, "Direct")}</option>
+					<option value="node">{$uiText("ui.p3.node" /* Node */, "Node")}</option>
 				</select>
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<!-- 🔍 SEARCH: "object select width opacity order" | "selection state" - keep Width first, Opacity second with matching slider+manual input layout -->
 		<!-- CRITICAL for next agent:
 		1) Width row stays first for Object Select properties.
 		2) Opacity row must use slider + numeric input (same structure style as Width row).
 		3) do-not-break rule: opacity value remains 0..100 UI mapped to 0..1 controller value. -->
 		<div class="flex items-center gap-1">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3229,7 +3232,7 @@ CRITICAL:
 			/>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3252,18 +3255,18 @@ CRITICAL:
 			/>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={objectSelectHaloStyle}
 				onchange={(e) => setObjectSelectHaloStyle((e.target as HTMLSelectElement).value as ObjectSelectHaloStyle)}
 			>
-				<option value="solid">Solid</option>
-				<option value="dashed">Dashed</option>
-				<option value="doted">Doted</option>
-				<option value="moving-outline">Moving Outline</option>
-				<option value="animated-dashed">Animated Dashed</option>
-				<option value="glow-pulse">Glow Pulse</option>
+				<option value="solid">{$uiText("ui.p3.solid" /* Solid */, "Solid")}</option>
+				<option value="dashed">{$uiText("ui.p3.dashed" /* Dashed */, "Dashed")}</option>
+				<option value="doted">{$uiText("ui.p3.doted" /* Doted */, "Doted")}</option>
+				<option value="moving-outline">{$uiText("ui.p3.moving_outline" /* Moving Outline */, "Moving Outline")}</option>
+				<option value="animated-dashed">{$uiText("ui.p3.animated_dashed" /* Animated Dashed */, "Animated Dashed")}</option>
+				<option value="glow-pulse">{$uiText("ui.p3.glow_pulse" /* Glow Pulse */, "Glow Pulse")}</option>
 			</select>
 		</div>
 		<!-- 🔍 SEARCH: "object select snapping property hidden" | "selection state" - Object Select Snapping row intentionally hidden in UI -->
@@ -3272,7 +3275,7 @@ CRITICAL:
 		2) Object Select Click tolerance is intentionally hidden and fixed to default 6px in controller.
 		3) do-not-break rule: keep Edge tolerance property visible below. -->
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0" title="Tolerance. How close you need to click to select an edge. Higher values make it easier.">Edge</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0" title={$uiText("ui.p3.tolerance_how_close_you_need_to_click_to_select_an_edg" /* Tolerance. How close you need to click to select an edge. Higher values make it easier. */, "Tolerance. How close you need to click to select an edge. Higher values make it easier.")}>{$uiText("ui.p3.edge" /* Edge */, "Edge")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3294,13 +3297,13 @@ CRITICAL:
 		{:else if isAreaSelectTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Color</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Area select color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.area_select_color" /* Area select color */, "Area select color")}>
 					<div class={`w-5 h-5 rounded-sm ${currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? 'border border-neutral/40 fill-swatch-transparent' : 'border-[5px]'}`} style={currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? '' : `border-color:${currentStrokeColor()};`}></div>
 				</button>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3316,24 +3319,24 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={controller.areaSelectionMode ?? 'rect'}
 				onchange={(e) => applyAreaSelectPreset((e.target as HTMLSelectElement).value as 'rect' | 'ellipse' | 'lasso' | 'polygon' | 'wand')}
 			>
-				<option value="rect">Rectangle</option>
-				<option value="ellipse">Ellipse</option>
-				<option value="lasso">Lasso</option>
-				<option value="polygon">Polygon</option>
-				<option value="wand">Magic Wand</option>
+				<option value="rect">{$uiText("ui.p3.rectangle" /* Rectangle */, "Rectangle")}</option>
+				<option value="ellipse">{$uiText("ui.p3.ellipse" /* Ellipse */, "Ellipse")}</option>
+				<option value="lasso">{$uiText("ui.p3.lasso" /* Lasso */, "Lasso")}</option>
+				<option value="polygon">{$uiText("ui.p3.polygon" /* Polygon */, "Polygon")}</option>
+				<option value="wand">{$uiText("ui.common.magic_wand", "Magic Wand")}</option>
 			</select>
 		</div>
 		{#if (controller.areaSelectionMode ?? 'rect') === 'wand'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Tol.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3356,18 +3359,18 @@ CRITICAL:
 			/>
 		</div>
 		<div class="flex items-center gap-2 mt-1.5">
-			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillContiguous} onchange={(e) => controller.setWandMode((e.target as HTMLInputElement).checked ? 'connected' : 'similar')} /> Connected</label>
-			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAllLayers} onchange={(e) => controller.setFillAllLayers((e.target as HTMLInputElement).checked)} /> All layers</label>
+			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillContiguous} onchange={(e) => controller.setWandMode((e.target as HTMLInputElement).checked ? 'connected' : 'similar')} /> {$uiText("ui.common.connected", "Connected")}</label>
+			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAllLayers} onchange={(e) => controller.setFillAllLayers((e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.all_layers" /* All layers */, "All layers")}</label>
 		</div>
 		{/if}
 		{:else if isMoveTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Active</div>
-				<div class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center text-[11px]">Move</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.p3.active" /* Active */, "Active")}</div>
+				<div class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center text-[11px]">{$uiText("ui.common.move", "Move")}</div>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3383,24 +3386,24 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={activeMovePreset} onchange={(e) => applyMovePreset((e.target as HTMLSelectElement).value as MovePresetId)}>
-				<option value="objects">Move Objects</option>
-				<option value="selection-area">Move Selection Area</option>
+				<option value="objects">{$uiText("ui.p3.move_objects" /* Move Objects */, "Move Objects")}</option>
+				<option value="selection-area">{$uiText("ui.p3.move_selection_area" /* Move Selection Area */, "Move Selection Area")}</option>
 			</select>
 		</div>
 		{:else if isPenTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Color</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Pen color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.pen_color" /* Pen color */, "Pen color")}>
 					<div class={`w-5 h-5 rounded-sm ${currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? 'border border-neutral/40 fill-swatch-transparent' : 'border-[5px]'}`} style={currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? '' : `border-color:${currentStrokeColor()};`}></div>
 				</button>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3416,31 +3419,31 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.max(0, Math.min(100, ((Math.min(currentStrokeWidth(), controller.maxStrokeWidth) - 1) / Math.max(1, controller.maxStrokeWidth - 1)) * 100))}%`} min="1" max={controller.maxStrokeWidth} value={Math.min(currentStrokeWidth(), controller.maxStrokeWidth)} oninput={(e) => setCurrentStrokeWidth(Number((e.target as HTMLInputElement).value))} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="1" max="99" value={currentStrokeWidth()} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v)) setCurrentStrokeWidth(v, true); }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.penMode} onchange={(e) => applyPenPreset((e.target as HTMLSelectElement).value as 'pen' | 'bezier' | 'arc' | 'pie')}>
-				<option value="pen">Pen</option>
-				<option value="bezier">Bezier</option>
-				<option value="arc">Arc</option>
-				<option value="pie">Pie</option>
+				<option value="pen">{$uiText("ui.p3.pen" /* Pen */, "Pen")}</option>
+				<option value="bezier">{$uiText("ui.p3.bezier" /* Bezier */, "Bezier")}</option>
+				<option value="arc">{$uiText("ui.p3.arc" /* Arc */, "Arc")}</option>
+				<option value="pie">{$uiText("ui.p3.pie" /* Pie */, "Pie")}</option>
 			</select>
 		</div>
 		{:else if isFillTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center relative" bind:this={fillControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Fill</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label="Fill color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.fill", "Fill")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label={$uiText("ui.common.fill_color", "Fill color")}>
 					<div class={`w-5 h-5 rounded-sm border border-neutral/40 ${currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? 'fill-swatch-transparent' : ''}`} style={currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? '' : `background:${currentFillColor() || '#E5E5E5'};`}></div>
 				</button>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3456,36 +3459,36 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.fillMode} onchange={(e) => applyFillPreset((e.target as HTMLSelectElement).value as 'bucket' | 'gradient' | 'smart')}>
-				<option value="bucket">Bucket</option>
-				<option value="gradient">Gradient</option>
-				<option value="smart">Smart</option>
+				<option value="bucket">{$uiText("ui.p3.bucket" /* Bucket */, "Bucket")}</option>
+				<option value="gradient">{$uiText("ui.p3.gradient" /* Gradient */, "Gradient")}</option>
+				<option value="smart">{$uiText("ui.p3.smart" /* Smart */, "Smart")}</option>
 			</select>
 		</div>
 		{#if controller.fillMode !== 'gradient'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Tol.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.round((controller.fillTolerance / 255) * 100)}%`} min="0" max="255" value={controller.fillTolerance} oninput={(e) => controller.setFillTolerance(Number((e.target as HTMLInputElement).value))} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="0" max="255" value={controller.fillTolerance} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 0 && v <= 255) controller.setFillTolerance(v); }} />
 		</div>
 		{/if}
 		<div class="flex items-center gap-2 mt-1.5">
-			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillContiguous} onchange={(e) => controller.setFillContiguous((e.target as HTMLInputElement).checked)} /> Contig.</label>
-			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAllLayers} onchange={(e) => controller.setFillAllLayers((e.target as HTMLInputElement).checked)} /> All layers</label>
+			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillContiguous} onchange={(e) => controller.setFillContiguous((e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.contig" /* Contig. */, "Contig.")}</label>
+			<label class="flex items-center gap-1 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.fillAllLayers} onchange={(e) => controller.setFillAllLayers((e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.all_layers" /* All layers */, "All layers")}</label>
 		</div>
 		{:else if isBrushTool}
 		<div class="grid grid-cols-2 gap-2 mb-2">
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Color</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Choose brush color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.choose_brush_color" /* Choose brush color */, "Choose brush color")}>
 					<div class={`w-5 h-5 rounded-sm ${currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? 'border border-neutral/40 fill-swatch-transparent' : 'border-[5px]'}`} style={currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? '' : `border-color:${currentStrokeColor()};`}></div>
 				</button>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3501,14 +3504,14 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 
 		{@const widthSliderMin = isShapeTool ? shapeStrokeSliderMinWidth : 1}
 		{@const widthSliderMax = isShapeTool ? shapeStrokeSliderMaxWidth : controller.maxStrokeWidth}
 		{@const widthManualMin = isShapeTool ? shapeStrokeManualMinWidth : 1}
 		{@const widthManualMax = isShapeTool ? shapeStrokeManualMaxWidth : 99}
 		<div class="flex items-center gap-1">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3538,7 +3541,7 @@ CRITICAL:
 		<FlatDepthStyleControl {controller} {templateEditMode} />
 
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3563,7 +3566,7 @@ CRITICAL:
 
 		{#if controller.activeBrushSubtool !== 'pencil'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Hardn.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.hardn" /* Hardn. */, "Hardn.")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3589,7 +3592,7 @@ CRITICAL:
 
 		{#if controller.activeBrushSubtool === 'brush'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Spacing</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.spacing" /* Spacing */, "Spacing")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3617,7 +3620,7 @@ CRITICAL:
 
 		{#if controller.activeBrushSubtool === 'brush' || controller.activeBrushSubtool === 'marker'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Flow</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.flow" /* Flow */, "Flow")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3643,7 +3646,7 @@ CRITICAL:
 
 		{#if controller.activeBrushSubtool === 'brush'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Smooth</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.smooth" /* Smooth */, "Smooth")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3669,68 +3672,68 @@ CRITICAL:
 
 		{#if controller.activeBrushSubtool === 'pencil'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Hard Ed</span>
-			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked disabled /> Always on</label>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.hard_ed" /* Hard Ed */, "Hard Ed")}</span>
+			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked disabled /> {$uiText("ui.p3.always_on" /* Always on */, "Always on")}</label>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
 			<span class="text-[11px] opacity-80 w-10 shrink-0">AA</span>
-			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={brushAntiAlias} onchange={(e) => (brushAntiAlias = (e.target as HTMLInputElement).checked)} /> Anti-alias</label>
+			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={brushAntiAlias} onchange={(e) => (brushAntiAlias = (e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.anti_alias" /* Anti-alias */, "Anti-alias")}</label>
 		</div>
 		{/if}
 
 		{#if controller.activeBrushSubtool === 'marker'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Soft</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.soft" /* Soft */, "Soft")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.round(markerSoftness * 100)}%`} min="0" max="100" value={Math.round(markerSoftness * 100)} oninput={(e) => (markerSoftness = Number((e.target as HTMLInputElement).value) / 100)} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="0" max="100" value={Math.round(markerSoftness * 100)} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 0 && v <= 100) markerSoftness = v / 100; }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={markerBuildMode} onchange={(e) => (markerBuildMode = (e.target as HTMLSelectElement).value as 'build-up' | 'multiply')}>
-				<option value="build-up">Build-up</option>
-				<option value="multiply">Multiply</option>
+				<option value="build-up">{$uiText("ui.p3.build_up" /* Build-up */, "Build-up")}</option>
+				<option value="multiply">{$uiText("ui.p3.multiply" /* Multiply */, "Multiply")}</option>
 			</select>
 		</div>
 		{/if}
 
 		{#if controller.activeBrushSubtool === 'color-replacement'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Tol.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.round((controller.colorReplaceTolerance / 255) * 100)}%`} min="0" max="255" value={controller.colorReplaceTolerance} oninput={(e) => controller.setColorReplaceTolerance(Number((e.target as HTMLInputElement).value))} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="0" max="255" value={controller.colorReplaceTolerance} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 0 && v <= 255) controller.setColorReplaceTolerance(v); }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Sample</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.sample" /* Sample */, "Sample")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.colorReplaceSampling} onchange={(e) => controller.setColorReplaceSampling((e.target as HTMLSelectElement).value as 'continuous' | 'once' | 'background-swatch')}>
-				<option value="continuous">Continuous</option>
-				<option value="once">Once</option>
-				<option value="background-swatch">Background</option>
+				<option value="continuous">{$uiText("ui.p3.continuous" /* Continuous */, "Continuous")}</option>
+				<option value="once">{$uiText("ui.p3.once" /* Once */, "Once")}</option>
+				<option value="background-swatch">{$uiText("ui.p3.background_2" /* Background */, "Background")}</option>
 			</select>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Limits</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.limits" /* Limits */, "Limits")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.colorReplaceLimits} onchange={(e) => controller.setColorReplaceLimits((e.target as HTMLSelectElement).value as 'contiguous' | 'discontiguous')}>
-				<option value="contiguous">Contiguous</option>
-				<option value="discontiguous">Discontiguous</option>
+				<option value="contiguous">{$uiText("ui.p3.contiguous" /* Contiguous */, "Contiguous")}</option>
+				<option value="discontiguous">{$uiText("ui.p3.discontiguous" /* Discontiguous */, "Discontiguous")}</option>
 			</select>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
 			<span class="text-[11px] opacity-80 w-10 shrink-0">AA</span>
-			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={brushAntiAlias} onchange={(e) => (brushAntiAlias = (e.target as HTMLInputElement).checked)} /> Anti-alias</label>
+			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={brushAntiAlias} onchange={(e) => (brushAntiAlias = (e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.anti_alias" /* Anti-alias */, "Anti-alias")}</label>
 		</div>
 		{/if}
 		{:else if isRetouchTool}
 		<div class="grid grid-cols-1 gap-2 mb-2">
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Styles</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.p3.styles" /* Styles */, "Styles")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center text-[10px] px-1 truncate">
-					{controller.activeRetouchSubtool.includes('blur') || controller.activeRetouchSubtool === 'sharpen' || controller.activeRetouchSubtool === 'smudge' ? 'Blur / Sharpen / Smudge' : controller.activeRetouchSubtool === 'clone-tool' ? 'Clone' : controller.activeRetouchSubtool === 'dodge' || controller.activeRetouchSubtool === 'burn' || controller.activeRetouchSubtool === 'sponge' ? 'Dodge / Burn / Sponge' : 'Repair'}
+					{controller.activeRetouchSubtool.includes('blur') || controller.activeRetouchSubtool === 'sharpen' || controller.activeRetouchSubtool === 'smudge' ? $uiText("ui.copy.blur_sharpen_smudge" /* Blur / Sharpen / Smudge */, "Blur / Sharpen / Smudge") : controller.activeRetouchSubtool === 'clone-tool' ? $uiText("ui.copy.clone" /* Clone */, "Clone") : controller.activeRetouchSubtool === 'dodge' || controller.activeRetouchSubtool === 'burn' || controller.activeRetouchSubtool === 'sponge' ? $uiText("ui.copy.dodge_burn_sponge" /* Dodge / Burn / Sponge */, "Dodge / Burn / Sponge") : $uiText("ui.copy.repair" /* Repair */, "Repair")}
 				</div>
 			</div>
 		</div>
 		<div class="grid grid-cols-1 gap-2 mb-2">
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Opacity</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
 				<div class="w-full h-10 rounded border border-base-300 bg-base-100 px-1 flex items-center gap-1">
 					<input
 						type="range"
@@ -3746,41 +3749,41 @@ CRITICAL:
 			</div>
 		</div>
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 		<div class="flex items-center gap-1">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.max(0, Math.min(100, ((Math.min(currentStrokeWidth(), controller.maxStrokeWidth) - 1) / Math.max(1, controller.maxStrokeWidth - 1)) * 100))}%`} min="1" max={controller.maxStrokeWidth} value={Math.min(currentStrokeWidth(), controller.maxStrokeWidth)} oninput={(e) => setCurrentStrokeWidth(Number((e.target as HTMLInputElement).value))} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="1" max="99" value={currentStrokeWidth()} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v)) setCurrentStrokeWidth(v, true); }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Hardn.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.hardn" /* Hardn. */, "Hardn.")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.round(controller.brushHardness * 100)}%`} min="5" max="100" value={Math.round(controller.brushHardness * 100)} oninput={(e) => controller.setBrushHardness(Number((e.target as HTMLInputElement).value) / 100)} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="5" max="100" value={Math.round(controller.brushHardness * 100)} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 5 && v <= 100) controller.setBrushHardness(v / 100); }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Strength</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.strength" /* Strength */, "Strength")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider" style={`--pct:${Math.round(controller.retouchStrength * 100)}%`} min="0" max="100" value={Math.round(controller.retouchStrength * 100)} oninput={(e) => controller.setRetouchStrength(Number((e.target as HTMLInputElement).value) / 100)} />
 			<input type="number" class="input input-xs w-7 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" min="0" max="100" value={Math.round(controller.retouchStrength * 100)} oninput={(e) => { const v = Number((e.target as HTMLInputElement).value); if (Number.isFinite(v) && v >= 0 && v <= 100) controller.setRetouchStrength(v / 100); }} />
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none" value={controller.retouchMode} onchange={(e) => controller.setRetouchMode((e.target as HTMLSelectElement).value as 'content-aware' | 'source' | 'destination' | 'replace' | 'move' | 'extend' | 'saturate' | 'desaturate' | 'shadows' | 'midtones' | 'highlights')}>
-				<option value="content-aware">Content-Aware</option>
-				<option value="source">Source</option>
-				<option value="destination">Destination</option>
-				<option value="replace">Replace</option>
-				<option value="move">Move</option>
-				<option value="extend">Extend</option>
-				<option value="saturate">Saturate</option>
-				<option value="desaturate">Desaturate</option>
-				<option value="shadows">Shadows</option>
-				<option value="midtones">Midtones</option>
-				<option value="highlights">Highlights</option>
+				<option value="content-aware">{$uiText("ui.p3.content_aware" /* Content-Aware */, "Content-Aware")}</option>
+				<option value="source">{$uiText("preview.layout.source", "Source")}</option>
+				<option value="destination">{$uiText("ui.common.destination", "Destination")}</option>
+				<option value="replace">{$uiText("cmfw.replace.placeholder", "Replace")}</option>
+				<option value="move">{$uiText("ui.common.move", "Move")}</option>
+				<option value="extend">{$uiText("ui.p3.extend" /* Extend */, "Extend")}</option>
+				<option value="saturate">{$uiText("ui.p3.saturate" /* Saturate */, "Saturate")}</option>
+				<option value="desaturate">{$uiText("ui.p3.desaturate" /* Desaturate */, "Desaturate")}</option>
+				<option value="shadows">{$uiText("ui.p3.shadows" /* Shadows */, "Shadows")}</option>
+				<option value="midtones">{$uiText("ui.p3.midtones" /* Midtones */, "Midtones")}</option>
+				<option value="highlights">{$uiText("ui.p3.highlights" /* Highlights */, "Highlights")}</option>
 			</select>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">All Lyr</span>
-			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.retouchSampleAllLayers} onchange={(e) => controller.setRetouchSampleAllLayers((e.target as HTMLInputElement).checked)} /> Sample all</label>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.all_lyr" /* All Lyr */, "All Lyr")}</span>
+			<label class="flex items-center gap-2 text-[11px]"><input type="checkbox" class="checkbox checkbox-xs" checked={controller.retouchSampleAllLayers} onchange={(e) => controller.setRetouchSampleAllLayers((e.target as HTMLInputElement).checked)} /> {$uiText("ui.p3.sample_all" /* Sample all */, "Sample all")}</label>
 		</div>
 		{:else if isEraserTool}
 		{#if showEraserLookSection}
@@ -3789,7 +3792,7 @@ CRITICAL:
 				<span
 					class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help"
 					data-tip={ERASER_TOOLTIP_TARGET}
-				>Target</span>
+				>{$uiText("ui.p3.target" /* Target */, "Target")}</span>
 				<select
 					class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 					value={eraserTargetSelectValue}
@@ -3803,16 +3806,16 @@ CRITICAL:
 		</div>
 		{/if}
 
-		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+		<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 
 		<div class="flex items-center gap-1">
 			{#if showEraserHitSizeControl}
 			<span
 				class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-12 shrink-0 cursor-help text-left"
 				data-tip={ERASER_TOOLTIP_HIT_SIZE}
-			>Hit size</span>
+			>{$uiText("ui.p3.hit_size" /* Hit size */, "Hit size")}</span>
 			{:else}
-			<span class="text-[11px] opacity-80 w-12 shrink-0">Size</span>
+			<span class="text-[11px] opacity-80 w-12 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 			{/if}
 			<input
 				type="range"
@@ -3839,7 +3842,7 @@ CRITICAL:
 
 		{#if isSegmentEraser}
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_KEEP_FILL}>Keep Fill</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_KEEP_FILL}>{$uiText("ui.p3.keep_fill" /* Keep Fill */, "Keep Fill")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3850,7 +3853,7 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_AUTO_CLOSE}>Auto Cls</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_AUTO_CLOSE}>{$uiText("ui.p3.auto_cls" /* Auto Cls */, "Auto Cls")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3861,7 +3864,7 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_PREVIEW}>Preview</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_PREVIEW}>{$uiText("gs.preview.title" /* Preview */, "Preview")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3872,7 +3875,7 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_AFFECTED}>Affected</span>
+			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_AFFECTED}>{$uiText("ui.p3.affected" /* Affected */, "Affected")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={eraserSegmentAffectedSelectValue}
@@ -3884,7 +3887,7 @@ CRITICAL:
 			</select>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_SNAP_NODE}>Snap Nd</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_SNAP_NODE}>{$uiText("ui.p3.snap_nd" /* Snap Nd */, "Snap Nd")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3897,7 +3900,7 @@ CRITICAL:
 
 		{:else if isPointEraser}
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_RECONNECT}>Reconnect</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_RECONNECT}>{$uiText("ui.p3.reconnect" /* Reconnect */, "Reconnect")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3908,7 +3911,7 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_KEEP_CLOSED}>Keep Cls</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_KEEP_CLOSED}>{$uiText("ui.p3.keep_cls" /* Keep Cls */, "Keep Cls")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3919,7 +3922,7 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_PREVIEW}>Preview</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_PREVIEW}>{$uiText("gs.preview.title" /* Preview */, "Preview")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3930,30 +3933,30 @@ CRITICAL:
 			</div>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_MORE}>More</span>
+			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_MORE}>{$uiText("ui.p3.more_2" /* More */, "More")}</span>
 			<button
 				type="button"
 				class="h-6 px-2 text-[11px] border-none rounded-[4px] bg-base-100 hover:bg-base-200"
 				onclick={() => (eraserMoreOpen = !eraserMoreOpen)}
 			>
-				{eraserMoreOpen ? 'Hide' : 'Show'}
+				{eraserMoreOpen ? $uiText("ui.db1hub.hide" /* Hide */, "Hide") : $uiText("ui.copy.show" /* Show */, "Show")}
 			</button>
 		</div>
 		{#if eraserMoreOpen}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_POINT_TYPE}>Type</span>
+			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_POINT_TYPE}>{$uiText("sortGroup.type", "Type")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={controller.eraserPointTypeFilter}
 				onchange={(e) => controller.setEraserPointTypeFilter((e.target as HTMLSelectElement).value as 'corner' | 'smooth' | 'any')}
 			>
-				<option value="corner">Corner</option>
-				<option value="smooth">Smooth</option>
-				<option value="any">Any</option>
+				<option value="corner">{$uiText("ui.p3.corner" /* Corner */, "Corner")}</option>
+				<option value="smooth">{$uiText("ui.p3.smooth" /* Smooth */, "Smooth")}</option>
+				<option value="any">{$uiText("ui.p3.any" /* Any */, "Any")}</option>
 			</select>
 		</div>
 		<div class="flex items-center justify-between gap-2 mt-1.5">
-			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_SNAP_NODE}>Snap Nd</div>
+			<div class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 cursor-help" data-tip={ERASER_TOOLTIP_SNAP_NODE}>{$uiText("ui.p3.snap_nd" /* Snap Nd */, "Snap Nd")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -3967,7 +3970,7 @@ CRITICAL:
 
 		{:else if !isObjectEraser}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_HARDNESS}>Hardn.</span>
+			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_HARDNESS}>{$uiText("ui.p3.hardn" /* Hardn. */, "Hardn.")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -3991,7 +3994,7 @@ CRITICAL:
 		</div>
 
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_OPACITY}>Opacity</span>
+			<span class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-10 shrink-0 cursor-help" data-tip={ERASER_TOOLTIP_OPACITY}>{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -4020,21 +4023,21 @@ CRITICAL:
 			<div
 				class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-12 shrink-0 cursor-help text-left whitespace-nowrap leading-none"
 				data-tip={ERASER_MAGIC_TOOLTIP_MODE}
-			>Mode</div>
+			>{$uiText("ui.common.mode", "Mode")}</div>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={controller.eraserMagicContiguous ? 'connected' : 'similar'}
 				onchange={(e) => controller.setEraserMagicMode?.((e.target as HTMLSelectElement).value as 'connected' | 'similar')}
 			>
-				<option value="connected">Connected</option>
-				<option value="similar">Similar</option>
+				<option value="connected">{$uiText("ui.common.connected", "Connected")}</option>
+				<option value="similar">{$uiText("ui.p3.similar" /* Similar */, "Similar")}</option>
 			</select>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
 			<div
 				class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-12 shrink-0 cursor-help text-left whitespace-nowrap leading-none"
 				data-tip={ERASER_MAGIC_TOOLTIP_TOL}
-			>Tol.</div>
+			>{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</div>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -4074,7 +4077,7 @@ CRITICAL:
 			<div
 				class="tooltip tooltip-right tooltip-compact-draw text-[11px] opacity-80 w-12 shrink-0 cursor-help text-left whitespace-nowrap leading-none"
 				data-tip={ERASER_MAGIC_TOOLTIP_SAMPLE}
-			>Sample</div>
+			>{$uiText("ui.p3.sample" /* Sample */, "Sample")}</div>
 			<div class="flex items-center gap-2 text-[11px]">
 				<input
 					type="checkbox"
@@ -4090,8 +4093,8 @@ CRITICAL:
 		{#if isLineTool}
 		<div class="grid grid-cols-4 gap-2 mb-2">
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">Color</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Choose line color">
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.p3.choose_line_color" /* Choose line color */, "Choose line color")}>
 					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
 						<line x1="4" y1="18" x2="20" y2="6" stroke={currentStrokeColor()} stroke-width="3" stroke-linecap={currentLineEndShape() === 'round' ? 'round' : 'butt'} />
 					</svg>
@@ -4099,7 +4102,7 @@ CRITICAL:
 			</div>
 			{#if hasLineFace}
 				<div class="text-center relative" bind:this={fillControlEl}>
-					<label class="hidden" title="Enable fill for closed shapes">
+					<label class="hidden" title={$uiText("ui.p3.enable_fill_for_closed_shapes" /* Enable fill for closed shapes */, "Enable fill for closed shapes")}>
 						<input
 							type="checkbox"
 							class="checkbox checkbox-xs border-success"
@@ -4107,33 +4110,33 @@ CRITICAL:
 							checked={true}
 							onchange={(e) => setCurrentFillEnabled((e.target as HTMLInputElement).checked)}
 							onpointerdown={(e) => e.stopPropagation()}
-							aria-label="Fill enabled"
+							aria-label={$uiText("ui.p3.fill_enabled" /* Fill enabled */, "Fill enabled")}
 						/>
 					</label>
-					<div class="text-[11px] opacity-75 mb-1">Fill</div>
-					<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label="Choose fill color">
+					<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.fill", "Fill")}</div>
+					<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label={$uiText("ui.p3.choose_fill_color" /* Choose fill color */, "Choose fill color")}>
 						<div class={`w-5 h-5 rounded-sm border border-neutral/40 ${currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? 'fill-swatch-transparent' : ''}`} style={currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? '' : `background:${currentFillColor() || '#E5E5E5'};`}></div>
 					</button>
 				</div>
 			{/if}
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Cup</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.p3.cup" /* Cup */, "Cup")}</div>
 				<div class="relative h-10 w-full" bind:this={capControlEl}>
 					<button
 						class="h-10 w-full text-[11px] border border-base-300 rounded-[4px] bg-base-100 px-1 outline-none text-center"
 						onclick={() => capMenuOpen = !capMenuOpen}
-						aria-label="Cap style"
-					>{currentLineEndShape() === 'round' ? 'Round' : 'Flat'}</button>
+						aria-label={$uiText("ui.p3.cap_style" /* Cap style */, "Cap style")}
+					>{currentLineEndShape() === 'round' ? $uiText("ui.p3.round" /* Round */, "Round") : $uiText("ui.p3.flat" /* Flat */, "Flat")}</button>
 					{#if capMenuOpen}
 						<div class="absolute top-full left-0 z-[100] w-[120%] mt-1 bg-base-100 border border-base-300 rounded-[4px] shadow-lg py-1 flex flex-col">
-							<button class={`w-full px-2 py-1 text-[11px] text-center cursor-pointer fu-list-row-hover ${currentLineEndShape() === 'flat' ? 'fu-list-row-selected' : ''}`} onclick={() => { setCurrentLineEndShape('flat'); capMenuOpen = false; }}>Flat</button>
-							<button class={`w-full px-2 py-1 text-[11px] text-center cursor-pointer fu-list-row-hover ${currentLineEndShape() === 'round' ? 'fu-list-row-selected' : ''}`} onclick={() => { setCurrentLineEndShape('round'); capMenuOpen = false; }}>Round</button>
+							<button class={`w-full px-2 py-1 text-[11px] text-center cursor-pointer fu-list-row-hover ${currentLineEndShape() === 'flat' ? 'fu-list-row-selected' : ''}`} onclick={() => { setCurrentLineEndShape('flat'); capMenuOpen = false; }}>{$uiText("ui.p3.flat" /* Flat */, "Flat")}</button>
+							<button class={`w-full px-2 py-1 text-[11px] text-center cursor-pointer fu-list-row-hover ${currentLineEndShape() === 'round' ? 'fu-list-row-selected' : ''}`} onclick={() => { setCurrentLineEndShape('round'); capMenuOpen = false; }}>{$uiText("ui.p3.round" /* Round */, "Round")}</button>
 						</div>
 					{/if}
 				</div>
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Shadow</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.shadow", "Shadow")}</div>
 				<div class="h-10 rounded border border-base-content/20 bg-base-200 grid grid-cols-3 grid-rows-3 p-1 gap-[2px]">
 					{#each SHADOW_CELLS as cell}
 						<label class="w-full h-full rounded-[2px] border border-base-content/10 bg-base-100 hover:bg-base-300 cursor-pointer flex items-center justify-center">
@@ -4146,7 +4149,7 @@ CRITICAL:
 									if (checked) setCurrentShadowCell(cell);
 									else setCurrentShadowCell(4);
 								}}
-								aria-label={`Line shadow cell ${cell + 1}`}
+								aria-label={$uiText("ui.copy.line_shadow_cell" /* Line shadow cell {value1} */, "Line shadow cell {value1}", { value1: (cell + 1) })}
 							/>
 							<div class={`w-2 h-2 rounded-[1px] transition-colors ${currentShadowCell() === cell ? 'bg-primary shadow shadow-primary/40' : 'bg-base-content/20'}`}></div>
 						</label>
@@ -4157,13 +4160,13 @@ CRITICAL:
 		{:else}
 		<div class={`grid ${isTextTool ? 'grid-cols-3' : 'grid-cols-4'} gap-2 mb-2`}>
 			<div class="text-center relative" bind:this={strokeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">{isShapeTool ? 'Border' : 'Color'}</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={isShapeTool ? 'Choose border color' : 'Choose color'}>
+				<div class="text-[11px] opacity-75 mb-1">{isShapeTool ? $uiText("ui.pdf_js_v2.border" /* Border */, "Border") : $uiText("ui.common.color" /* Color */, "Color")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={isShapeTool ? $uiText("ui.copy.choose_border_color" /* Choose border color */, "Choose border color") : $uiText("ui.copy.choose_color" /* Choose color */, "Choose color")}>
 					<div class={`w-5 h-5 rounded-sm ${currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? 'border border-neutral/40 fill-swatch-transparent' : 'border-[5px]'}`} style={currentStrokeColor().length >= 9 && currentStrokeColor().endsWith('00') ? '' : `border-color:${currentStrokeColor()};`}></div>
 				</button>
 			</div>
 			<div class="text-center relative" bind:this={fillControlEl}>
-				<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title="Enable fill">
+				<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title={$uiText("ui.p3.enable_fill" /* Enable fill */, "Enable fill")}>
 					<input
 						type="checkbox"
 						class="checkbox checkbox-xs border-success"
@@ -4171,11 +4174,11 @@ CRITICAL:
 						checked={currentFillEnabled()}
 						onchange={(e) => setCurrentFillEnabled((e.target as HTMLInputElement).checked)}
 						onpointerdown={(e) => e.stopPropagation()}
-						aria-label="Fill enabled"
+						aria-label={$uiText("ui.p3.fill_enabled" /* Fill enabled */, "Fill enabled")}
 					/>
 				</label>
-				<div class="text-[11px] opacity-75 mb-1">{isTextTool ? 'Outline' : 'Fill'}</div>
-				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label={isTextTool ? 'Choose outline color' : 'Choose fill color'}>
+				<div class="text-[11px] opacity-75 mb-1">{isTextTool ? $uiText("ui.pdf_js_v2.outline" /* Outline */, "Outline") : $uiText("ui.common.fill" /* Fill */, "Fill")}</div>
+				<button class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openFillPalette} aria-label={isTextTool ? $uiText("ui.copy.choose_outline_color" /* Choose outline color */, "Choose outline color") : $uiText("ui.p3.choose_fill_color" /* Choose fill color */, "Choose fill color")}>
 					<div class={`w-5 h-5 rounded-sm border border-neutral/40 ${currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? 'fill-swatch-transparent' : ''}`} style={currentFillColor().length >= 9 && currentFillColor().endsWith('00') ? '' : `background:${currentFillColor()};`}></div>
 				</button>
 			</div>
@@ -4183,7 +4186,7 @@ CRITICAL:
 			<!-- 🔍 SEARCH: "drawing text bg swatch" - background fill for text, visible only for text tool -->
 			{#if isTextTool}
 			<div class="text-center relative">
-				<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title="Enable background">
+				<label class="absolute -top-1 -left-1 z-10 cursor-pointer" title={$uiText("ui.p3.enable_background" /* Enable background */, "Enable background")}>
 					<input
 						type="checkbox"
 						class="checkbox checkbox-xs border-success"
@@ -4191,27 +4194,27 @@ CRITICAL:
 						checked={controller.textBackground}
 						onchange={(e) => { controller.textBackground = (e.target as HTMLInputElement).checked; }}
 						onpointerdown={(e) => e.stopPropagation()}
-						aria-label="Background enabled"
+						aria-label={$uiText("ui.p3.background_enabled" /* Background enabled */, "Background enabled")}
 					/>
 				</label>
-				<div class="text-[11px] opacity-75 mb-1">Bg</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.p3.bg" /* Bg */, "Bg")}</div>
 				<button bind:this={textBgBtnEl}
 					class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center"
 					onclick={openTextBgPalette}
-					aria-label="Choose background color">
+					aria-label={$uiText("ui.p3.choose_background_color" /* Choose background color */, "Choose background color")}>
 					<div class="w-5 h-5 rounded-sm border border-neutral/40" style={`background:${controller.textBgColor};`}></div>
 				</button>
 			</div>
 			{/if}
 			{#if !isTextTool}
 			<div class="text-center relative" bind:this={shapeTypeControlEl}>
-				<div class="text-[11px] opacity-75 mb-1">{isArrowTool ? 'Type' : 'Shape'}</div>
+				<div class="text-[11px] opacity-75 mb-1">{isArrowTool ? $uiText("ui.settings.field.sortBy.option.type" /* Type */, "Type") : $uiText("ui.pdf_js_v2.shape" /* Shape */, "Shape")}</div>
 				<button
 					type="button"
 					class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center relative disabled:opacity-60"
 					onclick={() => { if (!templateEditMode) toggleShapeTypeMenu(); }}
 					disabled={templateEditMode}
-					aria-label="Select shape type"
+					aria-label={$uiText("ui.p3.select_shape_type" /* Select shape type */, "Select shape type")}
 				>
 					{#if currentShapeSubtool() === 'rect'}
 						<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/></svg>
@@ -4254,7 +4257,7 @@ CRITICAL:
 				{/if}
 			</div>
 			<div class="text-center">
-				<div class="text-[11px] opacity-75 mb-1">Shadow</div>
+				<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.shadow", "Shadow")}</div>
 				<!-- � CHANGED: 2026-06-15 — show interactive shadow grid for ALL shape subtypes, not just rect -->
 				<!-- 🔍 SEARCH: "rectangle shadow checkbox grid" - 3x3 direction selector for rect shadow -->
 				<!-- Intent: Selecting one cell sets shadow direction for selected rectangles and for the next new rectangle. -->
@@ -4271,7 +4274,7 @@ CRITICAL:
 										if (checked) setCurrentShadowCell(cell);
 										else setCurrentShadowCell(4);
 									}}
-									aria-label={`Shadow cell ${cell + 1}`}
+									aria-label={$uiText("ui.copy.shadow_cell" /* Shadow cell {value1} */, "Shadow cell {value1}", { value1: (cell + 1) })}
 								/>
 								<div class={`w-2 h-2 rounded-[1px] transition-colors ${currentShadowCell() === cell ? 'bg-primary shadow shadow-primary/40' : 'bg-base-content/20'}`}></div>
 							</label>
@@ -4290,7 +4293,7 @@ CRITICAL:
 		{/if}
 
 		<div class="flex items-center gap-1">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">{isTextTool ? 'Size' : 'Width'}</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{isTextTool ? $uiText("ui.settings.field.sortBy.option.size" /* Size */, "Size") : $uiText("ui.copy.width" /* Width */, "Width")}</span>
 			{#if isTextTool}
 			<input
 				type="range"
@@ -4347,26 +4350,26 @@ CRITICAL:
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] font-bold border border-base-300 transition-colors ${controller.textBold ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'}`}
 				onclick={() => { controller.setTextBold(!controller.textBold); }}
-				aria-label="Bold">B</button>
+				aria-label={$uiText("ui.p3.bold" /* Bold */, "Bold")}>B</button>
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] italic border border-base-300 transition-colors ${controller.textItalic ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'}`}
 				onclick={() => { controller.setTextItalic(!controller.textItalic); }}
-				aria-label="Italic">I</button>
+				aria-label={$uiText("ui.p3.italic" /* Italic */, "Italic")}>I</button>
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] underline border border-base-300 transition-colors ${controller.textUnderline ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'}`}
 				onclick={() => { controller.setTextUnderline(!controller.textUnderline); }}
-				aria-label="Underline">U</button>
+				aria-label={$uiText("ui.p3.underline" /* Underline */, "Underline")}>U</button>
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] text-[11px] line-through border border-base-300 transition-colors ${controller.textStrikethrough ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'}`}
 				onclick={() => { controller.setTextStrikethrough(!controller.textStrikethrough); }}
-				aria-label="Strikethrough">S</button>
+				aria-label={$uiText("ui.p3.strikethrough" /* Strikethrough */, "Strikethrough")}>S</button>
 		</div>
 		<div class="flex gap-1 mt-1">
 			{#each (['left','center','right','justify'] as const) as al}
 			<button type="button"
 				class={`flex-1 h-7 rounded-[4px] border border-base-300 flex items-center justify-center transition-colors ${controller.textAlign === al ? 'bg-primary text-primary-content' : 'bg-base-100 hover:bg-base-200'}`}
 				onclick={() => { controller.setTextAlign(al); }}
-				aria-label={`Align ${al}`}>
+				aria-label={$uiText("ui.copy.align" /* Align {value1} */, "Align {value1}", { value1: (al) })}>
 				{#if al === 'left'}
 					<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><rect x="1" y="2" width="14" height="2"/><rect x="1" y="6" width="9" height="2"/><rect x="1" y="10" width="12" height="2"/><rect x="1" y="14" width="7" height="2"/></svg>
 				{:else if al === 'center'}
@@ -4386,7 +4389,7 @@ CRITICAL:
 				class="w-full h-9 px-3 rounded-[6px] border border-base-300 bg-base-100 flex items-center justify-between text-xs"
 				style={`font-family:${controller.textFontFamily};`}
 				onclick={() => { textFontDropdownOpen = !textFontDropdownOpen; }}
-				aria-label="Font family">
+				aria-label={$uiText("ui.p3.font_family" /* Font family */, "Font family")}>
 				<span class="truncate">{controller.textFontFamily}</span>
 				<span class="opacity-60">▾</span>
 			</button>
@@ -4397,12 +4400,12 @@ CRITICAL:
 						type="button"
 						class={`h-9 ${textFontTab === 'popular' ? 'bg-base-100 text-primary border-b-2 border-primary' : 'text-base-content/60'}`}
 						onclick={() => { textFontTab = 'popular'; }}
-					>Popular</button>
+					>{$uiText("ui.p3.popular" /* Popular */, "Popular")}</button>
 					<button
 						type="button"
 						class={`h-9 ${textFontTab === 'all' ? 'bg-base-100 text-primary border-b-2 border-primary' : 'text-base-content/60'}`}
 						onclick={() => { textFontTab = 'all'; }}
-					>All</button>
+					>{$uiText("diff.actions.all", "All")}</button>
 				</div>
 				<div class="max-h-48 overflow-auto py-1">
 					{#each visibleTextFonts as font}
@@ -4419,7 +4422,7 @@ CRITICAL:
 			{/if}
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Line</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.line", "Line")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider"
 				style={`--pct:${Math.max(0, Math.min(100, ((controller.textLineHeight - 0.8) / (3 - 0.8)) * 100))}%`}
 				min="0.8" max="3" step="0.05" value={controller.textLineHeight}
@@ -4431,7 +4434,7 @@ CRITICAL:
 			/>
 		</div>
 		<div class="flex items-center gap-1 mt-1">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Letter</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.letter" /* Letter */, "Letter")}</span>
 			<input type="range" class="flex-1 min-w-0 popup-slider"
 				style={`--pct:${Math.max(0, Math.min(100, ((controller.textLetterSpacing + 5) / 20) * 100))}%`}
 				min="-5" max="15" step="0.5" value={controller.textLetterSpacing}
@@ -4446,7 +4449,7 @@ CRITICAL:
 
 		{#if isShapeTool && ['rect', 'rounded-rect', 'ellipse', 'polygon'].includes(currentShapeSubtool())}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Align</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.align" /* Align */, "Align")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={currentStrokeAlign()}
@@ -4461,7 +4464,7 @@ CRITICAL:
 
 		{#if isShapeTool}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0" title="Aspect ratio = width ÷ height. The golden ratio is 1:1.62.">Ratio</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0" title={$uiText("ui.p3.aspect_ratio_width_height_the_golden_ratio_is_1_1_62" /* Aspect ratio = width ÷ height. The golden ratio is 1:1.62. */, "Aspect ratio = width ÷ height. The golden ratio is 1:1.62.")}>{$uiText("ui.p3.ratio" /* Ratio */, "Ratio")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider ratio-slider"
@@ -4500,7 +4503,7 @@ CRITICAL:
 		{/if}
 
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -4525,7 +4528,7 @@ CRITICAL:
 
 		{#if isLineTool}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0" title="How close the pointer must be to continue from an endpoint and auto-close loops.">Tol.</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0" title={$uiText("ui.p3.how_close_the_pointer_must_be_to_continue_from_an_endp" /* How close the pointer must be to continue from an endpoint and auto-close loops. */, "How close the pointer must be to continue from an endpoint and auto-close loops.")}>{$uiText("ui.p3.tol" /* Tol. */, "Tol.")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -4550,7 +4553,7 @@ CRITICAL:
 		<!-- 🔍 SEARCH: "hide text style dropdown" - remove Solid/Dashed property dropdown from Text tool -->
 		{#if !isTextTool}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 			<div class="flex-1 min-w-0 flex justify-start relative" bind:this={lineStyleControlEl}>
 				<button 
 					class="w-full h-6 border border-base-300 rounded-[4px] text-[10px] bg-base-100 px-1.5 outline-none flex items-center relative"
@@ -4594,7 +4597,7 @@ CRITICAL:
 		2) Controller stores inverse flag (`disableAllSnap`), so write `setDisableAllSnap(!checked)`.
 		3) do-not-break rule: keep this block after Style row and remove On/Off helper text labels. -->
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-14 shrink-0" title="Enable/disable magnet snapping (endpoints, grid, guides, axis/angle).">Snapping</span>
+			<span class="text-[11px] opacity-80 w-14 shrink-0" title={$uiText("ui.p3.enable_disable_magnet_snapping_endpoints_grid_guides_a" /* Enable/disable magnet snapping (endpoints, grid, guides, axis/angle). */, "Enable/disable magnet snapping (endpoints, grid, guides, axis/angle).")}>{$uiText("ui.p3.snapping" /* Snapping */, "Snapping")}</span>
 			<label class="flex-1 h-6 rounded-[4px] px-2 flex items-center justify-end cursor-pointer">
 				<input
 					type="checkbox"
@@ -4608,7 +4611,7 @@ CRITICAL:
 
 		{#if selectedShapeSizePx}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Size</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 			<input
 				bind:this={sizePairInputEl}
 				type="text"
@@ -4652,7 +4655,7 @@ CRITICAL:
 
 		{#if selectedLineLengthPx !== null}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Length</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.length" /* Length */, "Length")}</span>
 			<input
 				bind:this={lineLengthInputEl}
 				type="text"
@@ -4698,7 +4701,7 @@ CRITICAL:
 
 		{#if isOffsetTool}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Offset</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.offset" /* Offset */, "Offset")}</span>
 			<input
 				type="range"
 				class="flex-1 min-w-0 popup-slider"
@@ -4739,7 +4742,7 @@ CRITICAL:
 
 		{#if isShapeTool && currentShapeSubtool() === 'polygon'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Sides</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.sides" /* Sides */, "Sides")}</span>
 			<select
 				class="h-6 w-[118px] text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				oninput={onPolygonSidesSelectEvent}
@@ -4759,23 +4762,23 @@ CRITICAL:
 			/>
 		</div>
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Mode</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.mode", "Mode")}</span>
 			<select
 				class="h-6 flex-1 text-[11px] border-none rounded-[4px] bg-base-100 px-1 outline-none"
 				value={currentPolygonMode()}
 				onchange={(e) => setCurrentPolygonMode((e.target as HTMLSelectElement).value as 'regular' | 'free')}
 			>
-				<option value="regular">Regular</option>
-				<option value="free">Freeform</option>
+				<option value="regular">{$uiText("ui.p3.regular" /* Regular */, "Regular")}</option>
+				<option value="free">{$uiText("ui.p3.freeform" /* Freeform */, "Freeform")}</option>
 			</select>
 		</div>
 		{/if}
 		{#if !templateEditMode && (isShapeTool || isLineTool) && (controller.guides.length > 0 || controller.isUserGridOn)}
 		<div class="flex items-center gap-3 mt-1.5 whitespace-nowrap overflow-x-auto">
-			<span class="text-[11px] opacity-80 shrink-0">Snap to:</span>
+			<span class="text-[11px] opacity-80 shrink-0">{$uiText("ui.p3.snap_to" /* Snap to: */, "Snap to:")}</span>
 			{#if controller.guides.length > 0}
-				<label class="flex items-center gap-1.5 text-[11px] cursor-pointer" title="Global setting shared with Grid popup">
-					<span class="opacity-80">Guide</span>
+				<label class="flex items-center gap-1.5 text-[11px] cursor-pointer" title={$uiText("ui.p3.global_setting_shared_with_grid_popup" /* Global setting shared with Grid popup */, "Global setting shared with Grid popup")}>
+					<span class="opacity-80">{$uiText("ui.p3.guide" /* Guide */, "Guide")}</span>
 					<input
 						type="checkbox"
 						class="toggle toggle-xs toggle-info"
@@ -4785,8 +4788,8 @@ CRITICAL:
 				</label>
 			{/if}
 			{#if controller.isUserGridOn}
-				<label class="flex items-center gap-1.5 text-[11px] cursor-pointer" title="Global setting shared with Grid popup">
-					<span class="opacity-80">Grid</span>
+				<label class="flex items-center gap-1.5 text-[11px] cursor-pointer" title={$uiText("ui.p3.global_setting_shared_with_grid_popup" /* Global setting shared with Grid popup */, "Global setting shared with Grid popup")}>
+					<span class="opacity-80">{$uiText("preview.toolbar.grid", "Grid")}</span>
 					<input
 						type="checkbox"
 						class="toggle toggle-xs toggle-info"
@@ -4803,7 +4806,7 @@ CRITICAL:
 
 		{#if currentShapeSubtool() === 'rounded-rect' || currentShapeSubtool() === 'polygon'}
 		<div class="flex items-center gap-1 mt-1.5">
-			<span class="text-[11px] opacity-80 w-10 shrink-0">Radius</span>
+			<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.radius", "Radius")}</span>
 			{#if currentShapeSubtool() === 'rounded-rect'}
 			<input
 				type="range"
@@ -4858,7 +4861,7 @@ CRITICAL:
 
 {#if visible}
 <ColorMiniPalette
-	title="Stroke colors"
+	title={$uiText("ui.p3.stroke_colors" /* Stroke colors */, "Stroke colors")}
 	storageKey={STROKE_MY_COLORS_KEY}
 	currentColor={isSelectTool ? currentObjectSelectLineColor() : currentStrokeColor()}
 	onchange={(c) => setCurrentStrokeColor(c)}
@@ -4869,7 +4872,7 @@ CRITICAL:
 />
 
 <ColorMiniPalette
-	title="Fill colors"
+	title={$uiText("ui.p3.fill_colors" /* Fill colors */, "Fill colors")}
 	storageKey={FILL_MY_COLORS_KEY}
 	currentColor={currentFillColor()}
 	allowTransparent={true}
@@ -4882,7 +4885,7 @@ CRITICAL:
 <!-- 🕐 CHANGED: 2026-06-08 00:10 — bg color mini palette for drawing text tool -->
 <!-- 🔍 SEARCH: "drawing text bg mini palette" - separate palette for text background fill color -->
 <ColorMiniPalette
-	title="Background color"
+	title={$uiText("preview.toolbar.rules.background", "Background color")}
 	storageKey={TEXT_BG_COLORS_KEY}
 	currentColor={controller.textBgColor}
 	allowTransparent={true}
@@ -4898,7 +4901,7 @@ CRITICAL:
 		class="fixed z-[90] min-w-[148px] rounded-[4px] border border-base-300 bg-base-100 shadow-lg p-1"
 		style={`left:${shapeTemplateMenuX}px; top:${shapeTemplateMenuY}px;`}
 		role="menu"
-		aria-label={`${shapeTemplateMenuTarget} template menu`}
+		aria-label={$uiText("ui.copy.template_menu" /* {value1} template menu */, "{value1} template menu", { value1: (shapeTemplateMenuTarget) })}
 	>
 		<button
 			type="button"
@@ -4914,7 +4917,7 @@ CRITICAL:
 			onclick={editShapeTemplate}
 			role="menuitem"
 		>
-			Edit
+			{$uiText("menu.edit", "Edit")}
 		</button>
 		<button
 			type="button"
@@ -4922,7 +4925,7 @@ CRITICAL:
 			onclick={addNewShapeTemplate}
 			role="menuitem"
 		>
-			Add new
+			{$uiText("ui.p3.add_new" /* Add new */, "Add new")}
 		</button>
 	</div>
 {/if}
@@ -4933,7 +4936,7 @@ CRITICAL:
 		class="fixed z-[90] min-w-[188px] rounded-[4px] border border-base-300 bg-base-100 shadow-lg p-1"
 		style={`left:${toolFavoriteMenuX}px; top:${toolFavoriteMenuY}px;`}
 		role="menu"
-		aria-label="Tool favorites menu"
+		aria-label={$uiText("ui.p3.tool_favorites_menu" /* Tool favorites menu */, "Tool favorites menu")}
 	>
 		<button
 			type="button"

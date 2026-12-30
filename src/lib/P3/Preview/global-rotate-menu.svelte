@@ -10,6 +10,7 @@
   ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import { rotateMenuStore, closeRotateMenu, markRotateMenuAutoClosed } from './rotate-menu.store';
 
@@ -275,7 +276,7 @@
 	<div
 		bind:this={toolbarEl}
 		role="toolbar"
-		aria-label="Transform tools"
+		aria-label={$uiText("ui.p3.transform_tools" /* Transform tools */, "Transform tools")}
 		tabindex="-1"
 		class="fixed rounded-box bg-base-100 shadow-lg border border-base-300 select-none"
 		style="left:{tbX}px; top:{tbY}px; z-index:9999;"
@@ -290,7 +291,7 @@
 			class:items-stretch={tbOrientation === 'v'}
 		>
 			<!-- Drag handle -->
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 cursor-move" title="Drag" aria-label="Drag toolbar"
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 cursor-move" title={$uiText("ui.p3.drag" /* Drag */, "Drag")} aria-label={$uiText("ui.p3.drag_toolbar" /* Drag toolbar */, "Drag toolbar")}
 				onpointerdown={onGripPointerDown}>
 				<svg class="w-4 h-4 opacity-70" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 					<circle cx="8" cy="7" r="1.6"/><circle cx="16" cy="7" r="1.6"/>
@@ -299,39 +300,39 @@
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Rotate right (R)" onclick={callbacks.onRotateRight} aria-label="Rotate right">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.rotate_right_r" /* Rotate right (R) */, "Rotate right (R)")} onclick={callbacks.onRotateRight} aria-label={$uiText("ui.p3.rotate_right" /* Rotate right */, "Rotate right")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 6.364 2.636"/>
 					<path stroke-linecap="round" stroke-linejoin="round" d="M21 3v6h-6"/>
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Rotate left (L)" onclick={callbacks.onRotateLeft} aria-label="Rotate left">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.rotate_left_l" /* Rotate left (L) */, "Rotate left (L)")} onclick={callbacks.onRotateLeft} aria-label={$uiText("ui.p3.rotate_left" /* Rotate left */, "Rotate left")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 9-9 9 9 0 0 0-6.364 2.636"/>
 					<path stroke-linecap="round" stroke-linejoin="round" d="M3 3v6h6"/>
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Rotate 180° (Shift+R)" onclick={callbacks.onRotate180} aria-label="Rotate 180 degrees">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.rotate_180_shift_r" /* Rotate 180° (Shift+R) */, "Rotate 180° (Shift+R)")} onclick={callbacks.onRotate180} aria-label={$uiText("ui.p3.rotate_180_degrees" /* Rotate 180 degrees */, "Rotate 180 degrees")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h5M20 20v-5h-5M5.07 15a8 8 0 1 0 .49-4.37"/>
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Flip horizontally" onclick={callbacks.onFlipH} aria-label="Flip horizontally">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.flip_horizontally" /* Flip horizontally */, "Flip horizontally")} onclick={callbacks.onFlipH} aria-label={$uiText("ui.p3.flip_horizontally" /* Flip horizontally */, "Flip horizontally")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M4 7l4 4-4 4M20 7l-4 4 4 4"/>
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Flip vertically" onclick={callbacks.onFlipV} aria-label="Flip vertically">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.flip_vertically" /* Flip vertically */, "Flip vertically")} onclick={callbacks.onFlipV} aria-label={$uiText("ui.p3.flip_vertically" /* Flip vertically */, "Flip vertically")}>
 				<svg class="w-4 h-4 rotate-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18M4 7l4 4-4 4M20 7l-4 4 4 4"/>
 				</svg>
 			</button>
 
-			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title="Straighten…" onclick={callbacks.onStraighten} aria-label="Straighten">
+			<button class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0" title={$uiText("ui.p3.straighten_2" /* Straighten… */, "Straighten…")} onclick={callbacks.onStraighten} aria-label={$uiText("ui.p3.straighten" /* Straighten */, "Straighten")}>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<path stroke-linecap="round" stroke-linejoin="round" d="M3 12h18M3 6l3 6-3 6M21 6l-3 6 3 6"/>
 				</svg>
@@ -341,8 +342,8 @@
 				class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0"
 				class:text-error={hasUndo}
 				class:opacity-40={!hasUndo}
-				title={hasUndo ? 'Revert to original' : 'Revert to original (not available yet)'}
-				aria-label="Revert to original"
+				title={hasUndo ? $uiText("ui.p3.revert_to_original" /* Revert to original */, "Revert to original") : $uiText("ui.copy.revert_to_original_not_available_yet" /* Revert to original (not available yet) */, "Revert to original (not available yet)")}
+				aria-label={$uiText("ui.p3.revert_to_original" /* Revert to original */, "Revert to original")}
 				disabled={!hasUndo}
 				onclick={() => hasUndo && callbacks?.onRevert()}
 			>
@@ -354,8 +355,8 @@
 			<!-- Close -->
 			<button
 				class="btn btn-ghost btn-xs w-7 h-7 min-h-7 p-0 opacity-60 hover:opacity-100"
-				title="Close toolbar"
-				aria-label="Close toolbar"
+				title={$uiText("ui.p3.close_toolbar" /* Close toolbar */, "Close toolbar")}
+				aria-label={$uiText("ui.p3.close_toolbar" /* Close toolbar */, "Close toolbar")}
 				onclick={() => closeAll()}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

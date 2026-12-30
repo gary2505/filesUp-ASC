@@ -12,6 +12,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 
 	interface Props {
@@ -55,14 +56,14 @@ CRITICAL:
 	data-3d-ui
 	class="absolute right-2 top-2 z-[68] inline-flex w-max flex-col items-start rounded-lg border border-base-300/70 bg-base-100/92 p-2 shadow-lg backdrop-blur"
 	role="group"
-	aria-label="3D camera controls"
+	aria-label={$uiText("ui.p3.3d_camera_controls" /* 3D camera controls */, "3D camera controls")}
 	onpointerdown={(e) => e.stopPropagation()}
 	onpointermove={(e) => e.stopPropagation()}
 	onpointerup={(e) => e.stopPropagation()}
 	onpointercancel={(e) => e.stopPropagation()}
 	onwheel={(e) => e.stopPropagation()}
 >
-	<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">3D View</div>
+	<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">{$uiText("ui.p3.3d_view" /* 3D View */, "3D View")}</div>
 
 	<!-- 🔍 SEARCH: "3d view spatial order" | "front center layout" -->
 	<!-- CRITICAL for next agent:
@@ -72,17 +73,17 @@ CRITICAL:
 	<div class="mb-1.5 flex w-full items-center justify-between gap-1.5">
 		<div
 			class="grid h-6 w-6 place-items-center rounded border border-base-300/70 bg-base-200/60"
-			title="View helper"
-			aria-label="View helper cube"
+			title={$uiText("ui.p3.view_helper" /* View helper */, "View helper")}
+			aria-label={$uiText("ui.p3.view_helper_cube" /* View helper cube */, "View helper cube")}
 		>
 			<div class="h-3 w-3 rounded-[2px] border border-base-content/45 bg-base-100/80"></div>
 		</div>
 		<button
 			class="btn btn-ghost btn-xs h-6 min-h-6 px-1.5 text-[10px]"
 			onclick={toggle3DProjection}
-			title="Toggle projection"
+			title={$uiText("ui.p3.toggle_projection" /* Toggle projection */, "Toggle projection")}
 		>
-			{controller.workspaceCamera3D.projection === 'perspective' ? 'Ortho' : 'Persp'}
+			{controller.workspaceCamera3D.projection === 'perspective' ? $uiText("ui.copy.ortho" /* Ortho */, "Ortho") : $uiText("ui.copy.persp" /* Persp */, "Persp")}
 		</button>
 	</div>
 
@@ -92,53 +93,53 @@ CRITICAL:
 	2) Keep compact button sizing (6x6) + tight gaps for dense layout.
 	3) do-not-break rule: preserve button order and preset mapping exactly. -->
 	<div class="inline-grid w-max grid-cols-3 gap-0.5">
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('iso')} onclick={() => set3DViewPreset('iso')} title="Iso">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('iso')} onclick={() => set3DViewPreset('iso')} title={$uiText("ui.p3.iso" /* Iso */, "Iso")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M12 3 20 7.5 12 12 4 7.5 12 3Z" />
 				<path d="M4 7.5V16.5L12 21V12" />
 				<path d="M20 7.5V16.5L12 21" />
 			</svg>
 		</button>
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('top')} onclick={() => set3DViewPreset('top')} title="Top">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('top')} onclick={() => set3DViewPreset('top')} title={$uiText("ui.p3.top" /* Top */, "Top")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M12 5V19" />
 				<path d="M6 11L12 5L18 11" />
 			</svg>
 		</button>
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" onclick={() => controller.reset3DCamera()} title="Reset">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" onclick={() => controller.reset3DCamera()} title={$uiText("diff.filters.reset", "Reset")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M20 11a8 8 0 1 0 2.3 5.7" />
 				<path d="M20 4V11H13" />
 			</svg>
 		</button>
 
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('left')} onclick={() => set3DViewPreset('left')} title="Left">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('left')} onclick={() => set3DViewPreset('left')} title={$uiText("p0.menu.left", "Left")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M19 12H5" />
 				<path d="M11 6L5 12L11 18" />
 			</svg>
 		</button>
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('front')} onclick={() => set3DViewPreset('front')} title="Front">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('front')} onclick={() => set3DViewPreset('front')} title={$uiText("ui.p3.front" /* Front */, "Front")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<rect x="5" y="5" width="14" height="14" rx="2" />
 				<circle cx="12" cy="12" r="2.5" />
 			</svg>
 		</button>
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('right')} onclick={() => set3DViewPreset('right')} title="Right">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('right')} onclick={() => set3DViewPreset('right')} title={$uiText("p0.menu.right", "Right")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M5 12H19" />
 				<path d="M13 6L19 12L13 18" />
 			</svg>
 		</button>
 
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('back')} onclick={() => set3DViewPreset('back')} title="Back">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('back')} onclick={() => set3DViewPreset('back')} title={$uiText("ui.p3.back" /* Back */, "Back")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M6 12H18" />
 				<path d="M12 7L17 12L12 17" />
 				<path d="M12 7L7 12L12 17" />
 			</svg>
 		</button>
-		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('bottom')} onclick={() => set3DViewPreset('bottom')} title="Bottom">
+		<button class="btn btn-xs h-6 w-6 min-h-6 min-w-6 p-0" class:btn-primary={isPresetActive('bottom')} onclick={() => set3DViewPreset('bottom')} title={$uiText("ui.p3.bottom" /* Bottom */, "Bottom")}>
 			<svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<path d="M12 5V19" />
 				<path d="M6 13L12 19L18 13" />
@@ -149,28 +150,28 @@ CRITICAL:
 
 	{#if selected3DBodyCount > 0}
 		<div class="mt-2 border-t border-base-300/60 pt-2">
-			<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">Gizmo ({selected3DBodyCount})</div>
+			<div class="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">{$uiText("ui.copy.gizmo" /* Gizmo ({value1}) */, "Gizmo ({value1})", { value1: (selected3DBodyCount) })}</div>
 			<div class="grid grid-cols-3 gap-1">
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('x', -10)} title="Move -X">X-</button>
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('y', -10)} title="Move -Y">Y-</button>
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('z', -10)} title="Move -Z">Z-</button>
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('x', 10)} title="Move +X">X+</button>
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('y', 10)} title="Move +Y">Y+</button>
-				<button class="btn btn-xs" onclick={() => nudge3DGizmo('z', 10)} title="Move +Z">Z+</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('x', -10)} title={$uiText("ui.p3.move_x_2" /* Move -X */, "Move -X")}>X-</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('y', -10)} title={$uiText("ui.p3.move_y_2" /* Move -Y */, "Move -Y")}>Y-</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('z', -10)} title={$uiText("ui.p3.move_z_2" /* Move -Z */, "Move -Z")}>Z-</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('x', 10)} title={$uiText("ui.p3.move_x" /* Move +X */, "Move +X")}>X+</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('y', 10)} title={$uiText("ui.p3.move_y" /* Move +Y */, "Move +Y")}>Y+</button>
+				<button class="btn btn-xs" onclick={() => nudge3DGizmo('z', 10)} title={$uiText("ui.p3.move_z" /* Move +Z */, "Move +Z")}>Z+</button>
 			</div>
 			<div class="mt-1 grid grid-cols-3 gap-1">
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('x', -15)} title="Rotate -X">Rx-</button>
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('y', -15)} title="Rotate -Y">Ry-</button>
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('z', -15)} title="Rotate -Z">Rz-</button>
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('x', 15)} title="Rotate +X">Rx+</button>
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('y', 15)} title="Rotate +Y">Ry+</button>
-				<button class="btn btn-xs" onclick={() => rotate3DGizmo('z', 15)} title="Rotate +Z">Rz+</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('x', -15)} title={$uiText("ui.p3.rotate_x_2" /* Rotate -X */, "Rotate -X")}>{$uiText("ui.p3.rx_2" /* Rx- */, "Rx-")}</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('y', -15)} title={$uiText("ui.p3.rotate_y_2" /* Rotate -Y */, "Rotate -Y")}>{$uiText("ui.p3.ry_2" /* Ry- */, "Ry-")}</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('z', -15)} title={$uiText("ui.p3.rotate_z_2" /* Rotate -Z */, "Rotate -Z")}>{$uiText("ui.p3.rz_2" /* Rz- */, "Rz-")}</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('x', 15)} title={$uiText("ui.p3.rotate_x" /* Rotate +X */, "Rotate +X")}>{$uiText("ui.p3.rx" /* Rx+ */, "Rx+")}</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('y', 15)} title={$uiText("ui.p3.rotate_y" /* Rotate +Y */, "Rotate +Y")}>{$uiText("ui.p3.ry" /* Ry+ */, "Ry+")}</button>
+				<button class="btn btn-xs" onclick={() => rotate3DGizmo('z', 15)} title={$uiText("ui.p3.rotate_z" /* Rotate +Z */, "Rotate +Z")}>{$uiText("ui.p3.rz" /* Rz+ */, "Rz+")}</button>
 			</div>
 			<div class="mt-1 flex justify-end">
-				<button class="btn btn-xs" onclick={() => controller.reset3DBodySelectionTransform()} title="Reset selected body transforms">Reset Gizmo</button>
+				<button class="btn btn-xs" onclick={() => controller.reset3DBodySelectionTransform()} title={$uiText("ui.p3.reset_selected_body_transforms" /* Reset selected body transforms */, "Reset selected body transforms")}>{$uiText("ui.p3.reset_gizmo" /* Reset Gizmo */, "Reset Gizmo")}</button>
 			</div>
 		</div>
 	{/if}
 
-	<div class="mt-1 max-w-[104px] text-[9px] leading-tight opacity-65">Drag orbit · Shift pan · Wheel zoom · Double-click focus</div>
+	<div class="mt-1 max-w-[104px] text-[9px] leading-tight opacity-65">{$uiText("ui.p3.drag_orbit_shift_pan_wheel_zoom_double_click_focus" /* Drag orbit · Shift pan · Wheel zoom · Double-click focus */, "Drag orbit · Shift pan · Wheel zoom · Double-click focus")}</div>
 </div>

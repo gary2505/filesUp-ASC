@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254">
+<title>FilesUp</title>
+<defs>
+<linearGradient id="top" x2="0" y2="1">
+<stop stop-color="#00b1f9"/><stop offset=".55" stop-color="#11bef9"/><stop offset="1" stop-color="#50e1fc"/>
+</linearGradient>
+<linearGradient id="left" gradientUnits="userSpaceOnUse" x1="485" y1="540" x2="258" y2="1020">
+<stop stop-color="#21acfb"/><stop offset=".45" stop-color="#0581fb"/><stop offset="1" stop-color="#0054fa"/>
+</linearGradient>
+<linearGradient id="right" gradientUnits="userSpaceOnUse" x1="852" y1="504" x2="1080" y2="986">
+<stop stop-color="#ffce00"/><stop offset=".42" stop-color="#fc9c00"/><stop offset="1" stop-color="#fb6400"/>
+</linearGradient>
+<clipPath id="outline"><path d="M539 46Q624 -3 710 46L1081 264Q1182 323 1182 441V818Q1182 935 1082 993L715 1207Q625 1259 534 1207L168 994Q68 936 68 820V445Q68 326 168 266Z"/></clipPath>
+</defs>
+<g clip-path="url(#outline)">
+<path fill="url(#top)" d="M0 0H1254V264L623 627 0 263Z"/>
+<path fill="url(#left)" d="M0 263L623 627 625 1254H0Z"/>
+<path fill="url(#right)" d="M1254 264L623 627 625 1254H1254Z"/>
+<path fill="none" stroke="#fcfcfc" stroke-width="22" d="M0 263L623 627 1254 264M623 625L625 1254"/>
+</g></svg>

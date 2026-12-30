@@ -53,6 +53,9 @@ impl OfficeEngine {
     }
 
     pub fn open_path(&self, path: impl AsRef<Path>) -> OfficeResult<OfficeSession> {
+        if document_lock::artifact(path.as_ref()) {
+            return Err(OfficeError::invalid("Temporary or lock file"));
+        }
         let path = path.as_ref().canonicalize()?;
         let file = crate::file_io::open_regular(&path)?;
         if !file.metadata()?.is_file() {
@@ -62,6 +65,7 @@ impl OfficeEngine {
         file.take(self.options.max_input_bytes as u64 + 1)
             .read_to_end(&mut bytes)?;
         let mut session = self.open(bytes, &path.to_string_lossy())?;
+        session.read_only = document_lock::check(&path).err();
         session.source_path = Some(path);
         Ok(session)
     }

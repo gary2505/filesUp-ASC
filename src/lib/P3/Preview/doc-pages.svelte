@@ -37,7 +37,8 @@
 		isMarkdown,
 		mode,
 		zoom,
-		onPageChange
+		onPageChange,
+		onPages
 	}: {
 		source: string;
 		ext: string;
@@ -45,11 +46,14 @@
 		mode: 'single' | 'two';
 		zoom: number;
 		onPageChange?: (page: number) => void;
+		onPages?: (pages: PageSlice[]) => void;
 	} = $props();
 
 	// Same classes as the legacy markdown branch in P3-preview.svelte so measurer and
 	// page content render identically (width + typography → same block heights).
+	import { defaultFontPx, fontFamily } from '$lib/office-v1-2/font-defaults';
 	const PROSE_CLASSES = 'prose prose-base-content max-w-none';
+	const proseFont = `font-family: ${fontFamily('preview')}; font-size: ${defaultFontPx}px`;
 	// CM adds ~16px of vertical chrome (content padding) on top of summed line heights —
 	// reserve it so the last line on a page is never clipped.
 	const CODE_CONTENT_H = CONTENT_H - 16;
@@ -132,6 +136,8 @@
 		// Content shrank (edit/delete): keep the window pointing at an existing spread,
 		// otherwise nothing mounts and the viewport goes blank with no scroll to recover.
 		if (currentSpread > spreads.length - 1) currentSpread = Math.max(0, spreads.length - 1);
+		onPages?.(pages);
+		onPageChange?.(getCurrentPage());
 	}
 
 	// Images change block heights once loaded — wait briefly so pagination is final.
@@ -199,7 +205,12 @@
 		const clamped = Math.max(0, Math.min(pageIndex, pages.length - 1));
 		const spreadIndex = mode === 'two' ? Math.floor(clamped / 2) : clamped;
 		const spread = spreads[spreadIndex];
-		if (spread) scrollEl.scrollTop = (spread.top + 1) * zoom;
+		if (spread) {
+			// Mount the target sheets before the next scroll event, even for long jumps.
+			currentSpread = spreadIndex;
+			scrollEl.scrollTop = (spread.top + 1) * zoom;
+			onPageChange?.(clamped);
+		}
 	}
 
 	export function getCurrentPage(): number {
@@ -240,7 +251,7 @@
 	<!-- Offscreen measurement host: ruler (code) / prose measurer (markdown) at CONTENT_W -->
 	<div class="absolute top-0" style="left: -9999px; width: {CONTENT_W}px;" aria-hidden="true">
 		{#if isMarkdown}
-			<div bind:this={measurerEl} class="{PROSE_CLASSES}"></div>
+			<div bind:this={measurerEl} class="{PROSE_CLASSES}" style={proseFont}></div>
 		{:else}
 			<CodeEditor bind:this={rulerRef} lean content={source} fileExtension={ext} readOnly={true} />
 		{/if}
@@ -269,7 +280,7 @@
 											style="width: {PAGE_W}px; height: {page.height}px; padding: {PAGE_MARGIN}px;"
 										>
 											{#if isMarkdown}
-												<div class="{PROSE_CLASSES} w-full" use:adoptBlocks={mdPageNodes[mode === 'two' ? si * 2 + pi : si] ?? []}></div>
+												<div class="{PROSE_CLASSES} w-full" style={proseFont} use:adoptBlocks={mdPageNodes[mode === 'two' ? si * 2 + pi : si] ?? []}></div>
 											{:else}
 												{@const slice = codeLines.slice(page.start, page.start + page.count).join('\n')}
 												<div class="w-full h-full">

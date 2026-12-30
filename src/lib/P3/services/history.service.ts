@@ -41,7 +41,7 @@
  * ═══════════════════════════════════════════════════════════════════════════════
  */
 
-import { writable, derived, type Readable } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 
 export type HistoryKind = 'copy' | 'move' | 'delete' | 'rename' | 'new-item' | 'unknown';
 
@@ -60,159 +60,94 @@ export interface HistoryEntry {
 	revert(): Promise<void>;
 }
 
-interface HistoryState {
-	undoStack: HistoryEntry[];
-	redoStack: HistoryEntry[];
+interface HistoryState<Entry extends HistoryEntry> {
+	undoStack: Entry[];
+	redoStack: Entry[];
 }
 
-const initialState: HistoryState = {
-	undoStack: [],
-	redoStack: []
-};
-
-const _state = writable<HistoryState>(initialState);
-
-export const historyState: Readable<{
-	canUndo: boolean;
-	canRedo: boolean;
-	nextUndoLabel: string | null;
-	nextUndoSummary: string | null;
-	nextRedoLabel: string | null;
-	nextRedoSummary: string | null;
-}> = derived(_state, ($s) => {
-	const lastUndo = $s.undoStack[$s.undoStack.length - 1];
-	const lastRedo = $s.redoStack[$s.redoStack.length - 1];
-
-	return {
-		canUndo: $s.undoStack.length > 0,
-		canRedo: $s.redoStack.length > 0,
-		nextUndoLabel: lastUndo ? buildLabel('Undo', lastUndo.kind) : null,
-		nextUndoSummary: lastUndo?.summary ?? null,
-		nextRedoLabel: lastRedo ? buildLabel('Redo', lastRedo.kind) : null,
-		nextRedoSummary: lastRedo?.redoSummary ?? lastRedo?.summary ?? null // Use redoSummary if available, fallback to summary
-	};
-});
-
-export const historyBias: Readable<HistoryKind | null> = derived(_state, ($s) => {
-	if ($s.undoStack.length < 2) {
-		return null;
-	}
-	const last = $s.undoStack[$s.undoStack.length - 1];
-	const prev = $s.undoStack[$s.undoStack.length - 2];
-	if (!last || !prev) {
-		return null;
-	}
-	return last.kind === prev.kind ? last.kind : null;
-});
+interface HistoryOptions<Entry extends HistoryEntry> {
+	limit?: number;
+	keepFailed?: boolean | ((error: unknown) => boolean);
+	initialHistory?: HistoryState<Entry>;
+}
 
 function buildLabel(prefix: 'Undo' | 'Redo', kind: HistoryKind): string {
 	switch (kind) {
-		case 'delete':
-			return `${prefix} Delete`;
-		case 'copy':
-			return `${prefix} Copy`;
-		case 'move':
-			return `${prefix} Move`;
-		case 'rename':
-			return `${prefix} Rename`;
-		case 'new-item':
-			return `${prefix} New Item`;
-		default:
-			return prefix;
+		case 'delete': return `${prefix} Delete`;
+		case 'copy': return `${prefix} Copy`;
+		case 'move': return `${prefix} Move`;
+		case 'rename': return `${prefix} Rename`;
+		case 'new-item': return `${prefix} New Item`;
+		default: return prefix;
 	}
 }
 
-// ———————————————————————
-// Public API
-// ———————————————————————
-
-/**
- * Call this after a successful operation.
- * Example:
- *   pushHistory({
- *     id: nanoid(),
- *     kind: 'delete',
- *     summary: '"cake (4).htm" moved to Trash',
- *     apply: () => redoDelete(...),
- *     revert: () => undoDelete(...),
- *   })
- */
-export function pushHistory(entry: HistoryEntry): void {
-	// console.log('[History] 📌 pushHistory called:', {
-	//   id: entry.id,
-	//   kind: entry.kind,
-	//   summary: entry.summary
-	// });
-	_state.update((s) => {
-		const newStack = [...s.undoStack, entry];
-		// console.log('[History] 📚 Stack after push:', {
-		//   stackSize: newStack.length,
-		//   stackIds: newStack.map(e => e.id),
-		// });
+export function createHistory<Entry extends HistoryEntry = HistoryEntry>(
+	{ limit = Infinity, keepFailed = false, initialHistory }: HistoryOptions<Entry> = {}
+) {
+	const undoStack = initialHistory?.undoStack.slice(-limit) ?? [];
+	const redoLimit = limit - undoStack.length;
+	const redoStack = redoLimit > 0 ? initialHistory?.redoStack.slice(-redoLimit) ?? [] : [];
+	const state = writable<HistoryState<Entry>>({ undoStack, redoStack });
+	const historyState = derived(state, ({ undoStack, redoStack }) => {
+		const lastUndo = undoStack[undoStack.length - 1];
+		const lastRedo = redoStack[redoStack.length - 1];
 		return {
-			undoStack: newStack,
-			redoStack: [] // new action invalidates redo stack
+			canUndo: !!lastUndo,
+			canRedo: !!lastRedo,
+			nextUndoLabel: lastUndo ? buildLabel('Undo', lastUndo.kind) : null,
+			nextUndoSummary: lastUndo?.summary ?? null,
+			nextRedoLabel: lastRedo ? buildLabel('Redo', lastRedo.kind) : null,
+			nextRedoSummary: lastRedo?.redoSummary ?? lastRedo?.summary ?? null
 		};
 	});
-}
-
-/** Clears all history (e.g. on app restart if you don’t persist it). */
-export function clearHistory(): void {
-	_state.set(initialState);
-}
-
-export async function undoLatest(): Promise<void> {
-	let entry: HistoryEntry | undefined;
-
-	_state.update((s) => {
-		const next = { ...s };
-		entry = next.undoStack.pop();
-		console.log('[History] 🔙 undoLatest - popped entry:', {
-			id: entry?.id,
-			kind: entry?.kind,
-			stackSizeAfter: next.undoStack.length
-		});
-		return next;
+	const historyBias = derived(state, ({ undoStack }) => {
+		const last = undoStack[undoStack.length - 1];
+		const prev = undoStack[undoStack.length - 2];
+		return last && prev && last.kind === prev.kind ? last.kind : null;
 	});
 
-	if (!entry) {
-		console.warn('[History] undoLatest: no entry to undo');
-		return;
+	async function step(from: keyof HistoryState<Entry>): Promise<Entry | undefined> {
+		const to = from === 'undoStack' ? 'redoStack' : 'undoStack';
+		const stack = get(state)[from];
+		const entry = stack[stack.length - 1];
+		if (!entry) return;
+		state.update((current) => ({ ...current, [from]: stack.slice(0, -1) }));
+		try {
+			await (from === 'undoStack' ? entry.revert() : entry.apply());
+		} catch (error) {
+			const keep = typeof keepFailed === 'function' ? keepFailed(error) : keepFailed;
+			if (keep) state.update((current) => ({ ...current, [from]: [...current[from], entry] }));
+			throw error;
+		}
+		state.update((current) => ({ ...current, [to]: [...current[to], entry] }));
+		return entry;
 	}
 
-	try {
-		await entry.revert();
-		_state.update((s) => ({
-			undoStack: s.undoStack,
-			redoStack: [...s.redoStack, entry!]
-		}));
-		console.log('[History] ✅ Undo completed');
-	} catch (err) {
-		console.error('[History] ❌ Undo failed:', err);
-	}
+	return {
+		historyState,
+		historyBias,
+		pushHistory(entry: Entry) {
+			state.update(({ undoStack }) => ({ undoStack: [...undoStack, entry].slice(-limit), redoStack: [] }));
+		},
+		getSnapshot: () => {
+			const { undoStack, redoStack } = get(state);
+			return { undoStack: undoStack.slice(), redoStack: redoStack.slice() };
+		},
+		clearHistory: () => state.set({ undoStack: [], redoStack: [] }),
+		undoLatest: () => step('undoStack'),
+		redoLatest: () => step('redoStack')
+	};
+}
+
+const panelHistory = createHistory();
+export const { historyState, historyBias, pushHistory, clearHistory } = panelHistory;
+
+export async function undoLatest(): Promise<void> {
+	await panelHistory.undoLatest().catch((error) => console.error('[History] Undo failed', error));
 }
 
 export async function redoLatest(): Promise<void> {
-	let entry: HistoryEntry | undefined;
-	_state.update((s) => {
-		const next = { ...s };
-		entry = next.redoStack.pop();
-		return next;
-	});
-
-	if (!entry) {
-		console.warn('[History] redoLatest: no entry to redo');
-		return;
-	}
-
-	try {
-		await entry.apply();
-		_state.update((s) => ({
-			undoStack: [...s.undoStack, entry!],
-			redoStack: s.redoStack
-		}));
-	} catch (err) {
-		console.error('[History] Redo failed', err);
-		// Optional: toast error here via your global toast API
-	}
+	await panelHistory.redoLatest().catch((error) => console.error('[History] Redo failed', error));
 }
+

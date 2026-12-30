@@ -4,7 +4,7 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
          Keyboard shortcuts: Ctrl+1-8 (pack nav), Ctrl+Shift+A (AI), Ctrl+Shift+F (focus mode)
 -->
 <script lang="ts">
-	import TopBar from './TopBar.svelte';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import StatusBar from './StatusBar.svelte';
 	import PanelResizer from './PanelResizer.svelte';
 	import P0ActivityBar from '../panels/P0-ActivityBar.svelte';
@@ -14,7 +14,7 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
 	import P4AIPanel from '../panels/P4-AIPanel.svelte';
 
 	import { panelLayout, toggleP1, toggleP3, toggleP4, toggleFocusMode, resizeP1, resizeP3, resizeP4 } from '../stores/panel-layout.store';
-	import { activeRole, setRole } from '../stores/role.store';
+	import { activeRole } from '../stores/role.store';
 	import { connections, activeConnection, activeLatencyMs } from '../stores/connection.store';
 	import { loadConnections, startAutoPing, stopAutoPing } from '../connection-hub/connection-hub.service';
 	import { get } from 'svelte/store';
@@ -26,9 +26,10 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
 	import ShortcutHelp from './ShortcutHelp.svelte';
 	import CommandPalette from './CommandPalette.svelte';
 	import { onMount } from 'svelte';
-	import type { PackId, Role } from '../types/db1hub.types';
+	import type { PackId } from '../types/db1hub.types';
 	import { initPromptSync } from '../ai/prompt-sync.service';
 	import { initKeywords } from '../types/db-reserved-keywords';
+	import { activeTab } from '$lib/features/tabs/active-tab-store';
 
 	// Load persisted connections on mount; start auto-ping health check
 	onMount(() => {
@@ -91,12 +92,9 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
 		activePack = pack;
 	}
 
-	function handleRoleChange(r: Role) {
-		setRole(r);
-	}
-
 	// Keyboard shortcuts
 	function handleKeydown(e: KeyboardEvent) {
+		if ($activeTab?.layoutType !== 'dbhub' || e.defaultPrevented) return;
 		if (e.ctrlKey && !e.shiftKey && e.key === 't') {
 			// 🔍 SEARCH: Ctrl+T new query tab
 			// CRITICAL for next agent: keep in sync with §14 keyboard shortcut map
@@ -144,11 +142,6 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
 
 <div class="dbhub-shell flex flex-col h-full overflow-hidden bg-base-100{compact ? ' dbhub-compact' : ''}">
 
-	<!-- Top Bar -->
-	{#if !layout.focusMode}
-		<TopBar {role} {connection} onRoleChange={handleRoleChange} />
-	{/if}
-
 	<!-- Main Panel Area -->
 	<div class="dbhub-main flex flex-1 overflow-hidden min-h-0">
 
@@ -194,7 +187,7 @@ PURPOSE: Main DB1Hub shell. Orchestrates P0–P4 layout + TopBar + StatusBar.
 	<!-- Focus mode indicator -->
 	{#if layout.focusMode}
 		<div class="fixed bottom-2 right-2 text-xs bg-base-300 px-2 py-1 rounded opacity-50">
-			Focus Mode — Ctrl+Shift+F to restore
+			{$uiText("ui.db1hub.focus_mode_ctrl_shift_f_to_restore" /* Focus Mode — Ctrl+Shift+F to restore */, "Focus Mode — Ctrl+Shift+F to restore")}
 		</div>
 	{/if}
 

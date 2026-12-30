@@ -20,10 +20,44 @@ pub struct OfficeSession {
     receipts: VecDeque<(String, String, EditResult)>,
     nonce: u64,
     pub(crate) source_path: Option<PathBuf>,
+    pub(crate) read_only: Option<String>,
     source_digest: blake3::Hash,
 }
 
 impl OfficeSession {
+    pub fn source_path(&self) -> Option<&Path> {
+        self.source_path.as_deref()
+    }
+
+    pub fn read_only_reason(&self) -> Option<&str> {
+        self.read_only.as_deref()
+    }
+
+    /// Return None while blocked, otherwise whether the preview was replaced.
+    pub fn recheck(&mut self, engine: &OfficeEngine) -> OfficeResult<Option<bool>> {
+        let Some(path) = &self.source_path else { return Ok(None) };
+        if self.read_only.is_none() || document_lock::check(path).is_err() {
+            return Ok(None);
+        }
+        let mut file = crate::file_io::open_regular(path)?;
+        let mut digest = blake3::Hasher::new();
+        std::io::copy(&mut file, &mut digest)?;
+        drop(file);
+        if digest.finalize() == self.source_digest {
+            self.read_only = None;
+            return Ok(Some(false));
+        }
+        if self.revision != self.saved_revision {
+            return Err(OfficeError::new(ErrorCode::SourceChanged, "The source changed on disk; save to a new file"));
+        }
+        let replacement = engine.open_path(path)?;
+        if replacement.read_only.is_some() {
+            return Ok(None);
+        }
+        *self = replacement;
+        Ok(Some(true))
+    }
+
     #[cfg(any(feature = "opendoc-backend", test))]
     pub(crate) fn new(
         backend: Box<dyn DocumentBackend>,
@@ -42,12 +76,19 @@ impl OfficeSession {
             receipts: VecDeque::new(),
             nonce: NEXT_SESSION.fetch_add(1, Ordering::Relaxed),
             source_path: None,
+            read_only: None,
             source_digest,
         }
     }
 
     pub fn info(&self) -> SessionInfo {
         let (can_undo, can_redo) = self.backend.history();
+        let mut capabilities = self.backend.capabilities();
+        if self.read_only.is_some() {
+            capabilities.edit_text = false;
+            capabilities.edit_structure = false;
+            capabilities.inline_format = false;
+        }
         SessionInfo {
             api_version: API_VERSION,
             format: self.backend.format(),
@@ -57,7 +98,7 @@ impl OfficeSession {
             can_undo,
             can_redo,
             paragraph_count: self.backend.paragraph_count(),
-            capabilities: self.backend.capabilities(),
+            capabilities,
             findings: self.backend.findings(),
         }
     }
@@ -79,6 +120,15 @@ impl OfficeSession {
     }
 
     pub fn apply(&mut self, request: EditRequest) -> OfficeResult<EditResult> {
+        if let Some(reason) = &self.read_only {
+            return Err(OfficeError::new(ErrorCode::Io, reason.clone()));
+        }
+        if let Some(path) = &self.source_path {
+            if let Err(reason) = document_lock::check(path) {
+                self.read_only = Some(reason.clone());
+                return Err(OfficeError::new(ErrorCode::Io, reason));
+            }
+        }
         if request.operation_id.is_empty() || request.operation_id.len() > 128 {
             return Err(OfficeError::new(
                 ErrorCode::InvalidCommand,
@@ -113,7 +163,9 @@ impl OfficeSession {
             .backend
             .apply(&request.command, self.selection.as_ref())?;
         self.revision = Revision(next);
-        self.exact_eligible = false;
+        if !change.changed_nodes.is_empty() || !matches!(request.command, EditCommand::SetInlineFormat { .. }) {
+            self.exact_eligible = false;
+        }
         self.selection = change.selection;
         let (can_undo, can_redo) = self.backend.history();
         let result = EditResult {
@@ -134,7 +186,7 @@ impl OfficeSession {
     fn validate_command(&self, command: &EditCommand) -> OfficeResult<()> {
         let text = match command {
             EditCommand::InsertText { text, .. } | EditCommand::ReplaceRange { text, .. }
-            | EditCommand::EditSelection { text, .. } => {
+            | EditCommand::EditSelection { text, .. } | EditCommand::PasteFormatted { text, .. } => {
                 Some(text)
             }
             _ => None,
@@ -189,6 +241,7 @@ impl OfficeSession {
                 ));
             }
         }
+        self.backend.selection_changed(self.selection.as_ref(), Some(&selection));
         self.selection = Some(selection);
         Ok(())
     }
@@ -248,6 +301,7 @@ impl OfficeSession {
 
     fn prepare(&self, request: &SaveRequest) -> OfficeResult<(Option<Vec<u8>>, SaveAssessment)> {
         self.check_revision(request.expected_revision)?;
+        let mut current_findings = None;
         let (bytes, findings, can_save) = if request.policy == SavePolicy::ExactIfUnchanged {
             if self.exact_eligible && request.format == self.backend.format() {
                 (
@@ -274,6 +328,7 @@ impl OfficeSession {
             match self.backend.export(request.format, request.policy) {
                 Ok(export) => {
                     let safe = !export.findings.iter().any(|f| f.kind == FindingKind::Risk);
+                    current_findings = export.current_findings;
                     (Some(export.bytes), export.findings, safe)
                 }
                 Err(error)
@@ -313,6 +368,7 @@ impl OfficeSession {
                 policy: request.policy,
                 can_save,
                 findings,
+                current_findings,
                 assessment_id: digest.finalize().to_hex().to_string(),
                 destination: request.destination.clone(),
             },
@@ -349,6 +405,11 @@ impl OfficeSession {
             .source_path
             .as_ref()
             .is_some_and(|p| Some(p) == resolved.as_ref());
+        if same_source {
+            if let Some(reason) = &self.read_only {
+                return Err(OfficeError::new(ErrorCode::Io, reason.clone()));
+            }
+        }
         if same_source && request.policy == SavePolicy::Semantic {
             return Err(OfficeError::new(
                 ErrorCode::PreservationRisk,
@@ -383,6 +444,29 @@ impl OfficeSession {
         })
     }
 
+    /// Export semantic copies beside the open ODT without replacing existing files.
+    pub fn split_odt(&mut self, expected: Revision, page: usize) -> OfficeResult<[PathBuf; 2]> {
+        self.check_revision(expected)?;
+        let source = self.source_path().ok_or_else(|| OfficeError::invalid("Save the ODT first"))?;
+        if !source.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("odt")) {
+            return Err(OfficeError::invalid("Expected an ODT source"));
+        }
+        let stem = source.file_stem().ok_or_else(|| OfficeError::invalid("Invalid filename"))?;
+        let paths = ["-1.odt", "-2.odt"].map(|suffix| {
+            let mut name = stem.to_os_string();
+            name.push(suffix);
+            source.with_file_name(name)
+        });
+        for path in &paths {
+            if path.try_exists()? { return Err(OfficeError::new(ErrorCode::Io, format!("File already exists: {}", path.display()))); }
+        }
+        let outputs = self.backend.split_pages(page)?;
+        for (path, bytes) in paths.iter().zip(outputs.iter()) {
+            crate::atomic_save::commit(path, bytes, None)?;
+        }
+        Ok(paths)
+    }
+
     pub fn layout(&mut self, expected: Revision) -> OfficeResult<Vec<PageInfo>> {
         self.check_revision(expected)?;
         self.backend.pages()
@@ -392,7 +476,10 @@ impl OfficeSession {
         let mut result = self.backend.surface(&request, self.selection.as_ref())?;
         if let Some(preview) = &mut result.preview { preview.revision = self.revision; }
         if let Some(damage) = &mut result.damage { damage.revision = self.revision; }
-        self.selection = result.selection.clone();
+        if !matches!(request, SurfaceRequest::RangeRects { .. } | SurfaceRequest::PageText { .. } | SurfaceRequest::CopyPages { .. }) {
+            self.backend.selection_changed(self.selection.as_ref(), result.selection.as_ref());
+            self.selection = result.selection.clone();
+        }
         Ok(result)
     }
     pub fn render_page(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import {
 		loadSettings,
@@ -88,11 +89,15 @@
 	let modalElement: HTMLElement = $state(undefined as unknown as HTMLElement);
 
 	// Get settings groups from config and sort by ID
-	const settingsGroups = settingsGroupsConfig.settingsGroups
+	const settingsGroups = $derived(settingsGroupsConfig.settingsGroups
 		.map((group: any) => ({
 			...group,
-			description: group.desc ?? group.description,
+			name: $uiText(`ui.settings.group.${group.id}.name`, group.name),
+			description: group.desc || group.description
+				? $uiText(`ui.settings.group.${group.id}.description`, group.desc ?? group.description)
+				: '',
 			settings: (group.settings ?? []).map((setting: any) => {
+				const key = `ui.settings.field.${setting.key}`;
 				const inline = setting.inline ?? false;
 				const tip = setting.tip ?? setting.description ?? '';
 				const selectWidth = setting.selectWidth ?? setting['select width'] ?? null;
@@ -100,15 +105,23 @@
 				const inlineGroup = setting.inlineGroup ?? setting['inline group'] ?? null;
 				return {
 					...setting,
+					name: setting.name ? $uiText(`${key}.name`, setting.name) : '',
+					label: setting.label ? $uiText(`${key}.label`, setting.label) : '',
+					description: setting.description ? $uiText(`${key}.description`, setting.description) : '',
+					options: setting.key === 'language' || !Array.isArray(setting.options) ? setting.options
+						: setting.options.map((option: { value: string | number; label?: string }) => ({
+							...option,
+							label: option.label ? $uiText(`${key}.option.${option.value}`, option.label) : option.label
+						})),
 					inline,
-					tip,
+					tip: tip ? $uiText(`${key}.tip`, tip) : '',
 					selectWidth,
 					buttonWidth,
 					inlineGroup
 				};
 			})
 		}))
-		.sort((a, b) => a.id - b.id);
+		.sort((a, b) => a.id - b.id));
 
 	let selectedGroup = $derived(settingsGroups.find((g) => g.id === selectedGroupId));
 
@@ -462,11 +475,6 @@
 	});
 
 	onMount(() => {
-		// Initial load
-		if (open) {
-			loadCurrentSettings();
-		}
-
 		// Setup singleton global keydown listener
 		bin = new DisposableBin();
 		bin.add(onWindow('keydown', handleKeyDown, { ns: 'SettingsModal' }));
@@ -516,16 +524,16 @@
 					onpointerup={onPointerUp}
 					role="button"
 					tabindex="0"
-					aria-label="Drag to move modal"
+					aria-label={$uiText("ui.settings.drag_to_move_modal" /* Drag to move modal */, "Drag to move modal")}
 					onkeydown={(e) => e.key === 'Enter' && e.preventDefault()}
 				>
-					<h3 id="settings-title" class="font-medium text-sm pointer-events-none">Settings</h3>
+					<h3 id="settings-title" class="font-medium text-sm pointer-events-none">{$uiText("settings", "Settings")}</h3>
 				</div>
 				<button
 					class="btn btn-xs btn-circle btn-ghost pointer-events-auto"
 					onclick={closeModal}
 				onmousedown={(e) => e.stopPropagation()}
-					aria-label="Close settings"
+					aria-label={$uiText("ui.settings.close_settings" /* Close settings */, "Close settings")}
 				>
 					<svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
@@ -546,7 +554,7 @@
 					class="w-40 bg-base-200 border-r border-base-300 overflow-y-auto scrollbar-none flex flex-col"
 				>
 					<div class="p-1.5">
-						<h4 class="text-xs font-medium text-base-content/70 mb-1">Categories</h4>
+						<h4 class="text-xs font-medium text-base-content/70 mb-1">{$uiText("ui.settings.categories" /* Categories */, "Categories")}</h4>
 						<nav class="space-y-0.5">
 							{#each settingsGroups as group}
 								<button
@@ -579,9 +587,9 @@
 						<button
 							class="btn btn-sm btn-outline btn-error w-full"
 							onclick={handleResetToDefault}
-							title="Reset all settings to their default values"
+							title={$uiText("ui.settings.reset_all_settings_to_their_default_values" /* Reset all settings to their default values */, "Reset all settings to their default values")}
 						>
-							Reset to Default
+							{$uiText("ui.settings.reset_to_default" /* Reset to Default */, "Reset to Default")}
 						</button>
 					</div>
 				</div>
@@ -592,7 +600,7 @@
 						{#if isLoading}
 							<div class="flex items-center justify-center py-4">
 								<div class="loading loading-spinner loading-sm"></div>
-								<span class="ml-2 text-sm">Loading settings...</span>
+								<span class="ml-2 text-sm">{$uiText("ui.settings.loading_settings" /* Loading settings... */, "Loading settings...")}</span>
 							</div>
 						{:else if selectedGroup}
 							<!-- Group header -->
@@ -642,7 +650,7 @@
 														rel="noopener noreferrer"
 														class="text-primary hover:underline text-sm"
 													>
-														{setting.label || 'Click here'}
+														{setting.label || $uiText("ui.settings.click_here" /* Click here */, "Click here")}
 													</a>
 												{/if}
 											{/each}
@@ -688,7 +696,7 @@
 														value={getSettingValue(setting.key, getDefaultValue(setting.key) ?? '')}
 														lang={currentLanguage}
 														dir={direction as 'ltr' | 'rtl' | 'auto'}
-														placeholder="Choose…"
+														placeholder={$uiText("ui.settings.choose" /* Choose… */, "Choose…")}
 														className={`${setting.inline ? 'min-w-[16rem]' : setting.selectWidth ? '' : 'w-full max-w-2xl'}`}
 														style={setting.selectWidth
 															? `width: ${setting.selectWidth}`
@@ -787,10 +795,10 @@
 																	class="btn btn-xs btn-outline"
 																	onclick={() => handleSettingChange(setting.key, '')}
 																>
-																	Reset to Default
+																	{$uiText("ui.settings.reset_to_default" /* Reset to Default */, "Reset to Default")}
 																</button>
 															{:else}
-																<span class="text-sm text-base-content/60"> Default </span>
+																<span class="text-sm text-base-content/60"> {$uiText("gs.menu.position.default" /* Default */, "Default")} </span>
 															{/if}
 														</div>
 													{/key}
@@ -835,7 +843,7 @@
 														rel="noopener noreferrer"
 														class="text-primary hover:underline text-sm"
 													>
-														{setting.label || 'Click here'}
+														{setting.label || $uiText("ui.settings.click_here" /* Click here */, "Click here")}
 													</a>
 												{:else if setting.type === 'button'}
 													<!-- Action button -->
@@ -866,7 +874,7 @@
 							</div>
 						{:else}
 							<div class="text-center py-4 text-base-content/60 text-sm">
-								No settings group selected
+								{$uiText("ui.settings.no_settings_group_selected" /* No settings group selected */, "No settings group selected")}
 							</div>
 						{/if}
 					</div>
@@ -878,7 +886,7 @@
 	</div>
 
 <ColorMiniPalette
-	title="Folder icon color"
+	title={$uiText("ui.settings.folder_icon_color" /* Folder icon color */, "Folder icon color")}
 	storageKey="settings_folder_icon_my_colors_v1"
 	currentColor={getSettingValue('folderIconColor', '') || getThemeDefaultColor(getSettingValue('theme', 'light'))}
 	onchange={(c) => handleSettingChange('folderIconColor', c)}
@@ -889,7 +897,7 @@
 />
 
 <ColorMiniPalette
-	title="File icon color"
+	title={$uiText("ui.settings.file_icon_color" /* File icon color */, "File icon color")}
 	storageKey="settings_file_icon_my_colors_v1"
 	currentColor={getSettingValue('fileIconColor', '') || getThemeDefaultColor(getSettingValue('theme', 'light'))}
 	onchange={(c) => handleSettingChange('fileIconColor', c)}
@@ -902,17 +910,17 @@
 {#if showResetConfirmDialog}
 	<div class="modal modal-open">
 		<div class="modal-box">
-			<h3 class="font-bold text-lg">⚠️ Reset to Defaults?</h3>
-			<p class="py-4">This will:</p>
+			<h3 class="font-bold text-lg">{$uiText("ui.settings.reset_to_defaults_2" /* ⚠️ Reset to Defaults? */, "⚠️ Reset to Defaults?")}</h3>
+			<p class="py-4">{$uiText("ui.settings.this_will" /* This will: */, "This will:")}</p>
 			<ul class="list-disc list-inside space-y-1 text-sm mb-4">
-				<li>Clear all stored settings and preferences</li>
-				<li>Reset to default values (1000ms refresh, 95% thresholds, etc.)</li>
-				<li>Reload the application</li>
+				<li>{$uiText("ui.settings.clear_all_stored_settings_and_preferences" /* Clear all stored settings and preferences */, "Clear all stored settings and preferences")}</li>
+				<li>{$uiText("ui.settings.reset_to_default_values_1000ms_refresh_95_thresholds_e" /* Reset to default values (1000ms refresh, 95% thresholds, etc.) */, "Reset to default values (1000ms refresh, 95% thresholds, etc.)")}</li>
+				<li>{$uiText("p0.tooltip.refresh", "Reload the application")}</li>
 			</ul>
-			<p class="text-warning text-sm mb-4">This action cannot be undone.</p>
+			<p class="text-warning text-sm mb-4">{$uiText("ui.settings.this_action_cannot_be_undone" /* This action cannot be undone. */, "This action cannot be undone.")}</p>
 			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={cancelReset}> Cancel </button>
-				<button class="btn btn-error" onclick={confirmReset}> Reset to Defaults </button>
+				<button class="btn btn-ghost" onclick={cancelReset}> {$uiText("recent.cancel", "Cancel")} </button>
+				<button class="btn btn-error" onclick={confirmReset}> {$uiText("ui.settings.reset_to_defaults" /* Reset to Defaults */, "Reset to Defaults")} </button>
 			</div>
 		</div>
 	</div>

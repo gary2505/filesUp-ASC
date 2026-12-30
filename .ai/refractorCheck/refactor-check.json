@@ -1,0 +1,3 @@
+{"status":"error",
+"purpose":"Tracks workspace readiness for verified file and folder renames.",
+"schemaVersion":2,"analysisVersion":2,"workspaceKey":"be4ed8d35a465e4279306444d3d2b1a6b07dc0857237b8073c273a29136e8f99","updatedAt":1797702773858,"errorCode":"REFACTOR_CHECK_INPUT_UNAVAILABLE","payload":null}

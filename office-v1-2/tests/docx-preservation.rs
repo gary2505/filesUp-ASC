@@ -213,9 +213,21 @@ fn validation_refuses_unrepresentable_formatting_without_committing_output() {
     let source = document("<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Hello</w:t></w:r></w:p>");
     std::fs::write(&path, &source).unwrap();
     let mut session = OfficeEngine::default().open_path(&path).unwrap();
-    // The native editor drops a fully deleted run and inserts default formatting.
-    // A text-only source patch must never claim to represent that format change.
+    // Replacements inherit the selected run. Explicitly change the format
+    // to exercise a change that a text-only patch cannot represent.
     edit(&mut session, 0, 0, 5, "New");
+    let paragraph = session.read_blocks(0, 1).unwrap()[0].id.clone();
+    session.apply(EditRequest {
+        expected_revision: session.info().revision,
+        operation_id: "remove-bold".into(),
+        command: EditCommand::SetInlineFormat {
+            range: TextRange {
+                start: Position { paragraph: paragraph.clone(), utf8_offset: 0 },
+                end: Position { paragraph, utf8_offset: 3 },
+            },
+            format: InlineFormat { bold: Some(false), italic: None },
+        },
+    }).unwrap();
     let mut req = request(&session);
     req.destination = Some(path.to_string_lossy().into());
     let assessment = session.assess_save(&req).unwrap();

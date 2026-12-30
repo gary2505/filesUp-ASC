@@ -3,17 +3,20 @@
      text and never touches the file system.
 -->
 <script lang="ts">
+	import { defaultFontPx, fontDefaults, fontFamily } from '$lib/office-v1-2/font-defaults';
 	import { onDestroy, onMount } from 'svelte';
 	import { Compartment, EditorState, type Extension } from '@codemirror/state';
-	import { highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+	import { highlightActiveLineGutter, keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
 	import { EditorView, basicSetup } from 'codemirror';
 	import { previewSettings } from '$lib/features/settings/settings-preview';
 	import { showWarningPreviewEditorFailed } from '$lib/features/ui/warning-modals';
-	import { languageForExtension } from './codemirror/cm-language';
+	import { panelVisibilityActions } from '$lib/stores/panelVisibility.store';
+	import { configureEditorLanguage } from './codemirror/cm-language';
 	import { editorSaveKeymap } from './codemirror/cm-keymap';
 	import { editorLineSelection } from './codemirror/cm-line-selection';
 	import { codeEditorTheme } from './codemirror/cm-theme';
 	import { cmSearch } from './codemirror/cm-search';
+	import type { MatchMode } from './codemirror/cm-match-mode';
 	import CmFindWidget from './codemirror/cm-find-widget.svelte';
 	import { get } from 'svelte/store';
 
@@ -24,7 +27,11 @@
 		close(): void;
 		next(): void;
 		prev(): void;
-		onEditorUpdate(update: { docChanged: boolean; selectionSet: boolean }): void;
+		onEditorUpdate(update: ViewUpdate): void;
+		seedReplace(q: { search: string; replace: string; caseSensitive: boolean; wholeWord: boolean; regexp: boolean }): void;
+		runReplaceAllNow(): number;
+		undoReplaceAllNow(): void;
+		canUndoReplace(): boolean;
 	}
 
 	let {
@@ -34,18 +41,24 @@
 		onChange = () => {},
 		onSave = () => {},
 		onFindOpenChange = () => {},
+		/** Cursor line reports for the sections rail's active-tile highlight. */
+		onCursorLineChange = () => {},
+		onVisibleLineChange,
 		findAnchorEl = null,
 		lean = false,
 		lineNumberOffset = 0,
-		fontSize = 13
+		fontSize = defaultFontPx
 	}: {
 		content?: string;
 		readOnly?: boolean;
 		fileExtension?: string;
-		onChange?: (value: string) => void;
+		onChange?: (value: string, boundary: boolean) => void;
 		onSave?: () => void;
 		/** Forwards the find widget's open/close so the toolbar toggle can show state. */
 		onFindOpenChange?: (open: boolean) => void;
+		/** 1-based caret line reports (selection moves) — sections rail highlight. */
+		onCursorLineChange?: (line: number) => void;
+		onVisibleLineChange?: (line: number) => void;
 		/** Initial-placement anchor for the find widget — the preview root (docks on its navbar). */
 		findAnchorEl?: HTMLElement | null;
 		/** 🔍 SEARCH: "lean page editor" - read-only CodeMirror for pagination (ruler + page
@@ -69,16 +82,29 @@
 	const wrapping = new Compartment();
 	const fontTheme = new Compartment();
 	// Plain lets on purpose: previous-value memory only, never rendered (best-practice rule 5).
-	let lastExtension = '';
 	let lastValue = '';
 	let applyingExternalValue = false;
 	let lastFontSize = Number.NaN;
+	let pendingFocus = false;
+
+	// Find popup ↔ P1 panel: auto-hide P1 while the popup is open, restore on close. A user
+	// toggle during search wins (store keeps their layout, no auto-restore). Single wiring
+	// point for every entry path (Ctrl+F / F3 / toolbar / Esc) and every non-lean host.
+	function handleFindOpenChange(open: boolean): void {
+		onFindOpenChange?.(open);
+		if (open) panelVisibilityActions.autoHideForSearch();
+		else panelVisibilityActions.restoreAfterSearch();
+	}
 
 	// '&.cm-editor' (0,2,0) out-ranks cm-theme's equal-value 13px on plain '&' (0,1,0)
 	// regardless of style mounting order — a plain '&' theme does NOT override it
 	// (verified empirically; extension order is not a precedence guarantee).
+	const editorFont = { fontFamily: fontFamily('text'), fontWeight: String(fontDefaults.weight) };
 	const fontSizeTheme = (px: number) =>
-		EditorView.theme({ '&.cm-editor': { fontSize: `${px}px` } }, { dark: false });
+		EditorView.theme({
+			'&.cm-editor': { fontSize: `${px}px` },
+			'.cm-scroller': editorFont
+		}, { dark: false });
 
 	function makeExtensions(): Extension[] {
 		if (lean) {
@@ -92,7 +118,7 @@
 				editorLineSelection,
 				EditorView.lineWrapping,
 				editable.of([EditorState.readOnly.of(readOnly), EditorView.editable.of(!readOnly)]),
-				language.of(languageForExtension(fileExtension))
+				language.of([])
 			];
 		}
 		return [
@@ -171,25 +197,46 @@
 					lastValue = update.state.doc.toString();
 					// LF-normalized: CM6 stores \n internally. The P3 preview is read-only and
 					// never writes text back, so no CRLF raw-shadow mapping is needed here.
-					onChange(lastValue);
+					let boundary = false;
+					update.changes.iterChanges((_from, _to, _start, _end, inserted) => {
+						boundary = /[\s\p{P}]$/u.test(inserted.toString());
+					});
+					onChange(lastValue, boundary);
+				}
+				if (update.selectionSet || update.docChanged) {
+					// 🔍 SEARCH: "sections panel active line" - caret line → rail's active tile.
+					onCursorLineChange(update.state.doc.lineAt(update.state.selection.main.head).number);
 				}
 			}),
-			language.of(languageForExtension(fileExtension))
+			language.of([])
 		];
+	}
+
+	function reportVisibleLine() {
+		onVisibleLineChange?.(firstVisibleLine());
 	}
 
 	onMount(() => {
 		// Fresh editor → widget starts closed; clear any stale toolbar toggle state.
-		onFindOpenChange?.(false);
+		handleFindOpenChange(false);
 		try {
 			if (!host) return;
 			view = new EditorView({
 				parent: host,
 				state: EditorState.create({ doc: content, extensions: makeExtensions() })
 			});
-			lastExtension = fileExtension;
+			view.scrollDOM.addEventListener('scroll', reportVisibleLine);
 			lastValue = content;
 			lastFontSize = fontSize;
+			if (pendingFocus) {
+				pendingFocus = false;
+				view.focus();
+			}
+			if (pendingMatch) {
+				const m = pendingMatch;
+				pendingMatch = null;
+				applyReveal(view, m.line, m.col, m.length);
+			}
 		} catch (error) {
 			console.warn('Failed to load code editor:', error);
 			showWarningPreviewEditorFailed(error);
@@ -198,6 +245,7 @@
 			textarea.value = content;
 			textarea.readOnly = readOnly;
 			textarea.style.fontSize = `${fontSize}px`;
+			Object.assign(textarea.style, editorFont);
 			textarea.className =
 				'w-full h-full bg-base-200 text-base-content font-mono text-sm p-4 border-none outline-none resize-none';
 			host.appendChild(textarea);
@@ -205,19 +253,65 @@
 	});
 
 	onDestroy(() => {
+		view?.scrollDOM.removeEventListener('scroll', reportVisibleLine);
 		view?.destroy();
 		view = null;
 	});
 
 	// Preview toolbar "Find" button entry point — same popup the Mod-f keymap opens.
-	export function openFindWidget(withReplace = false): void {
-		findWidget?.openFind(withReplace);
+	export function openFindWidget(withReplace = false): boolean {
+		if (!view || !findWidget) return false;
+		findWidget.openFind(withReplace);
+		return true;
+	}
+
+	// 🔍 SEARCH: "global search replace bridge" - global-search-v2 per-file replace:
+	// seed the widget's replace session and run/undo its replace-all (preserve-case,
+	// replaced-range memory and the atomic Undo All stay inside cm-find-widget.svelte).
+	// CRITICAL: flip the `readOnly` prop first and await a tick so the editable
+	// compartment and the widget's replace row are active before seedReplace.
+	export function seedReplace(q: {
+		search: string;
+		replace: string;
+		caseSensitive: boolean;
+		wholeWord: boolean;
+		regexp: boolean;
+		preserveCase?: boolean;
+		matchMode?: MatchMode;
+	}): void {
+		findWidget?.seedReplace(q);
+	}
+
+	export function runReplaceAllNow(): number {
+		return findWidget?.runReplaceAllNow() ?? 0;
+	}
+
+	export function undoReplaceAllNow(): void {
+		findWidget?.undoReplaceAllNow();
+	}
+
+	export function canUndoReplace(): boolean {
+		return findWidget?.canUndoReplace() ?? false;
 	}
 
 	// Move DOM focus into the editor (caret) — used when a file opened from
-	// another panel should own the keyboard (P2 Recent → P3 preview).
+	// another panel should own the keyboard (P2 Recent/Tree → P3 preview).
 	export function focusEditor(): void {
-		view?.focus();
+		if (view) view.focus();
+		else pendingFocus = true;
+	}
+
+	export function viewPosition() {
+		if (!view) return undefined;
+		const { anchor, head } = view.state.selection.main;
+		return { anchor, head, left: view.scrollDOM.scrollLeft, top: view.scrollDOM.scrollTop };
+	}
+
+	export function restorePosition(position: NonNullable<ReturnType<typeof viewPosition>>): void {
+		if (!view) return;
+		const limit = view.state.doc.length;
+		view.dispatch({ selection: { anchor: Math.min(limit, position.anchor), head: Math.min(limit, position.head) } });
+		view.scrollDOM.scrollTo(position.left, position.top);
 	}
 
 	// Toolbar toggle behavior: lit button closes, dark button opens.
@@ -246,6 +340,63 @@
 		});
 	}
 
+	// 🔍 SEARCH: "sections panel edit bridge" - line-range edits from the sections rail
+	// (sections-panel.svelte). One dispatch per action → one undo step; the updateListener
+	// fires onChange so the dirty-dot flow runs. deleteLineRange consumes the removed
+	// lines' trailing newline (or the newline before them when the range ends the
+	// document) so the neighbouring lines join without an empty line left behind.
+	export function deleteLineRange(fromLine: number, toLineInclusive: number): void {
+		const v = view;
+		if (!v) return;
+		const doc = v.state.doc;
+		const a = Math.max(1, Math.min(fromLine, doc.lines));
+		const b = Math.max(a, Math.min(toLineInclusive, doc.lines));
+		let from = doc.line(a).from;
+		let to = doc.line(b).to;
+		if (b < doc.lines) to = doc.line(b + 1).from;
+		else if (a > 1) from = doc.line(a - 1).to;
+		v.dispatch({ changes: { from, to, insert: '' } });
+	}
+
+	// Insert `text` (WITHOUT a leading newline) after the end of `afterLine`
+	// (0 = before the first line; the text then gets the trailing newline).
+	// One transaction → single undo step.
+	export function insertLinesAfter(afterLine: number, text: string): void {
+		const v = view;
+		if (!v) return;
+		const doc = v.state.doc;
+		if (afterLine <= 0) {
+			v.dispatch({ changes: { from: 0, to: 0, insert: text + '\n' } });
+			return;
+		}
+		const at = doc.line(Math.min(afterLine, doc.lines)).to;
+		v.dispatch({ changes: { from: at, to: at, insert: '\n' + text } });
+	}
+
+	// 🔍 SEARCH: "global search reveal" - global-search-v1 selects an in-file match:
+	// select the range and scroll to it so a following openFindWidget() seeds the
+	// find query from that selection (VS Code parity), keeping in-file Find in CM.
+	let pendingMatch: { line: number; col: number; length: number } | null = null;
+	export function revealMatch(line: number, col: number, length: number): void {
+		const v = view;
+		if (!v) {
+			pendingMatch = { line, col, length };
+			return;
+		}
+		applyReveal(v, line, col, length);
+	}
+
+	function applyReveal(v: EditorView, line: number, col: number, length: number): void {
+		const doc = v.state.doc;
+		const lineObj = doc.line(Math.max(1, Math.min(line, doc.lines)));
+		const from = lineObj.from + Math.max(0, Math.min(col, lineObj.length));
+		const to = Math.min(from + Math.max(0, length), lineObj.to);
+		v.dispatch({
+			selection: { anchor: from, head: to },
+			effects: EditorView.scrollIntoView(from, { y: 'center' })
+		});
+	}
+
 	// Per-logical-line rendered heights (wrapped lines included), measured by the hidden
 	// pagination ruler. Forces full-doc layout — call once per (content, width) change.
 	export function measureLineHeights(): number[] {
@@ -269,14 +420,14 @@
 		if (enabled) v.scrollDOM.scrollLeft = 0;
 	});
 
-	// Extension / readonly changes reconfigure in place — no remount, no rebuild.
+	$effect(() => {
+		if (view) return configureEditorLanguage(view, language, fileExtension);
+	});
+
+	// Readonly changes reconfigure in place.
 	$effect(() => {
 		const v = view;
 		if (!v) return;
-		if (fileExtension !== lastExtension) {
-			v.dispatch({ effects: language.reconfigure(languageForExtension(fileExtension)) });
-			lastExtension = fileExtension;
-		}
 		if (readOnly !== v.state.readOnly)
 			v.dispatch({
 				effects: editable.reconfigure([
@@ -330,9 +481,10 @@
 	});
 </script>
 
-<div bind:this={host} class="relative w-full h-full min-h-[200px]" style="height: 100%;">
+<div bind:this={host} data-file-find-editor={!lean && view ? '' : undefined}
+	class="relative w-full h-full min-h-[200px]" style="height: 100%;">
 	{#if !lean}
-		<CmFindWidget bind:this={findWidget} {view} {readOnly} onOpenChange={onFindOpenChange} anchorEl={findAnchorEl} />
+		<CmFindWidget bind:this={findWidget} {view} {readOnly} onOpenChange={handleFindOpenChange} anchorEl={findAnchorEl} />
 	{/if}
 </div>
 

@@ -5,6 +5,7 @@ PURPOSE: Renders guide lines (committed + draft) over the image as an SVG overla
 TRIGGER: Mounted when rulers are visible and guides exist or a draft guide is active.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy } from 'svelte';
 	import type { DrawingController } from './drawing-controller.svelte';
 
@@ -550,20 +551,20 @@ TRIGGER: Mounted when rulers are visible and guides exist or a draft guide is ac
 			class="px-2 py-1 border-b border-base-300/70 flex items-center justify-between cursor-move select-none"
 			onpointerdown={onGuideMenuHeaderPointerDown}
 		>
-			<span class="font-semibold">Guide</span>
+			<span class="font-semibold">{$uiText("ui.p3.guide" /* Guide */, "Guide")}</span>
 			<button
 				class="btn btn-ghost btn-xs btn-circle"
 				data-guide-menu-close="1"
-				title="Close"
-				aria-label="Close guide menu"
+				title={$uiText("gs.close" /* Close */, "Close")}
+				aria-label={$uiText("ui.p3.close_guide_menu" /* Close guide menu */, "Close guide menu")}
 				onclick={() => closeGuideMenu()}
 			>✕</button>
 		</div>
-		<button class="w-full text-left px-2 py-1 hover:bg-base-200" onclick={() => deleteGuide(menuIndex)}>Delete</button>
+		<button class="w-full text-left px-2 py-1 hover:bg-base-200" onclick={() => deleteGuide(menuIndex)}>{$uiText("common.delete", "Delete")}</button>
 		<button class="w-full text-left px-2 py-1 hover:bg-base-200" onclick={() => toggleGuideLock(menuIndex)}>
-			{menuGuide?.locked ? '🔒 Unlock' : '🔓 Lock'}
+			{menuGuide?.locked ? $uiText("ui.copy.unlock" /* 🔒 Unlock */, "🔒 Unlock") : $uiText("ui.copy.lock" /* 🔓 Lock */, "🔓 Lock")}
 		</button>
-		<button class="w-full text-left px-2 py-1 hover:bg-base-200" onclick={() => duplicateGuide(menuIndex)}>Duplicate</button>
+		<button class="w-full text-left px-2 py-1 hover:bg-base-200" onclick={() => duplicateGuide(menuIndex)}>{$uiText("ui.common.duplicate", "Duplicate")}</button>
 	</div>
 {/if}
 

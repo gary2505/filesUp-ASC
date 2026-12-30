@@ -5,6 +5,8 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
          Right pane = row count, per-column templates, saved scripts, and examples.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { invoke } from '@tauri-apps/api/core';
 	import { showSnackbar } from '../../features/ui/snackbar.store';
 	import { invalidateTabViews } from '../stores/workspace.store';
@@ -150,7 +152,7 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 			const schema = await safeInvoke<BackendSchemaObject[] | null>('db_schema', { connectionId: dbId }, () => null);
 			const tableObject = resolveTableObject(schema ?? []);
 			if (!tableObject) {
-				error = `Unable to load schema for ${displayTableName}.`;
+				error = uiMessage("ui.copy.unable_to_load_schema_for" /* Unable to load schema for {value1}. */, "Unable to load schema for {value1}.", { value1: (displayTableName) });
 				tableColumns = [];
 				templateRows = [];
 				generatedSql = '';
@@ -567,7 +569,7 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 			sqlCopied = true;
 			window.setTimeout(() => { sqlCopied = false; }, 1500);
 		} catch {
-			showSnackbar({ message: 'Unable to copy the SQL script.', kind: 'error' });
+			showSnackbar({ message: uiMessage("ui.copy.unable_to_copy_the_sql_script" /* Unable to copy the SQL script. */, "Unable to copy the SQL script."), kind: 'error' });
 		}
 	}
 
@@ -583,11 +585,11 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 			invalidateTabViews(dbId, objectName, ['data']);
 			const duration = typeof result?.duration_ms === 'number' ? result.duration_ms : null;
 			runResult = { kind: 'success', message: duration !== null ? `Script completed in ${duration} ms.` : 'Script completed successfully.' };
-			showSnackbar({ message: `Test data script completed for ${displayTableName}.`, kind: 'success' });
+			showSnackbar({ message: uiMessage("ui.copy.test_data_script_completed_for" /* Test data script completed for {value1}. */, "Test data script completed for {value1}.", { value1: (displayTableName) }), kind: 'success' });
 		} catch (errValue) {
 			const message = normalizeError(errValue);
 			runResult = { kind: 'error', message };
-			showSnackbar({ message: `Test data script failed: ${message}`, kind: 'error' });
+			showSnackbar({ message: uiMessage("ui.copy.test_data_script_failed" /* Test data script failed: {value1} */, "Test data script failed: {value1}", { value1: (message) }), kind: 'error' });
 		} finally {
 			runningScript = false;
 		}
@@ -644,7 +646,7 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 		hasUnsavedChanges = false;
 		manualSqlDirty = sqlText !== generatedSql;
 		saveModalOpen = false;
-		showSnackbar({ message: `Saved test data script "${nextRecord.name}".`, kind: 'success' });
+		showSnackbar({ message: uiMessage("ui.copy.saved_test_data_script" /* Saved test data script "{value1}". */, "Saved test data script \"{value1}\".", { value1: (nextRecord.name) }), kind: 'success' });
 		return nextRecord;
 	}
 
@@ -725,11 +727,11 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 <div class="h-full flex flex-col min-h-0 bg-base-100">
 	<div class="px-4 pt-4 pb-3 border-b border-base-300 space-y-3 shrink-0">
 		<div>
-			<h1 class="text-xl font-semibold">Generate Test Data for {displayTableName}</h1>
-			<p class="text-sm opacity-70 mt-1">For testing only. Create sample data for development, QA, or demo purposes.</p>
+			<h1 class="text-xl font-semibold">{$uiText("ui.copy.generate_test_data_for" /* Generate Test Data for {value1} */, "Generate Test Data for {value1}", { value1: (displayTableName) })}</h1>
+			<p class="text-sm opacity-70 mt-1">{$uiText("ui.db1hub.for_testing_only_create_sample_data_for_development_qa" /* For testing only. Create sample data for development, QA, or demo purposes. */, "For testing only. Create sample data for development, QA, or demo purposes.")}</p>
 		</div>
 		<div class="alert alert-warning text-sm py-2">
-			<span>Testing only. Do not run generated data scripts on production databases.</span>
+			<span>{$uiText("ui.db1hub.testing_only_do_not_run_generated_data_scripts_on_prod" /* Testing only. Do not run generated data scripts on production databases. */, "Testing only. Do not run generated data scripts on production databases.")}</span>
 		</div>
 	</div>
 
@@ -737,16 +739,16 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 		<div class="w-3/4 min-w-0 h-full border-r border-base-300 flex flex-col bg-base-100">
 			<div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-base-300 shrink-0 bg-base-200/60">
 				<div>
-					<div class="text-sm font-semibold">Generated SQL Script</div>
-					<div class="text-xs opacity-60">Review the generated SQL script before running it.</div>
+					<div class="text-sm font-semibold">{$uiText("ui.db1hub.generated_sql_script" /* Generated SQL Script */, "Generated SQL Script")}</div>
+					<div class="text-xs opacity-60">{$uiText("ui.db1hub.review_the_generated_sql_script_before_running_it" /* Review the generated SQL script before running it. */, "Review the generated SQL script before running it.")}</div>
 				</div>
 				<div class="flex items-center gap-2">
 					{#if currentSavedScriptName}
-						<span class="badge badge-outline badge-sm">{currentSavedScriptName}{#if hasUnsavedChanges} • Unsaved{/if}</span>
+						<span class="badge badge-outline badge-sm">{currentSavedScriptName}{#if hasUnsavedChanges} {$uiText("ui.db1hub.unsaved_2" /* • Unsaved */, "• Unsaved")}{/if}</span>
 					{:else if hasUnsavedChanges}
-						<span class="badge badge-outline badge-sm">Unsaved</span>
+						<span class="badge badge-outline badge-sm">{$uiText("ui.db1hub.unsaved" /* Unsaved */, "Unsaved")}</span>
 					{/if}
-					<button class="btn btn-ghost btn-sm px-2" onclick={copyScript} aria-label="Copy generated SQL script" title="Copy script">
+					<button class="btn btn-ghost btn-sm px-2" onclick={copyScript} aria-label={$uiText("ui.db1hub.copy_generated_sql_script" /* Copy generated SQL script */, "Copy generated SQL script")} title={$uiText("ui.db1hub.copy_script" /* Copy script */, "Copy script")}>
 						{#if sqlCopied}
 							<svg class="w-6 h-6 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
 						{:else}
@@ -759,7 +761,7 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 			{#if loading}
 				<div class="flex-1 flex items-center justify-center gap-3 text-sm opacity-60">
 					<span class="loading loading-spinner loading-md"></span>
-					<span>Loading table metadata…</span>
+					<span>{$uiText("ui.db1hub.loading_table_metadata" /* Loading table metadata… */, "Loading table metadata…")}</span>
 				</div>
 			{:else if error}
 				<div class="flex-1 p-4">
@@ -775,14 +777,14 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 					></textarea>
 
 					<div class="flex items-center justify-between gap-3 flex-wrap">
-						<div class="text-xs opacity-60">Generated from the configuration on the right. Manual edits are allowed, and Regenerate will rebuild the script from the current settings.</div>
+						<div class="text-xs opacity-60">{$uiText("ui.db1hub.generated_from_the_configuration_on_the_right_manual_e" /* Generated from the configuration on the right. Manual edits are allowed, and Regenerate will rebuild the script from the current settings. */, "Generated from the configuration on the right. Manual edits are allowed, and Regenerate will rebuild the script from the current settings.")}</div>
 						<div class="flex items-center gap-2">
 							<button class="btn btn-primary btn-sm" onclick={() => void runScript()} disabled={runningScript || !sqlText.trim() || driver !== 'mssql'}>
 								{#if runningScript}<span class="loading loading-spinner loading-xs"></span>{/if}
-								Run Script
+								{$uiText("ui.db1hub.run_script" /* Run Script */, "Run Script")}
 							</button>
-							<button class="btn btn-ghost btn-sm" onclick={() => regenerateSql(true)} disabled={!templateRows.length}>Regenerate</button>
-							<button class="btn btn-ghost btn-sm" onclick={openSaveModal} disabled={!sqlText.trim()}>Save Script</button>
+							<button class="btn btn-ghost btn-sm" onclick={() => regenerateSql(true)} disabled={!templateRows.length}>{$uiText("ui.db1hub.regenerate" /* Regenerate */, "Regenerate")}</button>
+							<button class="btn btn-ghost btn-sm" onclick={openSaveModal} disabled={!sqlText.trim()}>{$uiText("ui.db1hub.save_script" /* Save Script */, "Save Script")}</button>
 						</div>
 					</div>
 
@@ -799,11 +801,11 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 			<div class="p-4 space-y-5">
 				<div class="space-y-3">
 					<div>
-						<h2 class="text-sm font-semibold">Configuration</h2>
-						<p class="text-xs opacity-60 mt-1">Select the number of rows to generate and choose a value template for each column.</p>
+						<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.configuration" /* Configuration */, "Configuration")}</h2>
+						<p class="text-xs opacity-60 mt-1">{$uiText("ui.db1hub.select_the_number_of_rows_to_generate_and_choose_a_val" /* Select the number of rows to generate and choose a value template for each column. */, "Select the number of rows to generate and choose a value template for each column.")}</p>
 					</div>
 					<div class="space-y-1">
-						<label class="text-xs font-medium opacity-70" for="row-count-input">Number of rows to populate</label>
+						<label class="text-xs font-medium opacity-70" for="row-count-input">{$uiText("ui.db1hub.number_of_rows_to_populate" /* Number of rows to populate */, "Number of rows to populate")}</label>
 						<input
 							id="row-count-input"
 							class="input input-sm input-bordered w-full"
@@ -818,18 +820,18 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 								<option value={option}></option>
 							{/each}
 						</datalist>
-						<p class="text-[11px] opacity-60">You can select a predefined row count or enter a custom number. If the value is invalid, DB1HUB will generate 100 rows.</p>
+						<p class="text-[11px] opacity-60">{$uiText("ui.db1hub.you_can_select_a_predefined_row_count_or_enter_a_custo" /* You can select a predefined row count or enter a custom number. If the value is invalid, DB1HUB will generate 100 rows. */, "You can select a predefined row count or enter a custom number. If the value is invalid, DB1HUB will generate 100 rows.")}</p>
 					</div>
 
 					<div class="rounded-xl border border-base-300 bg-base-100 overflow-hidden">
-						<div class="px-3 py-2 border-b border-base-300 text-xs font-semibold">Column Templates</div>
+						<div class="px-3 py-2 border-b border-base-300 text-xs font-semibold">{$uiText("ui.db1hub.column_templates" /* Column Templates */, "Column Templates")}</div>
 						<div class="max-h-[360px] overflow-auto">
 							<table class="table table-xs">
 								<thead>
 									<tr>
-										<th>Column</th>
-										<th>Type</th>
-										<th>Template</th>
+										<th>{$uiText("ui.common.column", "Column")}</th>
+										<th>{$uiText("sortGroup.type", "Type")}</th>
+										<th>{$uiText("ui.common.template", "Template")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -846,7 +848,7 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 													value={row.template}
 													disabled={row.isIdentity}
 													oninput={(e) => updateTemplate(row.name, (e.target as HTMLInputElement).value)}
-													placeholder={row.isIdentity ? 'IDENTITY (auto)' : ''}
+													placeholder={row.isIdentity ? $uiText("ui.copy.identity_auto" /* IDENTITY (auto) */, "IDENTITY (auto)") : ''}
 												/>
 											</td>
 										</tr>
@@ -858,15 +860,15 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 				</div>
 
 				<div class="space-y-2">
-					<h3 class="text-sm font-semibold">Generated examples</h3>
+					<h3 class="text-sm font-semibold">{$uiText("ui.db1hub.generated_examples" /* Generated examples */, "Generated examples")}</h3>
 					<div class="rounded-xl border border-base-300 bg-base-100 overflow-hidden">
 						<div class="max-h-64 overflow-auto">
 							<table class="table table-xs">
 								<thead>
 									<tr>
-										<th>Column</th>
-										<th>Template</th>
-										<th>Example</th>
+										<th>{$uiText("ui.common.column", "Column")}</th>
+										<th>{$uiText("ui.common.template", "Template")}</th>
+										<th>{$uiText("ui.db1hub.example" /* Example */, "Example")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -884,23 +886,23 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 				</div>
 
 				<div class="space-y-2">
-					<h3 class="text-sm font-semibold">Save Scripts</h3>
+					<h3 class="text-sm font-semibold">{$uiText("ui.db1hub.save_scripts" /* Save Scripts */, "Save Scripts")}</h3>
 					<div class="rounded-xl border border-base-300 bg-base-100 overflow-hidden">
 						{#if savedScripts.length === 0}
-							<div class="px-3 py-3 text-xs opacity-60">No saved scripts yet for this table.</div>
+							<div class="px-3 py-3 text-xs opacity-60">{$uiText("ui.db1hub.no_saved_scripts_yet_for_this_table" /* No saved scripts yet for this table. */, "No saved scripts yet for this table.")}</div>
 						{:else}
 							<div class="divide-y divide-base-300">
 								{#each savedScripts as record}
 									<div class="group flex items-center gap-2 px-3 py-2 hover:bg-base-200/70">
 										<button class="flex-1 min-w-0 text-left" onclick={() => requestOpenSavedScript(record.id)}>
 											<div class="text-xs font-medium truncate">{record.name}</div>
-											<div class="text-[11px] opacity-60">{formatRowCount(record.rowCount)} rows • {new Date(record.updatedAt).toLocaleString()}</div>
+											<div class="text-[11px] opacity-60">{$uiText("ui.copy.rows_3" /* {value1} rows • {value2} */, "{value1} rows • {value2}", { value1: (formatRowCount(record.rowCount)), value2: (new Date(record.updatedAt).toLocaleString()) })}</div>
 										</button>
 										<div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-											<button class="btn btn-ghost btn-xs px-1" onclick={() => requestOpenSavedScript(record.id)} aria-label={`Open ${record.name}`} title="Open saved script">
+											<button class="btn btn-ghost btn-xs px-1" onclick={() => requestOpenSavedScript(record.id)} aria-label={$uiText("ui.copy.open_3" /* Open {value1} */, "Open {value1}", { value1: (record.name) })} title={$uiText("ui.db1hub.open_saved_script" /* Open saved script */, "Open saved script")}>
 												<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
 											</button>
-											<button class="btn btn-ghost btn-xs px-1 text-error hover:text-error" onclick={() => deleteSavedScript(record.id)} aria-label={`Delete ${record.name}`} title="Delete saved script">
+											<button class="btn btn-ghost btn-xs px-1 text-error hover:text-error" onclick={() => deleteSavedScript(record.id)} aria-label={$uiText("ui.copy.delete" /* Delete {value1} */, "Delete {value1}", { value1: (record.name) })} title={$uiText("ui.db1hub.delete_saved_script" /* Delete saved script */, "Delete saved script")}>
 												<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
 											</button>
 										</div>
@@ -917,23 +919,23 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 				2) If you add a new token, update both the parser and this guide so the UI never lies.
 				3) Keep defaults MSSQL-friendly and tuned for sample/dev/demo data, not production masking. -->
 				<div class="space-y-3">
-					<h3 class="text-sm font-semibold">Template Guide</h3>
+					<h3 class="text-sm font-semibold">{$uiText("ui.db1hub.template_guide" /* Template Guide */, "Template Guide")}</h3>
 					<div class="space-y-3">
 						<div class="rounded-xl border border-base-300 bg-base-100 p-3">
-							<div class="text-xs font-semibold mb-2">Suggested defaults by SQL Server type</div>
+							<div class="text-xs font-semibold mb-2">{$uiText("ui.db1hub.suggested_defaults_by_sql_server_type" /* Suggested defaults by SQL Server type */, "Suggested defaults by SQL Server type")}</div>
 							<div class="overflow-auto">
 								<table class="table table-xs">
 									<thead>
-										<tr><th>SQL Server type</th><th>Default template</th></tr>
+										<tr><th>{$uiText("ui.db1hub.sql_server_type" /* SQL Server type */, "SQL Server type")}</th><th>{$uiText("ui.db1hub.default_template" /* Default template */, "Default template")}</th></tr>
 									</thead>
 									<tbody>
-										<tr><td>int, bigint, smallint, tinyint</td><td class="font-mono">[N]</td></tr>
-										<tr><td>decimal, numeric, money, smallmoney</td><td class="font-mono">[random_decimal:1-1000:2]</td></tr>
-										<tr><td>bit</td><td class="font-mono">[random_bit]</td></tr>
-										<tr><td>varchar, nvarchar, char, nchar</td><td class="font-mono">[random_letters:10]</td></tr>
-										<tr><td>date</td><td class="font-mono">[random_date:1940-01-01:2000-12-31]</td></tr>
-										<tr><td>datetime, datetime2, smalldatetime</td><td class="font-mono">[now]</td></tr>
-										<tr><td>uniqueidentifier</td><td class="font-mono">[newid]</td></tr>
+										<tr><td>{$uiText("ui.db1hub.int_bigint_smallint_tinyint" /* int, bigint, smallint, tinyint */, "int, bigint, smallint, tinyint")}</td><td class="font-mono">[N]</td></tr>
+										<tr><td>{$uiText("ui.db1hub.decimal_numeric_money_smallmoney" /* decimal, numeric, money, smallmoney */, "decimal, numeric, money, smallmoney")}</td><td class="font-mono">{$uiText("ui.db1hub.random_decimal_1_1000_2" /* [random_decimal:1-1000:2] */, "[random_decimal:1-1000:2]")}</td></tr>
+										<tr><td>{$uiText("ui.db1hub.bit" /* bit */, "bit")}</td><td class="font-mono">{$uiText("ui.db1hub.random_bit" /* [random_bit] */, "[random_bit]")}</td></tr>
+										<tr><td>{$uiText("ui.db1hub.varchar_nvarchar_char_nchar" /* varchar, nvarchar, char, nchar */, "varchar, nvarchar, char, nchar")}</td><td class="font-mono">{$uiText("ui.db1hub.random_letters_10" /* [random_letters:10] */, "[random_letters:10]")}</td></tr>
+										<tr><td>{$uiText("ui.db1hub.date" /* date */, "date")}</td><td class="font-mono">{$uiText("ui.db1hub.random_date_1940_01_01_2000_12_31" /* [random_date:1940-01-01:2000-12-31] */, "[random_date:1940-01-01:2000-12-31]")}</td></tr>
+										<tr><td>{$uiText("ui.db1hub.datetime_datetime2_smalldatetime" /* datetime, datetime2, smalldatetime */, "datetime, datetime2, smalldatetime")}</td><td class="font-mono">{$uiText("ui.db1hub.now" /* [now] */, "[now]")}</td></tr>
+										<tr><td>{$uiText("ui.db1hub.uniqueidentifier" /* uniqueidentifier */, "uniqueidentifier")}</td><td class="font-mono">{$uiText("ui.db1hub.newid" /* [newid] */, "[newid]")}</td></tr>
 									</tbody>
 								</table>
 							</div>
@@ -941,11 +943,11 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 
 						{#each Object.entries(TEMPLATE_HELP) as [group, rows]}
 							<div class="rounded-xl border border-base-300 bg-base-100 p-3">
-								<div class="text-xs font-semibold capitalize mb-2">{group === 'decimal' ? 'Decimal / money' : group === 'bit' ? 'Bit / boolean' : group === 'guid' ? 'Uniqueidentifier' : group}</div>
+								<div class="text-xs font-semibold capitalize mb-2">{group === 'decimal' ? $uiText("ui.copy.decimal_money" /* Decimal / money */, "Decimal / money") : group === 'bit' ? $uiText("ui.copy.bit_boolean" /* Bit / boolean */, "Bit / boolean") : group === 'guid' ? $uiText("ui.copy.uniqueidentifier" /* Uniqueidentifier */, "Uniqueidentifier") : group}</div>
 								<div class="overflow-auto">
 									<table class="table table-xs">
 										<thead>
-											<tr><th>Template</th><th>Meaning</th><th>Example</th></tr>
+											<tr><th>{$uiText("ui.common.template", "Template")}</th><th>{$uiText("ui.db1hub.meaning" /* Meaning */, "Meaning")}</th><th>{$uiText("ui.db1hub.example" /* Example */, "Example")}</th></tr>
 										</thead>
 										<tbody>
 											{#each rows as [template, meaning, example]}
@@ -972,18 +974,18 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) closeSaveModal(); }}>
 		<div class="w-full max-w-md rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
 			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
-				<h2 class="text-sm font-semibold">Save Script</h2>
-				<p class="text-xs opacity-60 mt-1">Save this generated script for quick reuse on {displayTableName}.</p>
+				<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.save_script" /* Save Script */, "Save Script")}</h2>
+				<p class="text-xs opacity-60 mt-1">{$uiText("ui.copy.save_this_generated_script_for_quick_reuse_on" /* Save this generated script for quick reuse on {value1}. */, "Save this generated script for quick reuse on {value1}.", { value1: (displayTableName) })}</p>
 			</div>
 			<div class="p-4 space-y-3">
 				<label class="form-control gap-1">
-					<span class="text-xs font-medium opacity-70">Script name</span>
+					<span class="text-xs font-medium opacity-70">{$uiText("ui.db1hub.script_name" /* Script name */, "Script name")}</span>
 					<input class="input input-sm input-bordered w-full" value={saveNameInput} oninput={(e) => (saveNameInput = (e.target as HTMLInputElement).value)} />
 				</label>
 			</div>
 			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-end gap-2">
-				<button class="btn btn-ghost btn-sm" onclick={closeSaveModal}>Cancel</button>
-				<button class="btn btn-primary btn-sm" onclick={() => saveCurrentScript()}>Save Script</button>
+				<button class="btn btn-ghost btn-sm" onclick={closeSaveModal}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="btn btn-primary btn-sm" onclick={() => saveCurrentScript()}>{$uiText("ui.db1hub.save_script" /* Save Script */, "Save Script")}</button>
 			</div>
 		</div>
 	</div>
@@ -994,20 +996,20 @@ PURPOSE: MSSQL-only test-data generator for a selected table.
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm" onclick={(e) => { if (e.target === e.currentTarget) cancelUnsavedPrompt(); }}>
 		<div class="w-full max-w-lg rounded-xl border border-base-300 bg-base-100 shadow-2xl overflow-hidden">
 			<div class="px-4 py-3 border-b border-base-300 bg-base-200">
-				<h2 class="text-sm font-semibold">Save current script before opening another one?</h2>
-				<p class="text-xs opacity-60 mt-1">If you save now, the current script will be stored and then the selected saved script will open in the left editor.</p>
+				<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.save_current_script_before_opening_another_one" /* Save current script before opening another one? */, "Save current script before opening another one?")}</h2>
+				<p class="text-xs opacity-60 mt-1">{$uiText("ui.db1hub.if_you_save_now_the_current_script_will_be_stored_and" /* If you save now, the current script will be stored and then the selected saved script will open in the left editor. */, "If you save now, the current script will be stored and then the selected saved script will open in the left editor.")}</p>
 			</div>
 			<div class="p-4 space-y-3">
 				<label class="form-control gap-1">
-					<span class="text-xs font-medium opacity-70">Name for the current script</span>
+					<span class="text-xs font-medium opacity-70">{$uiText("ui.db1hub.name_for_the_current_script" /* Name for the current script */, "Name for the current script")}</span>
 					<input class="input input-sm input-bordered w-full" value={unsavedPromptName} oninput={(e) => (unsavedPromptName = (e.target as HTMLInputElement).value)} />
 				</label>
 			</div>
 			<div class="px-4 py-3 border-t border-base-300 bg-base-200 flex justify-between gap-2 flex-wrap">
-				<button class="btn btn-ghost btn-sm" onclick={cancelUnsavedPrompt}>Cancel</button>
+				<button class="btn btn-ghost btn-sm" onclick={cancelUnsavedPrompt}>{$uiText("recent.cancel", "Cancel")}</button>
 				<div class="flex items-center gap-2">
-					<button class="btn btn-ghost btn-sm" onclick={discardUnsavedAndOpen}>Don’t Save</button>
-					<button class="btn btn-primary btn-sm" onclick={saveUnsavedAndOpen}>Save and Open</button>
+					<button class="btn btn-ghost btn-sm" onclick={discardUnsavedAndOpen}>{$uiText("ui.db1hub.don_t_save" /* Don’t Save */, "Don’t Save")}</button>
+					<button class="btn btn-primary btn-sm" onclick={saveUnsavedAndOpen}>{$uiText("ui.db1hub.save_and_open" /* Save and Open */, "Save and Open")}</button>
 				</div>
 			</div>
 		</div>

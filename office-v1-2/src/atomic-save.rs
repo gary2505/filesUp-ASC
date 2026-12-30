@@ -8,6 +8,48 @@ pub(crate) fn commit(
     bytes: &[u8],
     expected: Option<blake3::Hash>,
 ) -> OfficeResult<()> {
+    save_document_safely(
+        path,
+        |file| Ok(file.write_all(bytes)?),
+        || {
+            if let Some(hash) = expected {
+                let source = crate::file_io::open_regular(path)?;
+                const MAX_SOURCE_BYTES: u64 = 128 * 1024 * 1024;
+                if source.metadata()?.len() > MAX_SOURCE_BYTES {
+                    return Err(OfficeError::new(
+                        ErrorCode::SourceChanged,
+                        "The source grew beyond the supported input envelope",
+                    ));
+                }
+                let mut source = source.take(MAX_SOURCE_BYTES + 1);
+                let mut current = blake3::Hasher::new();
+                let mut buffer = [0u8; 64 * 1024];
+                loop {
+                    let count = source.read(&mut buffer)?;
+                    if count == 0 {
+                        break;
+                    }
+                    current.update(&buffer[..count]);
+                }
+                if current.finalize() != hash {
+                    return Err(OfficeError::new(
+                        ErrorCode::SourceChanged,
+                        "The source changed on disk; save to a new file",
+                    ));
+                }
+            }
+            Ok(())
+        },
+        expected.is_none(),
+    )
+}
+
+pub fn save_document_safely(
+    path: &Path,
+    write: impl FnOnce(&mut std::fs::File) -> OfficeResult<()>,
+    before_commit: impl FnOnce() -> OfficeResult<()>,
+    create_new: bool,
+) -> OfficeResult<()> {
     let _save_guard = SAVE_LOCK
         .lock()
         .map_err(|_| OfficeError::new(ErrorCode::Io, "Office save lock failed"))?;
@@ -34,7 +76,7 @@ pub(crate) fn commit(
             "Refusing to replace a symlink or non-regular file",
         ));
     }
-    if metadata.is_some() && expected.is_none() {
+    if metadata.is_some() && create_new {
         return Err(OfficeError::new(
             ErrorCode::DestinationExists,
             "Save As never replaces an existing destination",
@@ -44,39 +86,14 @@ pub(crate) fn commit(
         .prefix(".filesup-office-")
         .suffix(".recovery")
         .tempfile_in(parent)?;
-    staged.write_all(bytes)?;
+    write(staged.as_file_mut())?;
     staged.as_file().sync_all()?;
-    if let Some(hash) = expected {
-        let source = crate::file_io::open_regular(path)?;
-        const MAX_SOURCE_BYTES: u64 = 128 * 1024 * 1024;
-        if source.metadata()?.len() > MAX_SOURCE_BYTES {
-            return Err(OfficeError::new(
-                ErrorCode::SourceChanged,
-                "The source grew beyond the supported input envelope",
-            ));
-        }
-        let mut source = source.take(MAX_SOURCE_BYTES + 1);
-        let mut current = blake3::Hasher::new();
-        let mut buffer = [0u8; 64 * 1024];
-        loop {
-            let count = source.read(&mut buffer)?;
-            if count == 0 {
-                break;
-            }
-            current.update(&buffer[..count]);
-        }
-        if current.finalize() != hash {
-            return Err(OfficeError::new(
-                ErrorCode::SourceChanged,
-                "The source changed on disk; save to a new file",
-            ));
-        }
-        drop(source);
-        if let Some(metadata) = metadata {
-            staged.as_file().set_permissions(metadata.permissions())?;
-        }
+    before_commit()?;
+    if let Some(metadata) = metadata {
+        staged.as_file().set_permissions(metadata.permissions())?;
     }
-    let result = if expected.is_some() {
+    document_lock::check(path).map_err(|reason| OfficeError::new(ErrorCode::Io, reason))?;
+    let result = if !create_new {
         staged.persist(path)
     } else {
         staged.persist_noclobber(path)

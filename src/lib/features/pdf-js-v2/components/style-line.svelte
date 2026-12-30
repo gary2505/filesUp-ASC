@@ -9,6 +9,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import StylePopupShell from './style-popup-shell.svelte';
 import ColorMiniPalette from '../color-mini-palette.svelte';
 import type { PdfAnnotationController } from '../services/pdf-annotation-controller.svelte';
@@ -36,11 +37,11 @@ controller.setLineStyle('dashed');
 // 🕐 CHANGED: 2026-06-14 00:00 — match shape popup styles; remove dash-dot from line tool style list
 // 🔍 SEARCH: "pdf line style options shared" - line style choices aligned with shape popup behavior
 // Intent: keep list parity with shape popup while preserving legacy dash-dot data via normalization.
-const LINE_STYLE_OPTIONS: { id: 'solid' | 'dashed' | 'dotted'; label: string; dasharray: string }[] = [
-{ id: 'solid',  label: 'Solid',  dasharray: '' },
-{ id: 'dashed', label: 'Dashed', dasharray: '6 3' },
-{ id: 'dotted', label: 'Dotted', dasharray: '1 3' },
-] as const;
+const LINE_STYLE_OPTIONS: { id: 'solid' | 'dashed' | 'dotted'; label: string; dasharray: string }[] = $derived([
+{ id: 'solid',  label: $uiText("ui.p3.solid" /* Solid */, "Solid"),  dasharray: '' },
+{ id: 'dashed', label: $uiText("ui.p3.dashed" /* Dashed */, "Dashed"), dasharray: '6 3' },
+{ id: 'dotted', label: $uiText("ui.copy.dotted" /* Dotted */, "Dotted"), dasharray: '1 3' },
+] as const);
 
 const SHADOW_CELLS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -150,7 +151,7 @@ return {
 <!-- Intent: UI parity between line and shape style popups to keep tool-switch layout stable. -->
 <!-- 🔍 SEARCH: "pdf line style popup" - line style popup using shared shell -->
 <StylePopupShell
-title={mode === 'dash-line' ? 'Dash Line Style' : 'Line Style'}
+title={mode === 'dash-line' ? $uiText("ui.copy.dash_line_style" /* Dash Line Style */, "Dash Line Style") : $uiText("ui.copy.line_style" /* Line Style */, "Line Style")}
 editTitle={mode === 'dash-line' ? 'Edit Dash-Line Preset' : 'Edit Line Preset'}
 activeTool="line"
 {controller}
@@ -161,35 +162,35 @@ hasSelection={controller.selectedIds.length > 0}
 {onclose}
 >
 {#snippet children(editMode, draftPreset, enterPresetModeIfNeeded)}
-<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Look</div>
+<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("ui.pdf_js_v2.look" /* Look */, "Look")}</div>
 <!-- 🕐 CHANGED: 2026-06-14 00:00 — line Look tiles resized to 1.6:1 (width:height) while preserving height -->
 <!-- 🔍 SEARCH: "pdf line look tile ratio" - color/type/shadow tiles keep h-10 and use 64px width -->
 <!-- Intent: match requested wider tile proportion without changing icon/tile vertical size. -->
 <div class="grid grid-cols-3 gap-2 mb-2">
 <div class="text-center relative">
-<div class="text-[11px] opacity-75 mb-1">Color</div>
-<button bind:this={strokeBtnEl} class="w-[64px] max-w-full mx-auto h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label="Color">
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
+<button bind:this={strokeBtnEl} class="w-[64px] max-w-full mx-auto h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openStrokePalette} aria-label={$uiText("ui.common.color", "Color")}>
 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
 <line x1="4" y1="18" x2="20" y2="6" stroke={controller.lineStrokeColor} stroke-width="3" stroke-linecap={controller.lineCap === 'round' ? 'round' : 'butt'} />
 </svg>
 </button>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Cap</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.pdf_js_v2.cap" /* Cap */, "Cap")}</div>
 <div class="h-10 w-[64px] max-w-full mx-auto flex flex-col justify-center gap-1">
-<button type="button" class="w-full h-[18px] text-[10px] rounded-[3px] px-1 leading-none {controller.lineCap === 'round' ? 'bg-primary text-primary-content' : 'bg-base-200 text-base-content/70 hover:bg-base-300'}" onclick={() => controller.setLineCap('round')}>Round</button>
-<button type="button" class="w-full h-[18px] text-[10px] rounded-[3px] px-1 leading-none {controller.lineCap === 'flat' ? 'bg-primary text-primary-content' : 'bg-base-200 text-base-content/70 hover:bg-base-300'}" onclick={() => controller.setLineCap('flat')}>Flat</button>
+<button type="button" class="w-full h-[18px] text-[10px] rounded-[3px] px-1 leading-none {controller.lineCap === 'round' ? 'bg-primary text-primary-content' : 'bg-base-200 text-base-content/70 hover:bg-base-300'}" onclick={() => controller.setLineCap('round')}>{$uiText("ui.pdf_js_v2.round" /* Round */, "Round")}</button>
+<button type="button" class="w-full h-[18px] text-[10px] rounded-[3px] px-1 leading-none {controller.lineCap === 'flat' ? 'bg-primary text-primary-content' : 'bg-base-200 text-base-content/70 hover:bg-base-300'}" onclick={() => controller.setLineCap('flat')}>{$uiText("ui.pdf_js_v2.flat" /* Flat */, "Flat")}</button>
 </div>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Shadow</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.shadow", "Shadow")}</div>
 <div class="h-10 w-[64px] max-w-full mx-auto rounded border border-base-content/20 bg-base-200 grid grid-cols-3 grid-rows-3 p-1 gap-[2px]">
 {#each SHADOW_CELLS as cell}
 <label class="w-full h-full rounded-[2px] border border-base-content/10 bg-base-100 hover:bg-base-300 cursor-pointer flex items-center justify-center">
 <input type="checkbox" class="sr-only"
 checked={controller.lineShadowCell === cell}
 onchange={(e) => setShadowCell(cell, (e.target as HTMLInputElement).checked)}
-aria-label={`Shadow cell ${cell + 1}`} />
+aria-label={$uiText("ui.copy.shadow_cell" /* Shadow cell {value1} */, "Shadow cell {value1}", { value1: (cell + 1) })} />
 <div class="w-2 h-2 rounded-[1px] transition-colors {controller.lineShadowCell === cell && controller.lineShadowEnabled && cell !== 4 ? 'bg-primary shadow shadow-primary/40' : 'bg-base-content/20'}"></div>
 </label>
 {/each}
@@ -197,20 +198,20 @@ aria-label={`Shadow cell ${cell + 1}`} />
 </div>
 </div>
 
-<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">Properties</div>
+<div class="text-sm font-semibold text-base-content/85 mb-1.5 -mx-3 px-3 py-1 bg-base-200">{$uiText("gs.ctx.properties", "Properties")}</div>
 
 <div class="flex items-center gap-1">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Width</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.widthTitle", "Width")}</span>
 <input type="range" min="1" max="40" step="0.5" class="line-popup-slider flex-1 min-w-0" style="--pct:{Math.max(0, Math.min(100, ((controller.lineStrokeWidth - 1) / 39) * 100))}%" value={controller.lineStrokeWidth} oninput={(e) => setStrokeWidth(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 <input type="number" min="1" max="40" step="0.5" class="input input-xs w-10 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.lineStrokeWidth} oninput={(e) => setStrokeWidth(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Opacity</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</span>
 <input type="range" min="0" max="100" class="line-popup-slider flex-1 min-w-0" style="--pct:{controller.lineOpacity}%" value={controller.lineOpacity} oninput={(e) => setOpacity(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 <input type="number" min="0" max="100" class="input input-xs w-10 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.lineOpacity} oninput={(e) => setOpacity(Number((e.target as HTMLInputElement).value), editMode, draftPreset, enterPresetModeIfNeeded)} />
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Style</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.style", "Style")}</span>
 <!-- 🕐 CHANGED: 2026-06-14 00:00 — line popup style control now matches shape popup custom dropdown -->
 <!-- 🔍 SEARCH: "pdf line style dropdown custom" - use dash preview menu parity with shape popup -->
 <!-- Intent: visual/interaction parity with shape popup style selector and compact style previews. -->
@@ -238,25 +239,25 @@ aria-label={`Shadow cell ${cell + 1}`} />
 </div>
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Length</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.pdf_js_v2.length" /* Length */, "Length")}</span>
 <input type="number" min="0" max="99999" class="input input-xs flex-1 text-center no-spin border-none rounded-[4px] bg-base-100 px-1 text-[11px]" value={controller.lineLengthPx} oninput={(e) => controller.setLineLengthPx(Number((e.target as HTMLInputElement).value))} />
 <span class="w-7 shrink-0 text-[10px] text-center opacity-60">px</span>
 </div>
 <div class="flex items-center gap-1 mt-1.5">
-<span class="text-[11px] opacity-80 w-10 shrink-0">Radius</span>
+<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.common.radius", "Radius")}</span>
 <input type="range" min="0" max="200" class="line-popup-slider flex-1 min-w-0" style="--pct:{Math.max(0, Math.min(100, (controller.lineRadiusPx / 200) * 100))}%" value={controller.lineRadiusPx} oninput={(e) => controller.setLineRadiusPx(Number((e.target as HTMLInputElement).value))} />
 <input type="number" min="0" max="200" class="input input-xs w-10 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.lineRadiusPx} oninput={(e) => controller.setLineRadiusPx(Number((e.target as HTMLInputElement).value))} />
 </div>
 
 <!-- � SEARCH: "pdf line snap section" - snap on/off toggle row -->
 <div class="flex items-center gap-1 mt-1.5">
-  <span class="text-[11px] opacity-80 flex-1">Snapping</span>
+  <span class="text-[11px] opacity-80 flex-1">{$uiText("ui.pdf_js_v2.snapping" /* Snapping */, "Snapping")}</span>
   <input type="checkbox" class="toggle toggle-primary toggle-sm" checked={controller.lineSnapEnabled} onchange={(e) => controller.setLineSnapEnabled((e.target as HTMLInputElement).checked)} />
 </div>
 {/snippet}
 
 {#snippet palettes(editMode, draftPreset, enterPresetModeIfNeeded)}
-<ColorMiniPalette title="Line color" storageKey="pdf-line-stroke-colors"
+<ColorMiniPalette title={$uiText("ui.pdf_js_v2.line_color" /* Line color */, "Line color")} storageKey="pdf-line-stroke-colors"
 currentColor={controller.lineStrokeColor} allowTransparent={false}
 open={strokePaletteOpen} anchorRect={strokePaletteAnchor} zIndex={750}
 onchange={(c) => { setStrokeColor(c, editMode, draftPreset, enterPresetModeIfNeeded); strokePaletteOpen = false; }}

@@ -1,20 +1,3 @@
-/**
-====================================================================
-FILE: src-tauri/src/testing/test_orchestrator.rs
-LINES: ~120
-USED BY: lib.rs (Tauri command registration)
-PURPOSE: AI agent test harness - picks tests from .ai/test-list/, runs them, logs results, moves to history
-TRIGGER: Tauri command `run_next_test` invoked by frontend AutotestRunner on app startup
-EVENT FLOW: Frontend mount → invoke("run_next_test") → pick first .toml → parse → dispatch to test_cases → log result
-FUNCTIONS: run_next_test (Tauri command), pick_next_test, parse_test_file, execute_test
-CRITICAL:
-- Tests in .ai/test-list/ are sorted lexicographically (001-*, 002-*, etc.)
-- Only first test is executed per run (allows incremental debugging)
-- Successful tests moved to .ai/test-history/
-- Failed tests remain in .ai/test-list/ for rerun
-====================================================================
-*/
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -22,8 +5,8 @@ use std::{
 
 use serde::Deserialize;
 
-use crate::debug::debug_bundle;
-use super::test_cases;
+use crate::debug_bundle;
+use super::{ai_root, test_cases};
 
 #[allow(dead_code)] // Fields used for TOML parsing, may be used for enhanced logging later
 #[derive(Debug, Deserialize)]
@@ -55,29 +38,6 @@ struct TestFile {
     description: Option<TestDescription>,
     #[serde(default)]
     target: Option<TestTarget>,
-    #[serde(default)]
-    restart: Option<String>, // "normal" or "full" - controls restart behavior after test passes
-}
-
-fn ai_root() -> PathBuf {
-    // Try multiple strategies to find project root
-    let strategies = [
-        // Strategy 1: Relative from binary (works in dev and production)
-        PathBuf::from("..").join(".ai"),
-        // Strategy 2: Absolute from CARGO_MANIFEST_DIR (compile-time)
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap_or(Path::new("..")).join(".ai"),
-        // Strategy 3: Current working directory (fallback)
-        std::env::current_dir().unwrap_or_default().join(".ai"),
-    ];
-
-    // Return first existing directory, or default to first strategy
-    for path in &strategies {
-        if path.exists() {
-            return path.clone();
-        }
-    }
-
-    strategies[0].clone()
 }
 
 fn test_list_dir() -> PathBuf {
@@ -112,39 +72,15 @@ fn list_files_sorted(dir: &Path) -> std::io::Result<Vec<PathBuf>> {
 
     // Sort by numeric prefix (001-, 003-, 005-...) extracted from filename
     entries.sort_by_key(|path| {
-        path.file_name()
+        let prefix = path.file_name()
             .and_then(|name| name.to_str())
             .and_then(|name| name.split('-').next())
             .and_then(|prefix| prefix.parse::<u32>().ok())
-            .unwrap_or(u32::MAX) // Files without numeric prefix go last
+            .unwrap_or(u32::MAX);
+        (prefix, path.clone())
     });
     
     Ok(entries)
-}
-
-/// Pick the next test to run from .ai/test-list (by numeric prefix order: 1, 2, 3, 5, 7...)
-fn pick_next_test() -> std::io::Result<Option<PathBuf>> {
-    let test_dir = test_list_dir();
-    let test_dir_display = test_dir.display().to_string();
-    
-    // Check if directory exists before listing
-    if !test_dir.exists() {
-        println!("⚠️  test-list directory not found: {}", test_dir_display);
-        return Ok(None);
-    }
-    
-    let list_files = list_files_sorted(&test_dir)?;
-    let count = list_files.len();
-    
-    if count == 0 {
-        // Only log when no tests - quiet otherwise
-    } else {
-        if let Some(first) = list_files.first() {
-            println!("🎯 Next test: {}", first.file_name().unwrap_or_default().to_string_lossy());
-        }
-    }
-    
-    Ok(list_files.into_iter().next())
 }
 
 fn parse_test_file(path: &Path) -> Result<TestFile, String> {
@@ -154,7 +90,7 @@ fn parse_test_file(path: &Path) -> Result<TestFile, String> {
         .map_err(|e| format!("Failed to parse TOML in {}: {e}", path.display()))
 }
 
-fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
+fn execute_test(test: &TestFile) -> Result<(), String> {
     match test.runner.as_str() {
         "delete_engine_delete_to_bin" => {
             let target_path = test
@@ -513,7 +449,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| "Test file missing [target].path".to_string())?;
 
-            test_cases::test_error_permission_denied(app, &target_path)
+            test_cases::test_error_permission_denied(&target_path)
         }
 
         "test_error_file_locked" => {
@@ -523,7 +459,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| "Test file missing [target].path".to_string())?;
 
-            test_cases::test_error_file_locked(app, &target_path)
+            test_cases::test_error_file_locked(&target_path)
         }
 
         "test_error_clipboard_empty" => {
@@ -533,7 +469,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_clipboard_empty(app, &target_path)
+            test_cases::test_error_clipboard_empty(&target_path)
         }
 
         "test_error_disk_full" => {
@@ -543,7 +479,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| "Test file missing [target].path".to_string())?;
 
-            test_cases::test_error_disk_full(app, &target_path)
+            test_cases::test_error_disk_full(&target_path)
         }
 
         "test_error_operation_cancelled" => {
@@ -553,7 +489,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| "Test file missing [target].path".to_string())?;
 
-            test_cases::test_error_operation_cancelled(app, &target_path)
+            test_cases::test_error_operation_cancelled(&target_path)
         }
 
         "test_error_file_not_found" => {
@@ -563,7 +499,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .ok_or_else(|| "Test file missing [target].path".to_string())?;
 
-            test_cases::test_error_file_not_found(app, &target_path)
+            test_cases::test_error_file_not_found(&target_path)
         }
 
         "test_error_invalid_path" => {
@@ -573,7 +509,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_invalid_path(app, &target_path)
+            test_cases::test_error_invalid_path(&target_path)
         }
 
         "test_error_network_disconnected" => {
@@ -583,7 +519,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_network_disconnected(app, &target_path)
+            test_cases::test_error_network_disconnected(&target_path)
         }
 
         "test_js_error_disk_space" => {
@@ -593,7 +529,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_js_error_disk_space(app, &target_path)
+            test_cases::test_js_error_disk_space(&target_path)
         }
 
         "test_js_error_corrupted_folder" => {
@@ -603,7 +539,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_js_error_corrupted_folder(app, &target_path)
+            test_cases::test_js_error_corrupted_folder(&target_path)
         }
 
         "test_js_error_paste_timeout" => {
@@ -613,7 +549,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_js_error_paste_timeout(app, &target_path)
+            test_cases::test_js_error_paste_timeout(&target_path)
         }
 
         "test_js_error_paste_failed" => {
@@ -623,7 +559,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_js_error_paste_failed(app, &target_path)
+            test_cases::test_js_error_paste_failed(&target_path)
         }
 
         "test_error_job_cancelled" => {
@@ -633,7 +569,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_job_cancelled(app, &target_path)
+            test_cases::test_error_job_cancelled(&target_path)
         }
 
         "test_error_unknown_job" => {
@@ -643,7 +579,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_unknown_job(app, &target_path)
+            test_cases::test_error_unknown_job(&target_path)
         }
 
         "test_error_read_only" => {
@@ -653,7 +589,7 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
                 .map(|t| t.path.clone())
                 .unwrap_or_else(|| ".".to_string());
 
-            test_cases::test_error_read_only(app, &target_path)
+            test_cases::test_error_read_only(&target_path)
         }
 
         "delete_flow_normal_bin" => {
@@ -760,92 +696,35 @@ fn execute_test(app: &tauri::AppHandle, test: &TestFile) -> Result<(), String> {
     }
 }
 
-/// Tauri command: run ALL tests sequentially in a single session.
-///
-/// - Runs tests in a loop WITHOUT restarting the app (dev mode friendly)
-/// - Each test runs on background thread with small delay between tests
-/// - If any test fails → stops and exits app for manual fix
-/// - If all pass → logs ALL_DONE and stays open
-#[tauri::command]
-pub fn run_next_test(app: tauri::AppHandle) -> Result<(), String> {
-    if let Err(e) = ensure_dirs() {
-        let msg = format!("Failed to ensure test dirs: {e}");
-        debug_bundle::log_event("TestRunner", "INIT_FAIL", &PathBuf::new(), &msg);
-        return Err(msg);
+/// Run a snapshot of the queue once, stopping at the first failure.
+pub(super) fn run_queue() -> Result<(), String> {
+    ensure_dirs().map_err(|e| format!("Failed to create test directories: {e}"))?;
+    debug_bundle::init_autotest(ai_root().join("bundles/autotest.md"));
+    let tests = list_files_sorted(&test_list_dir()).map_err(|e| e.to_string())?;
+    if tests.is_empty() {
+        println!("No queued tests in .ai/test-list/");
+        return Ok(());
     }
 
-    // CRITICAL: Spawn entire test loop on background thread to avoid blocking IPC
-    std::thread::spawn(move || {
-        // Initial delay to let frontend fully stabilize
-        std::thread::sleep(std::time::Duration::from_millis(1000));
-        
-        loop {
-            let maybe_path = match pick_next_test() {
-                Ok(p) => p,
-                Err(e) => {
-                    println!("❌ Test pick failed: {}", e);
-                    break;
-                }
-            };
-
-            let Some(test_path) = maybe_path else {
-                // No more tests → done (quiet)
-                break;
-            };
-
-            let test_file_name = test_path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .to_string();
-
-            let test = match parse_test_file(&test_path) {
-                Ok(t) => t,
-                Err(e) => {
-                    debug_bundle::log_event("TestRunner", "PARSE_FAIL", &test_path, &e);
-                    println!("❌ Failed to parse {}: {}", test_file_name, e);
-                    app.exit(1);
-                    return;
-                }
-            };
-
-            debug_bundle::log_event("TestRunner", "START", &PathBuf::from(&test.id), &test_file_name);
-
-            match execute_test(&app, &test) {
-                Ok(()) => {
-                    debug_bundle::log_event("TestRunner", "RESULT", &PathBuf::from(&test.id), "OK");
-                    println!("✅ TEST PASS: {} ({})", test.name, test.id);
-
-                    // Move to history on success
-                    let dest = test_history_dir().join(&test_file_name);
-                    if let Err(e) = fs::rename(&test_path, &dest) {
-                        let note = format!("Failed to move test to history: {e}");
-                        debug_bundle::log_event("TestRunner", "HISTORY_FAIL", &PathBuf::from(&test.id), &note);
-                        println!("⚠️  Warning: Could not move test to history: {e}");
-                    }
-
-                    // Small delay between tests (1s) to avoid overwhelming the system
-                    println!("⏳ Next test in 1s...");
-                    std::thread::sleep(std::time::Duration::from_millis(1000));
-                }
-                Err(err) => {
-                    let note = format!("FAIL {err}");
-                    debug_bundle::log_event("TestRunner", "RESULT", &PathBuf::from(&test.id), &note);
-                    println!("❌ TEST FAIL: {} ({})", test.name, test.id);
-                    println!("   Error: {err}");
-                    
-                    // Exit app on failure for manual fix
-                    debug_bundle::log_event("TestRunner", "EXIT_ON_FAIL", &PathBuf::new(), "");
-                    println!("🛑 Exiting app for manual fix...");
-                    
-                    std::thread::sleep(std::time::Duration::from_millis(1000));
-                    app.exit(1);
-                    return;
-                }
-            }
+    for path in tests {
+        let name = path.file_name().ok_or("Missing test filename")?;
+        let test = parse_test_file(&path).map_err(|error| {
+            debug_bundle::log_event("TestRunner", "PARSE_FAIL", &path, &error);
+            error
+        })?;
+        let id = Path::new(&test.id);
+        debug_bundle::log_event("TestRunner", "START", id, &name.to_string_lossy());
+        if let Err(error) = execute_test(&test) {
+            debug_bundle::log_event("TestRunner", "RESULT", id, &format!("FAIL {error}"));
+            return Err(format!("{} ({}): {error}", test.name, test.id));
         }
-    });
-
-    // Return immediately - test loop runs in background
+        debug_bundle::log_event("TestRunner", "RESULT", id, "OK");
+        fs::rename(&path, test_history_dir().join(name)).map_err(|error| {
+            let note = format!("Failed to archive {}: {error}", path.display());
+            debug_bundle::log_event("TestRunner", "HISTORY_FAIL", id, &note);
+            note
+        })?;
+        println!("PASS: {} ({})", test.name, test.id);
+    }
     Ok(())
 }

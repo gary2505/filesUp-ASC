@@ -8,15 +8,20 @@
   USED BY: P3-preview.svelte
 -->
 <script lang="ts">
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
+	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
 	import type { ZoomController }     from './use-zoom.svelte.ts';
 	import type { TransformController } from './use-transform.svelte.ts';
 	import type { OfficeLayoutMode, OfficeToolbarActions } from '$lib/office-v1-2/office-types';
+	import LockStatus from '$lib/office-v1-2/lock-status.svelte';
 	import RotateMenu from './rotate-menu.svelte';
 	import ResizePopover from './resize.svelte';
 	import ColorMiniPalette from './drawing/color-mini-palette.svelte';
 	import RenderModeToggle from './render-mode-toggle.svelte';
 	import { rotateMenuStore, closeRotateMenu, rotateMenuAutoClosedAt } from './rotate-menu.store';
 	import { cropToolbarStore } from './crop-toolbar.store';
+	import ConverterEntry from '$lib/file-converter/converter-v1-0/entry.svelte';
 
 import type { DrawingController } from './drawing/drawing-controller.svelte';
 
@@ -52,18 +57,25 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		onDrawToggle:  () => void;
 		onSaveDrawingImage?: () => void | Promise<void>;
 		onSaveDrawingProject?: () => void | Promise<void>;
+		/** Opens the drawing Save As Copy dialog (tpl save-copy) for the current image. */
+		onSaveDrawingImageCopy?: () => void;
 		onEnhanceOpen: () => void;
 		onDelete:      () => void;
 		/** Unsaved text edits in the code editor → warning circle after the file name. */
 		codeDirty?:    boolean;
 		/** Click on the warning circle saves the file without a dialog. */
 		onSaveCode?:   () => void;
+		/** Real on-disk text file in the code editor → File menu gets Save / Save As Copy. */
+		canSaveCode?:  boolean;
+		/** Opens the Save As Copy dialog (tpl save-copy) for the code editor text. */
+		onSaveCodeCopy?: () => void;
 		onOpenExternally: () => void;
 		onOpenNewWindow:  () => void;
 		onReveal:      () => void;
 		onOpenNewDialog?: () => void;
 		onReload:      () => void;
 		onClose:       () => void;
+		showCloseButton?: boolean;
 		/** Drawing controller for ruler/grid state (single caller P3-preview always passes it) */
 		drawingController: DrawingController;
 		/** Bounding element for the rotate-menu drag (should be the full preview panel). */
@@ -77,6 +89,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		onOpenSearch?: () => void;
 		/** Find widget open state — lights the toolbar toggle up (also tracks Ctrl+F/Esc). */
 		searchOpen?: boolean;
+		/** 🔍 SEARCH: "sections toolbar toggle" - sections rail (md headings / txt blocks /
+		 *  60-line pages) show-hide; button sits between the find toggle and full mode. */
+		onToggleSections?: () => void;
+		sectionsOpen?: boolean;
 		/** 🔍 SEARCH: "render mode toggle" - Source/Preview/Split after the file name;
 		 *  null hides the group (non-document kinds). */
 		renderMode?: 'source' | 'preview' | 'split' | null;
@@ -85,6 +101,13 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		 *  navbar while the embedded editor runs chromeless; renders the button cluster
 		 *  right of the tools row plus Save/Save Copy in the File menu. null = not an office doc. */
 		officeActions?: OfficeToolbarActions | null;
+		/** Absolute center slot of the toolbar row (pointer-events-none wrapper — the
+		 *  dockable txt doc-view zoom bar re-enables pointer events itself). */
+		center?:    Snippet;
+		leading?:   Snippet;
+		fileActions?: Snippet;
+		/** Reports the toolbar root element when bound (doc-zoom-dock drop zone). */
+		onRootEl?:  (el: HTMLDivElement | null) => void;
 	}
 
 	let {
@@ -105,26 +128,41 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		srcFilesize = 0,
 		srcDpi = 300,
 		showResize = $bindable(false),
-		onNavPin, onCropToggle, onDrawToggle, onSaveDrawingImage, onSaveDrawingProject, onDelete,
-		onEnhanceOpen, codeDirty = false, onSaveCode,
+		onNavPin, onCropToggle, onDrawToggle, onSaveDrawingImage, onSaveDrawingProject, onSaveDrawingImageCopy, onDelete,
+		onEnhanceOpen, codeDirty = false, onSaveCode, canSaveCode = false, onSaveCodeCopy,
 		onOpenExternally, onOpenNewWindow,
-		onReveal, onOpenNewDialog, onReload, onClose,
+		onReveal, onOpenNewDialog, onReload, onClose, leading, fileActions,
+		showCloseButton = true,
 		boundsEl, onCloseCrop,
 		drawingController,
 		fullMode = false,
 		onToggleFullMode,
 		onOpenSearch,
 		searchOpen = false,
+		onToggleSections,
+		sectionsOpen = false,
 		renderMode = null,
 		onSetRenderMode,
 		officeActions = null,
+		center,
+		onRootEl,
 	}: Props = $props();
+
+	// Report the toolbar root element (doc-zoom-dock toolbar-center drop zone).
+	$effect(() => {
+		onRootEl?.(toolbarRootEl);
+	});
 
 	// 🔍 SEARCH: "office navbar actions" - office docs switch Source (extracted
 	// text) / Preview (rendered pages); reuses RenderModeToggle with two items.
-	const officeLayoutItems: { value: 'source' | 'preview'; label: string; title: string }[] = [
-		{ value: 'source', label: 'Source', title: 'Source — extracted plain text' },
-		{ value: 'preview', label: 'Preview', title: 'Preview — rendered document pages' }
+	// Search label: Source — extracted plain text | Preview — rendered document pages (office layout tooltips)
+
+	const officeLayoutItems: { value: 'source' | 'preview'; titleKey: string }[] = [
+
+		{ value: 'source', titleKey: 'preview.layout.officeSourceTitle' },
+
+		{ value: 'preview', titleKey: 'preview.layout.officePreviewTitle' }
+
 	];
 
 	// ── Resize popover state ─────────────────────────────────────────────
@@ -451,7 +489,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 	// behind a >> button that lists them in a vertical popup menu.
 	let toolsRowEl: HTMLDivElement | null = $state(null);
 	let moreBtnEl: HTMLButtonElement | null = $state(null);  // >> button (rendered only when collapsed)
-	let closeBtnEl: HTMLButtonElement | null = $state(null); // pinned ✕ (always last)
+	let closeControlEl: HTMLDivElement | null = $state(null); // pinned ✕ (always last)
 	let collapsedCount = $state(0);
 	let overflowOpen = $state(false);
 	const OVERFLOW_EXPAND_SLACK = 64; // px of slack required before one tool moves back inline
@@ -686,7 +724,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		if (kind === 'image') t.push('crop', 'rotate', 'enhance', 'resize');
 		if (drawingController && canDraw) t.push('rulers', 'grid');
 		if (canDraw) t.push('draw');
-		t.push('delete', 'reveal');
+		if (!fileActions) t.push('delete');
+		t.push('reveal');
 		if (kind === 'image') t.push('undoredo'); // single undo↔redo toggle, last in list
 		return t;
 	});
@@ -702,8 +741,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 	function visibleRowLimit(el: HTMLElement): number {
 		const rowRect = el.getBoundingClientRect();
 		// exact space after the row: gaps + palette hosts + (>>) + pinned ✕, up to ✕'s right edge
-		const trailing = closeBtnEl
-			? Math.max(0, closeBtnEl.getBoundingClientRect().right - rowRect.right)
+		const trailing = closeControlEl
+			? Math.max(0, closeControlEl.getBoundingClientRect().right - rowRect.right)
 			: 36;
 		return Math.max(0, Math.min(el.clientWidth, window.innerWidth - POPUP_EDGE_GAP - rowRect.left - trailing));
 	}
@@ -764,17 +803,47 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 
 <svelte:window onpointermove={onGlobalPointerMove} onpointerup={onGlobalPointerUp} />
 
-<div bind:this={toolbarRootEl} class="flex items-center justify-between px-3 py-2 border-b bg-base-200 shrink-0 min-w-0">
-	<!-- Left: File menu + filename (min-w-0 lets filename truncate when narrow) -->
+<div bind:this={toolbarRootEl} class="relative flex items-center justify-between px-3 py-2 border-b bg-base-200 shrink-0 min-w-0">
+	<!-- 🔍 SEARCH: "toolbar center slot" - absolute center of the row (dockable txt zoom bar);
+	     wrapper is pointer-events-none so the row stays clickable around the content.
+	     NO translate centering: a transformed ancestor would break position:fixed in
+	     doc-zoom-dock (ghost + drop zones would anchor to this div, not the viewport). -->
+	{#if center}
+		<div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+			{@render center()}
+		</div>
+	{/if}
+
+	<!-- Left: sidebar toggle | File menu + filename (min-w-0 lets filename truncate when narrow) -->
 	<div class="flex items-center gap-1 min-w-0 shrink">
+		{@render leading?.()}
+		<!-- 🔍 SEARCH: "toolbar sidebar toggle" - FIRST icon left of the File menu (pdf-v2-toolbar
+		     sidebar-toggle look + divider); toggles the sections/pages rail -->
+		{#if onToggleSections}
+			<!-- Search label: Show sidebar | Hide sidebar (tooltip + aria-label) -->
+			<button class="btn btn-xs btn-ghost rounded-sm px-1.5 shrink-0"
+				class:btn-active={sectionsOpen}
+				onclick={() => { onToggleSections?.(); }}
+				title={$_(sectionsOpen ? 'cmsec.panel.hide' : 'cmsec.panel.show')}
+				aria-label={$_(sectionsOpen ? 'cmsec.panel.hide' : 'cmsec.panel.show')}
+				aria-pressed={sectionsOpen}
+			>
+				<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+					<rect x="2" y="3" width="5" height="14" rx="1" opacity={sectionsOpen ? '1' : '0.4'} />
+					<rect x="9" y="3" width="9" height="14" rx="1" opacity="0.7" />
+				</svg>
+			</button>
+			<div class="w-px h-5 bg-base-content/20 mx-0.5 shrink-0"></div>
+		{/if}
 		<!-- ─── File dropdown menu ────────────────────────────────────── -->
 		<div class="relative">
+			<!-- Search label: File (caption) | File menu (aria-label) -->
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-2 gap-1"
 				onclick={() => { fileMenuOpen = !fileMenuOpen; }}
-				aria-label="File menu"
+				aria-label={$_('preview.toolbar.fileMenu')}
 			>
-				<span class="text-xs">File</span>
+				<span class="text-xs">{$_('preview.toolbar.file')}</span>
 				<svg class="w-2.5 h-2.5 opacity-60" viewBox="0 0 8 8"><polygon points="1,2 7,2 4,6" fill="currentColor"/></svg>
 			</button>
 
@@ -784,35 +853,47 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<div class="fixed inset-0 z-[54]" onclick={() => { fileMenuOpen = false; }} oncontextmenu={(e) => { e.preventDefault(); fileMenuOpen = false; }}></div>
 
+				<!-- Search label (File menu items): New (Create a new image) | Open (Open an image file) | Open in new MDI | Open with default app | Save | Save Copy | Reveal in File Explorer | Save | Save As Copy (drawing image / code) | Save Copy (project) | Reload | Close — tooltips in parentheses -->
 				<ul class="absolute top-full left-0 mt-1 z-[55] menu menu-xs p-1 shadow-lg bg-base-100 rounded-box w-52 border border-base-300">
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenNewDialog?.(); }} title="Create a new image">New</button></li>
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; }} title="Open an image file">Open</button></li>
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenNewWindow(); }}>Open in new MDI</button></li>
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenExternally(); }}>Open with default app</button></li>
-					{#if officeActions}
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenNewDialog?.(); }} title={$_('preview.toolbar.newTitle')}>{$_('preview.toolbar.new')}</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; }} title={$_('preview.toolbar.openTitle')}>{$_('preview.toolbar.open')}</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenNewWindow(); }}>{$_('preview.toolbar.openNewWindow')}</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onOpenExternally(); }}>{$_('preview.toolbar.openDefaultApp')}</button></li>
+					{#if officeActions && !officeActions.readOnly}
 						<!-- 🔍 SEARCH: "office navbar actions" - File-menu save entries for office-v1-2 docs -->
-						<li><button class="w-full text-left {officeActions.modified ? 'font-bold' : ''}" disabled={officeActions.busy} onclick={() => { fileMenuOpen = false; officeActions.save(); }}>💾 Save{officeActions.modified ? '*' : ''}</button></li>
-						<li><button class="w-full text-left" disabled={officeActions.busy} onclick={() => { fileMenuOpen = false; officeActions.saveCopy(); }}>💾 Save Copy</button></li>
+						<li><button class="w-full text-left {officeActions.modified ? 'font-bold' : ''}" disabled={officeActions.busy} onclick={() => { fileMenuOpen = false; officeActions.save(); }}>💾 {$_('common.save')}{officeActions.modified ? '*' : ''}</button></li>
+						<li><button class="w-full text-left" disabled={officeActions.busy} onclick={() => { fileMenuOpen = false; officeActions.saveCopy(); }}>💾 {$_('preview.toolbar.saveCopy')}</button></li>
 					{/if}
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onReveal(); }}>Reveal in File Explorer</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onReveal(); }}>{$_('preview.toolbar.reveal')}</button></li>
+					{#if canSaveCode}
+						<!-- 🔍 SEARCH: "file menu code save" - CM text entries after Reveal in File Explorer -->
+						<li class="menu-title p-0"><div class="divider my-0"></div></li>
+						<!-- Search label: Save -->
+						<li><button class="w-full text-left {codeDirty ? 'font-bold' : ''}" onclick={() => { fileMenuOpen = false; onSaveCode?.(); }}>💾 {$_('common.save')}{codeDirty ? '*' : ''}</button></li>
+						<!-- Search label: Save As Copy -->
+						<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onSaveCodeCopy?.(); }}>💾 {$_('preview.toolbar.saveAsCopy')}</button></li>
+					{/if}
 					<li class="menu-title p-0"><div class="divider my-0"></div></li>
-					{#if canSaveDrawingImage}
-						<li><button class="w-full text-left {projectDirty ? 'font-bold' : ''}" onclick={() => { fileMenuOpen = false; onSaveDrawingImage?.(); }}>💾 Save{projectDirty ? '*' : ''}</button></li>
-					{/if}
-					{#if canSaveDrawingProject}
-						<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onSaveDrawingProject?.(); }}>💾 Save Copy</button></li>
-					{/if}
+				{#if canSaveDrawingImage}
+					<li><button class="w-full text-left {projectDirty ? 'font-bold' : ''}" onclick={() => { fileMenuOpen = false; onSaveDrawingImage?.(); }}>💾 {$_('common.save')}{projectDirty ? '*' : ''}</button></li>
+					<!-- Search label: Save As Copy -->
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onSaveDrawingImageCopy?.(); }}>💾 {$_('preview.toolbar.saveAsCopy')}</button></li>
+				{/if}
+				{#if canSaveDrawingProject && !canSaveDrawingImage}
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onSaveDrawingProject?.(); }}>💾 {$_('preview.toolbar.saveCopy')}</button></li>
+				{/if}
 					{#if canSaveDrawingImage || canSaveDrawingProject}
 						<li class="menu-title p-0"><div class="divider my-0"></div></li>
 					{/if}
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onReload(); }}>🔄 Reload</button></li>
-					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onClose(); }}>Close</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onReload(); }}>🔄 {$_('preview.toolbar.reload')}</button></li>
+					<li><button class="w-full text-left" onclick={() => { fileMenuOpen = false; onClose(); }}>{$_('common.close')}</button></li>
 				</ul>
 			{/if}
 		</div>
 
+		<ConverterEntry {path} />
 		<div class="relative group min-w-0">
-				<span class="text-sm truncate block w-[20ch] max-w-full overflow-hidden cursor-default">
+				<span class="text-sm truncate block max-w-[20ch] overflow-hidden cursor-default">
 					{displayPathLabel(path)}
 				</span>
 				<div class="absolute top-full left-0 mt-1 z-50 hidden group-hover:block bg-base-100 border border-base-300 rounded shadow-md px-2.5 py-1.5 text-xs min-w-max max-w-xs break-all">
@@ -820,29 +901,34 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 				</div>
 			</div>
 
-			<!-- 🔍 SEARCH: "dirty save dot" - warning circle after the file name; click saves without dialog -->
+			<!-- 🔍 SEARCH: "dirty save dot" - warning circle after the file name; click saves without dialog.
+			     Name box shrink-wraps (max 20ch) so the dot hugs the name; ml-0.5 = tight to the name (the gap to the Source toggle lives on the toggle wrapper). -->
 			{#if codeDirty}
+				<!-- Search label: Unsaved changes — click to save (tooltip) | Save unsaved changes (aria-label) -->
 				<button
 					type="button"
-					class="btn btn-circle btn-xs min-h-0 w-3.5 h-3.5 p-0 bg-warning hover:bg-warning-focus border-none shadow-warning/40 shadow-sm"
-					title="Unsaved changes — click to save"
-					aria-label="Save unsaved changes"
+					class="btn btn-circle btn-xs min-h-0 w-3.5 h-3.5 p-0 ml-0.5 bg-warning hover:bg-warning-focus border-none shadow-warning/40 shadow-sm"
+					title={$_('preview.toolbar.dirtyTitle')}
+					aria-label={$_('preview.toolbar.dirtyAria')}
 					onclick={(e) => { e.stopPropagation(); onSaveCode?.(); }}
 				></button>
 			{/if}
 
 			<!-- 🔍 SEARCH: "source preview split toggle" - document view layout group after the
-			     file name (outside the measured tools row → always visible, never collapses). -->
-			{#if renderMode && onSetRenderMode}
-				<RenderModeToggle mode={renderMode} onSelect={onSetRenderMode} />
-			{/if}
-			{#if officeActions}
-				<RenderModeToggle
-					mode={officeActions.layout}
-					items={officeLayoutItems}
-					onSelect={(mode) => officeActions?.setLayout(mode as OfficeLayoutMode)}
-				/>
-			{/if}
+			     file name (outside the measured tools row → always visible, never collapses).
+			     ml-10 = same ~48px gap whether or not the dirty dot is shown. -->
+			<div class="flex items-center gap-1 shrink-0 ml-10">
+				{#if renderMode && onSetRenderMode}
+					<RenderModeToggle mode={renderMode} onSelect={onSetRenderMode} />
+				{/if}
+				{#if officeActions}
+					<RenderModeToggle
+						mode={officeActions.layout}
+						items={officeLayoutItems}
+						onSelect={(mode) => officeActions?.setLayout(mode as OfficeLayoutMode)}
+					/>
+				{/if}
+			</div>
 		</div>
 
 	<!-- 🔍 SEARCH: "toolbar tool snippet" - single markup source per tool; rendered inline or in >> overflow popup -->
@@ -852,10 +938,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			{@const canRedo = redoEnabled ?? tfmCtl.canRedo}
 			<!-- 🔍 SEARCH: "preview undo redo" - one toggle button: Undo while history exists, then flips to Redo -->
 			<!-- Intent: Let user undo transform edits from the toolbar; once nothing is left to undo, the same button redoes them again. -->
-			<span title={canUndo ? 'Undo transform (Ctrl+Z) — enabled after rotate, flip, or crop' : 'Redo transform (Ctrl+Y) — enabled after undo'}>
+			<!-- Search label: Undo transform (Ctrl+Z) — enabled after rotate, flip, or crop | Redo transform (Ctrl+Y) — enabled after undo (tooltips) · Undo transform | Redo transform (aria-labels) -->
+			<span title={$_(canUndo ? 'preview.toolbar.undoTitle' : 'preview.toolbar.redoTitle')}>
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-1.5 disabled:bg-transparent disabled:border-transparent disabled:shadow-none"
-				aria-label={canUndo ? 'Undo transform' : 'Redo transform'}
+				aria-label={$_(canUndo ? 'preview.toolbar.undo' : 'preview.toolbar.redo')}
 				onclick={() => {
 					if (canUndo) (onUndoAction ? onUndoAction() : tfmCtl.undo());
 					else (onRedoAction ? onRedoAction() : tfmCtl.redo());
@@ -878,6 +965,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		{/if}
 		{#if id === 'crop'}
 			<!-- ─── Crop ────────────────────────────────────────────────── -->
+			<!-- Search label: Crop image (C) or double-click (tooltip) | Crop (aria-label) -->
 			<button
 				class="btn btn-xs rounded-sm px-1.5 select-none {cropBtnBg}"
 				onclick={(e: MouseEvent) => {
@@ -892,8 +980,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 					e.preventDefault();
 					e.stopPropagation();
 				}}
-				title="Crop image (C) or double-click"
-				aria-label="Crop"
+				data-preview-tool="crop"
+				title={$_('preview.toolbar.cropTitle')}
+				aria-label={$_('preview.toolbar.crop')}
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="6 2 6 18 22 18"/>
@@ -920,10 +1009,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			<!-- ─── Enhance ───────────────────────────────────────────────── -->
 			<!-- 🔍 SEARCH: "enhance closes crop" - force crop toolbar teardown before opening enhance -->
 			<!-- Intent: Prevent overlapping edit tools by exiting crop mode before entering enhance workflow. -->
+			<!-- Search label: Quickly enhance the image using the most popular tools. (tooltip) | Enhance (aria-label) -->
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-1.5"
-				title="Quickly enhance the image using the most popular tools."
-				aria-label="Enhance"
+				title={$_('preview.toolbar.enhanceTitle')}
+				aria-label={$_('preview.toolbar.enhance')}
 				onclick={() => {
 					onCloseCrop?.();
 					onEnhanceOpen();
@@ -934,11 +1024,12 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			<!-- ─── Resize ───────────────────────────────────────────────── -->
 			<!-- 🔍 SEARCH: "resize closes crop" - force crop toolbar teardown before opening resize -->
 			<!-- Intent: Keep only one active edit mode; crop must close before resize popover appears. -->
+			<!-- Search label: Change image size (pixels) and export a copy. (tooltip) | Resize (aria-label) -->
 			<button
 				bind:this={resizeBtnEl}
 				class="btn btn-xs rounded-sm px-2 {showResize ? 'btn-primary' : 'btn-ghost'}"
-				title="Change image size (pixels) and export a copy."
-				aria-label="Resize"
+				title={$_('preview.toolbar.resizeTitle')}
+				aria-label={$_('preview.toolbar.resize')}
 				onclick={() => { onCloseCrop?.(); showResize = !showResize; }}
 				oncontextmenu={(e) => { e.preventDefault(); onCloseCrop?.(); showResize = true; }}
 			>
@@ -948,12 +1039,13 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		{#if id === 'rulers'}
 				<div class="relative grid">
 					<!-- Rulers toggle: ring shows when rulers are visible (auto or explicit) -->
+					<!-- Search label: Rulers (Ctrl+R / Cmd+R). Right-click for ruler settings. (tooltip) | Rulers (aria-label) -->
 					<button
 						class="btn btn-xs rounded-sm px-1.5 {drawingController.isShowRules ? 'btn-ghost ring-1 ring-info text-info' : 'btn-ghost'}"
 						onclick={() => drawingController.toggleRulers()}
 						oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); rulesMenuOpen = !rulesMenuOpen; }}
-						title="Rulers (Ctrl+R / Cmd+R). Right-click for ruler settings."
-						aria-label="Rulers"
+						title={$_('preview.toolbar.rulersTitle')}
+						aria-label={$_('preview.toolbar.rulers')}
 					>
 						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h18v4H3zM3 3v18h4V3"/><path d="M7 7h1M7 11h1M7 15h1M7 19h1"/><path d="M11 7v-1M15 7v-1M19 7v-1"/></svg>
 					</button>
@@ -985,8 +1077,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								class="flex items-center justify-between mb-2 text-base-content/80 cursor-move select-none"
 								onpointerdown={onRulesMenuHeaderPointerDown}
 							>
+								<!-- Search label: Rules (popover title) -->
 								<div class="flex items-center gap-3">
-									<div class="font-semibold">Rules</div>
+									<div class="font-semibold">{$_('preview.toolbar.rules.title')}</div>
 									<label class="flex items-center gap-2 cursor-pointer" data-rules-header-control="1">
 										<input
 											bind:this={rulesFirstControlEl}
@@ -998,17 +1091,19 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										/>
 									</label>
 								</div>
+								<!-- Search label: Close (tooltip) | Close rules settings (aria-label) -->
 								<button
 									class="btn btn-ghost btn-xs btn-circle"
 									data-rules-header-control="1"
-									title="Close"
-									aria-label="Close rules settings"
+									title={$_('common.close')}
+									aria-label={$_('preview.toolbar.rules.closeAria')}
 									onclick={(e: MouseEvent) => { e.stopPropagation(); closeRulesMenu(); }}
 								>✕</button>
 							</div>
 
+							<!-- Search label: Font size -->
 							<label class="flex items-center gap-1 mb-2">
-								<span class="text-[11px] opacity-80 w-28 shrink-0">Font size</span>
+								<span class="text-[11px] opacity-80 w-28 shrink-0">{$_('preview.toolbar.rules.fontSize')}</span>
 								<input
 									type="range"
 									class="flex-1 min-w-0 rules-popup-slider"
@@ -1030,8 +1125,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								/>
 							</label>
 
+							<!-- Search label: Cursor label font size -->
 							<label class="flex items-center gap-1 mb-2">
-								<span class="text-[11px] opacity-80 w-28 shrink-0">Cursor label font size</span>
+								<span class="text-[11px] opacity-80 w-28 shrink-0">{$_('preview.toolbar.rules.cursorFontSize')}</span>
 								<input
 									type="range"
 									class="flex-1 min-w-0 rules-popup-slider"
@@ -1053,21 +1149,23 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								/>
 							</label>
 
+							<!-- Search label: Background color | Pick ruler background color (tooltip) -->
 							<label class="flex items-center justify-between mb-2">
-								<span>Background color</span>
+								<span>{$_('preview.toolbar.rules.background')}</span>
 								<button
 									bind:this={rulesBgColorBtnEl}
 									type="button"
 									class="w-6 h-6 rounded-full border border-base-content/25"
 									style={`background:${drawingController.rulerBgColor};`}
-									title="Pick ruler background color"
+									title={$_('preview.toolbar.rules.backgroundTitle')}
 									onclick={() => openRulesColorPalette('bg')}
 								></button>
 							</label>
 
 							<div class="mb-2 rounded border border-base-content/10 p-2 space-y-2">
+								<!-- Search label: Show cursor guides -->
 								<div class="flex items-center justify-between">
-									<span>Show cursor guides</span>
+									<span>{$_('preview.toolbar.rules.showCursorGuides')}</span>
 									<input
 										type="checkbox"
 										class="toggle toggle-xs toggle-info"
@@ -1075,8 +1173,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										onchange={() => drawingController.toggleRulerCursorGuides()}
 									/>
 								</div>
+								<!-- Search label: W (width) | Op: (opacity, tooltip "Opacity") | Pick cursor guides color (tooltip) -->
 								<label class="flex items-center justify-between gap-2">
-									<span class="w-5 shrink-0">W</span>
+									<span class="w-5 shrink-0">{$_('preview.toolbar.line.width')}</span>
 									<div class="flex items-center gap-1">
 										<input
 											type="number"
@@ -1105,10 +1204,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											type="button"
 											class="w-6 h-6 rounded-full border border-base-content/25"
 											style={`background:${drawingController.rulerCursorGuideColor};`}
-											title="Pick cursor guides color"
+											title={$_('preview.toolbar.rules.cursorGuidesTitle')}
 											onclick={() => openRulesColorPalette('guides')}
 										></button>
-										<span class="opacity-70" title="Opacity">Op:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.opacityTitle')}>{$_('preview.toolbar.line.opacity')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1122,25 +1221,27 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									</div>
 								</label>
 
+								<!-- Search label: Guide V | Toggle Guides visibility | on | off | tooltip: Toggle guides visibility only (Ctrl/Cmd+;). Guides are kept, not deleted. -->
 								<div class="flex items-center justify-between gap-2">
-									<span class="w-16 shrink-0">Guide V</span>
+									<span class="w-16 shrink-0">{$_('preview.toolbar.rules.guides')}</span>
 									<div class="flex items-center gap-2">
-										<span class="text-[11px] opacity-75">Toggle Guides visibility</span>
+										<span class="text-[11px] opacity-75">{$_('preview.toolbar.rules.guidesVisibility')}</span>
 										<input
 											type="checkbox"
 											class="toggle toggle-xs toggle-info"
 											disabled={drawingController.guides.length === 0}
 											checked={drawingController.guidesVisible}
 											onchange={() => drawingController.toggleGuidesVisibility()}
-											title="Toggle guides visibility only (Ctrl/Cmd+;). Guides are kept, not deleted."
+											title={$_('preview.toolbar.rules.guidesToggleTitle')}
 										/>
-										<span class="text-[11px] opacity-70 min-w-[2.2rem] text-right">{drawingController.guidesVisible ? 'on' : 'off'}</span>
+										<span class="text-[11px] opacity-70 min-w-[2.2rem] text-right">{drawingController.guidesVisible ? $_('preview.toolbar.rules.on') : $_('preview.toolbar.rules.off')}</span>
 									</div>
 								</div>
 							</div>
 
+							<!-- Search label: Scale | Custom -->
 							<label class="flex items-center justify-between mb-2 gap-2">
-								<span>Scale</span>
+								<span>{$_('preview.toolbar.rules.scale')}</span>
 								<select
 									class="select select-xs grid-popup-select w-28"
 									value={selectedScalePresetValue()}
@@ -1151,13 +1252,14 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									<option value="50">1:50</option>
 									<option value="100">1:100</option>
 									<option value="200">1:200</option>
-									<option value="custom">Custom</option>
+									<option value="custom">{$_('preview.toolbar.rules.scaleCustom')}</option>
 								</select>
 							</label>
 
 							{#if selectedScalePresetValue() === 'custom'}
+								<!-- Search label: 1 px = -->
 								<label class="flex items-center justify-between mb-2 gap-2">
-									<span>1 px =</span>
+									<span>{$_('preview.toolbar.rules.pixelEquals')}</span>
 									<input
 										type="number"
 										min="0.001"
@@ -1175,26 +1277,28 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								</label>
 							{/if}
 
+							<!-- Search label: Units | inch | yard -->
 							<label class="flex items-center justify-between mb-2 gap-2">
-								<span>Units</span>
+								<span>{$_('preview.toolbar.rules.units')}</span>
 								<select
 									class="select select-xs grid-popup-select w-28"
 									value={drawingController.rulerUnit}
 									onchange={(e) => drawingController.setRulerUnit((e.target as HTMLSelectElement).value as 'px' | 'in' | 'mm' | 'ft' | 'cm' | 'yard' | 'm')}
 								>
 									<option value="px">px</option>
-									<option value="in">inch</option>
+									<option value="in">{$_('preview.toolbar.rules.unit.inch')}</option>
 									<option value="mm">mm</option>
 									<option value="ft">ft</option>
 									<option value="cm">cm</option>
-									<option value="yard">yard</option>
+									<option value="yard">{$_('preview.toolbar.rules.unit.yard')}</option>
 									<option value="m">m</option>
 								</select>
 							</label>
 
+							<!-- Search label: Photos/images: use 1:1. | Floor plan/CAD: use 1:25, 1:50, 1:100, or 1:200. -->
 							<div class="text-[10px] opacity-65 mt-2 border-t border-base-content/10 pt-2 leading-tight">
-								Photos/images: use <span class="font-semibold">1:1</span>.<br />
-								Floor plan/CAD: use <span class="font-semibold">1:25</span>, <span class="font-semibold">1:50</span>, <span class="font-semibold">1:100</span>, or <span class="font-semibold">1:200</span>.
+								{$_('preview.toolbar.rules.hintPhotos')}<br />
+								{$_('preview.toolbar.rules.hintCad')}
 							</div>
 					</div>
 				{/if}
@@ -1204,12 +1308,13 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 
 				<!-- Grid toggle + settings -->
 				<div class="relative grid">
+					<!-- Search label: Grid + (G). Right-click for grid settings. (tooltip) | Grid (aria-label) -->
 					<button
 						class="btn btn-xs rounded-sm px-1.5 {drawingController.isUserGridOn ? 'btn-ghost ring-1 ring-info text-info' : 'btn-ghost'}"
 						onclick={() => drawingController.toggleGrid()}
 						oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); toggleGridMenu(); }}
-						title="Grid + (G). Right-click for grid settings."
-						aria-label="Grid"
+						title={$_('preview.toolbar.gridTitle')}
+						aria-label={$_('preview.toolbar.grid')}
 					>
 						<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="1"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="3" x2="9" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/></svg>
 					</button>
@@ -1242,9 +1347,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								onpointerdown={onGridMenuHeaderPointerDown}
 							>
 								<div class="flex items-center justify-between w-44">
+									<!-- Search label: Grid Settings (popover title) | Show Grid -->
 									<div class="flex items-center gap-2" data-grid-header-control="1">
-										<div class="font-semibold">Grid Settings</div>
-										<span class="whitespace-nowrap text-left">Show Grid</span>
+										<div class="font-semibold">{$_('preview.toolbar.gridSettings.title')}</div>
+										<span class="whitespace-nowrap text-left">{$_('preview.toolbar.gridSettings.show')}</span>
 									</div>
 									<div class="flex justify-start" data-grid-header-control="1">
 										<input
@@ -1257,18 +1363,20 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										/>
 									</div>
 								</div>
+								<!-- Search label: Close (tooltip) | Close grid settings (aria-label) -->
 								<button
 									class="btn btn-ghost btn-xs btn-circle"
 									data-grid-header-control="1"
-									title="Close"
-									aria-label="Close grid settings"
+									title={$_('common.close')}
+									aria-label={$_('preview.toolbar.gridSettings.closeAria')}
 									onclick={(e: MouseEvent) => { e.stopPropagation(); closeGridMenu(); }}
 								>✕</button>
 							</div>
 
 							<div class="flex items-center justify-between mb-2 gap-3">
 								<div class="flex items-center justify-between w-44">
-									<div class="whitespace-nowrap text-left">Show minor grid</div>
+									<!-- Search label: Show minor grid -->
+									<div class="whitespace-nowrap text-left">{$_('preview.toolbar.gridSettings.showMinor')}</div>
 									<div class="flex justify-start">
 										<input
 											type="checkbox"
@@ -1279,7 +1387,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									</div>
 								</div>
 								<div class="flex items-center gap-1 justify-end flex-1">
-									<span>Grid cell size (px)</span>
+									<!-- Search label: Grid cell size (px) -->
+									<span>{$_('preview.toolbar.gridSettings.cellSize')}</span>
 									<input
 										type="number"
 										min="5"
@@ -1292,8 +1401,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								</div>
 							</div>
 
+							<!-- Search label: Major lines every minor cells -->
 							<label class="flex items-center justify-between mb-2">
-								<span>Major lines every minor cells</span>
+								<span>{$_('preview.toolbar.gridSettings.majorEvery')}</span>
 								<input type="number" min="1" max="20" step="1"
 									class="input input-xs grid-popup-number w-16 text-right"
 									value={drawingController.gridMajorEvery}
@@ -1302,10 +1412,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 							</label>
 
 							<div class="mb-2 rounded border border-base-content/10 p-2 space-y-2">
+								<!-- Search label: Minor line | W: (width, tooltip "Width") | Op: (opacity, tooltip "Opacity") | Pick minor line color (tooltip) -->
 								<label class="flex items-center justify-between gap-2">
-									<span class="w-16 shrink-0">Minor line</span>
+									<span class="w-16 shrink-0">{$_('preview.toolbar.gridSettings.minorLine')}</span>
 									<div class="flex items-center gap-1">
-										<span class="opacity-70" title="Width">W:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.widthTitle')}>{$_('preview.toolbar.line.widthColon')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1333,10 +1444,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											type="button"
 											class="w-6 h-6 rounded-full border border-base-content/25"
 											style={`background:${drawingController.gridMinorColor};`}
-											title="Pick minor line color"
+											title={$_('preview.toolbar.gridSettings.minorColorTitle')}
 											onclick={() => openGridColorPalette('minor')}
 										></button>
-										<span class="opacity-70" title="Opacity">Op:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.opacityTitle')}>{$_('preview.toolbar.line.opacity')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1350,10 +1461,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									</div>
 								</label>
 
+								<!-- Search label: Major line | W: (width) | Op: (opacity) | Pick major line color (tooltip) -->
 								<label class="flex items-center justify-between gap-2">
-									<span class="w-16 shrink-0">Major line</span>
+									<span class="w-16 shrink-0">{$_('preview.toolbar.gridSettings.majorLine')}</span>
 									<div class="flex items-center gap-1">
-										<span class="opacity-70" title="Width">W:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.widthTitle')}>{$_('preview.toolbar.line.widthColon')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1381,10 +1493,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											type="button"
 											class="w-6 h-6 rounded-full border border-base-content/25"
 											style={`background:${drawingController.gridMajorColor};`}
-											title="Pick major line color"
+											title={$_('preview.toolbar.gridSettings.majorColorTitle')}
 											onclick={() => openGridColorPalette('major')}
 										></button>
-										<span class="opacity-70" title="Opacity">Op:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.opacityTitle')}>{$_('preview.toolbar.line.opacity')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1398,10 +1510,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									</div>
 								</label>
 
+								<!-- Search label: Central lines | W: (width) | Op: (opacity) | Pick central lines color (tooltip) -->
 								<label class="flex items-center justify-between gap-2">
-									<span class="w-16 shrink-0">Central lines</span>
+									<span class="w-16 shrink-0">{$_('preview.toolbar.gridSettings.centerLines')}</span>
 									<div class="flex items-center gap-1">
-										<span class="opacity-70" title="Width">W:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.widthTitle')}>{$_('preview.toolbar.line.widthColon')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1429,10 +1542,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											type="button"
 											class="w-6 h-6 rounded-full border border-base-content/25"
 											style={`background:${drawingController.gridCenterLineColor};`}
-											title="Pick central lines color"
+											title={$_('preview.toolbar.gridSettings.centerColorTitle')}
 											onclick={() => openGridColorPalette('center')}
 										></button>
-										<span class="opacity-70" title="Opacity">Op:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.opacityTitle')}>{$_('preview.toolbar.line.opacity')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1446,10 +1559,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									</div>
 								</label>
 
+								<!-- Search label: Guides | W: (width) | Op: (opacity) | Pick guides color (tooltip) -->
 								<label class="flex items-center justify-between gap-2">
-									<span class="w-16 shrink-0">Guides</span>
+									<span class="w-16 shrink-0">{$_('preview.toolbar.gridSettings.guides')}</span>
 									<div class="flex items-center gap-1">
-										<span class="opacity-70" title="Width">W:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.widthTitle')}>{$_('preview.toolbar.line.widthColon')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1477,10 +1591,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											type="button"
 											class="w-6 h-6 rounded-full border border-base-content/25"
 											style={`background:${drawingController.guidesLineColor};`}
-											title="Pick guides color"
+											title={$_('preview.toolbar.gridSettings.guidesColorTitle')}
 											onclick={() => openGridColorPalette('guides')}
 										></button>
-										<span class="opacity-70" title="Opacity">Op:</span>
+										<span class="opacity-70" title={$_('preview.toolbar.line.opacityTitle')}>{$_('preview.toolbar.line.opacity')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1498,7 +1612,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 							<div class="mb-2 rounded border border-base-content/10 p-2 space-y-2">
 								<div class="flex items-center justify-between gap-3">
 									<div class="flex items-center justify-between w-40">
-										<span class="whitespace-nowrap" title="Show temporary alignment guides to help line up edges, centers, and spacing.">Smart Guides</span>
+										<!-- Search label: Smart Guides | tooltip: Show temporary alignment guides to help line up edges, centers, and spacing. · Distance | tooltip: How close you must be to an edge or center before Smart Guides appear or snap. -->
+										<span class="whitespace-nowrap" title={$_('preview.toolbar.gridSettings.smartGuidesTitle')}>{$_('preview.toolbar.gridSettings.smartGuides')}</span>
 										<input
 											type="checkbox"
 											class="toggle toggle-xs toggle-info"
@@ -1507,7 +1622,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										/>
 									</div>
 									<div class="flex items-center gap-1 w-[6.5rem] justify-end">
-										<span title="How close you must be to an edge or center before Smart Guides appear or snap.">Distance</span>
+										<span title={$_('preview.toolbar.gridSettings.smartDistanceTitle')}>{$_('preview.toolbar.gridSettings.distance')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1523,7 +1638,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<div class="flex items-center justify-between w-40">
-										<span class="whitespace-nowrap" title="Snap objects to the nearest grid line or grid point.">Snap to grid</span>
+										<!-- Search label: Snap to grid | tooltip: Snap objects to the nearest grid line or grid point. · Distance | tooltip: How close you must be to the grid before snapping starts. -->
+										<span class="whitespace-nowrap" title={$_('preview.toolbar.gridSettings.snapToGridTitle')}>{$_('preview.toolbar.gridSettings.snapToGrid')}</span>
 										<input
 											type="checkbox"
 											class="toggle toggle-xs toggle-info"
@@ -1532,7 +1648,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										/>
 									</div>
 									<div class="flex items-center gap-1 w-[6.5rem] justify-end">
-										<span class="opacity-70" title="How close you must be to the grid before snapping starts.">Distance</span>
+										<span class="opacity-70" title={$_('preview.toolbar.gridSettings.gridDistanceTitle')}>{$_('preview.toolbar.gridSettings.distance')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1547,7 +1663,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 								</div>
 								<div class="flex items-center justify-between gap-3">
 									<div class="flex items-center justify-between w-40">
-										<span class="whitespace-nowrap">Snap to guide</span>
+										<!-- Search label: Snap to guide | Distance | tooltip: How close you must be to an edge or center before guide snapping starts. -->
+										<span class="whitespace-nowrap">{$_('preview.toolbar.gridSettings.snapToGuide')}</span>
 										<input
 											type="checkbox"
 											class="toggle toggle-xs toggle-info"
@@ -1556,7 +1673,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										/>
 									</div>
 									<div class="flex items-center gap-1 w-[6.5rem] justify-end">
-										<span title="How close you must be to an edge or center before guide snapping starts.">Distance</span>
+										<span title={$_('preview.toolbar.gridSettings.guideDistanceTitle')}>{$_('preview.toolbar.gridSettings.distance')}</span>
 										<input
 											type="number"
 											min="0"
@@ -1569,7 +1686,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 										<span class="opacity-60">px</span>
 									</div>
 								</div>
-								<div class="text-[10px] opacity-65">Distance 0 = always snap when enabled.</div>
+								<!-- Search label: Distance 0 = always snap when enabled. -->
+								<div class="text-[10px] opacity-65">{$_('preview.toolbar.gridSettings.snapHint')}</div>
 							</div>
 
 							<div class="mt-2 pt-2 border-t border-base-content/10">
@@ -1577,13 +1695,14 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 									class="btn btn-xs btn-ghost w-full justify-between"
 									onclick={() => { gridAdvancedOpen = !gridAdvancedOpen; }}
 								>
-									<span>Advanced</span>
+									<!-- Search label: Advanced | Grid Offset X (px) | Grid Offset Y (px) | Isometric Grid Type | Square | Trixels | Ramp Right | Ramp Left | Ramp Forward | Shards -->
+									<span>{$_('preview.toolbar.gridSettings.advanced')}</span>
 									<span class="opacity-70">{gridAdvancedOpen ? '▴' : '▾'}</span>
 								</button>
 								{#if gridAdvancedOpen}
 									<div class="mt-2 space-y-2">
 										<label class="flex items-center justify-between">
-											<span>Grid Offset X (px)</span>
+											<span>{$_('preview.toolbar.gridSettings.offsetX')}</span>
 											<input
 												type="number"
 												min="-5000"
@@ -1595,7 +1714,7 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											/>
 										</label>
 										<label class="flex items-center justify-between">
-											<span>Grid Offset Y (px)</span>
+											<span>{$_('preview.toolbar.gridSettings.offsetY')}</span>
 											<input
 												type="number"
 												min="-5000"
@@ -1607,18 +1726,18 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 											/>
 										</label>
 										<label class="flex items-center justify-between">
-											<span>Isometric Grid Type</span>
+											<span>{$_('preview.toolbar.gridSettings.isometricType')}</span>
 											<select
 												class="select select-xs grid-popup-select w-28"
 												value={drawingController.gridIsometricType}
 												onchange={(e) => drawingController.setGridIsometricType((e.target as HTMLSelectElement).value as 'square' | 'trixels' | 'ramp-right' | 'ramp-left' | 'ramp-forward' | 'shards')}
 											>
-												<option value="square">Square</option>
-												<option value="trixels">Trixels</option>
-												<option value="ramp-right">Ramp Right</option>
-												<option value="ramp-left">Ramp Left</option>
-												<option value="ramp-forward">Ramp Forward</option>
-												<option value="shards">Shards</option>
+												<option value="square">{$_('preview.toolbar.gridSettings.iso.square')}</option>
+												<option value="trixels">{$_('preview.toolbar.gridSettings.iso.trixels')}</option>
+												<option value="ramp-right">{$_('preview.toolbar.gridSettings.iso.rampRight')}</option>
+												<option value="ramp-left">{$_('preview.toolbar.gridSettings.iso.rampLeft')}</option>
+												<option value="ramp-forward">{$_('preview.toolbar.gridSettings.iso.rampForward')}</option>
+												<option value="shards">{$_('preview.toolbar.gridSettings.iso.shards')}</option>
 											</select>
 										</label>
 									</div>
@@ -1627,9 +1746,10 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 
 							{#if drawingController.guides.length > 0}
 								<div class="mt-2 pt-2 border-t border-base-content/10">
+									<!-- Search label: Clear guides ({n}) -->
 									<button class="btn btn-xs btn-ghost w-full text-warning"
 										onclick={() => drawingController.clearGuides()}
-									>Clear guides ({drawingController.guides.length})</button>
+									>{$_('preview.toolbar.gridSettings.clearGuides', { values: { n: drawingController.guides.length } })}</button>
 								</div>
 							{/if}
 						</div>
@@ -1639,23 +1759,25 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		{#if id === 'draw'}
 			<!-- 🔍 SEARCH: "draw mode toggle" - toolbar entry point for non-destructive drawing overlay -->
 			<!-- Intent: Keep draw action available for both plain images and image-backed `.flsup` previews. -->
+			<!-- Search label: Draw + (D) (tooltip) | Draw (aria-label) -->
 			<button
 				class="btn btn-xs rounded-sm px-1.5 {drawMode ? 'btn-primary' : 'btn-ghost'}"
 				onclick={onDrawToggle}
-				title="Draw + (D)"
-				aria-label="Draw"
+				title={$_('preview.toolbar.drawTitle')}
+				aria-label={$_('preview.toolbar.draw')}
 			>
 				✏️
 			</button>
 		{/if}
 		{#if id === 'delete'}
 			<!-- ─── Delete ────────────────────────────────────────────────── -->
+			<!-- Search label: Delete (Del) (tooltip) | Delete (aria-label) -->
 			<button
 				class="btn btn-xs btn-ghost rounded-sm px-1.5 disabled:opacity-40"
 				onclick={onDelete}
 				disabled={isDeleting}
-				title="Delete (Del)"
-				aria-label="Delete"
+				title={$_('preview.toolbar.deleteTitle')}
+				aria-label={$_('common.delete')}
 			>
 				<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 					<polyline points="3 6 5 6 21 6"/>
@@ -1665,19 +1787,21 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			</button>
 		{/if}
 		{#if id === 'reveal'}
-			<button class="btn btn-xs" onclick={onReveal} title="Show in file manager">📁</button>
+			<!-- Search label: Show in file manager (tooltip) -->
+			<button class="btn btn-xs" onclick={onReveal} title={$_('preview.toolbar.revealTitle')}>📁</button>
 		{/if}
 	{/snippet}
 
 	{#snippet settingsTriangle(id: 'rulers' | 'grid', cls: string, gridRowStyle = '')}
 		<!-- 🔍 SEARCH: "settings triangle snippet" - one markup source for the rulers/grid settings
 		     triangle; vertical popup: col-start-2 + grid-row on its icon's row; horizontal: under the icon -->
+		<!-- Search label: Ruler settings | Grid settings (tooltip of the ▾ settings triangle) -->
 		<div
 			role="button"
 			tabindex="0"
 			class="flex items-center justify-center cursor-pointer outline-none focus:outline-none {cls}"
 			style={gridRowStyle}
-			title={id === 'rulers' ? 'Ruler settings' : 'Grid settings'}
+			title={$_(id === 'rulers' ? 'preview.toolbar.rulerSettings' : 'preview.toolbar.gridSettings')}
 			onclick={(e: MouseEvent) => { e.stopPropagation(); if (id === 'rulers') rulesMenuOpen = !rulesMenuOpen; else toggleGridMenu(); }}
 			onkeydown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); if (id === 'rulers') rulesMenuOpen = !rulesMenuOpen; else toggleGridMenu(); } }}
 		>
@@ -1687,11 +1811,12 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 
 	{#snippet overflowCloseBtn()}
 		<!-- 🔍 SEARCH: "overflow close btn" - pinned ✕; vertical = header right, horizontal = row end (last) -->
+		<!-- Search label: Close (tooltip) | Close tools popup (aria-label) -->
 		<button
 			class="btn btn-ghost btn-xs min-h-0 h-4 w-4 p-0 rounded-sm text-[10px] leading-none shrink-0"
 			data-overflow-header-control="1"
-			title="Close"
-			aria-label="Close tools popup"
+			title={$_('common.close')}
+			aria-label={$_('preview.toolbar.toolsClose')}
 			onclick={(e: MouseEvent) => { e.stopPropagation(); closeOverflow(); }}
 		>✕</button>
 	{/snippet}
@@ -1712,8 +1837,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 
 		{#if drawingController && canDraw}
 			<!-- Popup-only color palette hosts (no toolbar footprint) -->
+			<!-- Search label (palette titles): Minor grid color | Major grid color | Center lines color | Guides color -->
 			<ColorMiniPalette
-				title={gridColorTarget === 'minor' ? 'Minor grid color' : (gridColorTarget === 'major' ? 'Major grid color' : (gridColorTarget === 'center' ? 'Center lines color' : 'Guides color'))}
+				title={$_(gridColorTarget === 'minor' ? 'preview.toolbar.color.minorGrid' : (gridColorTarget === 'major' ? 'preview.toolbar.color.majorGrid' : (gridColorTarget === 'center' ? 'preview.toolbar.color.centerLines' : 'preview.toolbar.color.guides')))}
 				storageKey="draw_grid_color_palette_v1"
 				currentColor={(gridColorTarget === 'minor' ? drawingController.gridMinorColor : (gridColorTarget === 'major' ? drawingController.gridMajorColor : (gridColorTarget === 'center' ? drawingController.gridCenterLineColor : drawingController.guidesLineColor)))?.startsWith('#')
 					? (gridColorTarget === 'minor' ? drawingController.gridMinorColor : (gridColorTarget === 'major' ? drawingController.gridMajorColor : (gridColorTarget === 'center' ? drawingController.gridCenterLineColor : drawingController.guidesLineColor)))
@@ -1724,8 +1850,9 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 				anchorRect={gridColorAnchorRect}
 				onclose={() => { gridColorPaletteOpen = false; }}
 			/>
+			<!-- Search label (palette titles): Ruler background color | Cursor guides color -->
 			<ColorMiniPalette
-				title={rulesColorTarget === 'bg' ? 'Ruler background color' : 'Cursor guides color'}
+				title={$_(rulesColorTarget === 'bg' ? 'preview.toolbar.color.rulerBackground' : 'preview.toolbar.color.cursorGuides')}
 				storageKey="draw_ruler_bg_color_palette_v1"
 				currentColor={
 					rulesColorTarget === 'bg'
@@ -1748,61 +1875,78 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 		     pinned shrink-0 so they never collapse into the >> overflow popup. -->
 		{#if officeActions}
 			<div class="flex items-center gap-1 shrink-0">
-				<button
-					id="office-toggle-editor"
-					class="btn btn-xs rounded-sm px-2 {officeActions.editorOpen ? 'btn-primary' : 'btn-ghost'}"
-					disabled={officeActions.busy}
-					aria-pressed={officeActions.editorOpen}
-					onclick={() => officeActions.toggleEditor()}
-					title="Show/hide the paragraph editing sidebar"
-				>Edit text</button>
+				{#if officeActions.readOnly}
+					<LockStatus readOnly={officeActions.readOnly} review={officeActions.reviewLock} />
+				{:else}
+				{#if !/\.odt$/i.test(path)}
+					<!-- Search label: Edit text (caption) | Show/hide the paragraph editing sidebar (tooltip) -->
+					<button
+						id="office-toggle-editor"
+						class="btn btn-xs rounded-sm px-2 {officeActions.editorOpen ? 'btn-primary' : 'btn-ghost'}"
+						disabled={officeActions.busy}
+						aria-pressed={officeActions.editorOpen}
+						onclick={() => officeActions.toggleEditor()}
+						title={$_('preview.toolbar.office.editTextTitle')}
+					>{$_('preview.toolbar.office.editText')}</button>
+				{/if}
+				<!-- Search label: Undo (caption) | Undo document edit (tooltip) -->
 				<button
 					id="office-undo"
 					class="btn btn-xs btn-ghost rounded-sm px-2"
 					disabled={!officeActions.canUndo}
 					onclick={() => officeActions.undo()}
-					title="Undo document edit"
-				>Undo</button>
+					title={$_('preview.toolbar.office.undoTitle')}
+				>{$_('common.undo')}</button>
+				<!-- Search label: Redo (caption) | Redo document edit (tooltip) -->
 				<button
 					id="office-redo"
 					class="btn btn-xs btn-ghost rounded-sm px-2"
 					disabled={!officeActions.canRedo}
 					onclick={() => officeActions.redo()}
-					title="Redo document edit"
-				>Redo</button>
-				<button
-					id="office-save"
-					class="btn btn-xs btn-primary rounded-sm px-2"
-					disabled={officeActions.busy}
-					onclick={() => officeActions.save()}
-					title="Save changes to the original file (Ctrl+S)"
-				>Save</button>
-				<button
-					id="office-copy"
-					class="btn btn-xs btn-ghost rounded-sm px-2"
-					disabled={officeActions.busy}
-					onclick={() => officeActions.saveCopy()}
-					title="Save a converted copy after a compatibility review"
-				>Save copy…</button>
-				<button
-					id="office-discard"
-					class="btn btn-xs btn-ghost rounded-sm px-2"
-					disabled={!officeActions.canDiscard}
-					onclick={() => officeActions.discard()}
-					title="Discard in-memory edits and reopen the original"
-				>Discard…</button>
-			</div>
+					title={$_('preview.toolbar.office.redoTitle')}
+				>{$_('common.redo')}</button>
+				{/if}
+				{#if !/\.odt$/i.test(path)}
+					<!-- Search label: Save (caption) | Save changes to the original file (Ctrl+S) (tooltip) -->
+					<button
+						id="office-save"
+						class="btn btn-xs btn-primary rounded-sm px-2"
+						disabled={officeActions.busy || !!officeActions.readOnly}
+						onclick={() => officeActions.save()}
+						title={$_('preview.toolbar.office.saveTitle')}
+					>{$_('common.save')}</button>
+					{#if !officeActions.readOnly}
+					<!-- Search label: Save copy… (caption) | Save a converted copy after a compatibility review (tooltip) -->
+					<button
+						id="office-copy"
+						class="btn btn-xs btn-ghost rounded-sm px-2"
+						disabled={officeActions.busy}
+						onclick={() => officeActions.saveCopy()}
+						title={$_('preview.toolbar.office.saveCopyTitle')}
+					>{$_('preview.toolbar.office.saveCopy')}</button>
+					<!-- Search label: Discard… (caption) | Discard in-memory edits and reopen the original (tooltip) -->
+					<button
+						id="office-discard"
+						class="btn btn-xs btn-ghost rounded-sm px-2"
+						disabled={!officeActions.canDiscard}
+						onclick={() => officeActions.discard()}
+						title={$_('preview.toolbar.office.discardTitle')}
+					>{$_('preview.toolbar.office.discard')}</button>
+					{/if}
+				{/if}
+				</div>
 		{/if}
 
 		<!-- 🔍 SEARCH: "toolbar find toggle" - txt/code preview only; toggles the same find popup
 		     Ctrl+F opens (code-editor.svelte cm-find-widget); lit while open (btn-active); pinned
 		     left of the full-mode button. -->
 		{#if onOpenSearch}
+			<!-- Search label: Find (Ctrl+F) | Close find (Ctrl+F) (tooltip + aria-label) -->
 			<button class="btn btn-xs btn-ghost rounded-sm px-1.5 shrink-0"
 				class:btn-active={searchOpen}
 				onclick={() => { onOpenSearch?.(); }}
-				title={searchOpen ? 'Close find (Ctrl+F)' : 'Find (Ctrl+F)'}
-				aria-label={searchOpen ? 'Close find (Ctrl+F)' : 'Find (Ctrl+F)'}
+				title={$_(searchOpen ? 'preview.toolbar.findClose' : 'preview.toolbar.find')}
+				aria-label={$_(searchOpen ? 'preview.toolbar.findClose' : 'preview.toolbar.find')}
 				aria-pressed={searchOpen}
 			>
 				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
@@ -1812,14 +1956,16 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			</button>
 		{/if}
 
+		{@render fileActions?.()}
 		<!-- 🔍 SEARCH: "toolbar full mode toggle" - image AND text/code previews; pinned left of the >>
 		     overflow button (and left of ✕ when no tools are collapsed) so it never overflows.
 		     Same icon set as the full-mode header's exit button in P3-preview.svelte. -->
 		{#if onToggleFullMode}
+			<!-- Search label: Full screen | Exit full screen (tooltip + aria-label) -->
 			<button class="btn btn-xs btn-ghost rounded-sm px-1.5 shrink-0"
 				onclick={() => { onToggleFullMode?.(); }}
-				title={fullMode ? 'Exit full screen' : 'Full screen'}
-				aria-label={fullMode ? 'Exit full screen' : 'Full screen'}
+				title={$_(fullMode ? 'preview.toolbar.fullscreenExit' : 'preview.toolbar.fullscreen')}
+				aria-label={$_(fullMode ? 'preview.toolbar.fullscreenExit' : 'preview.toolbar.fullscreen')}
 			>
 				{#if fullMode}
 					<!-- Inward arrows (collapse) -->
@@ -1879,13 +2025,14 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 							class="flex items-center gap-1 px-1 text-base-content/70 cursor-move select-none {overflowOrient === 'v' ? 'justify-between mb-1' : 'shrink-0'}"
 							onpointerdown={onOverflowHeaderPointerDown}
 						>
+							<!-- Search label: Tools (overflow popup title) -->
 							<div class="flex items-center gap-1">
 								<svg class="w-2.5 h-2.5 opacity-50" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 									<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>
 									<circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>
 									<circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/>
 								</svg>
-								<span class="text-[10px] uppercase tracking-wide">Tools</span>
+								<span class="text-[10px] uppercase tracking-wide">{$_('preview.toolbar.tools')}</span>
 							</div>
 							{#if overflowOrient === 'v'}
 								{@render overflowCloseBtn()}
@@ -1931,7 +2078,8 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 						{/if}
 					</div>
 				{/if}
-				<button bind:this={moreBtnEl} class="btn btn-xs btn-ghost rounded-sm px-1.5" onclick={() => { toggleOverflowPopup(); }} title="More tools" aria-label="More tools">
+				<!-- Search label: More tools (tooltip + aria-label) -->
+				<button bind:this={moreBtnEl} class="btn btn-xs btn-ghost rounded-sm px-1.5" onclick={() => { toggleOverflowPopup(); }} title={$_('preview.toolbar.moreTools')} aria-label={$_('preview.toolbar.moreTools')}>
 					<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="5 5 12 12 5 19"/><polyline points="12 5 19 12 12 19"/></svg>
 				</button>
 			</div>
@@ -1945,7 +2093,11 @@ import type { DrawingController } from './drawing/drawing-controller.svelte';
 			{/if}
 
 			<!-- ─── Close (pinned last — always visible, never overflows) ─── -->
-			<button bind:this={closeBtnEl} class="btn btn-xs btn-circle btn-ghost shrink-0" onclick={onClose} title="Close preview" aria-label="Close preview">✕</button>
+			{#if showCloseButton}
+				<div bind:this={closeControlEl} class="flex shrink-0">
+					<PanelCloseButton label={$_('preview.toolbar.closePreview')} onclick={onClose} />
+				</div>
+			{/if}
 	</div>
 </div>
 

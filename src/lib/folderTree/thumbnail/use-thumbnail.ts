@@ -15,6 +15,7 @@ CRITICAL:
 ====================================================================
 */
 // src/lib/actions/useThumbnail.ts
+import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import type { GridSize, ThumbnailResultWire } from '$lib/folderTree/thumbnail/thumbnail.types';
 import {
 	GRID_SIZE_CONFIG,
@@ -157,9 +158,8 @@ async function defaultProducer(): Promise<Producer> {
 			invokeWithAbort(signal, invoke<ThumbnailResultWire>('fs_get_thumbnail', { path, maxSide }));
 	} catch {
 		// Fallback to Tauri v2 core API.
-		const { invoke } = await import('@tauri-apps/api/core');
 		return (path, maxSide, signal) =>
-			invokeWithAbort(signal, invoke<ThumbnailResultWire>('fs_get_thumbnail', { path, maxSide }));
+			invokeWithAbort(signal, tauriInvoke<ThumbnailResultWire>('fs_get_thumbnail', { path, maxSide }));
 	}
 }
 
@@ -375,14 +375,22 @@ export function useThumbnail(node: HTMLElement, opts: ThumbnailActionOptions) {
 				(err instanceof ThumbnailError &&
 					(err.code === 'UNSUPPORTED_FORMAT' || err.code === 'FILE_NOT_FOUND'));
 
-			if (isBenignError) {
-				// Silent for benign errors in batch mode
-				setState(false, false);
-				if (options.fallbackSrc) {
-					setImage(options.fallbackSrc);
+				if (isBenignError) {
+					// Silent for benign errors in batch mode
+					setState(false, false);
+					if (options.fallbackSrc) {
+						setImage(options.fallbackSrc);
+					}
+					if (
+						err instanceof ThumbnailError &&
+						(err.code === 'UNSUPPORTED_FORMAT' || err.code === 'FILE_NOT_FOUND')
+					) {
+						node.dispatchEvent(
+							new CustomEvent('thumberror', { detail: { error: err, path: options.path } })
+						);
+					}
+					return;
 				}
-				return;
-			}
 
 			// Only log unexpected errors
 			logRequestError('useThumbnail.ensureNow', err);

@@ -106,8 +106,8 @@ export class UserIconManager {
 					);
 					const backupPath = this.configPath + '.backup';
 					await safeInvoke<void>(
-						'write_file_content',
-						{ path: backupPath, content: existingContent },
+						'write_text_file',
+						{ path: backupPath, replaceInternal: true, contents: existingContent },
 						() => {},
 						new CancelToken()
 					);
@@ -117,10 +117,10 @@ export class UserIconManager {
 
 				// Save new config using existing command
 				await safeInvoke<void>(
-					'write_file_content',
+					'write_text_file',
 					{
 						path: this.configPath,
-						content: JSON.stringify(config, null, 2)
+						replaceInternal: true, contents: JSON.stringify(config, null, 2)
 					},
 					() => {},
 					new CancelToken()

@@ -4,6 +4,7 @@ PURPOSE: P3 context preview for Cluster Manager — replication lag sparkline
          and per-node connection bar chart.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount } from 'svelte';
 
 	// 🔍 SEARCH: ClusterPreview P3 replication lag history
@@ -59,7 +60,7 @@ PURPOSE: P3 context preview for Cluster Manager — replication lag sparkline
 <div class="cluster-preview flex flex-col h-full overflow-hidden bg-base-200">
 
 	<div class="px-3 py-1.5 border-b border-base-300 text-xs font-semibold opacity-60 flex-shrink-0">
-		Replication Lag + Connections
+		{$uiText("ui.db1hub.replication_lag_connections" /* Replication Lag + Connections */, "Replication Lag + Connections")}
 	</div>
 
 	<div class="flex-1 overflow-y-auto p-3 flex flex-col gap-4">
@@ -67,7 +68,7 @@ PURPOSE: P3 context preview for Cluster Manager — replication lag sparkline
 		<!-- Lag sparkline -->
 		<div class="bg-base-100 rounded-lg border border-base-300 p-3">
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-xs opacity-60">Replication Lag (ms)</span>
+				<span class="text-xs opacity-60">{$uiText("ui.db1hub.replication_lag_ms" /* Replication Lag (ms) */, "Replication Lag (ms)")}</span>
 				<span class="text-xs font-mono font-semibold {currentLag > 500 ? 'text-warning' : 'text-success'}">{currentLag} ms</span>
 			</div>
 			<svg width={W} height={H} class="w-full" viewBox="0 0 {W} {H}" preserveAspectRatio="none">
@@ -86,7 +87,7 @@ PURPOSE: P3 context preview for Cluster Manager — replication lag sparkline
 
 		<!-- Connection bars -->
 		<div class="flex flex-col gap-2">
-			<div class="text-xs opacity-60 font-semibold">Active Connections</div>
+			<div class="text-xs opacity-60 font-semibold">{$uiText("ui.db1hub.active_connections" /* Active Connections */, "Active Connections")}</div>
 			{#each nodeBars as nb}
 				<div class="flex flex-col gap-0.5">
 					<div class="flex justify-between text-xs">

@@ -13,7 +13,7 @@ import type {
 	ComparisonState,
 	SnapshotId
 } from './registry.types';
-import { listSnapshots, createSnapshot } from './registry.api';
+import { listSnapshots, createSnapshot, updateSnapshot } from './registry.api';
 
 // ============================================================================
 // Progress & busy state
@@ -175,19 +175,17 @@ async function autoCreateBaselineIfNeeded(): Promise<void> {
 			addSnapshot(response.snapshot);
 
 			// Mark as baseline
-			import('./registry.api').then(({ updateSnapshot }) => {
-				updateSnapshot({
-					snapshot_id: response.snapshot.snapshot_id,
-					is_baseline: true
+			updateSnapshot({
+				snapshot_id: response.snapshot.snapshot_id,
+				is_baseline: true
+			})
+				.then((updated) => {
+					updateSnapshotInList(updated);
+					console.log('[SysWatch] Auto-baseline marked as baseline');
 				})
-					.then((updated) => {
-						updateSnapshotInList(updated);
-						console.log('[SysWatch] Auto-baseline marked as baseline');
-					})
-					.catch((err) => {
-						console.error('[SysWatch] Failed to mark auto-baseline:', err);
-					});
-			});
+				.catch((err) => {
+					console.error('[SysWatch] Failed to mark auto-baseline:', err);
+				});
 		})
 		.catch((err) => {
 			console.error('[SysWatch] Failed to create auto-baseline:', err);

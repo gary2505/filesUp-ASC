@@ -18,6 +18,14 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 	import NameCellWithThumbP1 from '../cells/NameCellWithThumbP1.svelte';
 		import { createClickController } from '$lib/system/ux-controller/click-controller';
 	import { createDebugLogger } from '$lib/system/index';
+	import {
+		acceptDragOver,
+		clearDragOver,
+		getDragPaths,
+		hasDragPaths,
+		setDragPaths,
+		type DropItemsDetail
+	} from './drag-drop';
 
 	let {
 		node,
@@ -38,6 +46,7 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 		oninlineAction,
 		onrequestRename,
 		oncontextmenu,
+		ondropItems,
 	}: {
 		node: TreeNode;
 		level?: number;
@@ -57,6 +66,8 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 		oninlineAction?: (detail: any) => void;
 		onrequestRename?: (detail: any) => void;
 		oncontextmenu?: (detail: { node: TreeNode; x: number; y: number; event: MouseEvent }) => void;
+		/** Drop of FilesUP items onto this folder; the panel executes it. */
+		ondropItems?: (detail: DropItemsDetail) => void;
 	} = $props();
 
 	// Calculate tri-state for folders with children
@@ -336,6 +347,35 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 		onselectNode?.({ node, event: detail.event });
 	}
 
+	// Drag-and-drop: a folder row is a drag source and a drop target; the panel executes the drop
+	function handleDragStart(e: DragEvent) {
+		// A whole drive is not a draggable item, and a rename input must keep its text selection
+		if (node.isDrive || (e.target as HTMLElement).closest('input, textarea, [contenteditable]')) {
+			e.preventDefault();
+			return;
+		}
+		const selectedPaths: string[] = Array.from(selection?.selected ?? []);
+		setDragPaths(e, selectedPaths.includes(node.item.path) ? selectedPaths : [node.item.path]);
+	}
+
+	function handleDragOver(e: DragEvent) {
+		if (!ondropItems || !hasDragPaths(e)) return;
+		acceptDragOver(e);
+		(e.currentTarget as HTMLElement).classList.add('drag-over');
+	}
+
+	function handleDrop(e: DragEvent) {
+		clearDragOver(e);
+		const sourcePaths = getDragPaths(e);
+		if (!sourcePaths || !ondropItems) return;
+		e.preventDefault();
+		ondropItems({
+			sourcePaths,
+			targetPath: node.item.path,
+			operation: e.ctrlKey ? 'copy' : 'move'
+		});
+	}
+
 	// ✅ PHASE 2: Handle hover for prefetching
 	function handleMouseEnter() {
 		if (onHoverPrefetch && node?.item?.is_directory && !node.expanded) {
@@ -354,6 +394,11 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 	tabindex="-1"
 	aria-selected={triState === 'checked' ? 'true' : 'false'}
 	data-node-path={node.item.path}
+	draggable="true"
+	ondragstart={handleDragStart}
+	ondragover={handleDragOver}
+	ondragleave={clearDragOver}
+	ondrop={handleDrop}
 	onkeydown={handleKeydown}
 	oncontextmenu={handleContextMenu}
 	onclick={(e) => {
@@ -434,6 +479,13 @@ CRITICAL: Not used in P2/P3; safe to delete if P1/TreeNodeView is unused
 
 	.tree-row:focus {
 		outline: 2px solid oklch(var(--p));
+		outline-offset: -2px;
+	}
+
+	/* Drop target while a FilesUP drag hovers the folder */
+	.tree-row:global(.drag-over) {
+		background: oklch(var(--p) / 0.4) !important;
+		outline: 2px dashed oklch(var(--p));
 		outline-offset: -2px;
 	}
 

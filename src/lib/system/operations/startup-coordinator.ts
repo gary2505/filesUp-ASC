@@ -16,13 +16,12 @@ CRITICAL:
 
 import { createDebugLogger } from '../logging/unified-logger';
 import { derived, writable, get } from 'svelte/store';
-import type { Readable, Unsubscriber } from 'svelte/store';
+import type { Readable, Unsubscriber, Writable } from 'svelte/store';
+import type { PanelStatesStore } from '$lib/features/sidepanel/side-panel-store';
 
 // Helper function to ensure initial navigation after startup
-async function ensureInitialNavigation() {
+function ensureInitialNavigation(panelStates: Writable<PanelStatesStore>) {
 	try {
-		// Import dynamically to avoid circular dependencies
-		const { panelStates } = await import('$lib/features/sidepanel/side-panel-store');
 		const ps = get(panelStates);
 
 		// Check if any panel has a current folder
@@ -178,7 +177,7 @@ export const startupCoordinator = {
 	/**
 	 * Mark that pinned folders loading is complete
 	 */
-	async completePinnedFoldersLoading() {
+	async completePinnedFoldersLoading(panelStates: Writable<PanelStatesStore>) {
 		log.info('startup', 'pinned', 'Pinned folders loading complete');
 		pinnedFoldersLoaded.set(true);
 
@@ -189,7 +188,7 @@ export const startupCoordinator = {
 			log.info('startup', 'complete', 'Startup coordination complete');
 
 			// ✅ Ensure at least one panel has a current folder after startup
-			await ensureInitialNavigation();
+			ensureInitialNavigation(panelStates);
 
 			// Final log confirming navigation is ready
 			log.info('startup', 'complete', 'Startup coordination complete; initial navigation ensured', {

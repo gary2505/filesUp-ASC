@@ -74,7 +74,7 @@ export function isEmptyListSpace(
 
 	// Not on interactive controls
 	const controlEl = target.closest(
-		'button,a,input,textarea,select,[role="button"],[contenteditable="true"]'
+		'thead,button,a,input,textarea,select,[role="button"],[contenteditable="true"]'
 	);
 	if (controlEl) {
 		// console.log(`[EmptySpace-${pid}] ❌ Click on control element`, controlEl.tagName);

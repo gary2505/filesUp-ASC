@@ -3,6 +3,7 @@ import type { TreeNode, PinnedListV1 } from '$lib/shared/core-types';
 import type { Writable } from 'svelte/store';
 import type { StorePinnedItem } from '$lib/stores/pinned.store';
 import { notifyHint } from '$lib/shared/ui/notify';
+import { fileCompare } from '$lib/compare-v1/store.svelte';
 import { statusBarActions } from '$lib/features/statusbar/statusbar.store';
 import {
 	addBookmark,
@@ -247,7 +248,8 @@ export function createP1ContextMenuActionHandler(deps: {
 					}
 					break;
 				case 'select-for-compare':
-					deps.toast.info('Compare feature coming soon');
+					// File compare (compare-v1): keep the path as the first side
+					if (target?.path) fileCompare.remember(target.path);
 					break;
 				case 'zip': {
 					if (effectivePaths.length === 0) break;

@@ -5,9 +5,13 @@ PURPOSE: Top toolbar — sidebar toggle | [left-dock] | [center-dock] | flex-1 |
 Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
+	import ConverterEntry from '$lib/file-converter/converter-v1-0/entry.svelte';
+	import PanelCloseButton from '$lib/features/panels/panel-close-button.svelte';
 	import type { Snippet } from 'svelte';
 	import PdfV2DockZone from './pdf-v2-dock-zone.svelte';
 	import PdfV2SaveButton from './pdf-v2-save-button.svelte';
+	import LockStatus from '$lib/office-v1-2/lock-status.svelte';
 	import type { PDFDocumentProxy } from '../services/pdf-v2-loader';
 	import type { PdfAnnotationRect } from '../services/pdf-annotation-controller.svelte';
 
@@ -18,6 +22,8 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 		sidebarOpen: boolean;
 		onToggleSidebar: () => void;
 		onClose?: () => void;
+		leading?: Snippet;
+		showCloseButton?: boolean;
 		// Full mode
 		onFullMode?: () => void;
 		isFullMode?: boolean;
@@ -33,14 +39,16 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 		zoomWidget: Snippet;
 		// Save
 		hasChanges?: boolean;
+		readOnly?: boolean;
+		revision?: string | null;
 		filePath?: string;
 		pageOrder?: number[];
 		pdf?: PDFDocumentProxy | null;
 		numPages?: number;
 		onSaved?: () => void;
 		// 🔍 SEARCH: "pdf-v2 toolbar whiteout passthrough" - overlays baked into the PDF on save; cleanup callback after success
-		whiteoutAnnotations?: PdfAnnotationRect[];
-		onWhiteoutsSaved?: (bakedIds: string[]) => void;
+		exportAnnotations?: PdfAnnotationRect[];
+		onAnnotationsSaved?: (bakedIds: string[]) => void;
 		// 🔍 SEARCH: "pdf-v2 toolbar open copy" - bindable; set true to open Save Copy modal from outside
 		openCopyModal?: boolean;
 		// Tools panel
@@ -52,6 +60,8 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 		sidebarOpen,
 		onToggleSidebar,
 		onClose,
+		leading,
+		showCloseButton = true,
 		onFullMode,
 		isFullMode = false,
 		pagerDock,
@@ -63,13 +73,15 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 		zoomIsFloating = false,
 		zoomWidget,
 		hasChanges = false,
+		readOnly = false,
+		revision = null,
 		filePath = '',
 		pageOrder = [],
 		pdf = null,
 		numPages = 0,
 		onSaved,
-		whiteoutAnnotations = [],
-		onWhiteoutsSaved,
+		exportAnnotations = [],
+		onAnnotationsSaved,
 		openCopyModal = $bindable(false),
 		onToggleTools,
 		toolsPanelOpen = false,
@@ -86,12 +98,13 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 <div
 	class="flex items-center gap-1 px-2 py-1.5 bg-base-300 border-b border-base-300 shrink-0 min-w-0 h-10"
 >
+	{@render leading?.()}
 	<!-- Sidebar toggle -->
 	<button
 		class="btn btn-xs btn-ghost rounded px-2"
 		onclick={onToggleSidebar}
-		title={sidebarOpen ? 'Hide sidebar' : 'Show sidebar'}
-		aria-label="Toggle sidebar"
+		title={sidebarOpen ? $uiText("ui.copy.hide_sidebar_2" /* Hide sidebar */, "Hide sidebar") : $uiText("ui.copy.show_sidebar" /* Show sidebar */, "Show sidebar")}
+		aria-label={$uiText("ui.pdf_js_v2.toggle_sidebar" /* Toggle sidebar */, "Toggle sidebar")}
 	>
 		<svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
 			<rect x="2" y="3" width="5" height="14" rx="1" opacity={sidebarOpen ? '1' : '0.4'} />
@@ -104,7 +117,12 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 	<!-- Left dock zone (save button + dockable widgets) -->
 	<div class="min-w-0 shrink flex items-center gap-1">
 		<!-- 🔍 SEARCH: "pdf-v2 toolbar save btn" - shows when hasChanges=true -->
-		<PdfV2SaveButton {hasChanges} {filePath} {pageOrder} {pdf} {numPages} {onSaved} {whiteoutAnnotations} {onWhiteoutsSaved} {onClose} bind:openCopyModal />
+		{#if readOnly}
+			<LockStatus readOnly="possible" />
+		{:else}
+			<PdfV2SaveButton {revision} {hasChanges} {filePath} {pageOrder} {pdf} {numPages} {onSaved} {exportAnnotations} {onAnnotationsSaved} {onClose} bind:openCopyModal />
+		{/if}
+		{#if filePath}<ConverterEntry path={filePath} />{/if}
 		<!-- 🔍 SEARCH: "pdf-v2 toolbar x always visible" - min-w-0 overflow-hidden lets docked widgets clip
 		     instead of pushing the trailing ✕ group outside the panel/window -->
 		<PdfV2DockZone bar="toolbar" pos="left" {widgetSlots} class="min-w-0 overflow-hidden" />
@@ -123,12 +141,12 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 	     DaisyUI .btn is flex-shrink:0, so these buttons must sit in a min-w-0 overflow-hidden zone -->
 	<div class="flex min-w-0 items-center gap-1 overflow-hidden">
 	<!-- 🔍 SEARCH: "pdf-v2 tools toggle button" -->
-	{#if onToggleTools}
+	{#if onToggleTools && !readOnly}
 		<button
 			class="group btn btn-xs btn-ghost rounded px-2 {toolsPanelOpen ? 'opacity-100' : 'opacity-70 hover:opacity-100'}"
 			onclick={(e) => onToggleTools?.((e.currentTarget as HTMLButtonElement).getBoundingClientRect())}
-			title="Edit & Annotate"
-			aria-label="Edit & Annotate"
+			title={$uiText("ui.pdf_js_v2.edit_annotate" /* Edit & Annotate */, "Edit & Annotate")}
+			aria-label={$uiText("ui.pdf_js_v2.edit_annotate" /* Edit & Annotate */, "Edit & Annotate")}
 			aria-pressed={toolsPanelOpen}
 		>
 			<svg class="w-4 h-4" viewBox="-49.49 -49.49 593.92 593.92" xmlns="http://www.w3.org/2000/svg">
@@ -143,8 +161,8 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 		<button
 			class="btn btn-xs btn-ghost rounded px-2 opacity-60 hover:opacity-100"
 			onclick={onFullMode}
-			title={isFullMode ? 'Exit full screen' : 'Full screen'}
-			aria-label={isFullMode ? 'Exit full screen' : 'Full screen'}
+			title={isFullMode ? $uiText("ui.common.exit_full_screen" /* Exit full screen */, "Exit full screen") : $uiText("ui.copy.full_screen" /* Full screen */, "Full screen")}
+			aria-label={isFullMode ? $uiText("ui.common.exit_full_screen" /* Exit full screen */, "Exit full screen") : $uiText("ui.copy.full_screen" /* Full screen */, "Full screen")}
 		>
 			{#if isFullMode}
 				<!-- Inward arrows (collapse) -->
@@ -177,22 +195,10 @@ Design: both pager and zoom are dockable via widgetSlots passed to PdfV2DockZone
 	</div><!-- /overflow tail -->
 
 	<!-- Close button -->
-	{#if onClose}
+	{#if onClose && showCloseButton}
 		<!-- 🔍 SEARCH: "pdf-v2 toolbar pinned close button" - ✕ alone in its own shrink-0 group,
 		     root-level and structurally last: it can only move if the toolbar itself is narrower
 		     than the button, so it stays visible at every reachable width (TXT PreviewToolbar pattern) -->
-		<div class="flex shrink-0 items-center">
-			<button
-				class="btn btn-xs btn-ghost rounded px-2 opacity-60 hover:opacity-100"
-				onclick={onClose}
-				title="Close preview"
-				aria-label="Close preview"
-			>
-				<svg class="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
-					<line x1="3" y1="3" x2="13" y2="13" />
-					<line x1="13" y1="3" x2="3" y2="13" />
-				</svg>
-			</button>
-		</div>
+		<PanelCloseButton onclick={onClose} />
 	{/if}
 </div>

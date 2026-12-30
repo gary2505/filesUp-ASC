@@ -27,6 +27,7 @@ export interface DirtyFileEntry {
 }
 
 const _store = writable<Map<string, DirtyFileEntry>>(new Map());
+export const savedText = writable<{ path: string; contents: string } | null>(null);
 const managedSavers = new Map<string, () => Promise<boolean>>();
 
 // CRITICAL for next agent:
@@ -85,6 +86,13 @@ export const dirtyFiles = {
 	/**
 	 * Save a dirty file to disk without any dialog. Clicking the warning circle
 	 * in the folder tree / preview tab calls this. Returns true on success.
+	 *
+	 * CRITICAL (revision handling): capture the entry snapshot when the save starts.
+	 * Edits that arrive DURING the write replace the store entry with a NEW object —
+	 * only clear the store when the saved snapshot is still the current one, and when
+	 * a newer draft survived, advance its `original` to the written content so its
+	 * baseline matches the new disk state (CRLF restore + clean-revert detection stay
+	 * correct). Never wipe drafts saved from another pane mid-write.
 	 */
 	save: async (path: string): Promise<boolean> => {
 		const entry = get(_store).get(normalize(path));
@@ -93,8 +101,19 @@ export const dirtyFiles = {
 		const fileName = path.split(/[/\\]/).pop() ?? path;
 		try {
 			const disk = entry.hadCrlf ? entry.content.replace(/\n/g, '\r\n') : entry.content;
-			await invoke('write_text_file', { path: entry.path, contents: disk });
-			dirtyFiles.clear(path);
+			await invoke('write_text_file', { path: entry.path, contents: disk, original: entry.original });
+			savedText.set({ path: entry.path, contents: disk });
+			const current = get(_store).get(normalize(path));
+			if (current === entry) {
+				dirtyFiles.clear(path);
+			} else if (current) {
+				// A newer draft arrived during the write: keep it, rebase on the new disk state.
+				_store.update((map) => {
+					const next = new Map(map);
+					next.set(normalize(path), { ...current, original: disk, hadCrlf: /\r\n/.test(disk) });
+					return next;
+				});
+			}
 			addToast('success', `Saved "${fileName}"`, 2000);
 			return true;
 		} catch (error) {

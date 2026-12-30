@@ -20,6 +20,7 @@ CRITICAL:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, tick } from 'svelte';
 	import {
 		loadPdfDocument,
@@ -285,51 +286,51 @@ CRITICAL:
 <aside class="w-72 shrink-0 border-l border-base-300 bg-base-200/60">
 	<div class="flex items-center justify-between border-b border-base-300 px-3 py-2">
 		<div>
-			<div class="text-sm font-semibold">Organizer</div>
-			<div class="text-[11px] opacity-65">{pageCount || 0} pages</div>
+			<div class="text-sm font-semibold">{$uiText("ui.pdf_workspace.organizer" /* Organizer */, "Organizer")}</div>
+			<div class="text-[11px] opacity-65">{$uiText("ui.copy.pages_2" /* {value1} pages */, "{value1} pages", { value1: (pageCount || 0) })}</div>
 		</div>
-		<button class="btn btn-xs btn-ghost" onclick={onClose} aria-label="Close organizer" disabled={busy}>✕</button>
+		<button class="btn btn-xs btn-ghost" onclick={onClose} aria-label={$uiText("ui.pdf_workspace.close_organizer" /* Close organizer */, "Close organizer")} disabled={busy}>✕</button>
 	</div>
 
 	<div class="border-b border-base-300 px-3 py-2">
 		<div class="mb-2 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide opacity-60">
-			<span>Selection</span>
+			<span>{$uiText("ui.pdf_workspace.selection" /* Selection */, "Selection")}</span>
 			<div class="flex items-center gap-1">
-				<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2" onclick={() => onSelectAllPages?.()} disabled={busy || pageCount <= 0}>All</button>
-				<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2" onclick={() => onClearSelection?.()} disabled={busy || selectedCount === 0}>Clear</button>
+				<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2" onclick={() => onSelectAllPages?.()} disabled={busy || pageCount <= 0}>{$uiText("diff.actions.all", "All")}</button>
+				<button class="btn btn-ghost btn-xs h-6 min-h-6 px-2" onclick={() => onClearSelection?.()} disabled={busy || selectedCount === 0}>{$uiText("ui.common.clear", "Clear")}</button>
 			</div>
 		</div>
 		<div class="rounded-lg border border-base-300 bg-base-100 p-3 shadow-sm">
 			<div class="mb-2 flex aspect-[3/4] flex-col items-center justify-center rounded border border-dashed border-base-300 bg-base-200/40 text-xs opacity-60">
-				<div>Focused page {selectedPage}</div>
+				<div>{$uiText("ui.copy.focused_page" /* Focused page {value1} */, "Focused page {value1}", { value1: (selectedPage) })}</div>
 				<div class="mt-1 text-[10px] font-mono uppercase tracking-wide opacity-70">
-					{selectedCount > 0 ? `${selectedCount} selected` : 'Using focused page'}
+					{selectedCount > 0 ? $uiText("ui.copy.selected_3" /* {value1} selected */, "{value1} selected", { value1: (selectedCount) }) : $uiText("ui.copy.using_focused_page" /* Using focused page */, "Using focused page")}
 				</div>
 			</div>
 			<div class="grid grid-cols-2 gap-1">
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('move-up')} disabled={busy || selectedCount > 1}>Move up</button>
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('move-down')} disabled={busy || selectedCount > 1}>Move down</button>
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('insert')} disabled={busy || pageCount <= 0}>Insert PDF</button>
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('merge')} disabled={busy || pageCount <= 0}>Merge PDF</button>
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('rotate')} disabled={busy || pageCount <= 0}>Rotate 90°</button>
-				<button class="btn btn-xs btn-outline" onclick={() => runAction('extract')} disabled={busy || pageCount <= 0}>Extract</button>
-				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('extract-text')} disabled={busy || pageCount <= 0}>Extract text</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('move-up')} disabled={busy || selectedCount > 1}>{$uiText("ui.pdf_workspace.move_up" /* Move up */, "Move up")}</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('move-down')} disabled={busy || selectedCount > 1}>{$uiText("ui.pdf_workspace.move_down" /* Move down */, "Move down")}</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('insert')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.insert_pdf" /* Insert PDF */, "Insert PDF")}</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('merge')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.merge_pdf" /* Merge PDF */, "Merge PDF")}</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('rotate')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.rotate_90" /* Rotate 90° */, "Rotate 90°")}</button>
+				<button class="btn btn-xs btn-outline" onclick={() => runAction('extract')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.extract" /* Extract */, "Extract")}</button>
+				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('extract-text')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.extract_text" /* Extract text */, "Extract text")}</button>
 				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('ocr')} disabled={busy || pageCount <= 0}>OCR</button>
-				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('save-ocr-copy')} disabled={busy || pageCount <= 0}>Save OCR copy</button>
-				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('convert')} disabled={busy || pageCount <= 0}>Convert PNG</button>
-				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('save-copy')} disabled={busy || pageCount <= 0}>Save copy</button>
+				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('save-ocr-copy')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.save_ocr_copy" /* Save OCR copy */, "Save OCR copy")}</button>
+				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('convert')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.convert_png" /* Convert PNG */, "Convert PNG")}</button>
+				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('save-copy')} disabled={busy || pageCount <= 0}>{$uiText("ui.pdf_workspace.save_copy" /* Save copy */, "Save copy")}</button>
 				<button class="btn btn-xs btn-outline col-span-2" onclick={() => runAction('split')} disabled={busy || pageCount <= 0}>
-					Split {selectedCount > 1 ? 'selected' : 'page(s)'}
+					Split {selectedCount > 1 ? $uiText("ui.copy.selected_2" /* selected */, "selected") : $uiText("ui.copy.page_s" /* page(s) */, "page(s)")}
 				</button>
 				<button class="btn btn-xs btn-error btn-outline col-span-2" onclick={() => runAction('delete')} disabled={busy || (selectedCount > 0 ? selectedCount >= pageCount : pageCount <= 1)}>
-					Delete {selectedCount > 1 ? 'pages' : 'page'}
+					Delete {selectedCount > 1 ? $uiText("ui.copy.pages" /* pages */, "pages") : $uiText("ui.copy.page_2" /* page */, "page")}
 				</button>
 			</div>
 		</div>
 	</div>
 
 	<div class="overflow-y-auto px-2 py-2">
-		<div class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide opacity-60">Pages</div>
+		<div class="mb-2 px-1 text-[11px] font-semibold uppercase tracking-wide opacity-60">{$uiText("ui.pdf_workspace.pages" /* Pages */, "Pages")}</div>
 		<div class="grid grid-cols-2 gap-2">
 			{#each pages as pageNumber}
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -347,7 +348,7 @@ CRITICAL:
 								onchange={() => onTogglePageSelection?.(pageNumber)}
 								disabled={busy}
 							/>
-							<span>Pick</span>
+							<span>{$uiText("ui.pdf_workspace.pick" /* Pick */, "Pick")}</span>
 						</label>
 						<span class="text-[10px] font-mono uppercase tracking-wide opacity-50">P{pageNumber}</span>
 					</div>
@@ -369,7 +370,7 @@ CRITICAL:
 								{pageNumber}
 							{/if}
 						</div>
-						<div class="text-[10px] font-mono uppercase tracking-wide opacity-70">Page {pageNumber}</div>
+						<div class="text-[10px] font-mono uppercase tracking-wide opacity-70">{$uiText("ui.copy.page" /* Page {value1} */, "Page {value1}", { value1: (pageNumber) })}</div>
 					</button>
 				</div>
 			{/each}

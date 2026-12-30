@@ -14,6 +14,8 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import type { DrawingController, ItemLayerHit, ObjectSelectHaloStyle } from './drawing-controller.svelte';
 	import type { DrawingItem, StrokeItem, PenItem, RectItem, EllipseItem, PolygonItem, PieItem, PointN, BezierItem, LineItem } from './drawing-model';
@@ -344,7 +346,7 @@ CRITICAL:
 	function openGradientReviewToast(): void {
 		closeGradientReviewToast();
 		gradientReviewToastId = showMessageToast({
-			message: 'Gradient preview',
+			message: uiMessage("ui.copy.gradient_preview" /* Gradient preview */, "Gradient preview"),
 			timeoutMs: 0,
 			scale: 0.7,
 			maxWidthPx: 242,
@@ -552,7 +554,7 @@ CRITICAL:
 
 		controller.selectItemById(item.id);
 		showMessageToast({
-			message: 'Rectangle created, but it may be hard to see on this canvas. Stroke color is too close to the background.',
+			message: uiMessage("ui.copy.rectangle_created_but_it_may_be_hard_to_see_on" /* Rectangle created, but it may be hard to see on this canvas. Stroke color is too close to the background. */, "Rectangle created, but it may be hard to see on this canvas. Stroke color is too close to the background."),
 			timeoutMs: 6500,
 			actions: [
 				{
@@ -1431,13 +1433,13 @@ CRITICAL:
 
 	function showAutoDimensionTargetHint(): void {
 		showMessageToast({
-			message: 'Click a room or closed shape to create dimensions.'
+			message: uiMessage("ui.copy.click_a_room_or_closed_shape_to_create_dimensions" /* Click a room or closed shape to create dimensions. */, "Click a room or closed shape to create dimensions.")
 		});
 	}
 
 	function showAutoDimensionUnsupportedHint(): void {
 		showMessageToast({
-			message: 'Auto Dimension works on rooms and closed shapes.'
+			message: uiMessage("ui.copy.auto_dimension_works_on_rooms_and_closed_shapes" /* Auto Dimension works on rooms and closed shapes. */, "Auto Dimension works on rooms and closed shapes.")
 		});
 	}
 
@@ -1908,7 +1910,7 @@ CRITICAL:
 
 	function showLockedLayerToast(hit: ItemLayerHit): void {
 		showMessageToast({
-			message: `Can’t select — layer "${hit.layerName}" is locked.`,
+			message: uiMessage("ui.copy.can_t_select_layer_is_locked" /* Can’t select — layer "{value1}" is locked. */, "Can’t select — layer \"{value1}\" is locked.", { value1: (hit.layerName) }),
 			actions: [
 				{
 					label: 'Unlock',
@@ -2467,7 +2469,7 @@ CRITICAL:
 	class={`absolute inset-0 z-30 select-none ${active ? 'pointer-events-auto' : 'pointer-events-none'}`}
 	style={`cursor:${selectionCursor()};`}
 	role="application"
-	aria-label="Drawing interaction layer"
+	aria-label={$uiText("ui.p3.drawing_interaction_layer" /* Drawing interaction layer */, "Drawing interaction layer")}
 	onpointerdown={onPointerDown}
 	onpointermove={onPointerMove}
 	onpointerup={onPointerUp}
@@ -2491,7 +2493,7 @@ CRITICAL:
 	{/if}
 
 	{#if svgW > 0 && svgH > 0 && (active || renderItems.length > 0)}
-		<svg class="relative z-[1] w-full h-full" viewBox={`0 0 ${svgW} ${svgH}`} aria-label="Drawing overlay"
+		<svg class="relative z-[1] w-full h-full" viewBox={`0 0 ${svgW} ${svgH}`} aria-label={$uiText("ui.p3.drawing_overlay" /* Drawing overlay */, "Drawing overlay")}
 			style={svgRenderTransformStyle}
 		>
 			<defs>
@@ -2765,7 +2767,7 @@ CRITICAL:
 					</defs>
 					<rect x={bfx} y={bfy} width={bfw} height={bfh} fill="rgba(100,116,139,0.45)" filter="url(#blur-{item.id})" opacity={item.opacity} />
 					<rect x={bfx} y={bfy} width={bfw} height={bfh} fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="6 3" opacity={item.opacity} />
-					<text x={bfx + bfw / 2} y={bfy + bfh / 2} text-anchor="middle" dominant-baseline="middle" fill="#475569" font-size="11" font-family="monospace" opacity={item.opacity}>Blur ×{item.blurAmount}</text>
+					<text x={bfx + bfw / 2} y={bfy + bfh / 2} text-anchor="middle" dominant-baseline="middle" fill="#475569" font-size="11" font-family="monospace" opacity={item.opacity}>{$uiText("ui.copy.blur" /* Blur ×{value1} */, "Blur ×{value1}", { value1: (item.blurAmount) })}</text>
 				{:else if item.type === 'bezier'}
 					{@const bd = `M ${toPxX(item.x1)} ${toPxY(item.y1)} C ${toPxX(item.cp1x)} ${toPxY(item.cp1y)} ${toPxX(item.cp2x)} ${toPxY(item.cp2y)} ${toPxX(item.x2)} ${toPxY(item.y2)}`}
 					<path d={bd} fill="none" stroke={item.color} stroke-width={strokePx(item.width)} stroke-linecap="round" opacity={item.opacity} />
@@ -2779,7 +2781,7 @@ CRITICAL:
 					{@const hrh = item.h * svgH}
 					<rect x={hrx} y={hry} width={hrw} height={hrh} fill="rgba(34,197,94,0.20)" opacity={item.opacity} />
 					<rect x={hrx} y={hry} width={hrw} height={hrh} fill="none" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="6 3" opacity={item.opacity} />
-					<text x={hrx + hrw / 2} y={hry + hrh / 2} text-anchor="middle" dominant-baseline="middle" fill="#16a34a" font-size="11" font-family="monospace" opacity={item.opacity}>Heal</text>
+					<text x={hrx + hrw / 2} y={hry + hrh / 2} text-anchor="middle" dominant-baseline="middle" fill="#16a34a" font-size="11" font-family="monospace" opacity={item.opacity}>{$uiText("ui.copy.heal" /* Heal */, "Heal")}</text>
 				{:else if item.type === 'clone'}
 					{@const sx = toPxX(item.srcX)}
 					{@const sy = toPxY(item.srcY)}
@@ -2789,8 +2791,8 @@ CRITICAL:
 					<circle cx={sx} cy={sy} r={cr} fill="rgba(245,158,11,0.18)" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5 3" opacity={item.opacity} />
 					<circle cx={dx} cy={dy} r={cr} fill="rgba(245,158,11,0.30)" stroke="#f59e0b" stroke-width="1.5" opacity={item.opacity} />
 					<line x1={sx} y1={sy} x2={dx} y2={dy} stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="6 3" opacity={item.opacity} />
-					<text x={sx} y={sy - cr - 4} text-anchor="middle" dominant-baseline="auto" fill="#b45309" font-size="10" font-family="monospace" opacity={item.opacity}>src</text>
-					<text x={dx} y={dy - cr - 4} text-anchor="middle" dominant-baseline="auto" fill="#b45309" font-size="10" font-family="monospace" opacity={item.opacity}>dst</text>
+					<text x={sx} y={sy - cr - 4} text-anchor="middle" dominant-baseline="auto" fill="#b45309" font-size="10" font-family="monospace" opacity={item.opacity}>{$uiText('preview.layout.source' /* Source */, 'Source')}</text>
+					<text x={dx} y={dy - cr - 4} text-anchor="middle" dominant-baseline="auto" fill="#b45309" font-size="10" font-family="monospace" opacity={item.opacity}>{$uiText('ui.common.destination' /* Destination */, 'Destination')}</text>
 				{:else if item.type === 'smudge-stroke'}
 					{@const smudgePath = item.points.length > 1 ? 'M ' + item.points.map((p) => `${toPxX(p.x)} ${toPxY(p.y)}`).join(' L ') : ''}
 					{#if smudgePath}
@@ -3422,11 +3424,9 @@ CRITICAL:
 					{:else if h.key === 'offset'}
 						{@const _offsetHovered = hoveredSelectionHandle?.key === 'offset'}
 						{@const _offsetActive = controller.selectionInteraction.mode === 'handle' && controller.selectionInteraction.itemId === controller.selectedItem.id && controller.selectionInteraction.handle === 'offset'}
-						// 🔍 SEARCH: "dimension center drag handle size" | "offset handle visual size" - selected Dimension midpoint grip stays visible without overpowering the line detail.
-						// CRITICAL for next agent:
-						// 1) The Dimension offset handle should remain smaller than default line handles so the crossed endpoint detail stays readable.
-						// 2) Hover/active states still need a visible size bump for discoverability.
-						// 3) do-not-break rule: only the visual radii shrink here; existing hit-testing/drag behavior stays unchanged.
+						<!-- 🔍 SEARCH: "dimension center drag handle size" | "offset handle visual size"
+							The Dimension offset handle stays smaller than the default line handles for readability.
+							Hover and active states keep a visible size increase. Hit-testing uses the existing handle geometry. -->
 						{@const _isDimensionOffset = controller.selectedItem.type === 'measure' && isDimensionMeasureItem(controller.selectedItem)}
 						{@const _offsetOuter = _isDimensionOffset ? (_offsetActive ? 6.4 : (_offsetHovered ? 5.8 : 5.1)) : (_offsetActive ? 9 : (_offsetHovered ? 8 : 7))}
 						{@const _offsetInner = _isDimensionOffset ? (_offsetActive ? 3.4 : (_offsetHovered ? 3.1 : 2.7)) : (_offsetActive ? 5.2 : (_offsetHovered ? 4.8 : 4.2))}
@@ -3530,7 +3530,7 @@ CRITICAL:
 						font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
 						class="selection-label"
 					>
-						Depth {depthHandle.depthLabelPx}px
+						{$uiText("ui.copy.depth_px" /* Depth {value1}px */, "Depth {value1}px", { value1: (depthHandle.depthLabelPx) })}
 					</text>
 				</g>
 			{/if}
@@ -3775,7 +3775,7 @@ CRITICAL:
 	{#if measureReadoutOverlay && !measureReadoutOverlay.guideOffsetEditable && (controller.measureReadoutPosition === 'status-bar' || controller.measureReadoutPosition === 'both')}
 		<div class="absolute left-2 bottom-2 pointer-events-none z-50 rounded px-2 py-1 text-[10px] font-mono shadow-sm ring-1 select-none bg-base-300/92 text-base-content ring-base-content/15">
 			<div class="flex items-center gap-2">
-				<span class="font-semibold">{measureReadoutOverlay.subtool === 'guide-point' ? 'Guide Point' : measureReadoutOverlay.subtool === 'guide-lines' ? 'Guide Lines' : measureReadoutOverlay.subtool === 'auto-dimensions' ? 'Auto Dimensions' : measureReadoutOverlay.subtool === 'dimension' ? 'Dimension' : 'Measure'}</span>
+				<span class="font-semibold">{measureReadoutOverlay.subtool === 'guide-point' ? $uiText("ui.copy.guide_point" /* Guide Point */, "Guide Point") : measureReadoutOverlay.subtool === 'guide-lines' ? $uiText("ui.p3.guide_lines" /* Guide Lines */, "Guide Lines") : measureReadoutOverlay.subtool === 'auto-dimensions' ? $uiText("ui.copy.auto_dimensions" /* Auto Dimensions */, "Auto Dimensions") : measureReadoutOverlay.subtool === 'dimension' ? $uiText("ui.copy.dimension" /* Dimension */, "Dimension") : $uiText("ui.copy.measure" /* Measure */, "Measure")}</span>
 				<span>{measureReadoutOverlay.primary}</span>
 			</div>
 			{#if measureReadoutOverlay.secondary}
@@ -3798,7 +3798,7 @@ CRITICAL:
 			2) The field edits the perpendicular offset value (ΔX for vertical guides, ΔY for horizontal guides) and Enter commits the guide.
 			3) do-not-break rule: non-guide Measure/Guide Point chips stay read-only and continue honoring readoutPosition. -->
 			<div class="flex items-center gap-2">
-				<span class="font-semibold">Guide Lines</span>
+				<span class="font-semibold">{$uiText("ui.p3.guide_lines" /* Guide Lines */, "Guide Lines")}</span>
 				<span>{measureReadoutOverlay.primary}</span>
 			</div>
 			<div class="mt-1 flex items-center gap-1.5">
@@ -3815,7 +3815,7 @@ CRITICAL:
 					onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
 				/>
 				<span class="opacity-70">{measureReadoutOverlay.guideOffsetUnitLabel}</span>
-				<span class="opacity-60">Enter ↵</span>
+				<span class="opacity-60">{$uiText("ui.p3.enter" /* Enter ↵ */, "Enter ↵")}</span>
 			</div>
 		</div>
 	{/if}
@@ -3825,7 +3825,7 @@ CRITICAL:
 			class="absolute pointer-events-none z-50 rounded px-1.5 py-0.5 text-[10px] font-mono shadow-sm ring-1 select-none whitespace-nowrap bg-info/90 text-info-content ring-info/60"
 			style="left:10px; top:10px;"
 		>
-			Offset: {controller.offsetPreviewDistancePx}px
+			{$uiText("ui.copy.offset_px" /* Offset: {value1}px */, "Offset: {value1}px", { value1: (controller.offsetPreviewDistancePx) })}
 		</div>
 	{/if}
 
@@ -3838,23 +3838,23 @@ CRITICAL:
 			role="menu"
 			tabindex="-1"
 		>
-			<div class="px-2 py-1 text-[10px] font-semibold opacity-70 border-b border-base-300/60">Select under cursor</div>
+			<div class="px-2 py-1 text-[10px] font-semibold opacity-70 border-b border-base-300/60">{$uiText("ui.p3.select_under_cursor" /* Select under cursor */, "Select under cursor")}</div>
 			{#if underCursorLineHit}
 				<div class="border-b border-base-300/40 py-0.5">
 					<button
 						class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 						onclick={() => addAnchorFromMenu(underCursorLineHit)}
-						title="Add a point to this line without splitting it into separate objects"
+						title={$uiText("ui.p3.add_a_point_to_this_line_without_splitting_it_into_sep" /* Add a point to this line without splitting it into separate objects */, "Add a point to this line without splitting it into separate objects")}
 					>
-						<span>Add anchor</span>
+						<span>{$uiText("ui.p3.add_anchor" /* Add anchor */, "Add anchor")}</span>
 						<span class="opacity-60">+</span>
 					</button>
 					<button
 						class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 						onclick={() => deleteLineFromMenu(underCursorLineHit)}
-						title="Delete this line"
+						title={$uiText("ui.p3.delete_this_line" /* Delete this line */, "Delete this line")}
 					>
-						<span>Delete line</span>
+						<span>{$uiText("ui.p3.delete_line" /* Delete line */, "Delete line")}</span>
 						<span class="opacity-60">⌫</span>
 					</button>
 				</div>
@@ -3866,25 +3866,25 @@ CRITICAL:
 					<button
 						class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 						onclick={() => saveSelectionAsLibraryAssetFromMenu('custom')}
-						title="Save the current selection into My Library"
+						title={$uiText("ui.p3.save_the_current_selection_into_my_library" /* Save the current selection into My Library */, "Save the current selection into My Library")}
 					>
-						<span>Save selected as library asset</span>
+						<span>{$uiText("ui.p3.save_selected_as_library_asset" /* Save selected as library asset */, "Save selected as library asset")}</span>
 						<span class="opacity-60">★</span>
 					</button>
 					<button
 						class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 						onclick={() => saveSelectionAsLibraryAssetFromMenu('door')}
-						title="Save the current selection into the Door Library"
+						title={$uiText("ui.p3.save_the_current_selection_into_the_door_library" /* Save the current selection into the Door Library */, "Save the current selection into the Door Library")}
 					>
-						<span>Save selected as Door</span>
+						<span>{$uiText("ui.p3.save_selected_as_door" /* Save selected as Door */, "Save selected as Door")}</span>
 						<span class="opacity-60">D</span>
 					</button>
 					<button
 						class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 						onclick={() => saveSelectionAsLibraryAssetFromMenu('window')}
-						title="Save the current selection into the Window Library"
+						title={$uiText("ui.p3.save_the_current_selection_into_the_window_library" /* Save the current selection into the Window Library */, "Save the current selection into the Window Library")}
 					>
-						<span>Save selected as Window</span>
+						<span>{$uiText("ui.p3.save_selected_as_window" /* Save selected as Window */, "Save selected as Window")}</span>
 						<span class="opacity-60">W</span>
 					</button>
 				</div>
@@ -3893,9 +3893,9 @@ CRITICAL:
 				<button
 					class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2 border-b border-base-300/40"
 					onclick={() => createParallelFromHit(underCursorParallelHit)}
-					title="Create a parallel copy from this line-like item"
+					title={$uiText("ui.p3.create_a_parallel_copy_from_this_line_like_item" /* Create a parallel copy from this line-like item */, "Create a parallel copy from this line-like item")}
 				>
-					<span>Create Parallel Line</span>
+					<span>{$uiText("ui.p3.create_parallel_line" /* Create Parallel Line */, "Create Parallel Line")}</span>
 					<span class="opacity-60">F</span>
 				</button>
 			{/if}
@@ -3903,7 +3903,7 @@ CRITICAL:
 				<button
 					class="w-full text-left px-2 py-1 text-[10px] hover:bg-base-200 flex items-center justify-between gap-2"
 					onclick={() => selectUnderCursorHit(hit)}
-					title={hit.layerLocked ? 'Layer is locked' : 'Select object'}
+					title={hit.layerLocked ? $uiText("ui.copy.layer_is_locked" /* Layer is locked */, "Layer is locked") : $uiText("ui.copy.select_object" /* Select object */, "Select object")}
 				>
 					<span class="truncate">{hitLabel(hit)}</span>
 					{#if hit.layerLocked}
@@ -3919,7 +3919,7 @@ CRITICAL:
 			class={`absolute pointer-events-none z-50 rounded px-1.5 py-0.5 text-[10px] font-medium shadow-sm ring-1 select-none whitespace-nowrap ${drawingLibraryPlacementPreview && !drawingLibraryPlacementPreview.valid && controller.placingDrawingLibraryAsset.placement.mode === 'edge-attach' ? 'bg-error/90 text-error-content ring-error/60' : 'bg-primary/90 text-primary-content ring-primary/60'}`}
 			style="left:10px; top:10px;"
 		>
-			Placing {controller.placingDrawingLibraryAsset.preview.label} · {controller.placingDrawingLibraryAsset.placement.mode === 'edge-attach' ? (drawingLibraryPlacementPreview && !drawingLibraryPlacementPreview.valid ? 'move to wall/edge' : 'click edge to insert') : 'click to insert'}{controller.drawingLibraryPlacementSession?.previewSize.width?.display ? ` · W${controller.drawingLibraryPlacementSession.previewSize.width.display}` : ''}{controller.drawingLibraryPlacementSession?.previewSize.height?.display ? ` · H${controller.drawingLibraryPlacementSession.previewSize.height.display}` : ''} · Esc cancel
+			Placing {controller.placingDrawingLibraryAsset.preview.label} · {controller.placingDrawingLibraryAsset.placement.mode === 'edge-attach' ? (drawingLibraryPlacementPreview && !drawingLibraryPlacementPreview.valid ? $uiText("ui.copy.move_to_wall_edge" /* move to wall/edge */, "move to wall/edge") : $uiText("ui.copy.click_edge_to_insert" /* click edge to insert */, "click edge to insert")) : $uiText("ui.copy.click_to_insert" /* click to insert */, "click to insert")}{controller.drawingLibraryPlacementSession?.previewSize.width?.display ? ` · W${controller.drawingLibraryPlacementSession.previewSize.width.display}` : ''}{controller.drawingLibraryPlacementSession?.previewSize.height?.display ? ` · H${controller.drawingLibraryPlacementSession.previewSize.height.display}` : ''} · Esc cancel
 		</div>
 	{/if}
 
@@ -3976,7 +3976,7 @@ CRITICAL:
 			class="absolute pointer-events-none z-50 rounded bg-base-300/92 px-2 py-0.5 text-[10px] font-medium shadow-sm ring-1 ring-base-content/10 select-none whitespace-nowrap"
 			style={`left:${toPxX(hp.x) + 14}px; top:${toPxY(hp.y) - 24}px;`}
 		>
-			Click endpoint to continue
+			{$uiText("ui.p3.click_endpoint_to_continue" /* Click endpoint to continue */, "Click endpoint to continue")}
 		</div>
 	{/if}
 
@@ -3986,7 +3986,7 @@ CRITICAL:
 			class="absolute pointer-events-none z-50 rounded bg-warning/90 text-warning-content px-2 py-0.5 text-[10px] font-medium shadow-sm ring-1 ring-warning/60 select-none whitespace-nowrap"
 			style={`left:${toPxX(lp.x) + 14}px; top:${toPxY(lp.y) - 24}px;`}
 		>
-			Loop will close
+			{$uiText("ui.p3.loop_will_close" /* Loop will close */, "Loop will close")}
 		</div>
 	{/if}
 

@@ -21,7 +21,7 @@ export interface GroupItem {
 export interface BookmarkGroup {
 	id: string;
 	name: string;
-	/** Color hex (e.g., #ef4444) */
+	/** Opaque hex color or 'transparent' */
 	color: string;
 	/** Opacity 20-100 */
 	opacity: number;
@@ -51,7 +51,9 @@ function newId(): string {
 	}
 }
 
-// Preset colors for groups
+export const DEFAULT_GROUP_COLOR = 'transparent';
+
+// Default values for the customizable swatches
 export const GROUP_COLORS = [
 	'#ef4444', // red
 	'#f97316', // orange
@@ -102,6 +104,48 @@ function loadInitialGroups(): BookmarkGroup[] { return []; } // kept for compati
 const _store = writable<BookmarkGroup[]>([]);
 
 // 🔍 SEARCH: bookmark groups hydration via coreModule settings
+// CRITICAL for next agent:
+// 1) Svelte fires the subscriber immediately with the default [] — that callback must
+//    never persist, or a slow load would write empty defaults over the saved file.
+// 2) persistence is enabled only after loadSettings() succeeds (hydrated = true);
+//    changes made before that are buffered (userDirty) and flushed after hydration.
+// 3) hydration merges over the current list so groups created while the load was
+//    in flight are preserved, not clobbered.
+let hydrated = false; // loadSettings() succeeded → persistence enabled
+let skipInitialSub = true; // ignore the immediate first subscriber callback
+let hydrateApplying = false; // suppress persistence during the hydration set itself
+let userDirty = false; // user changed the store before hydration finished
+let lastSave: Promise<void> = Promise.resolve();
+
+function persistGroups(value: BookmarkGroup[]): void {
+	// Immediate save after add/edit/delete — module-settings serializes the write
+	// and llogs failures; swallow here so fire-and-forget callers stay clean.
+	lastSave = coreModule.saveSettings({ bookmarkGroups: value }).catch(() => {});
+}
+
+_store.subscribe((value) => {
+	if (skipInitialSub) {
+		skipInitialSub = false;
+		return;
+	}
+	if (hydrateApplying) return;
+	if (!hydrated) {
+		userDirty = true;
+		return;
+	}
+	persistGroups(value);
+});
+
+function mergeHydratedGroups(hydrated: BookmarkGroup[], current: BookmarkGroup[]): BookmarkGroup[] {
+	const merged = hydrated.slice();
+	for (const group of current) {
+		const index = merged.findIndex((g) => g.id === group.id);
+		if (index >= 0) merged[index] = group; // user's in-flight change wins
+		else merged.push(group);
+	}
+	return merged;
+}
+
 void (async () => {
 	try {
 		const file = await coreModule.loadSettings();
@@ -124,19 +168,18 @@ void (async () => {
 					isFavorites: group.isFavorites === true,
 					collapsed: group.collapsed === true
 				}));
-			_store.set(groups);
+			hydrateApplying = true;
+			_store.update((current) => mergeHydratedGroups(groups, current));
+			hydrateApplying = false;
 		}
-	} catch { /* keep defaults */ }
+		hydrated = true;
+		// Flush changes the user made while hydration was in flight.
+		if (userDirty) persistGroups(get(_store));
+	} catch {
+		// Load failed — keep in-memory state and keep persistence OFF so we never
+		// overwrite the saved file with defaults; the next load attempt retries.
+	}
 })();
-
-// Debounced persistence via coreModule settings
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
-_store.subscribe((value) => {
-	if (saveTimer) clearTimeout(saveTimer);
-	saveTimer = setTimeout(() => {
-		void coreModule.saveSettings({ bookmarkGroups: value });
-	}, 250);
-});
 
 export const bookmarkGroupsStore = {
 	subscribe: _store.subscribe,
@@ -158,6 +201,11 @@ export const bookmarkGroupsStore = {
 	}
 };
 
+/** Await pending group writes — flush before Quick Reload / app shutdown. */
+export function flushBookmarkGroups(): Promise<void> {
+	return lastSave;
+}
+
 export function createGroup(data: {
 	name: string;
 	color: string;
@@ -171,7 +219,7 @@ export function createGroup(data: {
 	const group: BookmarkGroup = {
 		id: data.id ?? newId(),
 		name: name.slice(0, 50),
-		color: data.color || GROUP_COLORS[0],
+		color: data.color || DEFAULT_GROUP_COLOR,
 		opacity: normalizeOpacity(data.opacity, DEFAULT_GROUP_OPACITY),
 		hoverOpacity: normalizeOpacity(data.hoverOpacity, DEFAULT_GROUP_HOVER_OPACITY),
 		items: [],

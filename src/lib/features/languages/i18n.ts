@@ -9,7 +9,7 @@ import { getSetting, setSetting } from '$lib/features/settings/settings';
 // 🔍 SEARCH: "i18n glob locales" - preload all locale JSONs at build time
 // Using import.meta.glob so Vite bundles them into the production build
 // This fixes the Tauri production error: "Failed to fetch dynamically imported module: en.json"
-const localeModules = import.meta.glob('./*.json', { eager: false, query: '' });
+const localeModules = import.meta.glob(['./*.json', '!./_meta.json'], { eager: false, query: '' });
 // Filter to only locale files (exclude _meta.json)
 const localeLoaders: Record<string, () => Promise<unknown>> = {};
 for (const [path, loader] of Object.entries(localeModules)) {
@@ -195,10 +195,10 @@ try {
 // Register only the initial locale and wait for it
 async function initializeI18n() {
 	try {
-		await registerLocale(initialLocale);
+		await Promise.all([...new Set(['en', initialLocale])].map(registerLocale));
 		logger.debug('i18n', 'init', 'Initial locale registration completed');
 
-		init({
+		await init({
 			fallbackLocale: 'en',
 			initialLocale: initialLocale,
 			loadingDelay: 200,
@@ -211,14 +211,8 @@ async function initializeI18n() {
 			}
 		});
 
-		// Wait for initial locale to be set
-		const unsubscribe = locale.subscribe((currentLocale) => {
-			if (currentLocale) {
-				logger.debug('i18n', 'init', 'Initialization completed successfully with locale:', {
-					currentLocale
-				});
-				unsubscribe();
-			}
+		logger.debug('i18n', 'init', 'Initialization completed successfully with locale:', {
+			currentLocale: get(locale)
 		});
 
 		// 🔍 SEARCH: "i18n hydrate language from settings" - read canonical settings only; migration is in runMigrationV1.
@@ -291,10 +285,29 @@ export function tWithFallback(key: string) {
 /**
  * Reactive translation with key fallback for use in markup
  */
-export const tFallback = derived(_, ($_) => (key: string, fallback?: string) => {
-	const value = $_(key);
-	return value && !value.startsWith('🚨') ? value : fallback || key;
-});
+export const tFallback = derived(
+	[_, locale],
+	([$_, $locale]) => (key: string, fallback?: string, values?: Record<string, unknown>) => {
+		const parameters = values && Object.fromEntries(
+			Object.entries(values).map(([name, value]) => [
+				name,
+				typeof value === 'number' ? value : String(value)
+			])
+		);
+		const value = $locale && $_(key, parameters && { values: parameters });
+		if (value && !value.startsWith('🚨')) return value;
+		const text = fallback || key;
+		return parameters
+			? text.replace(/\{(\w+)\}/g, (part, name: string) =>
+				Object.prototype.hasOwnProperty.call(parameters, name) ? String(parameters[name]) : part
+			)
+			: text;
+	}
+);
+
+export function uiMessage(key: string, fallback: string, values?: Record<string, unknown>) {
+	return get(tFallback)(key, fallback, values);
+}
 
 export { isLoading, locale, _ };
 

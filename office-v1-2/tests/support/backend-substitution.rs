@@ -87,6 +87,7 @@ impl DocumentBackend for ReferenceBackend {
         Ok(BackendExport {
             bytes: self.text.as_bytes().to_vec(),
             findings: vec![],
+            current_findings: None,
         })
     }
 }

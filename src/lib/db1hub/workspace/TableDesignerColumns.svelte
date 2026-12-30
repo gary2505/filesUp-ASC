@@ -3,6 +3,7 @@ FILE: src/lib/db1hub/workspace/TableDesignerColumns.svelte
 PURPOSE: Shared create/edit table designer UI — column grid + properties panel.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "table designer columns" | "shared create/edit column editor"
 	// CRITICAL for next agent:
 	// 1) This component is intentionally mode-agnostic — create/edit parents own submit/load/diff logic.
@@ -251,7 +252,7 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 		// Show why the input was rejected before reverting state
 		const candidateSize  = kind === 'size'  ? rawValue : column.size;
 		const candidateScale = kind === 'scale' ? rawValue : column.scale;
-		const errMsg = validateMssqlSize(column.type, candidateSize, candidateScale);
+		const errMsg = validateMssqlSize(column.type, candidateSize, candidateScale, $uiText);
 		if (errMsg) showDimensionWarning(errMsg);
 		if (kind === 'size') column.size = fallback;
 		else column.scale = fallback;
@@ -408,13 +409,13 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 				<thead class="bg-base-200 sticky top-0 z-10">
 					<tr>
 						<th class="w-8 text-center opacity-50">#</th>
-						<th class="w-[11rem]">Name</th>
-						<th class="w-28">Type</th>
-						{#if driver === 'mssql'}<th class="w-10">Size</th>{/if}
-						<th class="w-10 text-center" title="Primary Key">PK</th>
-						<th class="w-10 text-center" title="Not Null">NN</th>
-						<th class="w-10 text-center" title="Unique">UQ</th>
-						<th>Default</th>
+						<th class="w-[11rem]">{$uiText("sortGroup.name", "Name")}</th>
+						<th class="w-28">{$uiText("sortGroup.type", "Type")}</th>
+						{#if driver === 'mssql'}<th class="w-10">{$uiText("sortGroup.size", "Size")}</th>{/if}
+						<th class="w-10 text-center" title={$uiText("ui.db1hub.primary_key_2" /* Primary Key */, "Primary Key")}>PK</th>
+						<th class="w-10 text-center" title={$uiText("ui.db1hub.not_null_2" /* Not Null */, "Not Null")}>NN</th>
+						<th class="w-10 text-center" title={$uiText("ui.db1hub.unique" /* Unique */, "Unique")}>UQ</th>
+						<th>{$uiText("gs.menu.position.default" /* Default */, "Default")}</th>
 						<th class="w-16"></th>
 					</tr>
 				</thead>
@@ -452,8 +453,8 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 								{:else}
 									<select class="select select-xs select-ghost font-mono w-full" bind:value={col.type} onfocus={() => (selectedColId = col.id)}>
 										{#each typeGroups as grp}
-											<optgroup label={grp.groupLabel}>
-												{#each grp.types as t}<option value={t.sqlToken}>{t.label}</option>{/each}
+											<optgroup label={grp.groupLabelKey ? $uiText(grp.groupLabelKey, grp.groupLabel) : grp.groupLabel}>
+												{#each grp.types as t}<option value={t.sqlToken} title={t.descriptionKey ? $uiText(t.descriptionKey, t.description) : t.description}>{t.label}</option>{/each}
 											</optgroup>
 										{/each}
 									</select>
@@ -507,16 +508,16 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 							</td>
 							<td>
 								<div class="flex items-center gap-0.5">
-									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:opacity-100" onclick={() => onMoveUp(i)} disabled={i === 0 || columns.length <= 1} title="Move up" aria-label="Move column up">▲</button>
-									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:opacity-100" onclick={() => onMoveDown(i)} disabled={i >= columns.length - 1 || columns.length <= 1} title="Move down" aria-label="Move column down">▼</button>
-									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:text-error hover:opacity-100" onclick={() => onDeleteCol(i)} disabled={columns.length <= 1} title="Delete column" aria-label="Delete column {col.name || String(i + 1)}">✕</button>
+									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:opacity-100" onclick={() => onMoveUp(i)} disabled={i === 0 || columns.length <= 1} title={$uiText("ui.db1hub.move_up" /* Move up */, "Move up")} aria-label={$uiText("ui.db1hub.move_column_up" /* Move column up */, "Move column up")}>▲</button>
+									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:opacity-100" onclick={() => onMoveDown(i)} disabled={i >= columns.length - 1 || columns.length <= 1} title={$uiText("ui.db1hub.move_down" /* Move down */, "Move down")} aria-label={$uiText("ui.db1hub.move_column_down" /* Move column down */, "Move column down")}>▼</button>
+									<button class="btn btn-ghost btn-xs px-0.5 opacity-40 hover:text-error hover:opacity-100" onclick={() => onDeleteCol(i)} disabled={columns.length <= 1} title={$uiText("ui.db1hub.delete_column" /* Delete column */, "Delete column")} aria-label={$uiText("ui.copy.delete_column" /* Delete column {value1} */, "Delete column {value1}", { value1: (col.name || String(i + 1)) })}>✕</button>
 								</div>
 							</td>
 						</tr>
 					{/each}
 					<tr class="text-xs cursor-pointer hover:bg-base-200 opacity-30 hover:opacity-80" onclick={onAddColumn} ondblclick={onDuplicateLastCol} role="button">
-						<td class="text-center select-none font-bold text-base text-primary" title="Add column">+</td>
-						<td colspan={addRowColspan} class="text-xs italic opacity-50 pl-1">Add column · dbl-click to duplicate last</td>
+						<td class="text-center select-none font-bold text-base text-primary" title={$uiText("ui.db1hub.add_column_2" /* Add column */, "Add column")}>+</td>
+						<td colspan={addRowColspan} class="text-xs italic opacity-50 pl-1">{$uiText("ui.db1hub.add_column_dbl_click_to_duplicate_last" /* Add column · dbl-click to duplicate last */, "Add column · dbl-click to duplicate last")}</td>
 					</tr>
 				</tbody>
 			</table>
@@ -534,22 +535,22 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 		<div
 			class="absolute left-0 top-0 h-full w-1.5 cursor-col-resize hover:bg-primary/30 active:bg-primary/50 z-10"
 			onmousedown={onResizeHandleMousedown}
-			title="Drag to resize"
+			title={$uiText("ui.common.drag_to_resize", "Drag to resize")}
 			role="separator"
 			tabindex="0"
-			aria-label="Resize column properties panel"
+			aria-label={$uiText("ui.db1hub.resize_column_properties_panel" /* Resize column properties panel */, "Resize column properties panel")}
 		></div>
 		{#if hasSelection}
 			{@const ci = selectedIdx}
-			<span class="text-xs font-semibold opacity-50 uppercase tracking-wide">Column Properties</span>
+			<span class="text-xs font-semibold opacity-50 uppercase tracking-wide">{$uiText("ui.db1hub.column_properties" /* Column Properties */, "Column Properties")}</span>
 
 			<div class="flex items-center gap-2">
-				<label class="text-xs opacity-60 w-12 shrink-0" for="cp-name">Name</label>
+				<label class="text-xs opacity-60 w-12 shrink-0" for="cp-name">{$uiText("sortGroup.name", "Name")}</label>
 				<input id="cp-name" type="text" class="input input-sm input-bordered font-mono flex-1 min-w-0" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" bind:value={columns[ci].name} />
 			</div>
 
 			<div class="flex items-center gap-2">
-				<label class="text-xs opacity-60 w-12 shrink-0" for="cp-type">Type</label>
+				<label class="text-xs opacity-60 w-12 shrink-0" for="cp-type">{$uiText("sortGroup.type", "Type")}</label>
 				{#if driver === 'mssql'}
 					<div class="flex-1 min-w-0">
 						<!-- 🔍 SEARCH: "pk type lock" — PK column type is fixed INT; picker disabled -->
@@ -565,8 +566,8 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 				{:else}
 					<select id="cp-type" class="select select-sm select-bordered font-mono flex-1 min-w-0" bind:value={columns[ci].type} disabled={columns[ci].pk}>
 						{#each typeGroups as grp}
-							<optgroup label={grp.groupLabel}>
-								{#each grp.types as t}<option value={t.sqlToken}>{t.label}</option>{/each}
+							<optgroup label={grp.groupLabelKey ? $uiText(grp.groupLabelKey, grp.groupLabel) : grp.groupLabel}>
+								{#each grp.types as t}<option value={t.sqlToken} title={t.descriptionKey ? $uiText(t.descriptionKey, t.description) : t.description}>{t.label}</option>{/each}
 							</optgroup>
 						{/each}
 					</select>
@@ -579,7 +580,7 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 			{#if !strict && showPropertySize(columns[ci])}
 				<div class="flex flex-col gap-1">
 					<div class="flex items-center gap-2">
-						<label class="text-xs opacity-60 w-12 shrink-0" for="cp-size">Size</label>
+						<label class="text-xs opacity-60 w-12 shrink-0" for="cp-size">{$uiText("sortGroup.size", "Size")}</label>
 						<input id="cp-size" type="text" class="input input-xs input-bordered font-mono w-20 {dimensionWarning ? 'input-error' : ''}" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" bind:value={columns[ci].size} onfocus={(e) => { dimensionWarning = ''; rememberDimensionValue(columns[ci], 'size'); (e.target as HTMLInputElement).select(); }} oninput={(e) => handleDimensionInput(columns[ci], 'size', (e.target as HTMLInputElement).value, e.target as HTMLInputElement)} onblur={() => { normalizeDimensionValue(columns[ci], 'size'); dimensionWarning = ''; }} />
 						{#if showPropertyScale(columns[ci])}
 							<span class="text-xs opacity-50 select-none">,</span>
@@ -596,23 +597,23 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 				{#if !columns[ci].fkEnabled && !(driver === 'mssql' && hasLockedMssqlPk(ci))}
 					<!-- 🔍 SEARCH: "PK auto-increment default" | "PK checkbox handler" -->
 					<!-- CRITICAL for next agent: when PK is checked, auto-check autoincrement if type supports it -->
-					<label class="flex items-center gap-2 text-xs cursor-pointer" title="SQL Server: max 32 columns in an index key; clustered index max key size 900 bytes.">
+					<label class="flex items-center gap-2 text-xs cursor-pointer" title={$uiText("ui.db1hub.sql_server_max_32_columns_in_an_index_key_clustered_in" /* SQL Server: max 32 columns in an index key; clustered index max key size 900 bytes. */, "SQL Server: max 32 columns in an index key; clustered index max key size 900 bytes.")}>
 						<input type="checkbox" class="checkbox checkbox-xs checkbox-warning" checked={columns[ci].pk} onchange={(e) => { const v = (e.target as HTMLInputElement).checked; if (v && driver === 'mssql' && isMssqlNonPkType(columns[ci].type, columns[ci].size)) { resetToInt(columns[ci]); showPkTypeErr(); } onSetPk(ci, v); if (v && findType(driver, columns[ci].type)?.supportsAutoincrement) onSetAutoincrement(ci, true); }} />
-						Primary key
+						{$uiText("ui.db1hub.primary_key" /* Primary key */, "Primary key")}
 					</label>
 					{#if driver !== 'mssql' && columns[ci].pk}
 						<div class="flex flex-col gap-2 pl-4 border-l-2 border-warning/30">
 							<label class="flex items-center gap-2 text-xs cursor-pointer {!findType(driver, columns[ci].type)?.supportsAutoincrement ? 'opacity-40' : ''}">
 								<input type="checkbox" class="checkbox checkbox-xs" checked={columns[ci].autoincrement} onchange={(e) => onSetAutoincrement(ci, (e.target as HTMLInputElement).checked)} disabled={!findType(driver, columns[ci].type)?.supportsAutoincrement} />
-								Auto increment
+								{$uiText("ui.db1hub.auto_increment" /* Auto increment */, "Auto increment")}
 							</label>
 							{#if columns[ci].autoincrement}
 								<div class="flex items-center gap-2">
-									<label class="text-xs opacity-60 w-16 shrink-0" for="cp-increment">Increment</label>
+									<label class="text-xs opacity-60 w-16 shrink-0" for="cp-increment">{$uiText("ui.db1hub.increment" /* Increment */, "Increment")}</label>
 									<input id="cp-increment" type="number" min="1" class="input input-xs input-bordered w-16 font-mono" autocomplete="off" data-lpignore="true" bind:value={columns[ci].increment} />
 								</div>
 								<div class="flex items-center gap-2">
-									<label class="text-xs opacity-60 w-16 shrink-0" for="cp-seed">Seed</label>
+									<label class="text-xs opacity-60 w-16 shrink-0" for="cp-seed">{$uiText("ui.db1hub.seed" /* Seed */, "Seed")}</label>
 									<input id="cp-seed" type="number" min="1" class="input input-xs input-bordered w-16 font-mono" autocomplete="off" data-lpignore="true" bind:value={columns[ci].seed} />
 								</div>
 							{/if}
@@ -631,16 +632,16 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 							onchange={(e) => onSetAutoincrement(ci, (e.target as HTMLInputElement).checked)}
 							disabled={!findType(driver, columns[ci].type)?.supportsAutoincrement || (!columns[ci].autoincrement && columns.some((c, i) => i !== ci && c.autoincrement))}
 						/>
-						Identity
+						{$uiText("ui.db1hub.identity" /* Identity */, "Identity")}
 					</label>
 					{#if columns[ci].autoincrement}
 						<div class="flex flex-col gap-2 pl-4 border-l-2 border-warning/30">
 							<div class="flex items-center gap-2">
-								<label class="text-xs opacity-60 w-16 shrink-0" for="cp-increment">Increment</label>
+								<label class="text-xs opacity-60 w-16 shrink-0" for="cp-increment">{$uiText("ui.db1hub.increment" /* Increment */, "Increment")}</label>
 								<input id="cp-increment" type="number" min="1" class="input input-xs input-bordered w-16 font-mono" autocomplete="off" data-lpignore="true" bind:value={columns[ci].increment} />
 							</div>
 							<div class="flex items-center gap-2">
-								<label class="text-xs opacity-60 w-16 shrink-0" for="cp-seed">Seed</label>
+								<label class="text-xs opacity-60 w-16 shrink-0" for="cp-seed">{$uiText("ui.db1hub.seed" /* Seed */, "Seed")}</label>
 								<input id="cp-seed" type="number" min="1" class="input input-xs input-bordered w-16 font-mono" autocomplete="off" data-lpignore="true" bind:value={columns[ci].seed} />
 							</div>
 						</div>
@@ -651,12 +652,12 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 				<!-- CRITICAL for next agent: PK forces Not Null checked+disabled; Unique hidden when PK -->
 					<label class="flex items-center gap-2 text-xs cursor-pointer {columns[ci].pk ? 'opacity-60' : ''}">
 					<input type="checkbox" class="checkbox checkbox-xs" checked={columns[ci].pk || columns[ci].notNull} onchange={(e) => { if (!columns[ci].pk) columns[ci].notNull = (e.target as HTMLInputElement).checked; }} disabled={columns[ci].pk} />
-					Not null
+					{$uiText("ui.db1hub.not_null" /* Not null */, "Not null")}
 				</label>
 				{#if !columns[ci].pk}
 					<label class="flex items-center gap-2 text-xs cursor-pointer">
 						<input type="checkbox" class="checkbox checkbox-xs checkbox-accent" bind:checked={columns[ci].unique} />
-						Unique
+						{$uiText("ui.db1hub.unique" /* Unique */, "Unique")}
 					</label>
 				{/if}
 				{#if !columns[ci].pk}
@@ -672,12 +673,12 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 								else { columns[ci].fkTable = ''; columns[ci].fkField = ''; }
 							}}
 						/>
-						Foreign key
+						{$uiText("ui.db1hub.foreign_key" /* Foreign key */, "Foreign key")}
 					</label>
 					{#if columns[ci].fkEnabled}
 						<div class="flex flex-col gap-2 pl-4 border-l-2 border-base-300">
 							{#if fkLoading}
-								<span class="text-xs opacity-40 italic">Loading tables…</span>
+								<span class="text-xs opacity-40 italic">{$uiText("ui.db1hub.loading_tables" /* Loading tables… */, "Loading tables…")}</span>
 							{:else}
 								<select class="select select-xs select-bordered font-mono w-full" value={columns[ci].fkTable} onchange={(e) => {
 									const table = (e.target as HTMLSelectElement).value;
@@ -685,12 +686,12 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 									columns[ci].fkField = '';
 									void onLoadFkFields(table);
 								}}>
-									<option value="">— select table —</option>
+									<option value="">{$uiText("ui.db1hub.select_table" /* — select table — */, "— select table —")}</option>
 									{#each fkTables as table}<option value={table}>{table}</option>{/each}
 								</select>
 								{#if columns[ci].fkTable}
 									<select class="select select-xs select-bordered font-mono w-full" bind:value={columns[ci].fkField}>
-										<option value="">— select field —</option>
+										<option value="">{$uiText("ui.db1hub.select_field" /* — select field — */, "— select field —")}</option>
 										{#each fkFields as field}<option value={field.name}>{field.name}</option>{/each}
 									</select>
 								{/if}
@@ -703,7 +704,7 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 			<!-- 🔍 SEARCH: "default value standalone block" | "default between foreign key and advanced" -->
 			<!-- CRITICAL for next agent: Default value must stay OUTSIDE Advanced and render as its own block directly above the Advanced toggle. -->
 			<div class="flex flex-col gap-1">
-				<label class="text-xs opacity-60" for="cp-default" title="Used when no value is provided during insert.">Default value</label>
+				<label class="text-xs opacity-60" for="cp-default" title={$uiText("ui.db1hub.used_when_no_value_is_provided_during_insert" /* Used when no value is provided during insert. */, "Used when no value is provided during insert.")}>{$uiText("ui.db1hub.default_value" /* Default value */, "Default value")}</label>
 				<input id="cp-default" type="text" class="input input-sm input-bordered font-mono w-full" placeholder="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" bind:value={columns[ci].defaultValue} />
 			</div>
 
@@ -712,20 +713,20 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 			{#if !columns[ci].pk}
 				<div class="border-t border-base-300 pt-2" bind:this={advancedSectionEl}>
 					<button type="button" class="flex items-center gap-1 text-xs w-full text-left opacity-60 hover:opacity-100" onclick={toggleAdvanced}>
-						<span class="font-semibold uppercase tracking-wide">Advanced</span>
+						<span class="font-semibold uppercase tracking-wide">{$uiText("preview.toolbar.gridSettings.advanced", "Advanced")}</span>
 						<span class="ml-auto">{showAdvanced ? '▲' : '▼'}</span>
 					</button>
 					{#if showAdvanced}
 						<div class="flex flex-col gap-3 mt-2">
 							<div class="rounded-lg border border-base-300 p-3 flex flex-col gap-2">
 							<div class="flex flex-col gap-1">
-								<label class="text-xs opacity-60" for="cp-value-rule" title="Generate a CHECK condition from a template or write a custom SQL rule.">Value rule</label>
+								<label class="text-xs opacity-60" for="cp-value-rule" title={$uiText("ui.db1hub.generate_a_check_condition_from_a_template_or_write_a" /* Generate a CHECK condition from a template or write a custom SQL rule. */, "Generate a CHECK condition from a template or write a custom SQL rule.")}>{$uiText("ui.db1hub.value_rule" /* Value rule */, "Value rule")}</label>
 								<select id="cp-value-rule" class="select select-xs select-bordered font-mono flex-1 min-w-0 text-xs opacity-80" value={effectiveSelectedValueRuleId} onchange={(e) => setValueRuleTemplate(columns[ci], (e.target as HTMLSelectElement).value)}>
-									<option value="">— none —</option>
+									<option value="">{$uiText("ui.db1hub.none" /* — none — */, "— none —")}</option>
 									{#each valueRuleTemplates as template (template.id)}
 										<option value={template.id}>{template.label}</option>
 									{/each}
-									<option value={CUSTOM_VALUE_RULE_ID}>Custom SQL rule</option>
+									<option value={CUSTOM_VALUE_RULE_ID}>{$uiText("ui.db1hub.custom_sql_rule" /* Custom SQL rule */, "Custom SQL rule")}</option>
 								</select>
 
 							</div>
@@ -754,46 +755,48 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 								</div>
 							{:else if effectiveSelectedValueRuleId === CUSTOM_VALUE_RULE_ID}
 								<div class="flex flex-col gap-1">
-									<label class="text-xs opacity-60" for="cp-check" title="Write only the condition; DB1Hub wraps it in CHECK (...)."></label>
+									<label class="text-xs opacity-60" for="cp-check" title={$uiText("ui.db1hub.write_only_the_condition_db1hub_wraps_it_in_check" /* Write only the condition; DB1Hub wraps it in CHECK (...). */, "Write only the condition; DB1Hub wraps it in CHECK (...).")}></label>
 									<textarea id="cp-check" class="textarea textarea-sm textarea-bordered font-mono w-full min-h-20" placeholder={"[{columnName}] BETWEEN 18 AND 65"} autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" bind:value={columns[ci].check}></textarea>
 								</div>
 							{/if}
 							<div class="flex flex-col gap-1">
-								<label class="text-xs opacity-60" for="cp-check-preview">Generated SQL</label>
+								<label class="text-xs opacity-60" for="cp-check-preview">{$uiText("ui.db1hub.generated_sql" /* Generated SQL */, "Generated SQL")}</label>
 								<div id="cp-check-preview" class="rounded-lg border border-base-300 bg-base-200/60 px-3 py-2 min-h-11 font-mono text-xs whitespace-pre-wrap break-all">{valueRuleSqlPreview(columns[ci]) || '—'}</div>
 							</div>
 							</div>
 							<div class="rounded-lg border border-base-300 p-3">
 							<div class="flex flex-col gap-1">
-								<label class="text-xs opacity-60" for="cp-collation" title="Text comparison & sorting">Collation: Text comparison & sorting</label>
+								<label class="text-xs opacity-60" for="cp-collation" title={$uiText("ui.db1hub.text_comparison_sorting" /* Text comparison & sorting */, "Text comparison & sorting")}>{$uiText("ui.db1hub.collation_text_comparison_sorting" /* Collation: Text comparison & sorting */, "Collation: Text comparison & sorting")}</label>
 								{#if supportsCollation(columns[ci]) && driver === 'mssql'}
 									<div class="flex flex-col gap-1 rounded-lg border border-base-300 bg-base-200/40 px-3 py-1.5">
-										<label class="flex items-center gap-2 text-xs cursor-pointer" title="ABC and abc are treated as different values.">
+										<label class="flex items-center gap-2 text-xs cursor-pointer" title={$uiText("ui.db1hub.abc_and_abc_are_treated_as_different_values" /* ABC and abc are treated as different values. */, "ABC and abc are treated as different values.")}>
 											<input
 												type="checkbox"
 												class="checkbox checkbox-xs"
 												checked={selectedCollationCaseSensitive}
 												onchange={(e) => updateCollationPreference(columns[ci], { caseSensitive: (e.target as HTMLInputElement).checked })}
 											/>
-											<span class="opacity-75">Case-sensitive</span>
+											<span class="opacity-75">{$uiText("ui.db1hub.case_sensitive" /* Case-sensitive */, "Case-sensitive")}</span>
 										</label>
-										<label class="flex items-center gap-2 text-xs cursor-pointer" title="Uses language rules for letters like Ä, Å, Ñ, and É.">
+										<label class="flex items-center gap-2 text-xs cursor-pointer" title={$uiText("ui.db1hub.uses_language_rules_for_letters_like_a_a_n_and_e" /* Uses language rules for letters like Ä, Å, Ñ, and É. */, "Uses language rules for letters like Ä, Å, Ñ, and É.")}>
 											<input
 												type="checkbox"
 												class="checkbox checkbox-xs"
 												checked={selectedCollationLanguageSpecific}
 												onchange={(e) => updateCollationPreference(columns[ci], { languageSpecific: (e.target as HTMLInputElement).checked })}
 											/>
-											<span class="opacity-75">Language-specific sorting, such as Ä, Å, Ñ, É</span>
+											<span class="opacity-75">{$uiText("ui.db1hub.language_specific_sorting_such_as_a_a_n_e" /* Language-specific sorting, such as Ä, Å, Ñ, É */, "Language-specific sorting, such as Ä, Å, Ñ, É")}</span>
 										</label>
 									</div>
 								{/if}
 								<select id="cp-collation" class="select select-xs select-bordered font-mono flex-1 min-w-0 text-xs opacity-80" bind:value={columns[ci].collation} disabled={!supportsCollation(columns[ci])}>
-									<option value="">{collations[0] ?? 'Default'} (default)</option>
+									<option value="">{collations[0]
+										? $uiText('ui.db1hub.default_collation_name' /* {name} (default) */, '{name} (default)', { name: collations[0] })
+										: $uiText('gs.menu.position.default' /* Default */, 'Default')}</option>
 									{#each selectedCollationOptions.slice(1) as c (c)}<option value={c}>{c}</option>{/each}
 								</select>
 								{#if !supportsCollation(columns[ci])}
-									<p class="text-[11px] opacity-45">Available for text columns only.</p>
+									<p class="text-[11px] opacity-45">{$uiText("ui.db1hub.available_for_text_columns_only" /* Available for text columns only. */, "Available for text columns only.")}</p>
 								{/if}
 							</div>
 							</div>
@@ -802,7 +805,7 @@ PURPOSE: Shared create/edit table designer UI — column grid + properties panel
 				</div>
 			{/if}
 		{:else}
-			<p class="text-xs opacity-30 italic mt-2">Select a column to edit its properties.</p>
+			<p class="text-xs opacity-30 italic mt-2">{$uiText("ui.db1hub.select_a_column_to_edit_its_properties" /* Select a column to edit its properties. */, "Select a column to edit its properties.")}</p>
 		{/if}
 	</div>
 </div>

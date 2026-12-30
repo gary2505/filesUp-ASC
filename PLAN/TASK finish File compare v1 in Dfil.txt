@@ -1,0 +1,88 @@
+TASK: finish File compare v1 in D:\filesUp (Tauri 2 + Svelte 5 runes, TS, DaisyUI). The feature is
+written and passes static checks. It has NEVER been run in the app. Job: make it work at runtime,
+close the gaps below, keep the rules.
+
+STATE (verified 2026-12-15)
+- Rust: src-tauri/src/compare_v1/{mod,commands,diff,types,utils}.rs, dep `similar = "3"`, commands
+  compare_text / compare_stamp / compare_pick_file registered in src-tauri/src/lib.rs.
+- Frontend: src/lib/compare-v1/{main,toolbar,panel,placeholder,filters,navigation,minimap,actions}.svelte
+  + service.ts, store.svelte.ts (export `fileCompare`), types.ts, utils.ts, utils.test.ts.
+- Host: src/lib/layout/tabs/Tab1Layout.svelte hides #P2, the P2 resizer, #P23 and #P3 (display:none)
+  while fileCompare.active and mounts <FileCompare/> in #FileCompare. Explorer state is never touched.
+- Entry points, all ending in openComparison(leftPath?, rightPath?) in compare-v1/service.ts:
+  sidebar icon in features/sidepanel/side-panel.svelte; file context menu in
+  folderTree/contextMenu/ContextMenu.svelte + contextMenuActions.ts (select-for-compare,
+  compare-with-selected, compare-selected, compare-files, compare-with, compare-contents).
+- Shared: ui/tpl/arrow-btn.svelte (+ contract, example, registry), also used by
+  features/compare/p23-actions-panel.svelte. i18n diff.* / errors.diff.* / warnings.diff.* in all 7
+  locale files; catalog keys diff.error.* in shared/ui/message-catalog.ts.
+- Decisions are final, do not reopen: roots compare-v1 / compare_v1; store.svelte.ts; hidden-panels host;
+  Rust `similar`; text files only; read-only editors + "copy to the other side" arrows that change only
+  the dirtyFiles draft until Save; no Move in v1; diff.* prefix; root font text-sm.
+
+RULES
+- AGENTS.md: 3-line final report, concise, reuse patterns, runes, no Tauri plugins, DaisyUI,
+  UI -> CoreBridge -> Policy -> Rust, tpl order Example -> Contract -> Source.
+- i18n: $_('key', { values: { ... } }); Search label comment above every i18n'd control; new keys go
+  into all 7 locale files at once.
+- Never name a prop or local `state` in a Svelte component (collides with the $state rune).
+- Do not run pnpm check / tests / builds after edits, except the single final run in step 15.
+- No new md or doc files. Do NOT read PLAN/file-compare-v1-todo.md or README/Current/*: outdated.
+
+TOKEN RULES
+- This prompt + the memory file folder-compare-audit.md are the context. Do not read files "to get
+  context". For each step: grep the anchor (grep -n), then Read at most 40 lines around it.
+- Never Read whole large files (Tab1Layout.svelte, P2/P3 FolderTreePanel.svelte, ContextMenu.svelte,
+  locale JSONs). Locale keys: grep -n '"diff\.' <file>.
+- Pipe every command output: | grep -E "error|Error|FAIL|found" | tail -20. Never print a full log.
+- Start the app ONCE (pnpm tauri dev; a full Rust build takes ~24 min; run df -h /d first). Keep it
+  running, rely on HMR. Do not restart for frontend changes.
+- Run cargo only at the end: cargo check --tests (fast when warm), then cargo test --lib compare_v1 once.
+- Do not run the full vitest suite: 38 tests in crash-reporting/*, P3/Preview/drawing/* and
+  global-search-v1/smart-refresh.test.ts fail independently of this work. Run only
+  `pnpm exec vitest run src/lib/compare-v1`.
+- Edit with exact strings copied from Read; trust the Edit result, do not re-read to confirm.
+- One check at a time: run the smallest check that can change your next step.
+- Ask the user only when the answer blocks you or changes the result: one question, numbered options,
+  recommendation first, max five in total.
+- git diff --stat instead of git diff; no interim narration.
+
+TO DO
+1. Open: sidebar icon -> two empty placeholders appear, P2/P3 hidden. Close (x) -> P2/P3 return with
+   the same paths, view modes, selection, expanded rows and scroll. Repeat with a folder comparison
+   active (P23 visible) and with P2 in This PC / Recent mode.
+2. Entry points: Select for Compare + Compare with Selected; two checked files -> Compare Selected
+   Files; one checked in P2 and one in P3 -> Compare Files; Compare with... (picker opens at the file,
+   filtered to its extension); folder compare -> Compare File Contents on a modified row; drag 1-2
+   files from P2 onto a placeholder.
+3. Panes (panel.svelte): real line numbers, add/del/change row colours, word highlight, gap rows
+   aligned, arrow on each block, "N unchanged lines hidden" row expands on click, scroll sync,
+   F7 / Shift+F7, minimap click, "n of N" position.
+4. Arrows (actions.svelte): copy one / copy all -> dirty dot + Save appear; Save or Ctrl+S writes the
+   file (a CRLF file stays CRLF); Reload from disk; Select another file; Close file. Edit the file
+   outside while open -> Save refuses with the "changed on disk" warning.
+5. Filters popup opens under its button, each option re-runs the diff, Reset works; Changes only
+   switch; Swap; Cancel during a large compare.
+6. Errors show the right message: same file twice, different extensions, .exe/.png (binary), file over
+   2 MB, deleted file, UTF-16 file (compares, arrows disabled).
+7. Switch language (ru and ar at least): all compare text translated, plural counts correct.
+8. Regression: folder-compare P23 arrows (copy/move left/right, progress %) still work and look the
+   same after the switch to ui/tpl/arrow-btn.svelte.
+9. After a re-diff (arrow, filter, swap) panel.svelte replaces the whole document: check that the
+   scroll position does not jump. If it does, keep the first visible row (view.lineBlockAtHeight before
+   the dispatch, restore after).
+10. Horizontal scroll is not synced between the panes (no line wrapping in either): sync scrollLeft the
+    same way as scrollTop if it feels wrong in practice.
+11. P3 editor "Compare with...": add an icon button to src/lib/P3/Preview/preview-toolbar.svelte that
+    calls openComparison(path, await pickCompareFile(path, extensionOf(path))); new key
+    diff.toolbar.compareWith + Search label comment + 7 locales.
+12. Optional, ask the user first: show the toolbar status text in the app status bar while a
+    comparison is open.
+13. Keep every file at or under 700 lines (panel.svelte is the largest, about 530).
+14. pnpm exec prettier --write src/lib/compare-v1 (new files only, never shared files).
+15. Once, at the end: cargo check --tests; cargo test --lib compare_v1; pnpm check;
+    pnpm exec vitest run src/lib/compare-v1. Report exactly what ran and what failed.
+
+TELL THE USER at the end (known limits): text files only, 2 MB / 100 000 lines max, arrows write back
+only UTF-8 files, no Move, no undo for arrow copies (use Reload from disk), files dragged from Windows
+Explorer are blocked app-wide, font size text-sm is an assumption awaiting confirmation.

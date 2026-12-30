@@ -2,11 +2,30 @@ use filesup_office::{ErrorCode, OfficeEngine, OfficeError, OfficeResult, OfficeS
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+#[derive(Clone)]
+pub(crate) struct ConvertedSource {
+    pub path: String,
+    pub stamp: String,
+    pub protected: bool,
+}
+
+pub(crate) struct StagedExport {
+    pub id: String,
+    pub _directory: tempfile::TempDir,
+    pub path: std::path::PathBuf,
+    pub digest: blake3::Hash,
+    pub source: ConvertedSource,
+    pub target: super::ConvertedExport,
+    pub revision: filesup_office::Revision,
+}
+
 pub(crate) struct Entry {
     owner: String,
     slot: String,
     request_id: String,
     session: Arc<Mutex<OfficeSession>>,
+    converted: Option<ConvertedSource>,
+    staged: Option<StagedExport>,
 }
 pub(crate) struct OfficeRegistry {
     sessions: Mutex<HashMap<String, Entry>>,
@@ -62,6 +81,7 @@ impl OfficeRegistry {
         slot: &str,
         request_id: &str,
         session: OfficeSession,
+        converted: Option<ConvertedSource>,
     ) -> OfficeResult<String> {
         let openings = self
             .openings
@@ -91,6 +111,8 @@ impl OfficeRegistry {
                 slot: slot.into(),
                 request_id: request_id.into(),
                 session: Arc::new(Mutex::new(session)),
+                converted,
+                staged: None,
             },
         );
         Ok(id)
@@ -109,6 +131,34 @@ impl OfficeRegistry {
                     "Office session is closed or belongs to another window",
                 )
             })
+    }
+
+    pub fn converted(&self, owner: &str, id: &str) -> OfficeResult<Option<ConvertedSource>> {
+        self.sessions
+            .lock()
+            .map_err(|_| error(ErrorCode::Io, "Office registry lock failed"))?
+            .get(id)
+            .filter(|entry| entry.owner == owner)
+            .map(|entry| entry.converted.clone())
+            .ok_or_else(|| error(ErrorCode::InvalidCommand, "Office session is closed or belongs to another window"))
+    }
+
+    pub fn stage(&self, owner: &str, id: &str, export: StagedExport) -> OfficeResult<()> {
+        let mut sessions = self.sessions.lock().map_err(|_| error(ErrorCode::Io, "Office registry lock failed"))?;
+        let entry = sessions.get_mut(id).filter(|entry| entry.owner == owner)
+            .ok_or_else(|| error(ErrorCode::InvalidCommand, "Office session is closed"))?;
+        entry.staged = Some(export);
+        Ok(())
+    }
+
+    pub fn take_stage(&self, owner: &str, id: &str, token: &str) -> OfficeResult<StagedExport> {
+        let mut sessions = self.sessions.lock().map_err(|_| error(ErrorCode::Io, "Office registry lock failed"))?;
+        let entry = sessions.get_mut(id).filter(|entry| entry.owner == owner)
+            .ok_or_else(|| error(ErrorCode::InvalidCommand, "Office session is closed"))?;
+        if entry.staged.as_ref().is_some_and(|export| export.id == token) {
+            return Ok(entry.staged.take().unwrap());
+        }
+        Err(error(ErrorCode::InvalidCommand, "The export preview has expired"))
     }
 
     pub fn close(&self, owner: &str, id: &str) -> OfficeResult<()> {

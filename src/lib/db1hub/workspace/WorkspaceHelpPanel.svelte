@@ -4,6 +4,7 @@ PURPOSE: P2 Help tab — content loaded from /help-{driver}.v1.json (edit those 
 		 User custom links stored in localStorage under db1_help_custom_links_{driver}.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "workspace help panel"
 	import { safeInvoke } from '../system/ipc';
 	import { db1hub } from '$lib/settings/registry';
@@ -106,7 +107,7 @@ PURPOSE: P2 Help tab — content loaded from /help-{driver}.v1.json (edit those 
 		{#if loadErr}
 			<p class="text-error text-xs">{loadErr}</p>
 		{:else if !content}
-			<p class="text-base-content/40 text-xs animate-pulse">Loading…</p>
+			<p class="text-base-content/40 text-xs animate-pulse">{$uiText("diff.status.loading", "Loading…")}</p>
 		{:else}
 			<!-- Header -->
 			<div>
@@ -229,36 +230,36 @@ PURPOSE: P2 Help tab — content loaded from /help-{driver}.v1.json (edit those 
 		<!-- 🔍 SEARCH: "help custom links" — user-defined links, stored in localStorage -->
 		<section>
 			<h2 class="text-base font-semibold mb-3 flex items-center justify-between gap-1.5">
-				<span class="flex items-center gap-1.5"><span>🔗</span> My Custom Links</span>
+				<span class="flex items-center gap-1.5"><span>🔗</span> {$uiText("ui.db1hub.my_custom_links" /* My Custom Links */, "My Custom Links")}</span>
 				<button
 					class="btn btn-xs btn-ghost"
 					onclick={() => { showForm = !showForm; fErr = ''; }}
-				>{showForm ? 'Cancel' : '+ Add Link'}</button>
+				>{showForm ? $uiText("common.cancel" /* Cancel */, "Cancel") : $uiText("ui.copy.add_link" /* + Add Link */, "+ Add Link")}</button>
 			</h2>
 
 			{#if showForm}
 				<div class="bg-base-200 rounded p-3 mb-3 space-y-2 text-xs">
 					<div class="flex flex-col gap-1">
-						<label class="font-medium" for="cl-label">Label</label>
+						<label class="font-medium" for="cl-label">{$uiText("ui.db1hub.label" /* Label */, "Label")}</label>
 						<!-- 🔍 SEARCH: "help custom link placeholder" — keep custom-link example driver-aware so MSSQL Help does not show SQLite text -->
 						<!-- CRITICAL for next agent: this placeholder is shared by all Help drivers and should never hardcode one engine name again. -->
-						<input id="cl-label" class="input input-xs input-bordered w-full" placeholder={`e.g. My ${DRIVER_LABEL} Cheatsheet`} bind:value={fLabel} maxlength="100" />
+						<input id="cl-label" class="input input-xs input-bordered w-full" placeholder={$uiText("ui.copy.e_g_my_cheatsheet" /* e.g. My {value1} Cheatsheet */, "e.g. My {value1} Cheatsheet", { value1: (DRIVER_LABEL) })} bind:value={fLabel} maxlength="100" />
 					</div>
 					<div class="flex flex-col gap-1">
-						<label class="font-medium" for="cl-url">URL <span class="text-base-content/40">(https:// only)</span></label>
+						<label class="font-medium" for="cl-url">URL <span class="text-base-content/40">{$uiText("ui.db1hub.https_only" /* (https:// only) */, "(https:// only)")}</span></label>
 						<input id="cl-url" class="input input-xs input-bordered w-full" placeholder="https://..." bind:value={fUrl} />
 					</div>
 					<div class="flex flex-col gap-1">
-						<label class="font-medium" for="cl-desc">Description <span class="text-base-content/40">({fDesc.length}/256)</span></label>
-						<input id="cl-desc" class="input input-xs input-bordered w-full" placeholder="Optional short description" bind:value={fDesc} maxlength="256" />
+						<label class="font-medium" for="cl-desc">{$uiText("ui.db1hub.description" /* Description */, "Description")} <span class="text-base-content/40">({fDesc.length}/256)</span></label>
+						<input id="cl-desc" class="input input-xs input-bordered w-full" placeholder={$uiText("ui.db1hub.optional_short_description" /* Optional short description */, "Optional short description")} bind:value={fDesc} maxlength="256" />
 					</div>
 					{#if fErr}<p class="text-error text-[11px]">{fErr}</p>{/if}
-					<button class="btn btn-xs btn-primary" onclick={addLink}>Save Link</button>
+					<button class="btn btn-xs btn-primary" onclick={addLink}>{$uiText("ui.db1hub.save_link" /* Save Link */, "Save Link")}</button>
 				</div>
 			{/if}
 
 			{#if customLinks.length === 0 && !showForm}
-				<p class="text-xs text-base-content/40 italic">No custom links yet. Click "+ Add Link" to save your own references.</p>
+				<p class="text-xs text-base-content/40 italic">{$uiText("ui.db1hub.no_custom_links_yet_click_add_link_to_save_your_own_re" /* No custom links yet. Click "+ Add Link" to save your own references. */, "No custom links yet. Click \"+ Add Link\" to save your own references.")}</p>
 			{:else}
 				<ul class="space-y-2 text-xs">
 					{#each customLinks as link (link.id)}
@@ -271,7 +272,7 @@ PURPOSE: P2 Help tab — content loaded from /help-{driver}.v1.json (edit those 
 							<button
 								class="btn btn-xs btn-ghost text-error opacity-50 hover:opacity-100 shrink-0"
 								onclick={() => removeLink(link.id)}
-								aria-label="Remove link"
+								aria-label={$uiText("ui.db1hub.remove_link" /* Remove link */, "Remove link")}
 							>✕</button>
 						</li>
 					{/each}

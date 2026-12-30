@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import {
 		bookmarksStore,
 		removeBookmark,
@@ -1798,7 +1799,7 @@
 <svelte:window onclick={handleClickOutside} onkeydown={handleWindowKeydown} onpointermove={handleGroupModalWindowPointerMove} onpointerup={handleGroupModalWindowPointerEnd} onpointercancel={handleGroupModalWindowPointerEnd} />
 
 <div class="bookmarks-bar" bind:this={containerEl} role="toolbar" tabindex="-1" oncontextmenu={handleBarContextMenu}>
-	<button class="add-group-btn" title="Add Group" onclick={openCreateGroupModal}>
+	<button class="add-group-btn" title={$uiText("ui.common.add_group", "Add Group")} onclick={openCreateGroupModal}>
 		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 			<rect x="3" y="3" width="7" height="7" rx="1" />
 			<rect x="14" y="3" width="7" height="7" rx="1" />
@@ -1815,8 +1816,8 @@
 				{#if openGroup.items.length === 0}
 					<div class="group-empty" data-group-id={openGroup.id} role="menuitem" tabindex="-1" oncontextmenu={(e) => handleFolderContextMenu(e, openGroup.id)}>
 						<span class="group-empty-icon">📂</span>
-						<span>Drag bookmarks here</span>
-						<small class="group-empty-hint">Ctrl+drag to copy</small>
+						<span>{$uiText("ui.db1hub.drag_bookmarks_here" /* Drag bookmarks here */, "Drag bookmarks here")}</span>
+						<small class="group-empty-hint">{$uiText("ui.db1hub.ctrl_drag_to_copy" /* Ctrl+drag to copy */, "Ctrl+drag to copy")}</small>
 					</div>
 				{:else}
 					{#each openGroup.items as item}
@@ -1845,7 +1846,7 @@
 										{/if}
 									<span class="item-name">{item.name}</span>
 								</button>
-								<button class="item-remove-btn" title="Remove from group" onclick={(e) => {
+								<button class="item-remove-btn" title={$uiText("ui.db1hub.remove_from_group" /* Remove from group */, "Remove from group")} onclick={(e) => {
 									e.stopPropagation();
 									handleRemoveFromGroup(openGroup.id, item.path);
 								}}>✕</button>
@@ -1935,7 +1936,7 @@
 					<button class="remove-btn" onclick={(e) => {
 						e.stopPropagation();
 						handleRemoveBookmark(e, bookmark.id);
-					}} title="Remove bookmark">
+					}} title={$uiText("ui.db1hub.remove_bookmark" /* Remove bookmark */, "Remove bookmark")}>
 						<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
 							<path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" />
 						</svg>
@@ -1948,7 +1949,7 @@
 	<div class="right-controls" bind:this={rightEl}>
 		{#if showOverflow}
 			<div class="overflow-dropdown">
-				<button class="overflow-btn" title="More bookmarks ({hidden.length})" onclick={(e) => {
+				<button class="overflow-btn" title={$uiText("ui.copy.more_bookmarks" /* More bookmarks ({value1}) */, "More bookmarks ({value1})", { value1: (hidden.length) })} onclick={(e) => {
 					e.stopPropagation();
 					overflowOpen = !overflowOpen;
 				}}>
@@ -1984,11 +1985,11 @@
 										{/if}
 										<span class="bookmark-name">{bookmark.name}</span>
 									</button>
-									<button class="action-btn" title="Rename" onclick={(e) => {
+									<button class="action-btn" title={$uiText("ui.common.rename", "Rename")} onclick={(e) => {
 										e.stopPropagation();
 										openRename(bookmark);
 									}}>✎</button>
-									<button class="action-btn danger" title="Remove" onclick={(e) => {
+									<button class="action-btn danger" title={$uiText("ui.common.remove", "Remove")} onclick={(e) => {
 										e.stopPropagation();
 										handleRemoveBookmark(e, bookmark.id);
 									}}>✕</button>
@@ -2001,7 +2002,7 @@
 		{/if}
 
 		{#if currentPath?.trim()}
-			<button class="star-btn" class:active={currentIsBookmarked} title={currentIsBookmarked ? 'Remove bookmark' : 'Add bookmark'} onclick={toggleCurrentStar}>
+			<button class="star-btn" class:active={currentIsBookmarked} title={currentIsBookmarked ? $uiText("ui.bookmarks.remove_bookmark" /* Remove bookmark */, "Remove bookmark") : $uiText("ui.copy.add_bookmark" /* Add bookmark */, "Add bookmark")} onclick={toggleCurrentStar}>
 				{#if currentIsBookmarked}★{:else}☆{/if}
 			</button>
 		{/if}
@@ -2056,7 +2057,7 @@
 			{/if}
 		</div>
 		{#if activeDragPreview.copy}
-			<span class="drag-preview-badge">Copy</span>
+			<span class="drag-preview-badge">{$uiText("gs.menu.copy" /* Copy */, "Copy")}</span>
 		{/if}
 	</div>
 {/if}
@@ -2064,14 +2065,14 @@
 {#if renaming}
 	<div use:portal class="modal-overlay" role="button" tabindex="0" onclick={cancelRename} onkeydown={(e) => e.key === 'Escape' && cancelRename()}>
 		<div class="modal-box" role="dialog" tabindex="0" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-			<h3>Rename bookmark</h3>
+			<h3>{$uiText("ui.db1hub.rename_bookmark" /* Rename bookmark */, "Rename bookmark")}</h3>
 			<input type="text" class="modal-input" bind:value={renaming.value} onkeydown={(e) => {
 				if (e.key === 'Enter') confirmRename();
 				if (e.key === 'Escape') cancelRename();
 			}} />
 			<div class="modal-actions">
-				<button class="modal-btn" onclick={cancelRename}>Cancel</button>
-				<button class="modal-btn primary" onclick={confirmRename}>Save</button>
+				<button class="modal-btn" onclick={cancelRename}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="modal-btn primary" onclick={confirmRename}>{$uiText("diff.toolbar.save", "Save")}</button>
 			</div>
 		</div>
 	</div>
@@ -2080,48 +2081,48 @@
 {#if contextMenu}
 	<div class="context-menu" role="menu" tabindex="0" style="left: {contextMenu.x}px; top: {contextMenu.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
 		<div class="context-menu-header">
-			<span class="context-menu-title">Item</span>
-			<button class="context-menu-close" type="button" aria-label="Close menu" title="Close" onclick={closeAllMenus}>✕</button>
+			<span class="context-menu-title">{$uiText("ui.db1hub.item" /* Item */, "Item")}</span>
+			<button class="context-menu-close" type="button" aria-label={$uiText("ui.common.close_menu", "Close menu")} title={$uiText("gs.close" /* Close */, "Close")} onclick={closeAllMenus}>✕</button>
 		</div>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleOpenInNewTab}><span class="context-icon">📑</span>Open in new tab</button>
-		<button class="context-item" onclick={handleOpenInNewWindow}><span class="context-icon">🪟</span>Open in new window</button>
+		<button class="context-item" onclick={handleOpenInNewTab}><span class="context-icon">📑</span>{$uiText("ui.db1hub.open_in_new_tab" /* Open in new tab */, "Open in new tab")}</button>
+		<button class="context-item" onclick={handleOpenInNewWindow}><span class="context-icon">🪟</span>{$uiText("ui.db1hub.open_in_new_window" /* Open in new window */, "Open in new window")}</button>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleRevealInTree}><span class="context-icon">🌲</span>Reveal in tree</button>
-		<button class="context-item" onclick={handleCopyPath}><span class="context-icon">📋</span>Copy path</button>
-		<button class="context-item" onclick={handleShowProperties}><span class="context-icon">ℹ️</span>Properties</button>
+		<button class="context-item" onclick={handleRevealInTree}><span class="context-icon">🌲</span>{$uiText("ui.db1hub.reveal_in_tree" /* Reveal in tree */, "Reveal in tree")}</button>
+		<button class="context-item" onclick={handleCopyPath}><span class="context-icon">📋</span>{$uiText("ui.db1hub.copy_path" /* Copy path */, "Copy path")}</button>
+		<button class="context-item" onclick={handleShowProperties}><span class="context-icon">ℹ️</span>{$uiText("gs.ctx.properties", "Properties")}</button>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleRenameFromMenu}><span class="context-icon">✏️</span>Rename</button>
-		<button class="context-item" onclick={handleChangeIcon}><span class="context-icon">🎨</span>Change icon…</button>
-		<button class="context-item" onclick={handleToggleSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{hasLeadingSeparatorBeforeBarNode('bookmark', contextMenu.bookmark.id) ? 'Delete separator' : 'Add separator'}</button>
-		<button class="context-item" onclick={handleFontColor}><span class="context-icon">🖌️</span>Font color</button>
-		<button class="context-item" onclick={handleToggleHiddenFromMenu}><span class="context-icon">🙈</span>{contextMenu.bookmark.hidden ? 'Show bookmark' : 'Hide bookmark'}</button>
+		<button class="context-item" onclick={handleRenameFromMenu}><span class="context-icon">✏️</span>{$uiText("ui.common.rename", "Rename")}</button>
+		<button class="context-item" onclick={handleChangeIcon}><span class="context-icon">🎨</span>{$uiText("ui.db1hub.change_icon" /* Change icon… */, "Change icon…")}</button>
+		<button class="context-item" onclick={handleToggleSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{hasLeadingSeparatorBeforeBarNode('bookmark', contextMenu.bookmark.id) ? $uiText("ui.copy.delete_separator" /* Delete separator */, "Delete separator") : $uiText("ui.copy.add_separator" /* Add separator */, "Add separator")}</button>
+		<button class="context-item" onclick={handleFontColor}><span class="context-icon">🖌️</span>{$uiText("ui.db1hub.font_color_2" /* Font color */, "Font color")}</button>
+		<button class="context-item" onclick={handleToggleHiddenFromMenu}><span class="context-icon">🙈</span>{contextMenu.bookmark.hidden ? $uiText("ui.copy.show_bookmark" /* Show bookmark */, "Show bookmark") : $uiText("ui.copy.hide_bookmark" /* Hide bookmark */, "Hide bookmark")}</button>
 		{#if groups.length > 0}
 			<div class="context-separator"></div>
 			<div class="context-item has-submenu" role="menuitem" tabindex="0" onmouseenter={handleAddToGroupMenu}>
 				<span class="context-icon">📂</span>
-				Add to group
+				{$uiText("ui.db1hub.add_to_group" /* Add to group */, "Add to group")}
 				<span class="submenu-arrow">▶</span>
 			</div>
 		{/if}
 		<div class="context-separator"></div>
-		<button class="context-item danger" onclick={handleRemoveFromMenu}><span class="context-icon">🗑️</span>Remove</button>
+		<button class="context-item danger" onclick={handleRemoveFromMenu}><span class="context-icon">🗑️</span>{$uiText("ui.common.remove", "Remove")}</button>
 	</div>
 {/if}
 
 {#if barContextMenu}
 	<div class="bar-context-menu context-menu" role="menu" tabindex="0" style="left: {barContextMenu.x}px; top: {barContextMenu.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
 		<div class="context-menu-header">
-			<span class="context-menu-title">Bookmarks</span>
-			<button class="context-menu-close" type="button" aria-label="Close menu" title="Close" onclick={closeAllMenus}>✕</button>
+			<span class="context-menu-title">{$uiText("ui.db1hub.bookmarks" /* Bookmarks */, "Bookmarks")}</span>
+			<button class="context-menu-close" type="button" aria-label={$uiText("ui.common.close_menu", "Close menu")} title={$uiText("gs.close" /* Close */, "Close")} onclick={closeAllMenus}>✕</button>
 		</div>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={openCreateGroupModal}><span class="context-icon">🗂️</span>Add Group</button>
-		<button class="context-item" onclick={handleBarAddSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>Add Separator</button>
-		<button class="context-item" onclick={pasteClipboardToBar} disabled={!bookmarkClipboard}><span class="context-icon">📋</span>Paste</button>
+		<button class="context-item" onclick={openCreateGroupModal}><span class="context-icon">🗂️</span>{$uiText("ui.common.add_group", "Add Group")}</button>
+		<button class="context-item" onclick={handleBarAddSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{$uiText("ui.common.add_separator", "Add Separator")}</button>
+		<button class="context-item" onclick={pasteClipboardToBar} disabled={!bookmarkClipboard}><span class="context-icon">📋</span>{$uiText("gs.menu.paste" /* Paste */, "Paste")}</button>
 		{#if hiddenBookmarkCount > 0}
 			<div class="context-separator"></div>
-			<button class="context-item" onclick={handleToggleShowHidden}><span class="context-icon">👁️</span>{showHidden ? 'Hide hidden' : `Show hidden (${hiddenBookmarkCount})`}</button>
+			<button class="context-item" onclick={handleToggleShowHidden}><span class="context-icon">👁️</span>{showHidden ? $uiText("ui.copy.hide_hidden" /* Hide hidden */, "Hide hidden") : $uiText("ui.copy.show_hidden" /* Show hidden ({value1}) */, "Show hidden ({value1})", { value1: (hiddenBookmarkCount) })}</button>
 		{/if}
 	</div>
 {/if}
@@ -2139,61 +2140,61 @@
 
 {#if iconPicker}
 	<div class="icon-picker" role="dialog" tabindex="0" style="left: {iconPicker.x}px; top: {iconPicker.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-		<div class="picker-title">Select Icon</div>
+		<div class="picker-title">{$uiText("ui.db1hub.select_icon" /* Select Icon */, "Select Icon")}</div>
 		<div class="icon-grid">
 			{#each BOOKMARK_ICONS as iconDef}
 				<button class="icon-option" title={iconDef.label} onclick={() => handleSelectIcon(iconDef.icon)}>{iconDef.emoji}</button>
 			{/each}
 		</div>
-		<button class="picker-clear" onclick={() => handleSelectIcon(undefined)}>Reset to default</button>
+		<button class="picker-clear" onclick={() => handleSelectIcon(undefined)}>{$uiText("ui.common.reset_to_default", "Reset to default")}</button>
 	</div>
 {/if}
 
 {#if colorPicker}
 	<div class="color-picker" role="dialog" tabindex="0" style="left: {colorPicker.x}px; top: {colorPicker.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-		<div class="picker-title">Font Color</div>
+		<div class="picker-title">{$uiText("ui.db1hub.font_color" /* Font Color */, "Font Color")}</div>
 		<div class="color-grid">
 			{#each PRESET_COLORS as color}
-				<button class="color-option" style="background-color: {color};" class:selected={colorPicker.color === color} onclick={() => handleSelectColor(color)} aria-label="Select color {color}"></button>
+				<button class="color-option" style="background-color: {color};" class:selected={colorPicker.color === color} onclick={() => handleSelectColor(color)} aria-label={$uiText("ui.copy.select_color" /* Select color {value1} */, "Select color {value1}", { value1: (color) })}></button>
 			{/each}
 		</div>
 		<div class="color-custom">
 			<input type="color" value={colorPicker.color || '#ffffff'} onchange={(e) => handleSelectColor((e.currentTarget as HTMLInputElement).value)} />
-			<span>Custom</span>
+			<span>{$uiText("preview.toolbar.rules.scaleCustom", "Custom")}</span>
 		</div>
-		<button class="picker-clear" onclick={() => handleSelectColor(undefined)}>Reset to default</button>
+		<button class="picker-clear" onclick={() => handleSelectColor(undefined)}>{$uiText("ui.common.reset_to_default", "Reset to default")}</button>
 	</div>
 {/if}
 
 {#if groupContextMenu}
 	<div class="group-context-menu context-menu" role="menu" tabindex="0" style="left: {groupContextMenu.x}px; top: {groupContextMenu.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
 		<div class="context-menu-header">
-			<span class="context-menu-title">Group</span>
-			<button class="context-menu-close" type="button" aria-label="Close menu" title="Close" onclick={closeAllMenus}>✕</button>
+			<span class="context-menu-title">{$uiText("sortGroup.group", "Group")}</span>
+			<button class="context-menu-close" type="button" aria-label={$uiText("ui.common.close_menu", "Close menu")} title={$uiText("gs.close" /* Close */, "Close")} onclick={closeAllMenus}>✕</button>
 		</div>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleRenameGroup}><span class="context-icon">✏️</span>Edit group</button>
-		<button class="context-item" onclick={handleDuplicateGroup}><span class="context-icon">📋</span>Duplicate</button>
+		<button class="context-item" onclick={handleRenameGroup}><span class="context-icon">✏️</span>{$uiText("ui.db1hub.edit_group" /* Edit group */, "Edit group")}</button>
+		<button class="context-item" onclick={handleDuplicateGroup}><span class="context-icon">📋</span>{$uiText("ui.common.duplicate", "Duplicate")}</button>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleToggleGroupSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{hasLeadingSeparatorBeforeBarNode('group', groupContextMenu.group.id) ? 'Delete separator' : 'Add separator'}</button>
+		<button class="context-item" onclick={handleToggleGroupSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{hasLeadingSeparatorBeforeBarNode('group', groupContextMenu.group.id) ? $uiText("ui.copy.delete_separator" /* Delete separator */, "Delete separator") : $uiText("ui.copy.add_separator" /* Add separator */, "Add separator")}</button>
 		<div class="context-separator"></div>
-		<button class="context-item danger" onclick={handleDeleteGroupConfirm}><span class="context-icon">🗑️</span>Delete group</button>
+		<button class="context-item danger" onclick={handleDeleteGroupConfirm}><span class="context-icon">🗑️</span>{$uiText("ui.db1hub.delete_group_2" /* Delete group */, "Delete group")}</button>
 	</div>
 {/if}
 
 {#if folderContextMenu}
 	<div class="folder-context-menu context-menu" role="menu" tabindex="0" style="left: {folderContextMenu.x}px; top: {folderContextMenu.y}px;" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
 		<div class="context-menu-header">
-			<span class="context-menu-title">Group item</span>
-			<button class="context-menu-close" type="button" aria-label="Close menu" title="Close" onclick={closeAllMenus}>✕</button>
+			<span class="context-menu-title">{$uiText("ui.db1hub.group_item" /* Group item */, "Group item")}</span>
+			<button class="context-menu-close" type="button" aria-label={$uiText("ui.common.close_menu", "Close menu")} title={$uiText("gs.close" /* Close */, "Close")} onclick={closeAllMenus}>✕</button>
 		</div>
 		<div class="context-separator"></div>
-		<button class="context-item" onclick={handleFolderAddSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>Add Separator</button>
+		<button class="context-item" onclick={handleFolderAddSeparator}><span class="context-icon separator-menu-icon" aria-hidden="true"></span>{$uiText("ui.common.add_separator", "Add Separator")}</button>
 		{#if folderContextMenu.item}
-			<button class="context-item" onclick={() => handleCopyFolderItem(true)}><span class="context-icon">✂️</span>Cut</button>
-			<button class="context-item" onclick={() => handleCopyFolderItem(false)}><span class="context-icon">📄</span>Copy</button>
+			<button class="context-item" onclick={() => handleCopyFolderItem(true)}><span class="context-icon">✂️</span>{$uiText("gs.menu.cut" /* Cut */, "Cut")}</button>
+			<button class="context-item" onclick={() => handleCopyFolderItem(false)}><span class="context-icon">📄</span>{$uiText("gs.menu.copy" /* Copy */, "Copy")}</button>
 		{/if}
-		<button class="context-item" onclick={pasteClipboardToFolder} disabled={!bookmarkClipboard}><span class="context-icon">📋</span>Paste</button>
+		<button class="context-item" onclick={pasteClipboardToFolder} disabled={!bookmarkClipboard}><span class="context-icon">📋</span>{$uiText("gs.menu.paste" /* Paste */, "Paste")}</button>
 	</div>
 {/if}
 
@@ -2203,8 +2204,8 @@
 		<div class="modal-box group-modal" use:disableInputAssist role="dialog" tabindex="-1" style={`transform: translate(${groupModalOffsetX}px, ${groupModalOffsetY}px);`} onclick={stopEvent}>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="group-modal-header" bind:this={groupModalHeaderEl} onpointerdown={handleGroupModalHeaderPointerDown}>
-				<h3>{editingGroup ? 'Edit Group' : 'Create Group'}</h3>
-				<button class="group-modal-close" type="button" aria-label="Close" title="Close" onpointerdown={stopPointerEvent} onclick={closeCreateGroupModal}>
+				<h3>{editingGroup ? $uiText("ui.copy.edit_group" /* Edit Group */, "Edit Group") : $uiText("ui.copy.create_group" /* Create Group */, "Create Group")}</h3>
+				<button class="group-modal-close" type="button" aria-label={$uiText("gs.close" /* Close */, "Close")} title={$uiText("gs.close" /* Close */, "Close")} onpointerdown={stopPointerEvent} onclick={closeCreateGroupModal}>
 					<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
 						<path d="M18 6 6 18" />
 						<path d="m6 6 12 12" />
@@ -2212,33 +2213,33 @@
 				</button>
 			</div>
 			<div class="group-name-row">
-				<label class="group-inline-label" for="group-name-input">Name</label>
+				<label class="group-inline-label" for="group-name-input">{$uiText("sortGroup.name", "Name")}</label>
 				<input id="group-name-input" type="text" class="modal-input" bind:value={newGroupName} onkeydown={(e) => {
 					if (e.key === 'Enter') handleCreateGroup();
 					if (e.key === 'Escape') closeCreateGroupModal();
-				}} placeholder="Group name" />
+				}} placeholder={$uiText("ui.db1hub.group_name" /* Group name */, "Group name")} />
 			</div>
 			<div class="group-preview group-preview-top">
-				<span>Preview</span>
+				<span>{$uiText("gs.preview.title" /* Preview */, "Preview")}</span>
 				<div class="group-preview-chips">
 					<div class="group-preview-state">
-						<span class="preview-stage-label">Normal</span>
+						<span class="preview-stage-label">{$uiText("ui.db1hub.normal" /* Normal */, "Normal")}</span>
 						<span class="preview-chip" style={getGroupStyle({ color: newGroupColor, opacity: newGroupOpacity, hoverColor: getModalHoverColor(), hoverOpacity: newGroupHoverOpacity, hoverLinked: newGroupHoverLinked })}>
-							{newGroupName || 'Group'}
+							{newGroupName || $uiText("ui.copy.group" /* Group */, "Group")}
 						</span>
 					</div>
 					<div class="group-preview-state">
-						<span class="preview-stage-label">Hover</span>
+						<span class="preview-stage-label">{$uiText("ui.db1hub.hover" /* Hover */, "Hover")}</span>
 						<span class="preview-chip preview-chip-hover" style={getGroupStyle({ color: newGroupColor, opacity: newGroupOpacity, hoverColor: getModalHoverColor(), hoverOpacity: newGroupHoverOpacity, hoverLinked: newGroupHoverLinked })}>
-							{newGroupName || 'Group'}
+							{newGroupName || $uiText("ui.copy.group" /* Group */, "Group")}
 						</span>
 					</div>
 				</div>
 			</div>
-			<div class="group-style-table" role="group" aria-label="Group color and opacity settings">
-				<div class="group-style-head">Color</div>
-				<div class="group-style-head">Opacity</div>
-				<button type="button" class="group-color-swatch" bind:this={groupColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(newGroupColor)}; --swatch-op:${(newGroupOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('base')} title="Select base group color" aria-label={`Select base group color ${newGroupColor}`}></button>
+			<div class="group-style-table" role="group" aria-label={$uiText("ui.db1hub.group_color_and_opacity_settings" /* Group color and opacity settings */, "Group color and opacity settings")}>
+				<div class="group-style-head">{$uiText("ui.common.color", "Color")}</div>
+				<div class="group-style-head">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
+				<button type="button" class="group-color-swatch" bind:this={groupColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(newGroupColor)}; --swatch-op:${(newGroupOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('base')} title={$uiText("ui.db1hub.select_base_group_color" /* Select base group color */, "Select base group color")} aria-label={$uiText("ui.copy.select_base_group_color" /* Select base group color {value1} */, "Select base group color {value1}", { value1: (newGroupColor) })}></button>
 				<div class="group-style-slider-cell">
 					<input id="group-opacity-range" type="range" class="group-modal-slider" style={`--pct:${getGroupOpacitySliderPct(newGroupOpacity)}%`} min="20" max="100" step="1" value={newGroupOpacity} oninput={(e) => setGroupOpacityFromSlider(e, 'base')} />
 					<span class="group-style-value">{newGroupOpacity}%</span>
@@ -2257,13 +2258,13 @@
 								<path d="M3 3l18 18" />
 							</svg>
 						{/if}
-						<span>Connect hover color</span>
-						<span class="group-link-state">{newGroupHoverLinked ? 'On' : 'Off'}</span>
+						<span>{$uiText("ui.db1hub.connect_hover_color" /* Connect hover color */, "Connect hover color")}</span>
+						<span class="group-link-state">{newGroupHoverLinked ? $uiText("ui.copy.on" /* On */, "On") : $uiText("ui.settings.field.crashReportLevel.option.off" /* Off */, "Off")}</span>
 					</button>
 				</div>
-				<div class="group-style-head">Hover</div>
-				<div class="group-style-head">Opacity</div>
-				<button type="button" class="group-color-swatch" class:linked-swatch={newGroupHoverLinked} bind:this={groupHoverColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(getModalHoverColor())}; --swatch-op:${(newGroupHoverOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('hover')} title={newGroupHoverLinked ? 'Click to unlink and change hover color' : 'Select hover color'} aria-label={newGroupHoverLinked ? 'Click to unlink and change hover color' : `Select hover color ${newGroupHoverColor}`}>
+				<div class="group-style-head">{$uiText("ui.db1hub.hover" /* Hover */, "Hover")}</div>
+				<div class="group-style-head">{$uiText("preview.toolbar.line.opacityTitle", "Opacity")}</div>
+				<button type="button" class="group-color-swatch" class:linked-swatch={newGroupHoverLinked} bind:this={groupHoverColorButtonEl} style={`--swatch-rgb:${hexToRgbTriplet(getModalHoverColor())}; --swatch-op:${(newGroupHoverOpacity / 100).toFixed(2)};`} onclick={() => openGroupColorPalette('hover')} title={newGroupHoverLinked ? $uiText("ui.copy.click_to_unlink_and_change_hover_color" /* Click to unlink and change hover color */, "Click to unlink and change hover color") : $uiText("ui.copy.select_hover_color_2" /* Select hover color */, "Select hover color")} aria-label={newGroupHoverLinked ? $uiText("ui.copy.click_to_unlink_and_change_hover_color" /* Click to unlink and change hover color */, "Click to unlink and change hover color") : $uiText("ui.copy.select_hover_color" /* Select hover color {value1} */, "Select hover color {value1}", { value1: (newGroupHoverColor) })}>
 					{#if newGroupHoverLinked}
 						<span class="group-color-swatch-badge">🔗</span>
 					{/if}
@@ -2274,13 +2275,13 @@
 				</div>
 			</div>
 			<div class="modal-actions">
-				<button class="modal-btn" onclick={closeCreateGroupModal}>Cancel</button>
-				<button class="modal-btn primary" onclick={handleCreateGroup} disabled={!newGroupName.trim()}>{editingGroup ? 'Save' : 'Create'}</button>
+				<button class="modal-btn" onclick={closeCreateGroupModal}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="modal-btn primary" onclick={handleCreateGroup} disabled={!newGroupName.trim()}>{editingGroup ? $uiText("common.save" /* Save */, "Save") : $uiText("ui.common.create" /* Create */, "Create")}</button>
 			</div>
 		</div>
 	</div>
 	<ColorMiniPalette
-		title={groupColorPaletteTarget === 'hover' ? 'Hover color' : 'Group color'}
+		title={groupColorPaletteTarget === 'hover' ? $uiText("ui.copy.hover_color" /* Hover color */, "Hover color") : $uiText("ui.copy.group_color" /* Group color */, "Group color")}
 		storageKey={GROUP_COLOR_PICKER_MY_COLORS_STORAGE_KEY}
 		currentColor={groupColorPaletteTarget === 'hover' ? getModalHoverColor() : newGroupColor}
 		onchange={applyGroupPaletteColor}
@@ -2294,14 +2295,14 @@
 {#if confirmDeleteGroup}
 	<div use:portal class="modal-overlay" role="button" tabindex="0" onclick={cancelGroupDeletion} onkeydown={(e) => e.key === 'Escape' && cancelGroupDeletion()}>
 		<div class="modal-box" role="dialog" tabindex="0" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
-			<h3>Delete Group</h3>
+			<h3>{$uiText("ui.db1hub.delete_group" /* Delete Group */, "Delete Group")}</h3>
 			<p class="confirm-text">
-				Delete <strong>"{confirmDeleteGroup.name}"</strong>?<br />
-				<small>The {confirmDeleteGroup.items.length} items inside won't be deleted.</small>
+				{$uiText("common.delete", "Delete")} <strong>"{confirmDeleteGroup.name}"</strong>?<br />
+				<small>{$uiText("ui.copy.the_items_inside_won_t_be_deleted" /* The {value1} items inside won't be deleted. */, "The {value1} items inside won't be deleted.", { value1: (confirmDeleteGroup.items.length) })}</small>
 			</p>
 			<div class="modal-actions">
-				<button class="modal-btn" onclick={cancelGroupDeletion}>Cancel</button>
-				<button class="modal-btn danger" onclick={confirmGroupDeletion}>Delete</button>
+				<button class="modal-btn" onclick={cancelGroupDeletion}>{$uiText("recent.cancel", "Cancel")}</button>
+				<button class="modal-btn danger" onclick={confirmGroupDeletion}>{$uiText("common.delete", "Delete")}</button>
 			</div>
 		</div>
 	</div>

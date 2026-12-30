@@ -11,6 +11,7 @@ CRITICAL: Handles chevron logic, legacy only, not used in P2/P3
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import { onMount, onDestroy } from 'svelte';
 
@@ -196,12 +197,12 @@ CRITICAL: Handles chevron logic, legacy only, not used in P2/P3
 		data-node-path={node.item.path}
 		aria-expanded={node?.expanded}
 		aria-busy={spinning}
-		aria-label={node.expanded ? 'Collapse' : 'Expand'}
+		aria-label={node.expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 		onclick={onClick}
 		ondblclick={onDblClick}
 		onkeydown={onKeydown}
 		{disabled}
-		title={node?.expanded ? 'Collapse' : 'Expand'}
+		title={node?.expanded ? $uiText("ui.copy.collapse" /* Collapse */, "Collapse") : $uiText("ui.copy.expand" /* Expand */, "Expand")}
 	>
 		<!-- ✅ PHASE 1: Always show chevron, never show spinner (optimistic UI) -->
 		<!-- 🚨 IF YOU SEE A SPINNING ANIMATION, YOUR BROWSER CACHED THE OLD CODE! -->

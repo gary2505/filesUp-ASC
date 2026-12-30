@@ -1,0 +1,460 @@
+For a new file comparison application, I would study three established competitors: Beyond Compare, WinMerge, and Meld.
+
+They represent three different approaches: professional functionality, practical everyday comparison, and visual simplicity.
+
+The opportunity is to create an application that combines their strongest features without inheriting their complicated menus, outdated interface patterns, or unnecessary settings.
+1. Three popular file comparison applications
+
+
+1. Beyond Compare
+scootersoftware.com
+Best for professional users.
+Windows, macOS, Linux. Paid.
+
+Why it is popular
+- Powerful file and folder comparison.
+- Reliable comparison and merge functionality.
+- Customizable rules for ignoring insignificant differences.
+- Supports multiple file formats, archives and folder synchronization.
+What users may dislike
+- Dense, traditional desktop interface.
+- Too many menus, settings and toolbar buttons.
+- Learning curve for advanced functionality.
+- Some advanced features require the Pro edition.
+Its biggest advantage is functionality rather than interface design. 
+
+iTechGuides+1
+
+2. WinMerge
+
+winmerge.org
+
+Best free Windows application.
+
+Free and open source.
+
+
+Why it is popular
+- Completely free.
+- Easy to identify differences between files.
+- Windows Explorer integration.
+- Supports folder comparison, moved lines, syntax highlighting and merging.
+- Mature and actively maintained.
+What users may dislike
+- Traditional Windows interface.
+- Visually crowded toolbar.
+- Strong background colors can make reading tiring.
+- Advanced settings are not always intuitive.
+- Windows-only application.
+WinMerge demonstrates that users value practical functionality, reliability and quick access more than decorative design. 
+
+WinMerge+2
+
+
+3. Meld
+
+meldmerge.org
+
+Best for simple visual comparison.
+
+Free and open source.
+
+
+Why it is popular
+- Relatively clean interface.
+- Visual connections between changed blocks.
+- Easy copying of changes between files.
+- Two-way and three-way comparison.
+- Version-control integration.
+What users may dislike
+- Less extensive functionality than Beyond Compare.
+- Limited non-text comparison capabilities.
+- Less consistent experience across operating systems.
+- Fewer advanced comparison workflows.
+Meld is particularly interesting as a reference for designing an intuitive comparison interface. 
+
+iTechGuides+1
+
+These are three representative established competitors, not a verified ranking by active user count.
+2. What we should take from each application
+Feature	Beyond Compare	WinMerge	Meld
+File comparison	Excellent	Excellent	Very good
+Folder comparison	Excellent	Excellent	Good
+Visual simplicity	Moderate	Moderate	Good
+Advanced filters	Excellent	Very good	Good
+Merge functionality	Excellent	Very good	Very good
+Multiple file formats	Excellent	Very good	Limited
+Modern UI potential	Moderate	Low	Good
+
+These interface assessments are qualitative design judgments.
+
+For our new application, I would combine:
+- Beyond Compare: comparison engine and functionality.
+- WinMerge: speed, accessibility and file explorer integration.
+- Meld: visual simplicity and connections between changed blocks.
+3. What users really want
+Public discussions on Reddit reveal several important priorities: reliable results, fast comparison, easy merging, clear visualization and confidence that no differences were missed. Users also mention limited color schemes, slow startup, large-file performance and inconvenient folder visualization. 
+
+Reddit+4
+
+User frustration	Our solution
+Too many toolbar buttons	Minimal, context-sensitive toolbar
+Difficult to start comparison	Drag and drop two files
+Too much identical text	Show changes only
+Difficult to understand changes	Line-level and word-level highlighting
+Too many insignificant differences	Smart comparison filters
+Confusing merge direction	Explicit copy direction and destination
+Slow comparison	Background processing in Rust
+Application freezes	Cancellable operations
+Fear of losing original content	Read-only by default, undo and explicit save
+Difficult to navigate large files	Difference minimap
+Difficult to compare moved code	Moved-block detection
+Too many configuration options	Sensible defaults and progressive disclosure
+
+4. New application — modern UI concept
+For FilesUp, I would create a comparison workspace rather than another traditional desktop utility.
+
+The main principle: the files are the interface, not the toolbar.
+Main comparison window
+Compare files
+
+
+
+
+Side by sideUnified
+
+
+1 / 3
+[ ] Changes only
+
+3 differences
+
+Original.ts
+
+D:/project/old/
+Modified.ts
+
+D:/project/new/
+
+
+1
+
+function createFolder() {
+
+
+
+1
+
+function createFolder() {
+
+
+
+2
+
+  const name = 'Folder';
+
+
+
+2
+
+  const name = 'New folder';
+
+
+
+3
+
+  const path = root;
+
+
+
+3
+
+  const path = root;
+
+
+
+4
+
+  const timeout = 300;
+
+
+
+4
+
+  const timeout = 500;
+
+
+
+5
+ 
+
+
+
+5
+
+  validate(name);
+
+
+
+6
+
+  return create(name);
+
+
+
+6
+
+  return create(name);
+
+
+
+7
+
+}
+
+
+
+7
+
+}
+
+
+
+
+UTF-8 · TypeScript
+ Reset
+
+Interactive UI concept — try switching views, hiding unchanged lines or clicking the merge arrows. This is a demonstration, not a real file comparison engine.Minimal toolbar
+
+
+
+
+
+
+
+
+
+Only frequently used actions should be permanently visible. Advanced options belong in the More options menu.
+Comparison colors
+Avoid bright, saturated backgrounds across entire editor panes.
+
+Added
+New content
+
+
+Removed
+Deleted content
+
+
+Modified
+Changed content
+
+
+Moved
+Relocated content
+
+
+Unchanged
+Identical content
+
+
+Use soft background colors for lines and stronger highlighting for the exact characters that changed. Do not rely on color alone.
+5. Features that could make our application better
+Feature	Implementation idea
+Quick Compare	Select two files in File Explorer → Compare Files
+Compare with…	Select one file and then select another
+Compare clipboard	Compare a file with clipboard content
+Live comparison	Recompare when either file changes
+Changes only	Collapse identical sections
+Smart context	Show 3–5 unchanged lines around each difference
+Difference minimap	Click any difference to navigate directly
+Inline merge	Copy individual changes in either direction
+Undo All	Revert unsaved merge operations
+Moved blocks	Recognize relocated functions and paragraphs
+Smart alignment	Match corresponding lines despite insertions
+Compare history	Reopen recent comparisons
+Compare sessions	Save file paths and comparison settings
+Search	Search both files or only changed content
+AI summary	Explain what changed in plain English, optionally
+
+Smart comparison filters
+Instead of a large settings dialog, use one filter icon.
+Comparison filters
+
+Reset
+
+[ ] Ignore whitespace
+[ ] Ignore empty lines
+[ ] Ignore case
+[ ] Ignore line endings
+[ ] Ignore comments
+[ ] Ignore formatting
+
+0 active filters
+Exact comparison
+
+The application should distinguish identical files from files that match under selected filters. Ignored differences must never be silently reported as exact equality.
+6. Folder comparison UI
+Traditional applications often make folder comparison unnecessarily complicated. We can use a simple file tree with a status column and filters.
+Compare folders
+
+
+Left folderD:/project/old
+
+
+Right folderD:/project/new
+
+
+
+All 7Modified 3Left only 1Right only 1Identical 2
+File	Status	Details
+src/app.ts	Modified	12 changes
+src/search.ts	Modified	3 changes
+src/utils.ts	Identical	—
+src/compare.ts	Right only	New file
+src/legacy.ts	Left only	—
+package.json	Identical	—
+README.md	Modified	2 changes
+
+7 files · 5 differences · 2 identical
+Double-clicking a modified file should immediately open its side-by-side comparison.
+7. Recommended technical architecture
+Since FilesUp already uses Tauri 2, Svelte 5, Rust and CodeMirror, I would reuse that architecture rather than introduce another editor or framework.
+Svelte 5
+Toolbar · Sessions · Filters · Navigation
+
+CodeMirror 6
+Left editor
+
+CodeMirror 6
+Right editor
+
+
+
+Tauri 2
+Commands · Events · Cancellation
+
+Rust comparison engine
+File reading
+
+
+Diff algorithms
+
+
+Folder scanning
+
+
+Content hashing
+
+
+Encoding detection
+
+
+Cancellation
+
+
+
+
+
+Component	Recommended approach
+Text editor	CodeMirror 6
+Merge UI	'@codemirror/merge as a starting point
+Rust diff library	Evaluate similar crate
+Code comparison	Histogram or Patience-style alignment
+Character comparison	Word-level and character-level diff
+Folder scanning	ignore or walkdir crate
+File hashing	BLAKE3
+Background operations	Bounded workers with cancellation
+Large files	Virtualized rendering and explicit resource limits
+File monitoring	notify crate
+Translations	Existing i18n system
+Save and undo	Reuse existing FilesUp save flow
+
+Rust should be responsible for heavy processing. Svelte should manage the interface, and CodeMirror should handle editor rendering and editing.
+
+If Rust calculates the diff, avoid having CodeMirror independently recalculate the same differences.
+8. Development roadmap
+Phase 1
+Essential file comparison
+
+First release[ ] Compare two files
+[ ] Drag and drop
+[ ] Side-by-side and unified views
+[ ] Line and word highlighting
+[ ] Previous / next difference
+[ ] Synchronized scrolling
+[ ] Changes only
+[ ] Comparison filters
+[ ] Read-only comparison by default
+[ ] Merge, undo and save
+[ ] Light and dark themes
+
+Phase 2
+Professional functionality
+
+[ ] Folder comparison
+[ ] Include / exclude filters
+[ ] Moved-block detection
+[ ] Live comparison
+[ ] Compare clipboard
+[ ] Saved comparison sessions
+[ ] Large-file optimization
+[ ] Windows Explorer integration
+
+Phase 3
+Advanced functionality
+
+[ ] Three-way merge
+[ ] Git integration
+[ ] JSON and XML structural comparison
+[ ] Image comparison
+[ ] CSV and table comparison
+[ ] Optional AI change summary
+[ ] Folder synchronization
+
+9. UI design rules
+Property	Recommendation
+Style	Modern, flat, minimal
+Toolbar height	36–40 px
+Icon size	16–18 px
+UI font	Segoe UI or Inter
+Editor font	Existing FilesUp monospace font
+Editor font size	13–14 px
+Borders	Thin, neutral
+Corner radius	4–6 px
+Shadows	Minimal
+Animations	100–150 ms for small transitions
+Themes	Light, dark, system
+Menus	Context-sensitive
+Settings	Hidden until needed
+Default mode	Side-by-side, read-only
+
+10. How to differentiate our application
+I would focus on five competitive advantages:
+Instant comparison
+Open two files without a configuration dialog.
+
+
+Content-first interface
+Dedicate almost all available space to the files.
+
+
+Intelligent difference detection
+Recognize moved code, formatting changes and meaningful differences.
+
+
+Safe merging
+No accidental overwrites. Explicit saves, undo and external modification detection.
+
+
+Lightweight and private
+Local processing, low resource consumption and no required cloud connection.
+
+
+
+My recommendation for FilesUp: start with two-file text comparison and make that experience exceptionally good before implementing dozens of additional formats.
+
+The goal is not to create another Beyond Compare with a different color scheme. It is to create an application where a new user immediately understands how to compare, navigate and merge files without reading documentation.
+
+The proposed architecture assumes reuse of your existing FilesUp components. I have not inspected the current source code or benchmarked the competing comparison engines, so library selection and performance advantages still need technical validation.
+ Build interactive comparison UI prototype

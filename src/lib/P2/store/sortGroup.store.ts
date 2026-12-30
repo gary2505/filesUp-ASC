@@ -1,8 +1,6 @@
-import { writable } from 'svelte/store';
 import type { Writable } from 'svelte/store';
 import { createDebugLogger } from '$lib/system/logging/unified-logger';
-import { sessionActions } from '$lib/system/operations/session-restore';
-import { getSetting, setSetting } from '$lib/features/settings/settings';
+import { createTabPreferenceStore } from '$lib/folderTree/tab-preferences.store';
 
 const log = createDebugLogger('SortGroupStore');
 const SCOPE = 'store' as const;
@@ -77,16 +75,26 @@ const VALID_SORT_KEYS: SortKey[] = [
 ];
 const VALID_DIRECTIONS: Direction[] = ['asc', 'desc'];
 
-/**
- * 🔥 Per-panel sort/group store factory (2026-11-18)
- *
- * Each panel (P2, P3) creates its OWN instance with its OWN persistence key,
- * so sorting the same folder in P2 by Name and in P3 by Date works
- * independently. Previously P3 re-exported P2's single store — one panel's
- * sort change visibly re-sorted the other.
- */
-export function createSortGroupStore(storageKey: string): SortGroupStoreApi {
-	function validateSortGroupState(parsed: any): SortGroupState {
+export function applySortGroupSelection(
+	store: Writable<SortGroupState>,
+	selection: { sortKey: string; direction: Direction; groupKey: string; mode: string }
+) {
+	store.update((state) => {
+		const sortKey = VALID_SORT_KEYS.find((key) => key === selection.sortKey) ?? state.sortKey;
+		const groupKey = VALID_SORT_KEYS.find((key) => key === selection.groupKey) ?? state.groupKey;
+		const mode = VALID_MODES.find((value) => value === selection.mode) ?? state.mode;
+		const direction = selection.direction;
+		if (state.sortKey === sortKey && state.direction === direction && state.groupKey === groupKey && state.mode === mode) return state;
+		return { ...state, sortKey, direction, groupKey, mode };
+	});
+}
+
+export function createSortGroupStore(
+	storageKey: 'p2SortGroupState' | 'p3SortGroupState'
+): SortGroupStoreApi {
+	function validateSortGroupState(raw: unknown): SortGroupState {
+		if (!raw || typeof raw !== 'object') return HARD_DEFAULTS;
+		const parsed = raw as SortGroupState;
 		try {
 			const validatedState: SortGroupState = {
 				mode: VALID_MODES.includes(parsed.mode) ? parsed.mode : HARD_DEFAULTS.mode,
@@ -143,143 +151,30 @@ export function createSortGroupStore(storageKey: string): SortGroupStoreApi {
 		}
 	}
 
-	async function saveSortGroupState(state: SortGroupState): Promise<void> {
-		try {
-			log.debug(SCOPE, 'saveSortGroupState', 'Attempting to save state', { state });
+	const store = createTabPreferenceStore(storageKey, HARD_DEFAULTS, validateSortGroupState);
 
-			// Validate state before saving
-			if (
-				!VALID_MODES.includes(state.mode) ||
-				!VALID_SORT_KEYS.includes(state.sortKey) ||
-				!VALID_SORT_KEYS.includes(state.groupKey) ||
-				!VALID_DIRECTIONS.includes(state.direction)
-			) {
-				log.warn(SCOPE, 'saveSortGroupState', 'Invalid state, not saving', { state });
-				return;
-			}
-
-			await setSetting(storageKey, state);
-			log.debug(SCOPE, 'saveSortGroupState', 'Successfully saved state', { state });
-		} catch (error) {
-			log.warn(SCOPE, 'saveSortGroupState', 'Failed to save state (non-critical)', { error });
-			// App continues to work, just loses persistence
-		}
+	function setPreference<K extends 'sortKey' | 'groupKey' | 'direction' | 'mode'>(
+		key: K,
+		value: SortGroupState[K]
+	) {
+		store.update((state) => state[key] === value ? state : { ...state, [key]: value });
 	}
 
-	log.debug(SCOPE, 'init', `Initializing store (key=${storageKey})...`);
-	const store = writable<SortGroupState>({ ...HARD_DEFAULTS });
-
-	let persistEnabled = false;
-
-	// 🔍 SEARCH: p2 sort/group hydration
-	// CRITICAL for next agent: retain persistEnabled guard to avoid startup overwrite
-	void (async () => {
-		try {
-			const loaded = await getSetting<SortGroupState>(storageKey, { ...HARD_DEFAULTS });
-			store.set(validateSortGroupState(loaded));
-		} catch (error) {
-			log.warn(SCOPE, 'init', 'Failed to hydrate sort/group state from settings.ts', { error });
-			store.set({ ...HARD_DEFAULTS });
-		} finally {
-			persistEnabled = true;
+	return {
+		store,
+		setSortKey(key) {
+			if (VALID_SORT_KEYS.includes(key)) setPreference('sortKey', key);
+		},
+		setGroupKey(key) {
+			if (VALID_SORT_KEYS.includes(key)) setPreference('groupKey', key);
+		},
+		setDirection(direction) {
+			if (VALID_DIRECTIONS.includes(direction)) setPreference('direction', direction);
+		},
+		setMode(mode) {
+			if (VALID_MODES.includes(mode)) setPreference('mode', mode);
 		}
-	})();
-
-	// ——— Auto-save on changes ———
-	store.subscribe((state) => {
-		if (!persistEnabled) return;
-		log.debug(SCOPE, 'subscribe', 'Store state changed', { state });
-		// 🔍 SEARCH: p2 sort/group persist
-		// CRITICAL for next agent: all writes must remain via setSetting only
-		void saveSortGroupState(state);
-	});
-
-	// ——— Bulletproof setter functions ———
-	function setSortKey(key: SortKey) {
-		try {
-			console.debug('setSortKey() called with:', key);
-			if (!VALID_SORT_KEYS.includes(key)) {
-				console.warn('Invalid sort key:', key);
-				return;
-			}
-
-			store.update((state) => {
-				if (state.sortKey !== key) {
-					// Save session when sort key actually changes
-					sessionActions.saveSession().catch(err => console.error('[SortGroupStore] Failed to save session:', err));
-				}
-				return { ...state, sortKey: key };
-			});
-			console.debug('Sort key changed to:', key);
-		} catch (error) {
-			console.error('Failed to set sort key:', error);
-		}
-	}
-
-	function setGroupKey(key: GroupKey) {
-		try {
-			console.debug('setGroupKey() called with:', key);
-			if (!VALID_SORT_KEYS.includes(key)) {
-				console.warn('Invalid group key:', key);
-				return;
-			}
-
-			store.update((state) => {
-				if (state.groupKey !== key) {
-					// Save session when group key actually changes
-					sessionActions.saveSession().catch(err => console.error('[SortGroupStore] Failed to save session:', err));
-				}
-				return { ...state, groupKey: key };
-			});
-			console.debug('Group key changed to:', key);
-		} catch (error) {
-			console.error('Failed to set group key:', error);
-		}
-	}
-
-	function setDirection(direction: Direction) {
-		try {
-			console.debug('setDirection() called with:', direction);
-			if (!VALID_DIRECTIONS.includes(direction)) {
-				console.warn('Invalid direction:', direction);
-				return;
-			}
-
-			store.update((state) => {
-				if (state.direction !== direction) {
-					// Save session when direction actually changes
-					sessionActions.saveSession().catch(err => console.error('[SortGroupStore] Failed to save session:', err));
-				}
-				return { ...state, direction };
-			});
-			console.debug('Direction changed to:', direction);
-		} catch (error) {
-			console.error('Failed to set direction:', error);
-		}
-	}
-
-	function setMode(mode: 'sort' | 'group') {
-		try {
-			console.debug('setMode() called with:', mode);
-			if (!VALID_MODES.includes(mode)) {
-				console.warn('Invalid mode:', mode);
-				return;
-			}
-
-			store.update((state) => {
-				if (state.mode !== mode) {
-					// Save session when mode actually changes
-					sessionActions.saveSession().catch(err => console.error('[SortGroupStore] Failed to save session:', err));
-				}
-				return { ...state, mode };
-			});
-			console.debug('Mode changed to:', mode);
-		} catch (error) {
-			console.error('Failed to set mode:', error);
-		}
-	}
-
-	return { store, setSortKey, setGroupKey, setDirection, setMode };
+	};
 }
 
 // ——— P2 instance (persisted under 'p2SortGroupState') ———

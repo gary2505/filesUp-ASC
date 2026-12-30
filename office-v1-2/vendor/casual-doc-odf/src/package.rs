@@ -187,6 +187,7 @@ impl Default for OdfPackageLimits {
 /// Admitted, read-only OpenDocument Text package.
 #[derive(Debug)]
 pub struct OdtPackage<'a> {
+    generated: std::collections::BTreeMap<String, Vec<u8>>,
     package: BoundedPackage<'a>,
     version: OdfVersion,
     manifest_entries: Vec<ManifestEntry>,
@@ -194,6 +195,25 @@ pub struct OdtPackage<'a> {
 }
 
 impl<'a> OdtPackage<'a> {
+    pub(crate) fn raster_part(&mut self, limits: OdfImportLimits, encode: impl FnOnce() -> Option<Vec<u8>>) -> Option<String> {
+        self.drawing_part(limits, "png", encode)
+    }
+
+    pub(crate) fn drawing_part(&mut self, limits: OdfImportLimits, extension: &str, encode: impl FnOnce() -> Option<Vec<u8>>) -> Option<String> {
+        if self.generated.len() >= limits.max_retained_parts.min(16) { return None; }
+        let kind = if extension == "svg" { "gradient" } else { "raster" };
+        let name = format!("Pictures/odf-{kind}-{}.{extension}", self.generated.len());
+        if self.entries().iter().any(|entry| entry.part_name == name)
+            || self.manifest_entries.iter().any(|entry| normalized_part_path(&entry.full_path) == name) {
+            return None;
+        }
+        let bytes = encode()?;
+        if bytes.len() > limits.max_retained_part_bytes
+            || self.generated.values().map(Vec::len).sum::<usize>() + bytes.len() > limits.max_retained_total_bytes { return None; }
+        self.generated.insert(name.clone(), bytes);
+        Some(name)
+    }
+
     /// Admits an ODT package under explicit ODF and generic ZIP limits.
     pub fn open(bytes: &'a [u8], limits: OdfPackageLimits) -> Result<Self, OdfError> {
         Self::open_with_cancellation(bytes, limits, &CancellationToken::default())
@@ -259,6 +279,7 @@ impl<'a> OdtPackage<'a> {
             lower.starts_with("meta-inf/") && lower.ends_with("signatures.xml")
         });
         Ok(Self {
+            generated: Default::default(),
             package,
             version: manifest.version,
             manifest_entries: manifest.entries.into_values().collect(),
@@ -319,6 +340,7 @@ impl<'a> OdtPackage<'a> {
         limits: OdfImportLimits,
         cancellation: &CancellationToken,
     ) -> Result<OdtImport, OdfError> {
+        self.generated.clear();
         let content = self.read_part_with_cancellation(CONTENT_PART, cancellation)?;
         let styles = if self
             .package
@@ -330,12 +352,14 @@ impl<'a> OdtPackage<'a> {
         } else {
             None
         };
-        let mut imported = crate::content::import_content_xml_with_styles_and_cancellation(
+        let mut imported = crate::content::import_text_flow(
             &content,
             styles.as_deref(),
             self.version,
             limits,
             cancellation,
+            None,
+            Some(self),
         )?;
         if self
             .package
@@ -344,7 +368,7 @@ impl<'a> OdtPackage<'a> {
             .any(|entry| entry.part_name == META_PART)
         {
             let metadata = self.read_part_with_cancellation(META_PART, cancellation)?;
-            let (properties, findings) = crate::metadata::parse_metadata(&metadata, limits)?;
+            let (properties, findings) = crate::metadata::parse_package_metadata(&metadata, limits, &content)?;
             if !properties.is_empty() {
                 imported.document = imported
                     .document
@@ -366,10 +390,18 @@ impl<'a> OdtPackage<'a> {
                     .then(a.retention_outcome.cmp(&b.retention_outcome))
             });
         }
-        if let Some(mut geometry) = styles
-            .as_deref()
-            .and_then(crate::page_style::parse_page_layout)
-        {
+        let (geometry, unresolved_layout) = styles.as_deref()
+            .map(crate::page_style::parse_page_layout).unwrap_or_default();
+        if unresolved_layout {
+            imported.report.entries.push(crate::CompatibilityEntry {
+                feature: "odf.master-page.unresolved-layout".into(),
+                occurrences: 1,
+                model_outcome: crate::ModelOutcome::Degraded,
+                retention_outcome: crate::RetentionOutcome::NotRetained,
+            });
+            imported.report.entries.sort_by(|a, b| a.feature.cmp(&b.feature));
+        }
+        if let Some(mut geometry) = geometry {
             let mut seed = 0x4f44_544c_4159_4f55_u64;
             for byte in geometry
                 .size
@@ -398,6 +430,9 @@ impl<'a> OdtPackage<'a> {
             // Deterministic region order: default header, even header, then the
             // matching footers. Every node id is drawn from `ids` so header/footer
             // block content stays globally unique against the body.
+            let first_header = master.first_header.is_some();
+            let first_footer = master.first_footer.is_some();
+            let first_present = first_header || first_footer;
             let regions = [
                 (
                     master.default_header,
@@ -412,6 +447,12 @@ impl<'a> OdtPackage<'a> {
                     b"header-left".as_slice(),
                 ),
                 (
+                    master.first_header,
+                    HeaderFooterKind::First,
+                    true,
+                    b"header-first".as_slice(),
+                ),
+                (
                     master.default_footer,
                     HeaderFooterKind::Default,
                     false,
@@ -422,6 +463,12 @@ impl<'a> OdtPackage<'a> {
                     HeaderFooterKind::Even,
                     false,
                     b"footer-left".as_slice(),
+                ),
+                (
+                    master.first_footer,
+                    HeaderFooterKind::First,
+                    false,
+                    b"footer-first".as_slice(),
                 ),
             ];
             // Findings of the regions the body's pipeline imported, and whether
@@ -450,6 +497,7 @@ impl<'a> OdtPackage<'a> {
                 // a limit, a cancellation or active content still fails closed.
                 let lifted = match (styles.as_deref(), region.source) {
                     (Some(styles_bytes), Some(range)) => match lift_region(
+                        self,
                         styles_bytes,
                         range,
                         salt,
@@ -497,6 +545,15 @@ impl<'a> OdtPackage<'a> {
                     footer_refs.push(HeaderFooterRef { kind, reference });
                 }
             }
+            // The model selects first-page running content for both bands.
+            // ODF allows just one band to differ; reuse the other default.
+            if first_present {
+                for (refs, explicit) in [(&mut header_refs, first_header), (&mut footer_refs, first_footer)] {
+                    if !explicit && let Some(default) = refs.iter().find(|r| r.kind == HeaderFooterKind::Default) {
+                        refs.push(HeaderFooterRef { reference: default.reference, kind: HeaderFooterKind::First });
+                    }
+                }
+            }
             // Clamp page geometry to the normalized model domain (matching the
             // DOCX importer) so the section is always valid regardless of
             // header/footer presence; report when a value is actually clamped.
@@ -536,7 +593,7 @@ impl<'a> OdtPackage<'a> {
                     headers: header_refs,
                     footers: footer_refs,
                     section_type: None,
-                    title_page: None,
+                    title_page: first_present.then_some(true),
                     vertical_alignment: None,
                     page_numbering: PageNumbering::default(),
                     doc_grid: DocGrid::default(),
@@ -556,6 +613,36 @@ impl<'a> OdtPackage<'a> {
                 });
             }
 
+            let mut section_findings = Vec::new();
+            if !imported.section_events.is_empty() {
+                let styles = styles.as_deref().unwrap_or_default();
+                let section_styles =
+                    crate::section_timeline::section_styles(&[styles, &content], limits)?;
+                let initial = crate::page_style::initial_master(styles);
+                let mut masters = std::collections::BTreeMap::new();
+                for event in &imported.section_events {
+                    if let crate::section_timeline::SectionEventKind::MasterPage(name) = &event.kind {
+                        masters
+                            .entry(name.as_str())
+                            .or_insert_with(|| crate::page_style::master_geometry(styles, name));
+                    }
+                }
+                let boundaries = crate::section_timeline::plan(
+                    &imported.section_events,
+                    &section_styles,
+                    &|name| masters.get(name).copied().flatten(),
+                    geometry,
+                    initial.as_deref(),
+                    &mut ids,
+                )?;
+                let document = &mut imported.document;
+                let first = document
+                    .definitions_mut()
+                    .sections
+                    .pop()
+                    .ok_or(OdfError::InvalidModel)?;
+                section_findings = crate::section_timeline::apply(document, first, boundaries);
+            }
             // The bounded reader's inline findings (run formatting, hyperlink
             // targets, unsupported content) describe what IT dropped; a region
             // the body's pipeline imported reports for itself. They stand only
@@ -567,12 +654,19 @@ impl<'a> OdtPackage<'a> {
                     fell_back
                         || matches!(
                             feature.as_str(),
-                            "odf.master-page.first-page-region"
+                            "odf.master-page.foreign-region"
                                 | "odf.master-page.multiple"
                                 | "odf.master-page.duplicate-region"
                         )
                 })
                 .collect();
+            for feature in section_findings {
+                findings.push((
+                    feature.to_owned(),
+                    crate::ModelOutcome::Degraded,
+                    crate::RetentionOutcome::NotRetained,
+                ));
+            }
             if fell_back {
                 findings.push((
                     "odf.master-page.bounded-fallback".to_owned(),
@@ -652,7 +746,7 @@ impl<'a> OdtPackage<'a> {
                     .manifest_entries
                     .iter()
                     .find(|entry| normalized_part_path(&entry.full_path) == target);
-                if entry.is_none() {
+                if entry.is_none() && !self.generated.contains_key(&target) {
                     missing = true;
                 }
                 if let Some(entry) = entry
@@ -727,6 +821,13 @@ impl<'a> OdtPackage<'a> {
             if is_unsafe_retained_name(&name) {
                 continue;
             }
+            if let Some(bytes) = self.generated.get(&name) {
+                if bytes.len() <= limits.max_retained_part_bytes && total.saturating_add(bytes.len()) <= limits.max_retained_total_bytes {
+                    total += bytes.len();
+                    retained.parts.insert(name, RetainedPart { media_type, bytes: bytes.clone() });
+                }
+                continue;
+            }
             let Some(full_path) = self
                 .manifest_entries
                 .iter()
@@ -799,6 +900,7 @@ impl<'a> OdtPackage<'a> {
 /// styles part's own namespaces, so every prefix the region uses resolves, and
 /// read with `styles.xml` as the style source. O(region + styles part).
 fn lift_region(
+    package: &mut OdtPackage<'_>,
     styles: &[u8],
     range: (usize, usize),
     salt: &[u8],
@@ -818,7 +920,7 @@ fn lift_region(
     synthetic.extend_from_slice(b"\"><office:body><office:text>");
     synthetic.extend_from_slice(children);
     synthetic.extend_from_slice(b"</office:text></office:body></office:document-content>");
-    crate::content::import_region_flow(&synthetic, styles, version, limits, cancellation, salt)
+    crate::content::import_region_flow(package, &synthetic, styles, version, limits, cancellation, salt)
 }
 
 /// The `xmlns` declarations on `styles.xml`'s root element, each as
@@ -877,9 +979,19 @@ fn merge_region_definitions(target: &mut Document, region: &Document, blocks: &m
     for (id, style) in source.styles.iter() {
         if let Some((same, _)) = existing.iter().find(|(_, known)| known == style) {
             remap.insert(*id, *same);
-        } else {
-            definitions.styles.insert(*id, style.clone());
         }
+    }
+    // Resolve all identities before copying edges. The target of a next/link
+    // can be a later style already shared with the body.
+    for (id, style) in source.styles.iter() {
+        if remap.contains_key(id) { continue; }
+        let mut style = style.clone();
+        for edge in [&mut style.based_on, &mut style.next, &mut style.link] {
+            if let Some(to) = edge.as_ref().and_then(|from| remap.get(from)) {
+                *edge = Some(*to);
+            }
+        }
+        definitions.styles.insert(*id, style);
     }
     for (id, value) in source.media.iter() {
         definitions.media.insert(*id, value.clone());

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { createRecoveryTemplate, getRecoveryCspHashes } from './template.mjs';
 
 const shellSource = readFileSync(new URL('./shell.js', import.meta.url), 'utf8');
-const appTemplate = readFileSync(new URL('../../src/app.html', import.meta.url), 'utf8')
+const appTemplate = readFileSync(new URL('../../src/app.template.html', import.meta.url), 'utf8')
 	.replace(
 		'<!-- filesup:recovery-style -->',
 		'<style>' + readFileSync(new URL('./styles.css', import.meta.url), 'utf8') + '</style>'

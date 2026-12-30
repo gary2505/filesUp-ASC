@@ -14,6 +14,7 @@ CRITICAL:
   5) usageKey = TOKEN:size:scale — must include size so NVARCHAR(50) ≠ NVARCHAR(MAX)
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
   // 🔍 SEARCH: "mssql type picker" | "popular types tab" | "all types tab"
   // CRITICAL for next agent:
   // 1) popularList is user-managed (not auto-promoted); stored in localStorage mssql_popular_v2
@@ -191,49 +192,52 @@ CRITICAL:
   // 🔍 SEARCH: "all types display list" — hardcoded expanded list with sized entries for All Types tab
   // CRITICAL for next agent: entries with same sqlToken but different sizes are intentional
   //   (NVARCHAR(50) and NVARCHAR(MAX) are separate checkable items)
-  const ALL_TYPES: { groupLabel: string; sqlToken: string; size: string; scale: string; label: string; description?: string }[] = [
+  const ALL_TYPES: { groupLabel: string; sqlToken: string; size: string; scale: string; label: string; description?: string }[] = $derived([
     // Integer
-    { groupLabel: 'Integer',        sqlToken: 'INT',             size: '',    scale: '', label: 'int',              description: '4-byte. IDENTITY.' },
-    { groupLabel: 'Integer',        sqlToken: 'BIGINT',          size: '',    scale: '', label: 'bigint',           description: '8-byte. IDENTITY.' },
-    { groupLabel: 'Integer',        sqlToken: 'SMALLINT',        size: '',    scale: '', label: 'smallint',         description: '2-byte.' },
-    { groupLabel: 'Integer',        sqlToken: 'TINYINT',         size: '',    scale: '', label: 'tinyint',          description: '1-byte (0–255).' },
-    { groupLabel: 'Integer',        sqlToken: 'BIT',             size: '',    scale: '', label: 'bit',              description: 'Boolean 0/1.' },
+    { groupLabel: $uiText("ui.copy.integer" /* Integer */, "Integer"),        sqlToken: 'INT',             size: '',    scale: '', label: 'int',              description: $uiText("ui.copy.4_byte_identity" /* 4-byte. IDENTITY. */, "4-byte. IDENTITY.") },
+    { groupLabel: $uiText("ui.copy.integer" /* Integer */, "Integer"),        sqlToken: 'BIGINT',          size: '',    scale: '', label: 'bigint',           description: $uiText("ui.copy.8_byte_identity" /* 8-byte. IDENTITY. */, "8-byte. IDENTITY.") },
+    { groupLabel: $uiText("ui.copy.integer" /* Integer */, "Integer"),        sqlToken: 'SMALLINT',        size: '',    scale: '', label: 'smallint',         description: $uiText("ui.copy.2_byte" /* 2-byte. */, "2-byte.") },
+    { groupLabel: $uiText("ui.copy.integer" /* Integer */, "Integer"),        sqlToken: 'TINYINT',         size: '',    scale: '', label: 'tinyint',          description: $uiText("ui.copy.1_byte_0_255" /* 1-byte (0–255). */, "1-byte (0–255).") },
+    { groupLabel: $uiText("ui.copy.integer" /* Integer */, "Integer"),        sqlToken: 'BIT',             size: '',    scale: '', label: 'bit',              description: $uiText("ui.copy.boolean_0_1" /* Boolean 0/1. */, "Boolean 0/1.") },
     // Decimal / Float
-    { groupLabel: 'Decimal / Float', sqlToken: 'DECIMAL',        size: '18',  scale: '0', label: 'decimal(18,0)',  description: 'Exact fixed-point.' },
-    { groupLabel: 'Decimal / Float', sqlToken: 'NUMERIC',        size: '18',  scale: '0', label: 'numeric(18,0)',  description: 'Alias for DECIMAL.' },
-    { groupLabel: 'Decimal / Float', sqlToken: 'FLOAT',          size: '',    scale: '', label: 'float',           description: 'IEEE 754.' },
-    { groupLabel: 'Decimal / Float', sqlToken: 'REAL',           size: '',    scale: '', label: 'real',            description: '4-byte float.' },
-    { groupLabel: 'Decimal / Float', sqlToken: 'MONEY',          size: '',    scale: '', label: 'money',           description: 'Currency.' },
+    { groupLabel: $uiText("ui.copy.decimal_float" /* Decimal / Float */, "Decimal / Float"), sqlToken: 'DECIMAL',        size: '18',  scale: '0', label: 'decimal(18,0)',  description: $uiText("ui.copy.exact_fixed_point" /* Exact fixed-point. */, "Exact fixed-point.") },
+    { groupLabel: $uiText("ui.copy.decimal_float" /* Decimal / Float */, "Decimal / Float"), sqlToken: 'NUMERIC',        size: '18',  scale: '0', label: 'numeric(18,0)',  description: $uiText("ui.copy.alias_for_decimal" /* Alias for DECIMAL. */, "Alias for DECIMAL.") },
+    { groupLabel: $uiText("ui.copy.decimal_float" /* Decimal / Float */, "Decimal / Float"), sqlToken: 'FLOAT',          size: '',    scale: '', label: 'float',           description: $uiText("ui.copy.ieee_754" /* IEEE 754. */, "IEEE 754.") },
+    { groupLabel: $uiText("ui.copy.decimal_float" /* Decimal / Float */, "Decimal / Float"), sqlToken: 'REAL',           size: '',    scale: '', label: 'real',            description: $uiText("ui.copy.4_byte_float" /* 4-byte float. */, "4-byte float.") },
+    { groupLabel: $uiText("ui.copy.decimal_float" /* Decimal / Float */, "Decimal / Float"), sqlToken: 'MONEY',          size: '',    scale: '', label: 'money',           description: $uiText("ui.copy.currency" /* Currency. */, "Currency.") },
     // Text (Unicode)
-    { groupLabel: 'Text (Unicode)',  sqlToken: 'NVARCHAR',       size: '50',  scale: '', label: 'nvarchar(50)',    description: 'Variable Unicode.' },
-    { groupLabel: 'Text (Unicode)',  sqlToken: 'NVARCHAR',       size: 'MAX', scale: '', label: 'nvarchar(MAX)',   description: 'Large Unicode text.' },
-    { groupLabel: 'Text (Unicode)',  sqlToken: 'NCHAR',          size: '10',  scale: '', label: 'nchar(10)',       description: 'Fixed Unicode.' },
-    { groupLabel: 'Text (Unicode)',  sqlToken: 'NTEXT',          size: '',    scale: '', label: 'ntext',           description: 'Deprecated — use NVARCHAR(MAX).' },
+    { groupLabel: $uiText("ui.copy.text_unicode" /* Text (Unicode) */, "Text (Unicode)"),  sqlToken: 'NVARCHAR',       size: '50',  scale: '', label: 'nvarchar(50)',    description: $uiText("ui.copy.variable_unicode" /* Variable Unicode. */, "Variable Unicode.") },
+    { groupLabel: $uiText("ui.copy.text_unicode" /* Text (Unicode) */, "Text (Unicode)"),  sqlToken: 'NVARCHAR',       size: 'MAX', scale: '', label: 'nvarchar(MAX)',   description: $uiText("ui.copy.large_unicode_text" /* Large Unicode text. */, "Large Unicode text.") },
+    { groupLabel: $uiText("ui.copy.text_unicode" /* Text (Unicode) */, "Text (Unicode)"),  sqlToken: 'NCHAR',          size: '10',  scale: '', label: 'nchar(10)',       description: $uiText("ui.copy.fixed_unicode" /* Fixed Unicode. */, "Fixed Unicode.") },
+    { groupLabel: $uiText("ui.copy.text_unicode" /* Text (Unicode) */, "Text (Unicode)"),  sqlToken: 'NTEXT',          size: '',    scale: '', label: 'ntext',           description: $uiText("ui.copy.deprecated_use_nvarchar_max" /* Deprecated — use NVARCHAR(MAX). */, "Deprecated — use NVARCHAR(MAX).") },
     // Text (ANSI)
-    { groupLabel: 'Text (ANSI)',     sqlToken: 'VARCHAR',        size: '50',  scale: '', label: 'varchar(50)',     description: 'Variable ANSI.' },
-    { groupLabel: 'Text (ANSI)',     sqlToken: 'VARCHAR',        size: 'MAX', scale: '', label: 'varchar(MAX)',    description: 'Large ANSI text.' },
-    { groupLabel: 'Text (ANSI)',     sqlToken: 'CHAR',           size: '10',  scale: '', label: 'char(10)',        description: 'Fixed ANSI.' },
+    { groupLabel: $uiText("ui.copy.text_ansi" /* Text (ANSI) */, "Text (ANSI)"),     sqlToken: 'VARCHAR',        size: '50',  scale: '', label: 'varchar(50)',     description: $uiText("ui.copy.variable_ansi" /* Variable ANSI. */, "Variable ANSI.") },
+    { groupLabel: $uiText("ui.copy.text_ansi" /* Text (ANSI) */, "Text (ANSI)"),     sqlToken: 'VARCHAR',        size: 'MAX', scale: '', label: 'varchar(MAX)',    description: $uiText("ui.copy.large_ansi_text" /* Large ANSI text. */, "Large ANSI text.") },
+    { groupLabel: $uiText("ui.copy.text_ansi" /* Text (ANSI) */, "Text (ANSI)"),     sqlToken: 'CHAR',           size: '10',  scale: '', label: 'char(10)',        description: $uiText("ui.copy.fixed_ansi" /* Fixed ANSI. */, "Fixed ANSI.") },
     // Date / Time
-    { groupLabel: 'Date / Time',     sqlToken: 'DATETIME2',      size: '7',   scale: '', label: 'datetime2(7)',   description: 'High-precision date+time.' },
-    { groupLabel: 'Date / Time',     sqlToken: 'DATE',           size: '',    scale: '', label: 'date',            description: 'Date only.' },
-    { groupLabel: 'Date / Time',     sqlToken: 'TIME',           size: '7',   scale: '', label: 'time(7)',         description: 'Time only.' },
-    { groupLabel: 'Date / Time',     sqlToken: 'DATETIME',       size: '',    scale: '', label: 'datetime',        description: 'Legacy. Use DATETIME2.' },
-    { groupLabel: 'Date / Time',     sqlToken: 'DATETIMEOFFSET', size: '7',   scale: '', label: 'datetimeoffset(7)', description: 'Timezone-aware.' },
+    { groupLabel: $uiText("ui.copy.date_time" /* Date / Time */, "Date / Time"),     sqlToken: 'DATETIME2',      size: '7',   scale: '', label: 'datetime2(7)',   description: $uiText("ui.copy.high_precision_date_time" /* High-precision date+time. */, "High-precision date+time.") },
+    { groupLabel: $uiText("ui.copy.date_time" /* Date / Time */, "Date / Time"),     sqlToken: 'DATE',           size: '',    scale: '', label: 'date',            description: $uiText("ui.copy.date_only" /* Date only. */, "Date only.") },
+    { groupLabel: $uiText("ui.copy.date_time" /* Date / Time */, "Date / Time"),     sqlToken: 'TIME',           size: '7',   scale: '', label: 'time(7)',         description: $uiText("ui.copy.time_only" /* Time only. */, "Time only.") },
+    { groupLabel: $uiText("ui.copy.date_time" /* Date / Time */, "Date / Time"),     sqlToken: 'DATETIME',       size: '',    scale: '', label: 'datetime',        description: $uiText("ui.copy.legacy_use_datetime2" /* Legacy. Use DATETIME2. */, "Legacy. Use DATETIME2.") },
+    { groupLabel: $uiText("ui.copy.date_time" /* Date / Time */, "Date / Time"),     sqlToken: 'DATETIMEOFFSET', size: '7',   scale: '', label: 'datetimeoffset(7)', description: $uiText("ui.copy.timezone_aware" /* Timezone-aware. */, "Timezone-aware.") },
     // Other
-    { groupLabel: 'Other',           sqlToken: 'UNIQUEIDENTIFIER', size: '', scale: '', label: 'uniqueidentifier', description: 'GUID.' },
-    { groupLabel: 'Other',           sqlToken: 'VARBINARY',      size: '50',  scale: '', label: 'varbinary(50)',  description: 'Variable binary.' },
-    { groupLabel: 'Other',           sqlToken: 'VARBINARY',      size: 'MAX', scale: '', label: 'varbinary(MAX)', description: 'Large binary.' },
-    { groupLabel: 'Other',           sqlToken: 'XML',            size: '',    scale: '', label: 'xml',             description: 'XML data.' },
-    { groupLabel: 'Other',           sqlToken: 'VECTOR',         size: '3',   scale: '', label: 'vector(3)',       description: 'Vector (SQL Server 2025+).' },
-  ];
+    { groupLabel: $uiText("ui.copy.other" /* Other */, "Other"),           sqlToken: 'UNIQUEIDENTIFIER', size: '', scale: '', label: 'uniqueidentifier', description: $uiText("ui.copy.guid" /* GUID. */, "GUID.") },
+    { groupLabel: $uiText("ui.copy.other" /* Other */, "Other"),           sqlToken: 'VARBINARY',      size: '50',  scale: '', label: 'varbinary(50)',  description: $uiText("ui.copy.variable_binary" /* Variable binary. */, "Variable binary.") },
+    { groupLabel: $uiText("ui.copy.other" /* Other */, "Other"),           sqlToken: 'VARBINARY',      size: 'MAX', scale: '', label: 'varbinary(MAX)', description: $uiText("ui.copy.large_binary" /* Large binary. */, "Large binary.") },
+    { groupLabel: $uiText("ui.copy.other" /* Other */, "Other"),           sqlToken: 'XML',            size: '',    scale: '', label: 'xml',             description: $uiText("ui.copy.xml_data" /* XML data. */, "XML data.") },
+    { groupLabel: $uiText("ui.copy.other" /* Other */, "Other"),           sqlToken: 'VECTOR',         size: '3',   scale: '', label: 'vector(3)',       description: $uiText("ui.copy.vector_sql_server_2025" /* Vector (SQL Server 2025+). */, "Vector (SQL Server 2025+).") },
+  ]);
 
   // Group ALL_TYPES preserving order
-  const ALL_TYPES_GROUPED: { groupLabel: string; items: typeof ALL_TYPES }[] = [];
-  for (const t of ALL_TYPES) {
-    let grp = ALL_TYPES_GROUPED.find(g => g.groupLabel === t.groupLabel);
-    if (!grp) { grp = { groupLabel: t.groupLabel, items: [] }; ALL_TYPES_GROUPED.push(grp); }
-    grp.items.push(t);
-  }
+  const ALL_TYPES_GROUPED = $derived.by(() => {
+    const groups: { groupLabel: string; items: typeof ALL_TYPES }[] = [];
+    for (const t of ALL_TYPES) {
+      let grp = groups.find(g => g.groupLabel === t.groupLabel);  
+      if (!grp) { grp = { groupLabel: t.groupLabel, items: [] }; groups.push(grp); }  
+      grp.items.push(t);
+    }
+    return groups;
+  });
 
   // UI state
   let open = $state(false);
@@ -371,10 +375,10 @@ CRITICAL:
       <div class="flex border-b border-base-300 shrink-0">
         <button type="button"
           class="flex-1 text-xs py-1 font-medium transition-colors {tab === 'popular' ? 'border-b-2 border-primary text-primary' : 'opacity-50 hover:opacity-80'}"
-          onclick={() => (tab = 'popular')}>Popular</button>
+          onclick={() => (tab = 'popular')}>{$uiText("ui.db1hub.popular" /* Popular */, "Popular")}</button>
         <button type="button"
           class="flex-1 text-xs py-1 font-medium transition-colors {tab === 'all' ? 'border-b-2 border-primary text-primary' : 'opacity-50 hover:opacity-80'}"
-          onclick={() => (tab = 'all')}>All Types</button>
+          onclick={() => (tab = 'all')}>{$uiText("ui.db1hub.all_types" /* All Types */, "All Types")}</button>
       </div>
 
       <div class="overflow-y-auto" style="max-height: 18rem;">
@@ -399,8 +403,8 @@ CRITICAL:
                 type="button"
                 class="ml-2 opacity-0 group-hover:opacity-60 hover:!opacity-100 text-error leading-none px-0.5 shrink-0"
                 onclick={(e) => removeFromPopular(e, entry.sqlToken, entry.size, entry.scale)}
-                title="Remove from Popular"
-                aria-label="Remove {labelFor(entry.sqlToken, entry.size, entry.scale)} from popular"
+                title={$uiText("ui.db1hub.remove_from_popular" /* Remove from Popular */, "Remove from Popular")}
+                aria-label={$uiText("ui.copy.remove_from_popular" /* Remove {value1} from popular */, "Remove {value1} from popular", { value1: (labelFor(entry.sqlToken, entry.size, entry.scale)) })}
               >✕</button>
             </div>
           {/each}
@@ -414,7 +418,7 @@ CRITICAL:
             onkeydown={(e) => e.key === 'Enter' && (tab = 'all')}
           >
             <span class="text-primary font-bold leading-none">+</span>
-            <span>add new type</span>
+            <span>{$uiText("ui.db1hub.add_new_type" /* add new type */, "add new type")}</span>
           </div>
 
         {:else}
@@ -442,7 +446,7 @@ CRITICAL:
                   class="checkbox checkbox-xs shrink-0"
                   checked={inPop}
                   onclick={(e) => { e.stopPropagation(); togglePopular(t.sqlToken, t.size, t.scale); }}
-                  aria-label="Add {t.label} to popular"
+                  aria-label={$uiText("ui.copy.add_to_popular_2" /* Add {value1} to popular */, "Add {value1} to popular", { value1: (t.label) })}
                 />
                 <span class="flex-1">{t.label}</span>
               </div>

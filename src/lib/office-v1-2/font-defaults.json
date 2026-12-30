@@ -1,0 +1,9 @@
+{
+  "sizePt": 12,
+  "weight": 400,
+  "word": ["Aptos", "Calibri", "Arial", "sans-serif"],
+  "odt": ["Liberation Serif", "Times New Roman", "serif"],
+  "pdf": ["Arial", "Liberation Sans", "sans-serif"],
+  "text": ["Consolas", "Cascadia Mono", "monospace"],
+  "preview": ["Segoe UI", "Arial", "sans-serif"]
+}

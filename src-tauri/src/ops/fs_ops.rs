@@ -700,6 +700,14 @@ pub async fn paste_from_clipboard(
     Ok(op_id)
 }
 
+fn copy_error_message(error: &io::Error, copying: bool) -> String {
+    // Windows ERROR_CLOUD_FILE_PROVIDER_TERMINATED
+    if copying && cfg!(windows) && error.raw_os_error() == Some(404) {
+        return "OneDrive couldn’t download the file to copy it. Check that OneDrive is running and syncing, then try again.".into();
+    }
+    error.to_string()
+}
+
 async fn execute_paste_work(
     app: tauri::AppHandle,
     clip: Arc<Mutex<Clipboard>>,
@@ -804,7 +812,7 @@ async fn execute_paste_work(
             if dest.exists() && matches!(collision, CollisionPolicy::Skip) { continue; }
             if let Some(parent) = dest.parent() { if !parent.exists() { if let Err(e) = tokio::fs::create_dir_all(parent).await { emit_err!(e.to_string()); return; } } }
             let file_size = tokio::fs::metadata(src).await.map(|m| m.len()).unwrap_or(0);
-            if let Err(e) = tokio::fs::copy(src, &dest).await { emit_err!(e.to_string()); return; }
+            if let Err(e) = tokio::fs::copy(src, &dest).await { emit_err!(copy_error_message(&e, !move_mode)); return; }
             processed += 1;
             emit_progress(&app, ProgressEvent { op_id: op_id.clone(), phase: if move_mode { "move" } else { "copy" }.into(), current: processed, total, item: Some(dest.display().to_string()), message: None, size_bytes: Some(file_size) });
             if move_mode { let _ = tokio::fs::remove_file(src).await; }
@@ -826,7 +834,7 @@ async fn execute_paste_work(
                 } else if ep.is_file() {
                     if let Some(p) = tp.parent() { if let Err(e) = tokio::fs::create_dir_all(p).await { emit_err!(e.to_string()); return; } }
                     let fs = tokio::fs::metadata(ep).await.map(|m| m.len()).unwrap_or(0);
-                    if let Err(e) = tokio::fs::copy(ep, &tp).await { emit_err!(e.to_string()); return; }
+                    if let Err(e) = tokio::fs::copy(ep, &tp).await { emit_err!(copy_error_message(&e, !move_mode)); return; }
                     processed += 1;
                     emit_progress(&app, ProgressEvent { op_id: op_id.clone(), phase: if move_mode { "move" } else { "copy" }.into(), current: processed, total, item: Some(tp.display().to_string()), message: None, size_bytes: Some(fs) });
                 }
@@ -1079,6 +1087,13 @@ pub async fn delete_permanent(
             tokio::fs::remove_file(&pb).await.map_err(|e| e.to_string()).map(|_| 0u64)
         };
 
+        // A successful OS call can leave a pending deletion while handles are open.
+        // Only a confirmed missing entry counts as deleted. Never follow symlinks.
+        let op_res = op_res.and_then(|count| match fs::symlink_metadata(&pb) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(count),
+            Err(error) => Err(format!("Cannot verify deletion of {}: {error}", pb.display())),
+            Ok(_) => Err(format!("Path still exists after deletion: {}", pb.display())),
+        });
         match op_res {
             Ok(_count) => {
                 deleted_paths.push(pb.display().to_string());
@@ -1626,7 +1641,7 @@ fn run_plan(
                 src,
                 dest: dest_p.to_string_lossy().to_string(),
                 success: false,
-                error: Some(e.to_string()),
+                error: Some(copy_error_message(&e, kind == "copy")),
             }),
         }
     }
@@ -1753,7 +1768,7 @@ pub fn copy_paths(
                     src,
                     dest: target.to_string_lossy().to_string(),
                     success: false,
-                    error: Some(e.to_string()),
+                    error: Some(copy_error_message(&e, true)),
                 },
             }
         })

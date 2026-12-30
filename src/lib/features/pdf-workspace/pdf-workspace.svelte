@@ -27,8 +27,11 @@ CRITICAL:
 ═══════════════════════════════════════════════════════════════════════════════
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import type { PdfZoomController } from '$lib/P3/Preview/use-pdf-zoom.svelte.ts';
+	import type { Snippet } from 'svelte';
 	import type {
 		OcrImageDetailedResult,
 		PdfFormFieldValueInput,
@@ -62,6 +65,7 @@ CRITICAL:
 	import PdfProtectionPanel from './components/pdf-protection-panel.svelte';
 	import PdfThumbnails from './components/pdf-thumbnails.svelte';
 	import PdfToolbar from './components/pdf-toolbar.svelte';
+	import { pdfAccess, watchDocumentLock } from '$lib/shared/document-lock';
 	import {
 		buildMovedPageOrder,
 		buildSwappedPageOrder,
@@ -265,13 +269,15 @@ CRITICAL:
 	interface Props {
 		path: string;
 		srcUrl: string;
+		commandDraft?: { text: string };
 		comparisonCandidatePath?: string | null;
 		pdfZoom: PdfZoomController;
 		onReveal: () => void;
 		onOpenExternally: () => void;
 		onOpenNewWindow: () => void;
 		onReload: () => void;
-		onClose: () => void;
+		onClose?: () => void;
+		leading?: Snippet;
 		onCommand?: (command: string) => void;
 	}
 
@@ -280,6 +286,7 @@ CRITICAL:
 	let {
 		path,
 		srcUrl,
+		commandDraft,
 		comparisonCandidatePath = null,
 		pdfZoom,
 		onReveal,
@@ -287,6 +294,7 @@ CRITICAL:
 		onOpenNewWindow,
 		onReload,
 		onClose,
+		leading,
 		onCommand
 	}: Props = $props();
 
@@ -299,6 +307,49 @@ CRITICAL:
 	let thumbnailWidth = $state(144); // 1.5x of original w-24 (96px)
 	let thumbnailAutoOpenedForPath = $state('');
 	let pageCount = $state(0);
+	let readOnly = $state(true);
+	let reloadVersion = $state(0);
+	let initialRevision: string | null = null;
+	let stopWatching: (() => void) | undefined;
+	let accessGeneration = 0;
+
+	$effect(() => {
+		const source = path;
+		readOnly = true;
+		initialRevision = null;
+		const generation = ++accessGeneration;
+		void pdfAccess(source).catch(() => null).then((revision) => {
+			if (generation !== accessGeneration) return;
+			initialRevision = revision;
+			if (revision) reloadVersion++;
+			else watchAccess(source, generation);
+		});
+		return () => {
+			accessGeneration++;
+			stopWatching?.();
+		};
+	});
+
+	function watchAccess(source: string, generation: number) {
+		stopWatching?.();
+		stopWatching = watchDocumentLock(async () => {
+			const revision = await pdfAccess(source);
+			if (generation !== accessGeneration) return true;
+			if (!revision) return false;
+			initialRevision = revision;
+			reloadVersion++;
+			return true;
+		});
+	}
+
+	async function verifyLoadedPdf() {
+		const generation = accessGeneration;
+		const expected = initialRevision;
+		const revision = await pdfAccess(path).catch(() => null);
+		if (generation !== accessGeneration || expected !== initialRevision) return;
+		readOnly = !revision || revision !== expected;
+		if (readOnly) watchAccess(path, generation);
+	}
 	let activeMode = $state<'view' | 'organize' | 'annotate'>('view');
 	let selectedPage = $state(1);
 	let organizerSelectedPages = $state<number[]>([]);
@@ -583,7 +634,7 @@ CRITICAL:
 	function undoAnnotations(): void {
 		const previousSnapshot = annotationUndoStack[annotationUndoStack.length - 1];
 		if (!previousSnapshot) {
-			showMessageToast({ message: 'Nothing to undo' });
+			showMessageToast({ message: uiMessage("ui.copy.nothing_to_undo" /* Nothing to undo */, "Nothing to undo") });
 			return;
 		}
 		annotationUndoStack = annotationUndoStack.slice(0, -1);
@@ -596,7 +647,7 @@ CRITICAL:
 	function redoAnnotations(): void {
 		const nextSnapshot = annotationRedoStack[annotationRedoStack.length - 1];
 		if (!nextSnapshot) {
-			showMessageToast({ message: 'Nothing to redo' });
+			showMessageToast({ message: uiMessage("ui.copy.nothing_to_redo" /* Nothing to redo */, "Nothing to redo") });
 			return;
 		}
 		annotationRedoStack = annotationRedoStack.slice(0, -1);
@@ -946,7 +997,7 @@ CRITICAL:
 		const quotedPreview = previewText ? ` "${previewText}${trimmedText.length > previewText.length ? '…' : ''}"` : '';
 		return {
 			titleLabel: `${kindLabel} on page ${annotation.pageNumber}`,
-			description: `Remove the ${kindLabel}${quotedPreview} from page ${annotation.pageNumber} in this PDF workspace.`
+			description: uiMessage("ui.copy.remove_the_from_page_in_this_pdf_workspace" /* Remove the {value1}{value2} from page {value3} in this PDF workspace. */, "Remove the {value1}{value2} from page {value3} in this PDF workspace.", { value1: (kindLabel), value2: (quotedPreview), value3: (annotation.pageNumber) })
 		};
 	}
 
@@ -961,7 +1012,7 @@ CRITICAL:
 		if (!annotationToDelete) return;
 		const summary = getAnnotationDeleteSummary(annotationToDelete);
 		queuePendingPdfAction({
-			title: `Delete ${summary.titleLabel}?`,
+			title: uiMessage("ui.copy.delete_2" /* Delete {value1}? */, "Delete {value1}?", { value1: (summary.titleLabel) }),
 			description: summary.description,
 			applyLabel: 'Delete annotation',
 			runner: async () => {
@@ -969,7 +1020,7 @@ CRITICAL:
 				if (selectedAnnotationId === annotationId) {
 					selectedAnnotationId = null;
 				}
-				showMessageToast({ message: `Deleted ${summary.titleLabel}` });
+				showMessageToast({ message: uiMessage("ui.copy.deleted" /* Deleted {value1} */, "Deleted {value1}", { value1: (summary.titleLabel) }) });
 			}
 		});
 	}
@@ -1183,7 +1234,7 @@ CRITICAL:
 				width: field.width,
 				height: field.height
 			});
-			showMessageToast({ message: `Signed field ${field.name} → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.signed_field" /* Signed field {value1} → {value2} */, "Signed field {value1} → {value2}", { value1: (field.name), value2: (result.output_path) }) });
 		}, `Signed field ${field.name}`);
 	}
 
@@ -1351,18 +1402,18 @@ CRITICAL:
 
 	function clearAnnotations(): void {
 		if (annotations.length === 0) {
-			showMessageToast({ message: 'No annotations to clear' });
+			showMessageToast({ message: uiMessage("ui.copy.no_annotations_to_clear" /* No annotations to clear */, "No annotations to clear") });
 			return;
 		}
 		const annotationCount = annotations.length;
 		queuePendingPdfAction({
-			title: `Clear ${annotationCount} annotation${annotationCount === 1 ? '' : 's'}?`,
-			description: 'Remove the current local annotations from this PDF workspace.',
+			title: uiMessage("ui.copy.clear_annotation" /* Clear {value1} annotation{value2}? */, "Clear {value1} annotation{value2}?", { value1: (annotationCount), value2: (annotationCount === 1 ? '' : 's') }),
+			description: uiMessage("ui.copy.remove_the_current_local_annotations_from_this_pdf_workspace" /* Remove the current local annotations from this PDF workspace. */, "Remove the current local annotations from this PDF workspace."),
 			applyLabel: 'Apply',
 			runner: async () => {
 				applyAnnotationChange(() => []);
 				selectedAnnotationId = null;
-				showMessageToast({ message: 'Annotations cleared' });
+				showMessageToast({ message: uiMessage("ui.copy.annotations_cleared" /* Annotations cleared */, "Annotations cleared") });
 			}
 		});
 	}
@@ -1705,24 +1756,24 @@ CRITICAL:
 	// 3) Do-not-break rule: empty/unchanged selection states need friendly toasts instead of silent no-ops.
 	function selectAllPagesForOrganize(sourceLabel = 'command bar'): void {
 		if (pageCount <= 0) {
-			showMessageToast({ message: 'No pages available to select' });
+			showMessageToast({ message: uiMessage("ui.copy.no_pages_available_to_select" /* No pages available to select */, "No pages available to select") });
 			return;
 		}
 		annotationTool = 'none';
 		activeMode = 'organize';
 		handleOrganizerSelectAllPages();
-		showMessageToast({ message: `Selected all ${pageCount} pages from ${sourceLabel}` });
+		showMessageToast({ message: uiMessage("ui.copy.selected_all_pages_from" /* Selected all {value1} pages from {value2} */, "Selected all {value1} pages from {value2}", { value1: (pageCount), value2: (sourceLabel) }) });
 	}
 
 	function clearOrganizerSelectionFromCommand(sourceLabel = 'command bar'): void {
 		if (normalizePageNumbers(organizerSelectedPages).length === 0) {
-			showMessageToast({ message: 'No organizer page selection to clear' });
+			showMessageToast({ message: uiMessage("ui.copy.no_organizer_page_selection_to_clear" /* No organizer page selection to clear */, "No organizer page selection to clear") });
 			return;
 		}
 		annotationTool = 'none';
 		activeMode = 'organize';
 		handleOrganizerClearSelection();
-		showMessageToast({ message: `Cleared page selection from ${sourceLabel}` });
+		showMessageToast({ message: uiMessage("ui.copy.cleared_page_selection_from" /* Cleared page selection from {value1} */, "Cleared page selection from {value1}", { value1: (sourceLabel) }) });
 	}
 
 	// 🔍 SEARCH: "pdf organizer page-number selection" - command-bar helper for turning typed page numbers into the active organizer batch.
@@ -1733,14 +1784,14 @@ CRITICAL:
 	function selectPagesForOrganize(pageNumbers: number[], sourceLabel = 'command bar'): void {
 		const normalizedPages = normalizePageNumbers(pageNumbers);
 		if (normalizedPages.length === 0) {
-			showMessageToast({ message: 'No valid pages available to select' });
+			showMessageToast({ message: uiMessage("ui.copy.no_valid_pages_available_to_select" /* No valid pages available to select */, "No valid pages available to select") });
 			return;
 		}
 		annotationTool = 'none';
 		activeMode = 'organize';
 		selectedPage = normalizedPages[0] ?? selectedPage;
 		organizerSelectedPages = normalizedPages;
-		showMessageToast({ message: `Selected ${describePages(normalizedPages)} from ${sourceLabel}` });
+		showMessageToast({ message: uiMessage("ui.copy.selected_from" /* Selected {value1} from {value2} */, "Selected {value1} from {value2}", { value1: (describePages(normalizedPages)), value2: (sourceLabel) }) });
 	}
 
 	function describePages(pageNumbers: number[]): string {
@@ -2098,8 +2149,8 @@ CRITICAL:
 			const firstComparedOnlyPage = getFirstPdfComparePage(['target-only']);
 			showMessageToast({
 				message: firstComparedOnlyPage
-					? `Page ${firstComparedOnlyPage.pageNumber} exists only in the compared PDF`
-					: 'No compared changes to review'
+					? uiMessage("ui.copy.page_exists_only_in_the_compared_pdf" /* Page {value1} exists only in the compared PDF */, "Page {value1} exists only in the compared PDF", { value1: (firstComparedOnlyPage.pageNumber) })
+					: uiMessage("ui.copy.no_compared_changes_to_review" /* No compared changes to review */, "No compared changes to review")
 			});
 			return;
 		}
@@ -2118,8 +2169,8 @@ CRITICAL:
 			const firstComparedOnlyPage = getFirstPdfComparePage(['target-only']);
 			showMessageToast({
 				message: firstComparedOnlyPage
-					? `Page ${firstComparedOnlyPage.pageNumber} exists only in the compared PDF`
-					: 'No compared changes to review'
+					? uiMessage("ui.copy.page_exists_only_in_the_compared_pdf" /* Page {value1} exists only in the compared PDF */, "Page {value1} exists only in the compared PDF", { value1: (firstComparedOnlyPage.pageNumber) })
+					: uiMessage("ui.copy.no_compared_changes_to_review" /* No compared changes to review */, "No compared changes to review")
 			});
 			return;
 		}
@@ -2134,7 +2185,7 @@ CRITICAL:
 	function jumpToFirstComparedPage(): void {
 		const firstComparedPage = getFirstPdfComparePage();
 		if (!firstComparedPage) {
-			showMessageToast({ message: 'No compare pages to review' });
+			showMessageToast({ message: uiMessage("ui.copy.no_compare_pages_to_review" /* No compare pages to review */, "No compare pages to review") });
 			return;
 		}
 		focusComparedPage(firstComparedPage.pageNumber);
@@ -2143,7 +2194,7 @@ CRITICAL:
 	function jumpToLastComparedPage(): void {
 		const lastComparedPage = getPdfCompareChangedPages().at(-1);
 		if (!lastComparedPage) {
-			showMessageToast({ message: 'No compare pages to review' });
+			showMessageToast({ message: uiMessage("ui.copy.no_compare_pages_to_review" /* No compare pages to review */, "No compare pages to review") });
 			return;
 		}
 		focusComparedPage(lastComparedPage.pageNumber);
@@ -2163,7 +2214,7 @@ CRITICAL:
 	function jumpToAdjacentComparedPage(direction: -1 | 1): void {
 		const targetPage = getAdjacentComparedPage(direction);
 		if (!targetPage) {
-			showMessageToast({ message: 'No compare pages to review' });
+			showMessageToast({ message: uiMessage("ui.copy.no_compare_pages_to_review" /* No compare pages to review */, "No compare pages to review") });
 			return;
 		}
 		focusComparedPage(targetPage);
@@ -2187,7 +2238,7 @@ CRITICAL:
 	function jumpToAdjacentComparedReviewPage(direction: -1 | 1): void {
 		const targetPage = getAdjacentComparedReviewPage(direction);
 		if (!targetPage) {
-			showMessageToast({ message: 'No current-PDF compare changes to review' });
+			showMessageToast({ message: uiMessage("ui.copy.no_current_pdf_compare_changes_to_review" /* No current-PDF compare changes to review */, "No current-PDF compare changes to review") });
 			return;
 		}
 		jumpToComparedPage(targetPage);
@@ -2200,13 +2251,13 @@ CRITICAL:
 	// 3) Do-not-break rule: if no current page exists yet, fail softly with a toast instead of leaving stale organizer selection behind.
 	function selectCurrentPageForOrganize(sourceLabel = 'current page'): void {
 		if (pageCount <= 0 || selectedPage < 1) {
-			showMessageToast({ message: 'No current page available to select' });
+			showMessageToast({ message: uiMessage("ui.copy.no_current_page_available_to_select" /* No current page available to select */, "No current page available to select") });
 			return;
 		}
 		annotationTool = 'none';
 		activeMode = 'organize';
 		organizerSelectedPages = [selectedPage];
-		showMessageToast({ message: `Selected page ${selectedPage} from ${sourceLabel}` });
+		showMessageToast({ message: uiMessage("ui.copy.selected_page_from" /* Selected page {value1} from {value2} */, "Selected page {value1} from {value2}", { value1: (selectedPage), value2: (sourceLabel) }) });
 	}
 
 	// 🔍 SEARCH: "pdf compare subset selection" - promotes compare subset pages into organizer selection so users can batch-act on only text/structured/scanned changed pages.
@@ -2224,7 +2275,7 @@ CRITICAL:
 		activeMode = 'organize';
 		selectedPage = normalizedPages[0] ?? selectedPage;
 		organizerSelectedPages = normalizedPages;
-		showMessageToast({ message: `Selected ${describePages(normalizedPages)} from ${sourceLabel}` });
+		showMessageToast({ message: uiMessage("ui.copy.selected_from" /* Selected {value1} from {value2} */, "Selected {value1} from {value2}", { value1: (describePages(normalizedPages)), value2: (sourceLabel) }) });
 	}
 
 	// 🔍 SEARCH: "pdf compare page selection" - promotes compare deltas into organizer selection so follow-up page actions can target only changed current-PDF pages.
@@ -2430,8 +2481,8 @@ CRITICAL:
 			const totalChanges = getPdfCompareExtractablePageNumbers().length;
 			showMessageToast({
 				message: totalChanges > 0
-					? `Change ${reviewIndex} is out of range for this compare (${totalChanges} total)`
-					: 'No current-PDF compare changes available to review'
+					? uiMessage("ui.copy.change_is_out_of_range_for_this_compare_total" /* Change {value1} is out of range for this compare ({value2} total) */, "Change {value1} is out of range for this compare ({value2} total)", { value1: (reviewIndex), value2: (totalChanges) })
+					: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_review" /* No current-PDF compare changes available to review */, "No current-PDF compare changes available to review")
 			});
 			return;
 		}
@@ -2452,8 +2503,8 @@ CRITICAL:
 			const totalChanges = getPdfCompareExtractablePageNumbers().length;
 			showMessageToast({
 				message: totalChanges > 0
-					? `Change ${reviewIndex} is out of range for this compare (${totalChanges} total)`
-					: 'No current-PDF compare changes available to review'
+					? uiMessage("ui.copy.change_is_out_of_range_for_this_compare_total" /* Change {value1} is out of range for this compare ({value2} total) */, "Change {value1} is out of range for this compare ({value2} total)", { value1: (reviewIndex), value2: (totalChanges) })
+					: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_review" /* No current-PDF compare changes available to review */, "No current-PDF compare changes available to review")
 			});
 			return;
 		}
@@ -2475,8 +2526,8 @@ CRITICAL:
 			const totalChanges = getPdfCompareExtractablePageNumbers().length;
 			showMessageToast({
 				message: totalChanges > 0
-					? `Change ${reviewIndex} is out of range for this compare (${totalChanges} total)`
-					: 'No current-PDF compare changes available to review'
+					? uiMessage("ui.copy.change_is_out_of_range_for_this_compare_total" /* Change {value1} is out of range for this compare ({value2} total) */, "Change {value1} is out of range for this compare ({value2} total)", { value1: (reviewIndex), value2: (totalChanges) })
+					: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_review" /* No current-PDF compare changes available to review */, "No current-PDF compare changes available to review")
 			});
 			return;
 		}
@@ -2513,8 +2564,8 @@ CRITICAL:
 			const describedIndices = describePages(normalizePageNumbers(reviewIndices));
 			showMessageToast({
 				message: totalChanges > 0
-					? `${describedIndices.replace(/^pages?\s+/, 'Change set ')} is out of range for this compare (${totalChanges} total)`
-					: 'No current-PDF compare changes available to review'
+					? uiMessage("ui.copy.is_out_of_range_for_this_compare_total" /* {value1} is out of range for this compare ({value2} total) */, "{value1} is out of range for this compare ({value2} total)", { value1: (describedIndices.replace(/^pages?\s+/, 'Change set ')), value2: (totalChanges) })
+					: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_review" /* No current-PDF compare changes available to review */, "No current-PDF compare changes available to review")
 			});
 			return;
 		}
@@ -2532,8 +2583,8 @@ CRITICAL:
 			const describedIndices = describePages(normalizePageNumbers(reviewIndices));
 			showMessageToast({
 				message: totalChanges > 0
-					? `${describedIndices.replace(/^pages?\s+/, 'Change set ')} is out of range for this compare (${totalChanges} total)`
-					: 'No current-PDF compare changes available to review'
+					? uiMessage("ui.copy.is_out_of_range_for_this_compare_total" /* {value1} is out of range for this compare ({value2} total) */, "{value1} is out of range for this compare ({value2} total)", { value1: (describedIndices.replace(/^pages?\s+/, 'Change set ')), value2: (totalChanges) })
+					: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_review" /* No current-PDF compare changes available to review */, "No current-PDF compare changes available to review")
 			});
 			return;
 		}
@@ -2624,7 +2675,7 @@ CRITICAL:
 		focusedComparePageNumber = null;
 		const comparePage = pdfCompareResult?.pages.find((page) => page.pageNumber === pageNumber) ?? null;
 		if (comparePage?.status === 'target-only' || pageNumber < 1 || pageNumber > pageCount) {
-			showMessageToast({ message: `Page ${pageNumber} exists only in the compared PDF` });
+			showMessageToast({ message: uiMessage("ui.copy.page_exists_only_in_the_compared_pdf" /* Page {value1} exists only in the compared PDF */, "Page {value1} exists only in the compared PDF", { value1: (pageNumber) }) });
 			return;
 		}
 		selectedPage = pageNumber;
@@ -2658,8 +2709,8 @@ CRITICAL:
 		if (!comparePage) {
 			showMessageToast({
 				message: pdfCompareResult
-					? `Page ${pageNumber} is not part of the current compare result`
-					: 'No PDF compare result available to review'
+					? uiMessage("ui.copy.page_is_not_part_of_the_current_compare_result" /* Page {value1} is not part of the current compare result */, "Page {value1} is not part of the current compare result", { value1: (pageNumber) })
+					: uiMessage("ui.copy.no_pdf_compare_result_available_to_review" /* No PDF compare result available to review */, "No PDF compare result available to review")
 			});
 			return;
 		}
@@ -2679,11 +2730,11 @@ CRITICAL:
 				: 'picked-file';
 		}
 		if (!isPdfFilePath(targetPath)) {
-			showMessageToast({ message: 'Pick a PDF file to compare' });
+			showMessageToast({ message: uiMessage("ui.copy.pick_a_pdf_file_to_compare" /* Pick a PDF file to compare */, "Pick a PDF file to compare") });
 			return;
 		}
 		if (normalizeWorkspacePath(targetPath) === normalizeWorkspacePath(path)) {
-			showMessageToast({ message: 'Pick a different PDF to compare' });
+			showMessageToast({ message: uiMessage("ui.copy.pick_a_different_pdf_to_compare" /* Pick a different PDF to compare */, "Pick a different PDF to compare") });
 			return;
 		}
 
@@ -2694,11 +2745,11 @@ CRITICAL:
 			focusedComparePageNumber = null;
 			showMessageToast({
 				message: source === 'other-panel'
-					? `Compared with other-panel PDF → ${result.targetLabel}`
-					: `Compared with ${result.targetLabel}`
+					? uiMessage("ui.copy.compared_with_other_panel_pdf" /* Compared with other-panel PDF → {value1} */, "Compared with other-panel PDF → {value1}", { value1: (result.targetLabel) })
+					: uiMessage("ui.copy.compared_with" /* Compared with {value1} */, "Compared with {value1}", { value1: (result.targetLabel) })
 			});
 		} catch (error) {
-			showMessageToast({ message: error instanceof Error ? error.message : 'PDF compare failed' });
+			showMessageToast({ message: error instanceof Error ? error.message : uiMessage("ui.copy.pdf_compare_failed" /* PDF compare failed */, "PDF compare failed") });
 		} finally {
 			isComparingPdf = false;
 		}
@@ -2716,7 +2767,7 @@ CRITICAL:
 			pdfCompareResult = result;
 			focusedComparePageNumber = null;
 		} catch (error) {
-			showMessageToast({ message: error instanceof Error ? error.message : 'PDF compare failed' });
+			showMessageToast({ message: error instanceof Error ? error.message : uiMessage("ui.copy.pdf_compare_failed" /* PDF compare failed */, "PDF compare failed") });
 		} finally {
 			isComparingPdf = false;
 		}
@@ -2813,13 +2864,13 @@ CRITICAL:
 	function formatProtectedCopyError(error: unknown): string {
 		const message = error instanceof Error ? error.message : String(error || 'Could not save protected PDF copy');
 		if (message.includes('pdf_save_protected_copy_source_already_encrypted')) {
-			return 'This PDF is already encrypted. Unlock it or save a plain copy before creating a new protected copy.';
+			return $uiText("ui.copy.this_pdf_is_already_encrypted_unlock_it_or_save_a" /* This PDF is already encrypted. Unlock it or save a plain copy before creating a new protected copy. */, "This PDF is already encrypted. Unlock it or save a plain copy before creating a new protected copy.");
 		}
 		if (message.includes('pdf_save_protected_copy_same_path')) {
-			return 'Choose a different output path for the protected copy.';
+			return $uiText("ui.copy.choose_a_different_output_path_for_the_protected_copy" /* Choose a different output path for the protected copy. */, "Choose a different output path for the protected copy.");
 		}
 		if (message.includes('pdf_protection_password_empty')) {
-			return 'Open password is required.';
+			return $uiText("ui.copy.open_password_is_required" /* Open password is required. */, "Open password is required.");
 		}
 		return message;
 	}
@@ -2949,7 +3000,7 @@ CRITICAL:
 		const pageToExtract = selectedPage;
 		await runWorkspaceMutation(async () => {
 			const result = await pdfExtractPages(path, [pageToExtract]);
-			showMessageToast({ message: `Extracted page ${pageToExtract} → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_page" /* Extracted page {value1} → {value2} */, "Extracted page {value1} → {value2}", { value1: (pageToExtract), value2: (result.output_path) }) });
 		}, `Extracted page ${pageToExtract}`);
 	}
 
@@ -2962,7 +3013,7 @@ CRITICAL:
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfExtractPages(path, normalizedPages);
-			showMessageToast({ message: `Extracted ${describePages(normalizedPages)} → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted" /* Extracted {value1} → {value2} */, "Extracted {value1} → {value2}", { value1: (describePages(normalizedPages)), value2: (result.output_path) }) });
 		}, `Extracted ${describePages(normalizedPages)}`);
 	}
 
@@ -3633,10 +3684,10 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const result = await collectStructuredPdfData(pageNumbers);
 			if (result.summary.fieldCount === 0 && result.summary.tableCount === 0 && result.summary.formFieldCount === 0) {
-				throw new Error('No structured data found in this PDF');
+				throw new Error($uiText("ui.copy.no_structured_data_found_in_this_pdf" /* No structured data found in this PDF */, "No structured data found in this PDF"));
 			}
 			await saveFileText(destPath, JSON.stringify(result, null, 2));
-			showMessageToast({ message: `Extracted structured JSON for ${describeStructuredExtractionScope(result.pageNumbers)} → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_structured_json_for" /* Extracted structured JSON for {value1} → {value2} */, "Extracted structured JSON for {value1} → {value2}", { value1: (describeStructuredExtractionScope(result.pageNumbers)), value2: (destPath) }) });
 		}, `Extracted structured JSON for ${describeStructuredExtractionScope(pageNumbers)}`);
 	}
 
@@ -3649,10 +3700,10 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const result = await collectStructuredPdfData(pageNumbers);
 			if (result.summary.fieldCount === 0 && result.summary.tableCount === 0 && result.summary.formFieldCount === 0) {
-				throw new Error('No structured rows found in this PDF');
+				throw new Error($uiText("ui.copy.no_structured_rows_found_in_this_pdf" /* No structured rows found in this PDF */, "No structured rows found in this PDF"));
 			}
 			await saveFileText(destPath, structuredExtractToCsv(result));
-			showMessageToast({ message: `Extracted structured CSV for ${describeStructuredExtractionScope(result.pageNumbers)} → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_structured_csv_for" /* Extracted structured CSV for {value1} → {value2} */, "Extracted structured CSV for {value1} → {value2}", { value1: (describeStructuredExtractionScope(result.pageNumbers)), value2: (destPath) }) });
 		}, `Extracted structured CSV for ${describeStructuredExtractionScope(pageNumbers)}`);
 	}
 
@@ -3671,10 +3722,10 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const text = await extractPdfText([pageToExtract]);
 			if (!text) {
-				throw new Error(`No extractable text found on page ${pageToExtract}`);
+				throw new Error($uiText("ui.copy.no_extractable_text_found_on_page" /* No extractable text found on page {value1} */, "No extractable text found on page {value1}", { value1: (pageToExtract) }));
 			}
 			await saveFileText(destPath, text);
-			showMessageToast({ message: `Extracted page ${pageToExtract} text → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_page_text" /* Extracted page {value1} text → {value2} */, "Extracted page {value1} text → {value2}", { value1: (pageToExtract), value2: (destPath) }) });
 		}, `Extracted page ${pageToExtract} text`);
 	}
 
@@ -3699,10 +3750,10 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const text = await extractPdfText(normalizedPages);
 			if (!text) {
-				throw new Error(`No extractable text found in ${describePages(normalizedPages)}`);
+				throw new Error($uiText("ui.copy.no_extractable_text_found_in" /* No extractable text found in {value1} */, "No extractable text found in {value1}", { value1: (describePages(normalizedPages)) }));
 			}
 			await saveFileText(destPath, text);
-			showMessageToast({ message: `Extracted ${describePages(normalizedPages)} text → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_text" /* Extracted {value1} text → {value2} */, "Extracted {value1} text → {value2}", { value1: (describePages(normalizedPages)), value2: (destPath) }) });
 		}, `Extracted ${describePages(normalizedPages)} text`);
 	}
 
@@ -3718,10 +3769,10 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const text = await extractPdfText();
 			if (!text) {
-				throw new Error('No extractable text found in this PDF');
+				throw new Error($uiText("ui.copy.no_extractable_text_found_in_this_pdf" /* No extractable text found in this PDF */, "No extractable text found in this PDF"));
 			}
 			await saveFileText(destPath, text);
-			showMessageToast({ message: `Extracted PDF text → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.extracted_pdf_text" /* Extracted PDF text → {value1} */, "Extracted PDF text → {value1}", { value1: (destPath) }) });
 		}, 'Extracted PDF text');
 	}
 
@@ -3738,13 +3789,13 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const result = await collectPdfTextWithOcr([pageToOcr]);
 			if (result.ocrPages.length === 0 && result.embeddedPages.length > 0) {
-				throw new Error(`Page ${pageToOcr} already contains extractable text. Use Extract text instead.`);
+				throw new Error($uiText("ui.copy.page_already_contains_extractable_text_use_extract_text_instead" /* Page {value1} already contains extractable text. Use Extract text instead. */, "Page {value1} already contains extractable text. Use Extract text instead.", { value1: (pageToOcr) }));
 			}
 			if (!result.text) {
-				throw new Error(`OCR found no text on page ${pageToOcr}`);
+				throw new Error($uiText("ui.copy.ocr_found_no_text_on_page" /* OCR found no text on page {value1} */, "OCR found no text on page {value1}", { value1: (pageToOcr) }));
 			}
 			await saveFileText(destPath, result.text);
-			showMessageToast({ message: `OCR page ${pageToOcr} → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.ocr_page" /* OCR page {value1} → {value2} */, "OCR page {value1} → {value2}", { value1: (pageToOcr), value2: (destPath) }) });
 		}, `OCR page ${pageToOcr}`);
 	}
 
@@ -3769,13 +3820,13 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const result = await collectPdfTextWithOcr(normalizedPages);
 			if (result.ocrPages.length === 0 && result.embeddedPages.length > 0) {
-				throw new Error(`${describePages(normalizedPages)} already contain extractable text. Use Extract text instead.`);
+				throw new Error($uiText("ui.copy.already_contain_extractable_text_use_extract_text_instead" /* {value1} already contain extractable text. Use Extract text instead. */, "{value1} already contain extractable text. Use Extract text instead.", { value1: (describePages(normalizedPages)) }));
 			}
 			if (!result.text) {
-				throw new Error(`OCR found no text in ${describePages(normalizedPages)}`);
+				throw new Error($uiText("ui.copy.ocr_found_no_text_in" /* OCR found no text in {value1} */, "OCR found no text in {value1}", { value1: (describePages(normalizedPages)) }));
 			}
 			await saveFileText(destPath, result.text);
-			showMessageToast({ message: `OCR ${describePages(normalizedPages)} → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.ocr" /* OCR {value1} → {value2} */, "OCR {value1} → {value2}", { value1: (describePages(normalizedPages)), value2: (destPath) }) });
 		}, `OCR ${describePages(normalizedPages)}`);
 	}
 
@@ -3791,13 +3842,13 @@ CRITICAL:
 		await runWorkspaceMutation(async () => {
 			const result = await collectPdfTextWithOcr();
 			if (result.ocrPages.length === 0 && result.embeddedPages.length > 0) {
-				throw new Error('This PDF already contains extractable text. Use Extract text instead.');
+				throw new Error($uiText("ui.copy.this_pdf_already_contains_extractable_text_use_extract_text_instead" /* This PDF already contains extractable text. Use Extract text instead. */, "This PDF already contains extractable text. Use Extract text instead."));
 			}
 			if (!result.text) {
-				throw new Error('OCR found no text in this PDF');
+				throw new Error($uiText("ui.copy.ocr_found_no_text_in_this_pdf" /* OCR found no text in this PDF */, "OCR found no text in this PDF"));
 			}
 			await saveFileText(destPath, result.text);
-			showMessageToast({ message: `OCR PDF → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.ocr_pdf" /* OCR PDF → {value1} */, "OCR PDF → {value1}", { value1: (destPath) }) });
 		}, 'OCR PDF');
 	}
 
@@ -3811,7 +3862,7 @@ CRITICAL:
 			? normalizePageNumbers(pageNumbers)
 			: Array.from({ length: Math.max(0, pageCount) }, (_, index) => index + 1);
 		if (normalizedPages.length === 0) {
-			showMessageToast({ message: 'No pages available for OCR copy' });
+			showMessageToast({ message: uiMessage("ui.copy.no_pages_available_for_ocr_copy" /* No pages available for OCR copy */, "No pages available for OCR copy") });
 			return;
 		}
 
@@ -3825,20 +3876,20 @@ CRITICAL:
 			if (result.pages.length === 0 && result.embeddedPages.length > 0) {
 				throw new Error(
 					normalizedPages.length === pageCount
-						? 'This PDF already contains extractable text. Use Save copy instead.'
-						: `${describePages(normalizedPages)} already contain extractable text. Use Save copy instead.`
+						? $uiText("ui.copy.this_pdf_already_contains_extractable_text_use_save_copy_instead" /* This PDF already contains extractable text. Use Save copy instead. */, "This PDF already contains extractable text. Use Save copy instead.")
+						: $uiText("ui.copy.already_contain_extractable_text_use_save_copy_instead" /* {value1} already contain extractable text. Use Save copy instead. */, "{value1} already contain extractable text. Use Save copy instead.", { value1: (describePages(normalizedPages)) })
 				);
 			}
 			if (result.pages.length === 0) {
 				throw new Error(
 					normalizedPages.length === 1
-						? `OCR found no searchable text on page ${normalizedPages[0]}`
-						: `OCR found no searchable text in ${describePages(normalizedPages)}`
+						? $uiText("ui.copy.ocr_found_no_searchable_text_on_page" /* OCR found no searchable text on page {value1} */, "OCR found no searchable text on page {value1}", { value1: (normalizedPages[0]) })
+						: $uiText("ui.copy.ocr_found_no_searchable_text_in" /* OCR found no searchable text in {value1} */, "OCR found no searchable text in {value1}", { value1: (describePages(normalizedPages)) })
 				);
 			}
 
 			const saveResult = await pdfSaveSearchableOcrCopy(path, result.pages, destPath);
-			showMessageToast({ message: `Saved OCR copy → ${saveResult.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.saved_ocr_copy" /* Saved OCR copy → {value1} */, "Saved OCR copy → {value1}", { value1: (saveResult.output_path) }) });
 		}, normalizedPages.length === pageCount ? 'Saved OCR PDF copy' : `Saved OCR copy for ${describePages(normalizedPages)}`);
 	}
 
@@ -3982,7 +4033,7 @@ CRITICAL:
 					canvas.height = Math.max(1, Math.round(viewport.height));
 					const context = canvas.getContext('2d', { alpha: false });
 					if (!context) {
-						throw new Error('Could not create redaction export canvas context');
+						throw new Error($uiText("ui.copy.could_not_create_redaction_export_canvas_context" /* Could not create redaction export canvas context */, "Could not create redaction export canvas context"));
 					}
 					context.clearRect(0, 0, canvas.width, canvas.height);
 					await page.render({
@@ -4019,13 +4070,13 @@ CRITICAL:
 	function saveRedactedPdfCopy(): void {
 		const redactionAnnotations = getRedactionAnnotations();
 		if (redactionAnnotations.length === 0) {
-			showMessageToast({ message: 'No redactions to apply' });
+			showMessageToast({ message: uiMessage("ui.copy.no_redactions_to_apply" /* No redactions to apply */, "No redactions to apply") });
 			return;
 		}
 		const redactedPages = normalizePageNumbers(redactionAnnotations.map((annotation) => annotation.pageNumber));
 		queuePendingPdfAction({
-			title: `Save redacted copy with ${redactionAnnotations.length} redaction${redactionAnnotations.length === 1 ? '' : 's'}?`,
-			description: `Permanently apply staged redactions on ${describePages(redactedPages)} and save a derived PDF copy.`,
+			title: uiMessage("ui.copy.save_redacted_copy_with_redaction" /* Save redacted copy with {value1} redaction{value2}? */, "Save redacted copy with {value1} redaction{value2}?", { value1: (redactionAnnotations.length), value2: (redactionAnnotations.length === 1 ? '' : 's') }),
+			description: uiMessage("ui.copy.permanently_apply_staged_redactions_on_and_save_a_derived_pdf" /* Permanently apply staged redactions on {value1} and save a derived PDF copy. */, "Permanently apply staged redactions on {value1} and save a derived PDF copy.", { value1: (describePages(redactedPages)) }),
 			applyLabel: 'Save redacted copy',
 			runner: async () => {
 				const destPath = (await pickSavePdfPath(path, defaultDerivedRedactedPdfName(path)).catch(() => null))?.trim();
@@ -4034,7 +4085,7 @@ CRITICAL:
 				await runWorkspaceMutation(async () => {
 					const pages = await renderRedactedPdfPages();
 					const result = await pdfSaveRedactedCopy(path, pages, destPath);
-					showMessageToast({ message: `Saved redacted PDF → ${result.output_path}` });
+					showMessageToast({ message: uiMessage("ui.copy.saved_redacted_pdf" /* Saved redacted PDF → {value1} */, "Saved redacted PDF → {value1}", { value1: (result.output_path) }) });
 				}, 'Saved redacted PDF copy');
 			}
 		});
@@ -4049,13 +4100,13 @@ CRITICAL:
 	function saveNativeRedactedPdfCopy(): void {
 		const redactionAnnotations = getRedactionAnnotations();
 		if (redactionAnnotations.length === 0) {
-			showMessageToast({ message: 'No redactions to apply' });
+			showMessageToast({ message: uiMessage("ui.copy.no_redactions_to_apply" /* No redactions to apply */, "No redactions to apply") });
 			return;
 		}
 		const redactedPages = normalizePageNumbers(redactionAnnotations.map((annotation) => annotation.pageNumber));
 		queuePendingPdfAction({
-			title: `Save native redacted copy with ${redactionAnnotations.length} redaction${redactionAnnotations.length === 1 ? '' : 's'}?`,
-			description: `Remove fully covered text chunks on ${describePages(redactedPages)} and keep the rest of the PDF native when structural removal succeeds. Use Save redacted copy for the raster-safe export or if native cleanup cannot be guaranteed.`,
+			title: uiMessage("ui.copy.save_native_redacted_copy_with_redaction" /* Save native redacted copy with {value1} redaction{value2}? */, "Save native redacted copy with {value1} redaction{value2}?", { value1: (redactionAnnotations.length), value2: (redactionAnnotations.length === 1 ? '' : 's') }),
+			description: uiMessage("ui.copy.remove_fully_covered_text_chunks_on_and_keep_the_rest" /* Remove fully covered text chunks on {value1} and keep the rest of the PDF native when structural removal succeeds. Use Save redacted copy for the raster-safe export or if native cleanup cannot be guaranteed. */, "Remove fully covered text chunks on {value1} and keep the rest of the PDF native when structural removal succeeds. Use Save redacted copy for the raster-safe export or if native cleanup cannot be guaranteed.", { value1: (describePages(redactedPages)) }),
 			applyLabel: 'Save native copy',
 			runner: async () => {
 				const destPath = (await pickSavePdfPath(path, defaultDerivedNativeRedactedPdfName(path)).catch(() => null))?.trim();
@@ -4065,10 +4116,10 @@ CRITICAL:
 					const pages = await collectNativeRedactionPages();
 					const nativeTargetCount = pages.reduce((count, page) => count + page.textTargets.length, 0);
 					if (nativeTargetCount === 0) {
-						throw new Error('No fully covered native text targets were found inside the current redactions. Use Save redacted copy for the raster-safe export.');
+						throw new Error($uiText("ui.copy.no_fully_covered_native_text_targets_were_found_inside_the" /* No fully covered native text targets were found inside the current redactions. Use Save redacted copy for the raster-safe export. */, "No fully covered native text targets were found inside the current redactions. Use Save redacted copy for the raster-safe export."));
 					}
 					const result = await pdfSaveNativeRedactedCopy(path, pages, destPath);
-					showMessageToast({ message: `Saved native redacted PDF → ${result.output_path}` });
+					showMessageToast({ message: uiMessage("ui.copy.saved_native_redacted_pdf" /* Saved native redacted PDF → {value1} */, "Saved native redacted PDF → {value1}", { value1: (result.output_path) }) });
 				}, 'Saved native redacted PDF copy');
 			}
 		});
@@ -4095,7 +4146,7 @@ CRITICAL:
 					await renderPdfPage(page, canvas, PDF_IMAGE_EXPORT_RENDER_SCALE);
 					const base64Data = canvas.toDataURL('image/png').split(',')[1]?.trim() ?? '';
 					if (!base64Data) {
-						throw new Error(`Could not render page ${pageNumber} as PNG`);
+						throw new Error($uiText("ui.copy.could_not_render_page_as_png" /* Could not render page {value1} as PNG */, "Could not render page {value1} as PNG", { value1: (pageNumber) }));
 					}
 					exportedPages.push({
 						pageNumber,
@@ -4132,7 +4183,7 @@ CRITICAL:
 				await saveFileBase64(exportedPage.destPath, exportedPage.base64Data);
 			}
 			showMessageToast({
-				message: `Converted ${describePages(normalizedPages)} → ${exportedPages.length} PNG files`
+				message: uiMessage("ui.copy.converted_png_files" /* Converted {value1} → {value2} PNG files */, "Converted {value1} → {value2} PNG files", { value1: (describePages(normalizedPages)), value2: (exportedPages.length) })
 			});
 		}, `Converted ${describePages(normalizedPages)} to PNG`);
 	}
@@ -4145,7 +4196,7 @@ CRITICAL:
 	async function convertAllPagesToPng(): Promise<void> {
 		const allPages = Array.from({ length: Math.max(0, pageCount) }, (_, index) => index + 1);
 		if (allPages.length === 0) {
-			showMessageToast({ message: 'No pages available to convert' });
+			showMessageToast({ message: uiMessage("ui.copy.no_pages_available_to_convert" /* No pages available to convert */, "No pages available to convert") });
 			return;
 		}
 		await convertSelectedPagesToPng(allPages);
@@ -4153,14 +4204,14 @@ CRITICAL:
 
 	async function deleteSelectedPage(): Promise<void> {
 		if (pageCount <= 1) {
-			showMessageToast({ message: 'Cannot delete the last page' });
+			showMessageToast({ message: uiMessage("ui.copy.cannot_delete_the_last_page" /* Cannot delete the last page */, "Cannot delete the last page") });
 			return;
 		}
 
 		const pageToDelete = selectedPage;
 		queuePendingPdfAction({
-			title: `Delete page ${pageToDelete}?`,
-			description: 'This updates the current PDF in place and removes the selected page.',
+			title: uiMessage("ui.copy.delete_page" /* Delete page {value1}? */, "Delete page {value1}?", { value1: (pageToDelete) }),
+			description: uiMessage("ui.copy.this_updates_the_current_pdf_in_place_and_removes_the_2" /* This updates the current PDF in place and removes the selected page. */, "This updates the current PDF in place and removes the selected page."),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4181,14 +4232,14 @@ CRITICAL:
 			return;
 		}
 		if (normalizedPages.length >= pageCount) {
-			showMessageToast({ message: 'Cannot delete every page' });
+			showMessageToast({ message: uiMessage("ui.copy.cannot_delete_every_page" /* Cannot delete every page */, "Cannot delete every page") });
 			return;
 		}
 
 		const firstDeletedPage = normalizedPages[0] ?? selectedPage;
 		queuePendingPdfAction({
-			title: `Delete ${describePages(normalizedPages)}?`,
-			description: 'This updates the current PDF in place and removes the selected pages.',
+			title: uiMessage("ui.copy.delete_2" /* Delete {value1}? */, "Delete {value1}?", { value1: (describePages(normalizedPages)) }),
+			description: uiMessage("ui.copy.this_updates_the_current_pdf_in_place_and_removes_the" /* This updates the current PDF in place and removes the selected pages. */, "This updates the current PDF in place and removes the selected pages."),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4211,7 +4262,7 @@ CRITICAL:
 	// 3) Do-not-break rule: never allow this command to delete every page in the document.
 	async function deleteBlankPages(pageNumbers?: number[]): Promise<void> {
 		if (pageNumbers && pageNumbers.length === 0) {
-			showMessageToast({ message: 'No valid pages provided' });
+			showMessageToast({ message: uiMessage("ui.copy.no_valid_pages_provided" /* No valid pages provided */, "No valid pages provided") });
 			return;
 		}
 		const targetPages = pageNumbers?.length ? normalizePageNumbers(pageNumbers) : undefined;
@@ -4219,19 +4270,19 @@ CRITICAL:
 		if (blankPages.length === 0) {
 			showMessageToast({
 				message: targetPages?.length
-					? `No blank pages found in ${describePages(targetPages)}`
-					: 'No blank pages found'
+					? uiMessage("ui.copy.no_blank_pages_found_in" /* No blank pages found in {value1} */, "No blank pages found in {value1}", { value1: (describePages(targetPages)) })
+					: uiMessage("ui.copy.no_blank_pages_found" /* No blank pages found */, "No blank pages found")
 			});
 			return;
 		}
 		if (blankPages.length >= pageCount) {
-			showMessageToast({ message: 'Cannot delete every page' });
+			showMessageToast({ message: uiMessage("ui.copy.cannot_delete_every_page" /* Cannot delete every page */, "Cannot delete every page") });
 			return;
 		}
 
 		queuePendingPdfAction({
-			title: `Delete ${blankPages.length} blank page${blankPages.length === 1 ? '' : 's'}?`,
-			description: `Remove detected blank ${describePages(blankPages)} from the current PDF.`,
+			title: uiMessage("ui.copy.delete_blank_page" /* Delete {value1} blank page{value2}? */, "Delete {value1} blank page{value2}?", { value1: (blankPages.length), value2: (blankPages.length === 1 ? '' : 's') }),
+			description: uiMessage("ui.copy.remove_detected_blank_from_the_current_pdf" /* Remove detected blank {value1} from the current PDF. */, "Remove detected blank {value1} from the current PDF.", { value1: (describePages(blankPages)) }),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4250,15 +4301,15 @@ CRITICAL:
 	async function moveSelectedPage(delta: -1 | 1): Promise<void> {
 		const order = buildSwappedPageOrder(pageCount, selectedPage, delta);
 		if (!order) {
-			showMessageToast({ message: 'Page cannot move further' });
+			showMessageToast({ message: uiMessage("ui.copy.page_cannot_move_further" /* Page cannot move further */, "Page cannot move further") });
 			return;
 		}
 
 		const pageToMove = selectedPage;
 		const nextPage = selectedPage + delta;
 		queuePendingPdfAction({
-			title: `Move page ${pageToMove} ${delta < 0 ? 'up' : 'down'}?`,
-			description: `Reorder the current PDF so page ${pageToMove} swaps with page ${nextPage}.`,
+			title: uiMessage("ui.copy.move_page" /* Move page {value1} {value2}? */, "Move page {value1} {value2}?", { value1: (pageToMove), value2: (delta < 0 ? 'up' : 'down') }),
+			description: uiMessage("ui.copy.reorder_the_current_pdf_so_page_swaps_with_page" /* Reorder the current PDF so page {value1} swaps with page {value2}. */, "Reorder the current PDF so page {value1} swaps with page {value2}.", { value1: (pageToMove), value2: (nextPage) }),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4280,13 +4331,13 @@ CRITICAL:
 		const pageToMove = selectedPage;
 		const order = buildMovedPageOrder(pageCount, pageToMove, targetPage);
 		if (!order) {
-			showMessageToast({ message: pageToMove === targetPage ? 'Page is already there' : 'Page cannot move there' });
+			showMessageToast({ message: pageToMove === targetPage ? uiMessage("ui.copy.page_is_already_there" /* Page is already there */, "Page is already there") : uiMessage("ui.copy.page_cannot_move_there" /* Page cannot move there */, "Page cannot move there") });
 			return;
 		}
 
 		queuePendingPdfAction({
-			title: `Move page ${pageToMove} to ${targetPage}?`,
-			description: `Reorder the current PDF so page ${pageToMove} lands before the current page ${targetPage} slot.`,
+			title: uiMessage("ui.copy.move_page_to" /* Move page {value1} to {value2}? */, "Move page {value1} to {value2}?", { value1: (pageToMove), value2: (targetPage) }),
+			description: uiMessage("ui.copy.reorder_the_current_pdf_so_page_lands_before_the_current" /* Reorder the current PDF so page {value1} lands before the current page {value2} slot. */, "Reorder the current PDF so page {value1} lands before the current page {value2} slot.", { value1: (pageToMove), value2: (targetPage) }),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4308,8 +4359,8 @@ CRITICAL:
 	async function rotateSelectedPage(): Promise<void> {
 		const pageToRotate = selectedPage;
 		queuePendingPdfAction({
-			title: `Rotate page ${pageToRotate}?`,
-			description: 'Rotate the selected page by 90° and save the change into the current PDF.',
+			title: uiMessage("ui.copy.rotate_page" /* Rotate page {value1}? */, "Rotate page {value1}?", { value1: (pageToRotate) }),
+			description: uiMessage("ui.copy.rotate_the_selected_page_by_90_and_save_the_change" /* Rotate the selected page by 90° and save the change into the current PDF. */, "Rotate the selected page by 90° and save the change into the current PDF."),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4328,8 +4379,8 @@ CRITICAL:
 		}
 
 		queuePendingPdfAction({
-			title: `Rotate ${describePages(normalizedPages)}?`,
-			description: 'Rotate the selected pages by 90° and save the change into the current PDF.',
+			title: uiMessage("ui.copy.rotate" /* Rotate {value1}? */, "Rotate {value1}?", { value1: (describePages(normalizedPages)) }),
+			description: uiMessage("ui.copy.rotate_the_selected_pages_by_90_and_save_the_change" /* Rotate the selected pages by 90° and save the change into the current PDF. */, "Rotate the selected pages by 90° and save the change into the current PDF."),
 			applyLabel: 'Apply',
 			runner: async () => {
 				await runWorkspaceMutation(async () => {
@@ -4349,14 +4400,14 @@ CRITICAL:
 	async function splitSelectedPages(pageNumbers: number[]): Promise<void> {
 		const normalizedPages = pageNumbers.length > 0 ? normalizePageNumbers(pageNumbers) : getBatchPageSelection();
 		if (normalizedPages.length === 0) {
-			showMessageToast({ message: 'No pages selected to split' });
+			showMessageToast({ message: uiMessage("ui.copy.no_pages_selected_to_split" /* No pages selected to split */, "No pages selected to split") });
 			return;
 		}
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfSplit(path, normalizedPages.map((pageNumber) => [pageNumber]));
 			showMessageToast({
-				message: `Split ${describePages(normalizedPages)} → ${result.output_paths.length} files`
+				message: uiMessage("ui.copy.split_files" /* Split {value1} → {value2} files */, "Split {value1} → {value2} files", { value1: (describePages(normalizedPages)), value2: (result.output_paths.length) })
 			});
 		}, `Split ${describePages(normalizedPages)}`);
 	}
@@ -4369,7 +4420,7 @@ CRITICAL:
 	async function compressCurrentPdf(): Promise<void> {
 		await runWorkspaceMutation(async () => {
 			const result = await pdfCompress(path);
-			showMessageToast({ message: `Compressed PDF → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.compressed_pdf" /* Compressed PDF → {value1} */, "Compressed PDF → {value1}", { value1: (result.output_path) }) });
 		}, 'Compressed PDF');
 	}
 
@@ -4404,7 +4455,7 @@ CRITICAL:
 					})
 				);
 			}
-			showMessageToast({ message: `Saved PDF copy → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.saved_pdf_copy" /* Saved PDF copy → {value1} */, "Saved PDF copy → {value1}", { value1: (result.output_path) }) });
 		}, 'Saved PDF copy');
 	}
 
@@ -4430,7 +4481,7 @@ CRITICAL:
 			const presetLabel = getProtectionPresetLabel(protection.permissionsPreset ?? 'read-only');
 			const ownerLabel = protection.ownerPassword?.trim() ? 'custom owner password' : 'auto owner password';
 			protectionDraft = null;
-			showMessageToast({ message: `Saved protected PDF (${presetLabel} · ${ownerLabel}) → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.saved_protected_pdf" /* Saved protected PDF ({value1} · {value2}) → {value3} */, "Saved protected PDF ({value1} · {value2}) → {value3}", { value1: (presetLabel), value2: (ownerLabel), value3: (result.output_path) }) });
 		} catch (error) {
 			const message = formatProtectedCopyError(error);
 			updateProtectionDraft({ errorMessage: message });
@@ -4447,7 +4498,7 @@ CRITICAL:
 	// 3) Do-not-break rule: picker cancel is a normal exit path and should not emit failure noise.
 	async function exportHighlightsToPdf(): Promise<void> {
 		if (annotations.length === 0) {
-			showMessageToast({ message: 'No annotations to save' });
+			showMessageToast({ message: uiMessage("ui.copy.no_annotations_to_save" /* No annotations to save */, "No annotations to save") });
 			return;
 		}
 
@@ -4456,7 +4507,7 @@ CRITICAL:
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfExportHighlights(path, annotations, destPath);
-			showMessageToast({ message: `Saved annotations → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.saved_annotations" /* Saved annotations → {value1} */, "Saved annotations → {value1}", { value1: (result.output_path) }) });
 		}, 'Saved annotations to PDF');
 	}
 
@@ -4468,7 +4519,7 @@ CRITICAL:
 	async function saveFilledFormCopy(): Promise<void> {
 		const filledFields = buildFormFieldInputs();
 		if (filledFields.length === 0) {
-			showMessageToast({ message: 'No editable PDF form fields found' });
+			showMessageToast({ message: uiMessage("ui.copy.no_editable_pdf_form_fields_found" /* No editable PDF form fields found */, "No editable PDF form fields found") });
 			return;
 		}
 
@@ -4477,7 +4528,7 @@ CRITICAL:
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfFillFormFields(path, filledFields, destPath);
-			showMessageToast({ message: `Saved filled PDF → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.saved_filled_pdf" /* Saved filled PDF → {value1} */, "Saved filled PDF → {value1}", { value1: (result.output_path) }) });
 		}, 'Saved filled PDF');
 	}
 
@@ -4510,8 +4561,8 @@ CRITICAL:
 			);
 			showMessageToast({
 				message: signatureField
-					? `Signed field ${signatureField.name} → ${result.output_path}`
-					: `Signed PDF → ${result.output_path}`
+					? uiMessage("ui.copy.signed_field" /* Signed field {value1} → {value2} */, "Signed field {value1} → {value2}", { value1: (signatureField.name), value2: (result.output_path) })
+					: uiMessage("ui.copy.signed_pdf" /* Signed PDF → {value1} */, "Signed PDF → {value1}", { value1: (result.output_path) })
 			});
 		}, signatureField ? `Signed field ${signatureField.name}` : `Signed page ${pageToSign}`);
 	}
@@ -4525,7 +4576,7 @@ CRITICAL:
 		const sourcePath = (await pickOpenPdfPath(path).catch(() => null))?.trim();
 		if (!sourcePath) return;
 		if (sourcePath === path) {
-			showMessageToast({ message: 'Pick a different PDF to merge' });
+			showMessageToast({ message: uiMessage("ui.copy.pick_a_different_pdf_to_merge" /* Pick a different PDF to merge */, "Pick a different PDF to merge") });
 			return;
 		}
 		const destPath = (await pickSavePdfPath(path, defaultDerivedPdfName(path, 'merged')).catch(() => null))?.trim();
@@ -4533,7 +4584,7 @@ CRITICAL:
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfMerge([path, sourcePath], destPath);
-			showMessageToast({ message: `Merged PDF → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.merged_pdf" /* Merged PDF → {value1} */, "Merged PDF → {value1}", { value1: (result.output_path) }) });
 		}, 'Merged PDF');
 	}
 
@@ -4546,7 +4597,7 @@ CRITICAL:
 		const sourcePath = (await pickOpenPdfPath(path).catch(() => null))?.trim();
 		if (!sourcePath) return;
 		if (sourcePath === path) {
-			showMessageToast({ message: 'Pick a different PDF to insert' });
+			showMessageToast({ message: uiMessage("ui.copy.pick_a_different_pdf_to_insert" /* Pick a different PDF to insert */, "Pick a different PDF to insert") });
 			return;
 		}
 		const destPath = (await pickSavePdfPath(path, defaultDerivedPdfName(path, `insert-p${selectedPage}`)).catch(() => null))?.trim();
@@ -4554,7 +4605,7 @@ CRITICAL:
 
 		await runWorkspaceMutation(async () => {
 			const result = await pdfInsertPages(path, sourcePath, selectedPage + 1, destPath);
-			showMessageToast({ message: `Inserted PDF → ${result.output_path}` });
+			showMessageToast({ message: uiMessage("ui.copy.inserted_pdf" /* Inserted PDF → {value1} */, "Inserted PDF → {value1}", { value1: (result.output_path) }) });
 		}, `Inserted PDF after page ${selectedPage}`);
 	}
 
@@ -4587,20 +4638,20 @@ CRITICAL:
 		isRunningCommand = false;
 
 		if (!destPath) {
-			showMessageToast({ message: 'Missing export destination' });
+			showMessageToast({ message: uiMessage("ui.copy.missing_export_destination" /* Missing export destination */, "Missing export destination") });
 			return;
 		}
 		if (result.error || !result.base64Data) {
-			showMessageToast({ message: result.error ?? 'Could not export page image' });
+			showMessageToast({ message: result.error ?? uiMessage("ui.copy.could_not_export_page_image" /* Could not export page image */, "Could not export page image") });
 			return;
 		}
 
 		try {
 			await saveFileBase64(destPath, result.base64Data);
-			showMessageToast({ message: `Converted page ${result.pageNumber} → ${destPath}` });
+			showMessageToast({ message: uiMessage("ui.copy.converted_page" /* Converted page {value1} → {value2} */, "Converted page {value1} → {value2}", { value1: (result.pageNumber), value2: (destPath) }) });
 		} catch (error) {
 			showMessageToast({
-				message: error instanceof Error ? error.message : 'Could not save page image'
+				message: error instanceof Error ? error.message : uiMessage("ui.copy.could_not_save_page_image" /* Could not save page image */, "Could not save page image")
 			});
 		}
 	}
@@ -5202,7 +5253,7 @@ CRITICAL:
 		) {
 			const changedScannedPages = getPdfCompareScannedPageNumbers();
 			if (changedScannedPages.length === 0) {
-				showMessageToast({ message: 'No scanned compare-change pages available for OCR text export' });
+				showMessageToast({ message: uiMessage("ui.copy.no_scanned_compare_change_pages_available_for_ocr_text_export" /* No scanned compare-change pages available for OCR text export */, "No scanned compare-change pages available for OCR text export") });
 				return;
 			}
 			await ocrSelectedPagesText(changedScannedPages);
@@ -5215,7 +5266,7 @@ CRITICAL:
 		) {
 			const changedScannedPages = getPdfCompareScannedPageNumbers();
 			if (changedScannedPages.length === 0) {
-				showMessageToast({ message: 'No scanned compare-change pages available for OCR copy' });
+				showMessageToast({ message: uiMessage("ui.copy.no_scanned_compare_change_pages_available_for_ocr_copy" /* No scanned compare-change pages available for OCR copy */, "No scanned compare-change pages available for OCR copy") });
 				return;
 			}
 			await saveSelectedPagesSearchableOcrCopy(changedScannedPages);
@@ -5228,7 +5279,7 @@ CRITICAL:
 		) {
 			const changedPages = getPdfCompareExtractablePageNumbers();
 			if (changedPages.length === 0) {
-				showMessageToast({ message: 'No current-PDF compare changes available to convert' });
+				showMessageToast({ message: uiMessage("ui.copy.no_current_pdf_compare_changes_available_to_convert" /* No current-PDF compare changes available to convert */, "No current-PDF compare changes available to convert") });
 				return;
 			}
 			await convertSelectedPagesToPng(changedPages);
@@ -5627,6 +5678,7 @@ CRITICAL:
 	}
 
 	function handlePageCountChange(nextPageCount: number): void {
+		if (nextPageCount > 0 && initialRevision && readOnly) void verifyLoadedPdf();
 		pageCount = nextPageCount;
 	}
 
@@ -5701,6 +5753,7 @@ CRITICAL:
 
 <div class="flex h-full min-h-0 flex-col bg-base-100">
 	<PdfToolbar
+		{readOnly}
 		{path}
 		{pdfZoom}
 		{showThumbnails}
@@ -5736,9 +5789,12 @@ CRITICAL:
 		{onOpenNewWindow}
 		{onReload}
 		{onClose}
+		{leading}
 	/>
 
+	{#if !readOnly}
 	<PdfCommandBar
+		{commandDraft}
 		actionChips={getCommandBarActionChips()}
 		onCommand={handleCommand}
 		pendingActionTitle={pendingPdfAction?.title ?? ''}
@@ -5755,6 +5811,7 @@ CRITICAL:
 		onSearchNext={() => navigateSearchMatch(1)}
 	/>
 
+	{/if}
 	{#if protectionDraft}
 		<PdfProtectionPanel
 			busy={isRunningCommand}
@@ -5786,9 +5843,9 @@ CRITICAL:
 				<div class="min-w-0 flex-1">
 					<div class="font-medium text-base-content">
 						{#if isComparingPdf}
-							Comparing PDF…
+							{$uiText("ui.pdf_workspace.comparing_pdf" /* Comparing PDF… */, "Comparing PDF…")}
 						{:else if pdfCompareResult}
-							Compared with {pdfCompareResult.source === 'other-panel' ? 'other panel' : 'picked PDF'} · {pdfCompareResult.comparedAtLabel}
+							Compared with {pdfCompareResult.source === 'other-panel' ? $uiText("ui.copy.other_panel" /* other panel */, "other panel") : $uiText("ui.copy.picked_pdf" /* picked PDF */, "picked PDF")} · {pdfCompareResult.comparedAtLabel}
 						{/if}
 					</div>
 					{#if pdfCompareResult}
@@ -5797,24 +5854,24 @@ CRITICAL:
 				</div>
 				<div class="flex shrink-0 items-center gap-1">
 					<button class="btn btn-xs btn-ghost" onclick={() => rerunPdfCompare()} disabled={isComparingPdf}>↻</button>
-					<button class="btn btn-xs btn-ghost" onclick={() => compareCurrentPdf(true)} disabled={isComparingPdf}>Pick another</button>
+					<button class="btn btn-xs btn-ghost" onclick={() => compareCurrentPdf(true)} disabled={isComparingPdf}>{$uiText("ui.pdf_workspace.pick_another" /* Pick another */, "Pick another")}</button>
 					<button class="btn btn-xs btn-ghost" onclick={clearPdfCompare} disabled={isComparingPdf}>✕</button>
 				</div>
 			</div>
 
 			{#if pdfCompareResult}
 				<div class="mt-2 flex flex-wrap items-center gap-1.5">
-					<span class="badge badge-sm badge-ghost">Current {pdfCompareResult.currentPageCount}p</span>
-					<span class="badge badge-sm badge-ghost">Compared {pdfCompareResult.targetPageCount}p</span>
-					<span class="badge badge-sm badge-success badge-outline">Same {pdfCompareResult.samePages}</span>
+					<span class="badge badge-sm badge-ghost">{$uiText("ui.copy.current_p" /* Current {value1}p */, "Current {value1}p", { value1: (pdfCompareResult.currentPageCount) })}</span>
+					<span class="badge badge-sm badge-ghost">{$uiText("ui.copy.compared_p" /* Compared {value1}p */, "Compared {value1}p", { value1: (pdfCompareResult.targetPageCount) })}</span>
+					<span class="badge badge-sm badge-success badge-outline">{$uiText("ui.copy.same_2" /* Same {value1} */, "Same {value1}", { value1: (pdfCompareResult.samePages) })}</span>
 					{#if pdfCompareResult.differentPages > 0}
-						<span class="badge badge-sm badge-warning badge-outline">Changed {pdfCompareResult.differentPages}</span>
+						<span class="badge badge-sm badge-warning badge-outline">{$uiText("ui.copy.changed" /* Changed {value1} */, "Changed {value1}", { value1: (pdfCompareResult.differentPages) })}</span>
 					{/if}
 					{#if pdfCompareResult.currentOnlyPages > 0}
-						<span class="badge badge-sm badge-info badge-outline">Current-only {pdfCompareResult.currentOnlyPages}</span>
+						<span class="badge badge-sm badge-info badge-outline">{$uiText("ui.copy.current_only" /* Current-only {value1} */, "Current-only {value1}", { value1: (pdfCompareResult.currentOnlyPages) })}</span>
 					{/if}
 					{#if pdfCompareResult.targetOnlyPages > 0}
-						<span class="badge badge-sm badge-secondary badge-outline">Compared-only {pdfCompareResult.targetOnlyPages}</span>
+						<span class="badge badge-sm badge-secondary badge-outline">{$uiText("ui.copy.compared_only" /* Compared-only {value1} */, "Compared-only {value1}", { value1: (pdfCompareResult.targetOnlyPages) })}</span>
 					{/if}
 				</div>
 
@@ -5837,53 +5894,53 @@ CRITICAL:
 					{/if}
 					<div class="mt-2 flex flex-wrap items-center gap-1">
 						{#if pdfCompareResult.targetOnlyPages > 0 && getPdfCompareChangedPages().length > 1}
-							<button class="btn btn-xs btn-ghost" onclick={jumpToFirstComparedPage}>Jump first compare page</button>
-							<button class="btn btn-xs btn-ghost" onclick={jumpToLastComparedPage}>Jump last compare page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedPage(-1)}>Previous compare page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedPage(1)}>Next compare page</button>
+							<button class="btn btn-xs btn-ghost" onclick={jumpToFirstComparedPage}>{$uiText("ui.pdf_workspace.jump_first_compare_page" /* Jump first compare page */, "Jump first compare page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={jumpToLastComparedPage}>{$uiText("ui.pdf_workspace.jump_last_compare_page" /* Jump last compare page */, "Jump last compare page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedPage(-1)}>{$uiText("ui.pdf_workspace.previous_compare_page" /* Previous compare page */, "Previous compare page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedPage(1)}>{$uiText("ui.pdf_workspace.next_compare_page" /* Next compare page */, "Next compare page")}</button>
 						{/if}
 						{#if getFirstPdfComparePage()}
-							<button class="btn btn-xs btn-primary btn-outline" onclick={jumpToFirstComparedChange}>Jump first change</button>
+							<button class="btn btn-xs btn-primary btn-outline" onclick={jumpToFirstComparedChange}>{$uiText("ui.pdf_workspace.jump_first_change" /* Jump first change */, "Jump first change")}</button>
 							{#if getPdfCompareExtractablePageNumbers().length > 1}
-								<button class="btn btn-xs btn-ghost" onclick={jumpToLastComparedChange}>Jump last change</button>
-								<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedReviewPage(-1)}>Previous change</button>
-								<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedReviewPage(1)}>Next change</button>
+								<button class="btn btn-xs btn-ghost" onclick={jumpToLastComparedChange}>{$uiText("ui.pdf_workspace.jump_last_change" /* Jump last change */, "Jump last change")}</button>
+								<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedReviewPage(-1)}>{$uiText("ui.pdf_workspace.previous_change" /* Previous change */, "Previous change")}</button>
+								<button class="btn btn-xs btn-ghost" onclick={() => jumpToAdjacentComparedReviewPage(1)}>{$uiText("ui.pdf_workspace.next_change" /* Next change */, "Next change")}</button>
 							{/if}
 						{/if}
 						{#if getPdfCompareExtractablePageNumbers().length > 0}
-							<button class="btn btn-xs btn-ghost" onclick={() => selectComparedPages()}>Select changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract changed pages')}>Extract changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('convert changed pages')}>Convert changed pages</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => selectComparedPages()}>{$uiText("ui.pdf_workspace.select_changed_pages" /* Select changed pages */, "Select changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract changed pages')}>{$uiText("ui.pdf_workspace.extract_changed_pages" /* Extract changed pages */, "Extract changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('convert changed pages')}>{$uiText("ui.pdf_workspace.convert_changed_pages" /* Convert changed pages */, "Convert changed pages")}</button>
 						{/if}
 						{#if getPdfCompareTextPageNumbers().length > 0}
-							<button class="btn btn-xs btn-ghost" onclick={selectComparedTextPages}>Select text changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract text changed pages')}>Extract text changed pages</button>
+							<button class="btn btn-xs btn-ghost" onclick={selectComparedTextPages}>{$uiText("ui.pdf_workspace.select_text_changed_pages" /* Select text changed pages */, "Select text changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract text changed pages')}>{$uiText("ui.pdf_workspace.extract_text_changed_pages" /* Extract text changed pages */, "Extract text changed pages")}</button>
 						{/if}
 						{#if getPdfCompareStructuredPageNumbers().length > 0}
-							<button class="btn btn-xs btn-ghost" onclick={selectComparedStructuredPages}>Select structured changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract json changed pages')}>Extract JSON changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('export csv changed pages')}>Export CSV changed pages</button>
+							<button class="btn btn-xs btn-ghost" onclick={selectComparedStructuredPages}>{$uiText("ui.pdf_workspace.select_structured_changed_pages" /* Select structured changed pages */, "Select structured changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract json changed pages')}>{$uiText("ui.pdf_workspace.extract_json_changed_pages" /* Extract JSON changed pages */, "Extract JSON changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('export csv changed pages')}>{$uiText("ui.pdf_workspace.export_csv_changed_pages" /* Export CSV changed pages */, "Export CSV changed pages")}</button>
 						{/if}
 						{#if getPdfCompareScannedPageNumbers().length > 0}
-							<button class="btn btn-xs btn-ghost" onclick={selectComparedScannedPages}>Select scanned changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('ocr changed pages')}>OCR changed pages</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('save ocr changed copy')}>Save OCR changed copy</button>
+							<button class="btn btn-xs btn-ghost" onclick={selectComparedScannedPages}>{$uiText("ui.pdf_workspace.select_scanned_changed_pages" /* Select scanned changed pages */, "Select scanned changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('ocr changed pages')}>{$uiText("ui.pdf_workspace.ocr_changed_pages" /* OCR changed pages */, "OCR changed pages")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('save ocr changed copy')}>{$uiText("ui.pdf_workspace.save_ocr_changed_copy" /* Save OCR changed copy */, "Save OCR changed copy")}</button>
 						{/if}
 						{#if currentPageIsCompareExtractable() && currentPageHasExtractableText()}
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract text current page')}>Extract text current page</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract text current page')}>{$uiText("ui.pdf_workspace.extract_text_current_page" /* Extract text current page */, "Extract text current page")}</button>
 						{/if}
 						{#if currentPageIsCompareExtractable()}
-							<button class="btn btn-xs btn-ghost" onclick={() => selectCurrentPageForOrganize('compare current page')}>Select current page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract current page')}>Extract current page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('convert current page')}>Convert current page</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => selectCurrentPageForOrganize('compare current page')}>{$uiText("ui.pdf_workspace.select_current_page" /* Select current page */, "Select current page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract current page')}>{$uiText("ui.pdf_workspace.extract_current_page" /* Extract current page */, "Extract current page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('convert current page')}>{$uiText("ui.pdf_workspace.convert_current_page" /* Convert current page */, "Convert current page")}</button>
 						{/if}
 						{#if currentPageIsCompareExtractable() && currentPageSupportsStructuredExtraction()}
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract json current page')}>Extract JSON current page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('export csv current page')}>Export CSV current page</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('extract json current page')}>{$uiText("ui.pdf_workspace.extract_json_current_page" /* Extract JSON current page */, "Extract JSON current page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('export csv current page')}>{$uiText("ui.pdf_workspace.export_csv_current_page" /* Export CSV current page */, "Export CSV current page")}</button>
 						{/if}
 						{#if currentPageIsCompareExtractable() && currentPageIsScanned()}
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('ocr current page')}>OCR current page</button>
-							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('save ocr page copy')}>Save OCR page copy</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('ocr current page')}>{$uiText("ui.pdf_workspace.ocr_current_page" /* OCR current page */, "OCR current page")}</button>
+							<button class="btn btn-xs btn-ghost" onclick={() => void handleCommand('save ocr page copy')}>{$uiText("ui.pdf_workspace.save_ocr_page_copy" /* Save OCR page copy */, "Save OCR page copy")}</button>
 						{/if}
 					</div>
 				</div>
@@ -5903,11 +5960,11 @@ CRITICAL:
 							</button>
 						{/each}
 						{#if getPdfCompareChangedPages().length > 24}
-							<span class="ml-1 opacity-60">+{getPdfCompareChangedPages().length - 24} more</span>
+							<span class="ml-1 opacity-60">{$uiText("ui.copy.more" /* +{value1} more */, "+{value1} more", { value1: (getPdfCompareChangedPages().length - 24) })}</span>
 						{/if}
 					</div>
 				{:else}
-					<div class="mt-2 opacity-70">All compared pages match at this slice.</div>
+					<div class="mt-2 opacity-70">{$uiText("ui.pdf_workspace.all_compared_pages_match_at_this_slice" /* All compared pages match at this slice. */, "All compared pages match at this slice.")}</div>
 				{/if}
 			{/if}
 		</div>
@@ -5920,13 +5977,14 @@ CRITICAL:
 				<div data-resize="1" class="absolute right-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-primary/40 z-10"></div>
 			</div>
 		{/if}
+		{#key reloadVersion}
 		<PdfCanvas
 			{srcUrl}
 			zoomHash={pdfZoom.hash}
 			onPageCountChange={handlePageCountChange}
 			{selectedPage}
 			onCurrentPageChange={handleCurrentPageChange}
-			annotationTool={annotationTool}
+			annotationTool={readOnly ? 'none' : annotationTool}
 			annotationColor={getCurrentAnnotationColor()}
 			annotationStrokeWidth={getCurrentAnnotationStrokeWidth()}
 			{annotations}
@@ -5934,12 +5992,12 @@ CRITICAL:
 			{selectedAnnotationId}
 			onSelectPage={handleSelectPage}
 			onSelectAnnotation={handleSelectAnnotation}
-			onAddAnnotation={handleAddAnnotation}
-			onUpdateAnnotation={handleUpdateAnnotation}
-			onDeleteAnnotation={handleDeleteAnnotation}
+			onAddAnnotation={readOnly ? undefined : handleAddAnnotation}
+			onUpdateAnnotation={readOnly ? undefined : handleUpdateAnnotation}
+			onDeleteAnnotation={readOnly ? undefined : handleDeleteAnnotation}
 			onFormFieldsChange={handleFormFieldsChange}
-			onFormValueChange={handleFormValueChange}
-			onSignatureFieldRequest={handleSignatureFieldRequest}
+			onFormValueChange={readOnly ? undefined : handleFormValueChange}
+			onSignatureFieldRequest={readOnly ? undefined : handleSignatureFieldRequest}
 			{pageImageExportRequestId}
 			pageImageExportPage={pageImageExportPage}
 			onPageImageExport={handlePageImageExport}
@@ -5948,7 +6006,8 @@ CRITICAL:
 			activeSearchHitIndex={getNormalizedActiveSearchHitIndex()}
 			onSearchStateChange={handleSearchStateChange}
 		/>
-		{#if activeMode === 'organize'}
+		{/key}
+		{#if !readOnly && activeMode === 'organize'}
 			<PdfOrganizer
 				{srcUrl}
 				{pageCount}
@@ -5968,17 +6027,17 @@ CRITICAL:
 	{#if pageCount > 1}
 		<div class="shrink-0 border-t border-base-300 bg-base-200 flex items-center justify-center gap-1 px-3 py-1 text-xs font-mono select-none">
 			{#if pageCount > 10}
-				<button class="btn btn-xs btn-ghost px-1" onclick={() => handleSelectPage(1)} disabled={selectedPage <= 1} title="First page">⏮</button>
+				<button class="btn btn-xs btn-ghost px-1" onclick={() => handleSelectPage(1)} disabled={selectedPage <= 1} title={$uiText("ui.pdf_workspace.first_page" /* First page */, "First page")}>⏮</button>
 			{/if}
-			<button class="btn btn-xs btn-ghost px-1.5" onclick={() => handleSelectPage(selectedPage - 1)} disabled={selectedPage <= 1} title="Previous page">
+			<button class="btn btn-xs btn-ghost px-1.5" onclick={() => handleSelectPage(selectedPage - 1)} disabled={selectedPage <= 1} title={$uiText("ui.common.previous_page", "Previous page")}>
 				<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
 			</button>
-			<span class="tabular-nums px-1">Page {selectedPage} / {pageCount}</span>
-			<button class="btn btn-xs btn-ghost px-1.5" onclick={() => handleSelectPage(selectedPage + 1)} disabled={selectedPage >= pageCount} title="Next page">
+			<span class="tabular-nums px-1">{$uiText("ui.copy.page_4" /* Page {value1} / {value2} */, "Page {value1} / {value2}", { value1: (selectedPage), value2: (pageCount) })}</span>
+			<button class="btn btn-xs btn-ghost px-1.5" onclick={() => handleSelectPage(selectedPage + 1)} disabled={selectedPage >= pageCount} title={$uiText("ui.common.next_page", "Next page")}>
 				<svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
 			</button>
 			{#if pageCount > 10}
-				<button class="btn btn-xs btn-ghost px-1" onclick={() => handleSelectPage(pageCount)} disabled={selectedPage >= pageCount} title="Last page">⏭</button>
+				<button class="btn btn-xs btn-ghost px-1" onclick={() => handleSelectPage(pageCount)} disabled={selectedPage >= pageCount} title={$uiText("ui.pdf_workspace.last_page" /* Last page */, "Last page")}>⏭</button>
 			{/if}
 		</div>
 	{/if}

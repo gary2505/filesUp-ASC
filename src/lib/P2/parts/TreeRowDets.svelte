@@ -1,5 +1,6 @@
 <!-- Details Tree Row - Table row with hierarchy and columns (P2 version) -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import ExpandButton from './ExpandButton.svelte';
 	import IconSelect from '$lib/folderTree/parts/IconSelect.svelte';
@@ -257,7 +258,8 @@
 	// Selection state for CSS class binding
 	let isSelected = $derived((triState as 'checked' | 'mixed' | 'unchecked') === 'checked' || (triState as 'checked' | 'mixed' | 'unchecked') === 'mixed');
 	// Preview active: highlight in P2 when this file is open in P3 preview
-	let isPreviewActive = $derived(!node.item.is_directory && $p3PreviewPath != null && $p3PreviewPath.toLowerCase() === node.item.path?.toLowerCase());
+	const isPreviewActive = $derived(!node.item.is_directory && !!$p3PreviewPath &&
+		normalizePathId($p3PreviewPath) === rowIdN);
 
 	const debug = createDebugLogger('TreeRowDets');
 	const log = debug; // Alias for compatibility
@@ -836,7 +838,7 @@
 					}
 					}}
 					aria-expanded={node.expanded}
-					aria-label="Toggle group"
+					aria-label={$uiText("ui.common.toggle_group", "Toggle group")}
 				>
 					<svg
 						class="group-header-chevron"
@@ -1002,7 +1004,7 @@
 			class="size-column text-right opacity-80 cursor-pointer hover:text-primary transition-colors"
 			style="width: {$columnWidthsStore.size}%; min-width: 80px; font-size: {secondaryFontSize};"
 			onclick={handleSizeClick}
-			title="Click to open properties"
+			title={$uiText("ui.common.open_properties", "Click to open properties")}
 		>
 			{#if node.item.is_directory}
 				{#if folderSizeLabel}
@@ -1011,7 +1013,7 @@
 					<button
 						class="opacity-50 hover:opacity-100 cursor-pointer"
 						onclick={(e) => { e.stopPropagation(); retryFolderScan(); }}
-						title="Click to retry scan (scan might be stuck)"
+						title={$uiText("ui.p2.click_to_retry_scan_scan_might_be_stuck" /* Click to retry scan (scan might be stuck) */, "Click to retry scan (scan might be stuck)")}
 					>
 						…
 					</button>
@@ -1083,12 +1085,6 @@
 	/* 5. Hover on selected (but NOT focused) → darker blue */
 	.tree-row.selected:hover:not(.focused) {
 		background: var(--row-selected-hover-bg);
-	}
-
-	/* Preview active → blue ring to show this file is open in P3 */
-	.tree-row.preview-active {
-		outline: 1px solid oklch(var(--p) / 0.8);
-		outline-offset: -1px;
 	}
 
 	.tree-row:global(.drag-over) {
@@ -1210,7 +1206,7 @@
 	/* 2. Active/keyboard focus (not selected) → b3 bg + b4 border */
 	tr.focused:not(.selected) {
 		background: oklch(var(--b3)) !important;
-		outline: 2px solid oklch(var(--b4));
+		outline: var(--preview-row-outline, 2px solid oklch(var(--b4)));
 		outline-offset: -2px;
 	}
 

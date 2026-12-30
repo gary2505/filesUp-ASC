@@ -12,6 +12,8 @@ CRITICAL:
 -->
 
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onMount, onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import { compareStore } from '$lib/features/compare/compare-store.svelte';
@@ -40,6 +42,7 @@ CRITICAL:
 	import { toast } from '$lib/shared/toast';
 	import { validateCopyOperation, validateMoveOperation } from './p23-transfer-validation';
 	import { llog } from '$lib/system/logging/llog';
+	import ArrowBtn from '$lib/ui/tpl/arrow-btn.svelte';
 	import { invoke } from '$lib/tauri/ipc';
 	import { openConflictDialog, type ConflictFacts, type ConflictDecision } from '$lib/folderTree/contextMenu/conflictService';
 	import type { CollisionPolicy } from '$lib/features/clipboard/clipboard';
@@ -119,14 +122,21 @@ CRITICAL:
 	// 🔍 SEARCH: "p23 arrow activation" - arrows enable when panel has selected items
 	let isP2Active = $derived($currentPanelFocus === 'P2');
 	let isP3Active = $derived($currentPanelFocus === 'P3');
-	let p2HasSelection = $derived($globalSelection.activeSelectionPanel === 'P2' && $globalSelection.selectionCount > 0);
-	let p3HasSelection = $derived($globalSelection.activeSelectionPanel === 'P3' && $globalSelection.selectionCount > 0);
+	let p2HasSelection = $derived($globalSelection.counts.P2 > 0);
+	let p3HasSelection = $derived($globalSelection.counts.P3 > 0);
 	let rightEnabled = $derived(p2HasSelection); // P2 has selected items → can copy/move P2→P3 (user can navigate P3 for destination)
 	let leftEnabled = $derived(p3HasSelection);  // P3 has selected items → can copy/move P3→P2 (user can navigate P2 for destination)
 
 	// ─── Transfer progress animation on arrow buttons ───
 	let transferProgress = $state<{ direction: 'right' | 'left'; type: 'copy' | 'move'; percent: number } | null>(null);
 	let transferInterval: ReturnType<typeof setInterval> | null = null;
+
+	/** Progress shown in one arrow button; null while that arrow is idle. */
+	function arrowPercent(direction: 'right' | 'left', type: 'copy' | 'move'): number | null {
+		return transferProgress?.direction === direction && transferProgress.type === type
+			? transferProgress.percent
+			: null;
+	}
 
 	/** Start fake progress animation at ~700 MB/s rate, then slow-crawl toward 99% */
 	function startTransferProgress(direction: 'right' | 'left', type: 'copy' | 'move', sizeBytes: number) {
@@ -445,7 +455,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -508,7 +518,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -575,7 +585,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -640,7 +650,7 @@ CRITICAL:
 			} else if (validation.errorType === 'disk-space') {
 				const mountPoint = (validation.details?.mountPoint as string) || 'the target drive';
 				showErrorModal({
-					title: 'Not enough disk space',
+					title: uiMessage("errors.clipboard.paste_disk_space_title" /* Not enough disk space */, "Not enough disk space"),
 					message: formatDiskSpaceMessage(mountPoint),
 					details: formatDiskSpaceDetails(validation.details)
 				});
@@ -678,8 +688,8 @@ CRITICAL:
 	<!-- Close button (top-right) -->
 	<button
 		class="p23-close-btn"
-		title="Close actions panel"
-		aria-label="Close actions panel"
+		title={$uiText("ui.compare.close_actions_panel" /* Close actions panel */, "Close actions panel")}
+		aria-label={$uiText("ui.compare.close_actions_panel" /* Close actions panel */, "Close actions panel")}
 		onclick={() => p23Actions.userClose()}
 	>
 		<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
@@ -694,7 +704,7 @@ CRITICAL:
 		<!-- Toggle button -->
 		<button
 			class="compare-toggle-btn"
-			title={showComparison ? 'Click to hide comparison settings' : 'Click to show comparison settings'}
+			title={showComparison ? $uiText("ui.copy.click_to_hide_comparison_settings" /* Click to hide comparison settings */, "Click to hide comparison settings") : $uiText("ui.copy.click_to_show_comparison_settings" /* Click to show comparison settings */, "Click to show comparison settings")}
 			onclick={() => (showComparison = !showComparison)}
 		>
 			<span>⇌</span>
@@ -704,48 +714,48 @@ CRITICAL:
 			<div class="flex flex-col gap-2 w-full items-center px-1">
 				<!-- Mode -->
 			<select bind:value={mode} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="two-way">2-way (P2 ↔ P3)</option>
-				<option value="three-way">3-way (P1 ↔ P2 ↔ P3)</option>
+				<option value="two-way">{$uiText("ui.compare.2_way_p2_p3" /* 2-way (P2 ↔ P3) */, "2-way (P2 ↔ P3)")}</option>
+				<option value="three-way">{$uiText("ui.compare.3_way_p1_p2_p3" /* 3-way (P1 ↔ P2 ↔ P3) */, "3-way (P1 ↔ P2 ↔ P3)")}</option>
 			</select>
 				<!-- Scan -->
 			<select bind:value={scanMode} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="quick">Quick</option>
-				<option value="deep">Deep (hash)</option>
+				<option value="quick">{$uiText("gs.mode.quick" /* Quick */, "Quick")}</option>
+				<option value="deep">{$uiText("ui.compare.deep_hash" /* Deep (hash) */, "Deep (hash)")}</option>
 			</select>
 				<!-- Filter -->
 			<select bind:value={filter} class="select select-bordered select-xs w-full max-w-xs">
-				<option value="all">All</option>
-				<option value="diffs">Diffs</option>
-				<option value="same">Same</option>
-				<option value="left-only">Left-only</option>
-				<option value="right-only">Right-only</option>
-				<option value="errors">Errors</option>
+				<option value="all">{$uiText("diff.actions.all", "All")}</option>
+				<option value="diffs">{$uiText("diff.nav.group", "Diffs")}</option>
+				<option value="same">{$uiText("compare.folder.status.same", "Same")}</option>
+				<option value="left-only">{$uiText("ui.compare.left_only_2" /* Left-only */, "Left-only")}</option>
+				<option value="right-only">{$uiText("ui.compare.right_only_2" /* Right-only */, "Right-only")}</option>
+				<option value="errors">{$uiText("ui.common.errors", "Errors")}</option>
 				{#if mode === 'three-way'}
-					<option value="conflicts">Conflicts</option>
+					<option value="conflicts">{$uiText("ui.compare.conflicts" /* Conflicts */, "Conflicts")}</option>
 				{/if}
 			</select>
 				<!-- Match -->
 				<div class="dropdown dropdown-bottom" class:dropdown-open={matchDropdownOpen}>
-					<button tabindex="0" class="btn btn-xs btn-ghost" onclick={() => matchDropdownOpen = !matchDropdownOpen}>Match</button>
+					<button tabindex="0" class="btn btn-xs btn-ghost" onclick={() => matchDropdownOpen = !matchDropdownOpen}>{$uiText("ui.compare.match" /* Match */, "Match")}</button>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div tabindex="0" class="dropdown-content absolute z-[59] p-2 shadow bg-base-100 rounded-box w-auto min-w-fit left-1/2 -translate-x-1/2" onkeydown={(e) => e.key === 'Escape' && (matchDropdownOpen = false)}>
 						<div class="form-control">
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchName} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Name</span>
+								<span class="label-text text-xs">{$uiText("sortGroup.name", "Name")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchDate} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Date</span>
+								<span class="label-text text-xs">{$uiText("ui.common.date", "Date")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchSize} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">Size</span>
+								<span class="label-text text-xs">{$uiText("sortGroup.size", "Size")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchCrtDate} class="checkbox checkbox-xs" />
-								<span class="label-text text-xs">CRT Date</span>
+								<span class="label-text text-xs">{$uiText("ui.compare.crt_date" /* CRT Date */, "CRT Date")}</span>
 							</label>
 							<label class="label cursor-pointer py-1 justify-start gap-2">
 								<input type="checkbox" bind:checked={matchHash} class="checkbox checkbox-xs" />
@@ -757,18 +767,18 @@ CRITICAL:
 
 				<!-- Patterns -->
 				<div class="dropdown dropdown-right">
-					<div tabindex="0" role="button" class="btn btn-xs btn-ghost">Globs</div>
+					<div tabindex="0" role="button" class="btn btn-xs btn-ghost">{$uiText("ui.compare.globs" /* Globs */, "Globs")}</div>
 					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 					<div tabindex="0" class="dropdown-content fixed z-[59] p-3 shadow bg-base-100 rounded-box w-72">
 						<div class="form-control">
 							<label class="text-xs opacity-70">
-								<span>Include (comma or newline)</span>
+								<span>{$uiText("ui.compare.include_comma_or_newline" /* Include (comma or newline) */, "Include (comma or newline)")}</span>
 								<textarea class="textarea textarea-bordered textarea-xs w-full mt-1" rows="3" bind:value={includeGlobsText}></textarea>
 							</label>
 						</div>
 						<div class="form-control mt-2">
 							<label class="text-xs opacity-70">
-								<span>Exclude (newline)</span>
+								<span>{$uiText("ui.compare.exclude_newline" /* Exclude (newline) */, "Exclude (newline)")}</span>
 								<textarea class="textarea textarea-bordered textarea-xs w-full mt-1" rows="5" bind:value={excludeGlobsText}></textarea>
 							</label>
 						</div>
@@ -782,14 +792,14 @@ CRITICAL:
 					disabled={!pathsReady}
 					onclick={compareStore.active ? onStop : onStart}
 				>
-					{compareStore.active ? 'Stop' : 'Start'}
+					{compareStore.active ? $uiText("ui.copy.stop" /* Stop */, "Stop") : $uiText("ui.copy.start" /* Start */, "Start")}
 				</button>
 
 				<!-- Status -->
 				<div class="w-full px-1 text-[10px] opacity-70 leading-tight text-center">
-					<div>{compareStore.active ? 'Active' : 'Idle'}</div>
-					<div>{compareStore.progress.scanned} scan</div>
-					<div>{compareStore.progress.hashed} hash</div>
+					<div>{compareStore.active ? $uiText("ui.p3.active" /* Active */, "Active") : $uiText("ui.copy.idle" /* Idle */, "Idle")}</div>
+					<div>{$uiText("ui.copy.scan" /* {value1} scan */, "{value1} scan", { value1: (compareStore.progress.scanned) })}</div>
+					<div>{$uiText("ui.copy.hash" /* {value1} hash */, "{value1} hash", { value1: (compareStore.progress.hashed) })}</div>
 				</div>
 			</div>
 		{/if}
@@ -802,76 +812,56 @@ CRITICAL:
 	<!-- ═══════════════════════════════════════════ -->
 	<div class="flex flex-col gap-2 w-full items-center">
 		<!-- Copy section -->
-		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">Copy</span>
+		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">{$uiText("gs.menu.copy" /* Copy */, "Copy")}</span>
 		<div class="flex flex-col gap-1 items-center">
-			<button
-				class="arrow-btn {rightEnabled && !transferProgress ? 'arrow-active' : 'arrow-inactive'}"
-				title="Copy to Right (P3)"
+			<ArrowBtn
+				id="p23-copy-right"
+				label={$uiText("ui.compare.copy_to_right_p3" /* Copy to Right (P3) */, "Copy to Right (P3)")}
+				direction="right"
+				percent={arrowPercent('right', 'copy')}
 				disabled={!rightEnabled || !!transferProgress}
 				onclick={handleCopyRight}
 			>
-				{#if transferProgress?.direction === 'right' && transferProgress?.type === 'copy'}
-					<div class="arrow-progress-fill" style="width: {transferProgress.percent}%"></div>
-					<span class="arrow-progress-text">{Math.round(transferProgress.percent)}%</span>
-				{:else}
-					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
-						<path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(90 12 12)" />
-					</svg>
-				{/if}
-			</button>
-			<button
-				class="arrow-btn {leftEnabled && !transferProgress ? 'arrow-active' : 'arrow-inactive'}"
-				title="Copy to Left (P2)"
+				<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
+					<path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(90 12 12)" />
+				</svg>
+			</ArrowBtn>
+			<ArrowBtn
+				id="p23-copy-left"
+				label={$uiText("ui.compare.copy_to_left_p2" /* Copy to Left (P2) */, "Copy to Left (P2)")}
+				direction="left"
+				percent={arrowPercent('left', 'copy')}
 				disabled={!leftEnabled || !!transferProgress}
 				onclick={handleCopyLeft}
 			>
-				{#if transferProgress?.direction === 'left' && transferProgress?.type === 'copy'}
-					<div class="arrow-progress-fill" style="width: {transferProgress.percent}%"></div>
-					<span class="arrow-progress-text">{Math.round(transferProgress.percent)}%</span>
-				{:else}
-					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
-						<path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(-90 12 12)" />
-					</svg>
-				{/if}
-			</button>
+				<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
+					<path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z" transform="rotate(-90 12 12)" />
+				</svg>
+			</ArrowBtn>
 		</div>
 
 		<!-- Separator between Copy and Move -->
 		<div class="divider my-2 h-px w-full"></div>
 
 		<!-- Move section -->
-		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">Move</span>
+		<span class="text-[10px] font-semibold text-base-content/50 uppercase tracking-wider px-1 text-center w-full">{$uiText("ui.common.move", "Move")}</span>
 		<div class="flex flex-col gap-1 items-center">
-			<button
-				class="arrow-btn {rightEnabled && !transferProgress ? 'arrow-active' : 'arrow-inactive'}"
-				title="Move to Right (P3)"
+			<ArrowBtn
+				id="p23-move-right"
+				label={$uiText("ui.compare.move_to_right_p3" /* Move to Right (P3) */, "Move to Right (P3)")}
+				direction="right"
+				percent={arrowPercent('right', 'move')}
 				disabled={!rightEnabled || !!transferProgress}
 				onclick={handleMoveRight}
-			>
-				{#if transferProgress?.direction === 'right' && transferProgress?.type === 'move'}
-					<div class="arrow-progress-fill" style="width: {transferProgress.percent}%"></div>
-					<span class="arrow-progress-text">{Math.round(transferProgress.percent)}%</span>
-				{:else}
-					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
-						<path d="M14 4l-1.41 1.41L17.17 10H2v2h15.17l-4.58 4.59L14 18l6-6-6-6z" />
-					</svg>
-				{/if}
-			</button>
-			<button
-				class="arrow-btn {leftEnabled && !transferProgress ? 'arrow-active' : 'arrow-inactive'}"
-				title="Move to Left (P2)"
+			/>
+			<ArrowBtn
+				id="p23-move-left"
+				label={$uiText("ui.compare.move_to_left_p2" /* Move to Left (P2) */, "Move to Left (P2)")}
+				direction="left"
+				percent={arrowPercent('left', 'move')}
 				disabled={!leftEnabled || !!transferProgress}
 				onclick={handleMoveLeft}
-			>
-				{#if transferProgress?.direction === 'left' && transferProgress?.type === 'move'}
-					<div class="arrow-progress-fill" style="width: {transferProgress.percent}%"></div>
-					<span class="arrow-progress-text">{Math.round(transferProgress.percent)}%</span>
-				{:else}
-					<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0.5">
-						<path d="M10 4l1.41 1.41L6.83 10H22v2H6.83l4.58 4.59L10 18l-6-6 6-6z" />
-					</svg>
-				{/if}
-			</button>
+			/>
 		</div>
 	</div>
 </div>
@@ -955,58 +945,5 @@ CRITICAL:
 	.p23-close-btn:hover {
 		color: oklch(var(--er));
 		background: oklch(var(--er) / 0.1);
-	}
-
-	/* Arrow buttons: transparent bg, bold icon */
-	.arrow-btn {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		width: 40px;
-		height: 36px;
-		border-radius: 0.375rem;
-		background: transparent;
-		border: none;
-		cursor: pointer;
-		transition: color 0.15s ease, opacity 0.15s ease;
-		position: relative;
-		overflow: hidden;
-	}
-
-	/* Progress fill bar inside arrow button */
-	.arrow-progress-fill {
-		position: absolute;
-		top: 0;
-		left: 0;
-		height: 100%;
-		background: oklch(var(--p) / 0.25);
-		transition: width 0.2s ease;
-		border-radius: 0.375rem;
-		pointer-events: none;
-	}
-	.arrow-progress-text {
-		position: relative;
-		z-index: 1;
-		font-size: 9px;
-		font-weight: 700;
-		color: oklch(var(--p));
-		pointer-events: none;
-	}
-
-	/* Active: blue bold on transparent */
-	.arrow-active {
-		color: oklch(var(--p));
-		font-weight: 700;
-	}
-	.arrow-active:hover {
-		color: oklch(var(--pf));
-		background: oklch(var(--p) / 0.1);
-	}
-
-	/* Inactive: gray bold on transparent */
-	.arrow-inactive {
-		color: oklch(var(--bc) / 0.25);
-		cursor: not-allowed;
-		opacity: 0.6;
 	}
 </style>

@@ -5,6 +5,7 @@ PURPOSE: Dockable zoom widget — grip + (−) / % / (+). Firefox-style zoom dro
 CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { llog } from '$lib/system/logging/llog';
 
 	type ZoomSpecial = 'auto' | 'page-fit' | 'page-width';
@@ -26,11 +27,11 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 		| { kind: 'percent'; value: number; label: string }
 		| { kind: 'separator' };
 
-	const ZOOM_PRESETS: PresetItem[] = [
-		{ kind: 'special', value: 'auto',       label: 'Auto Zoom'   },
-		{ kind: 'special', value: 'page-width', label: 'Page Width'  },
-		{ kind: 'special', value: 'page-fit',   label: 'Page Fit'    },
-		{ kind: 'special', value: 'auto',       label: 'Actual Size' }, // resolved to 1.0 in workspace
+	const ZOOM_PRESETS: PresetItem[] = $derived([
+		{ kind: 'special', value: 'auto',       label: $uiText("ui.copy.auto_zoom" /* Auto Zoom */, "Auto Zoom")   },
+		{ kind: 'special', value: 'page-width', label: $uiText("ui.copy.page_width" /* Page Width */, "Page Width")  },
+		{ kind: 'special', value: 'page-fit',   label: $uiText("ui.copy.page_fit" /* Page Fit */, "Page Fit")    },
+		{ kind: 'special', value: 'auto',       label: $uiText("ui.copy.actual_size" /* Actual Size */, "Actual Size") }, // resolved to 1.0 in workspace
 		{ kind: 'separator' },
 		{ kind: 'percent', value: 0.25, label: '25%'  },
 		{ kind: 'percent', value: 0.50, label: '50%'  },
@@ -42,7 +43,7 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 		{ kind: 'percent', value: 3.00, label: '300%' },
 		{ kind: 'percent', value: 4.00, label: '400%' },
 		{ kind: 'percent', value: 5.00, label: '500%' },
-	];
+	]);
 
 	let showZoomMenu = $state(false);
 
@@ -73,7 +74,7 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<span
 		class="opacity-30 hover:opacity-60 cursor-grab active:cursor-grabbing px-0.5 flex items-center"
-		title="Drag zoom to reposition"
+		title={$uiText("ui.pdf_js_v2.drag_zoom_to_reposition" /* Drag zoom to reposition */, "Drag zoom to reposition")}
 		onmousedown={(e) => { e.preventDefault(); llog('V2Z','DG','grip','mousedown fired'); onDragStart?.(e.clientX, e.clientY); }}
 	>
 		<svg class="w-3 h-3" viewBox="0 0 12 12" fill="currentColor">
@@ -89,8 +90,8 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 			class="btn btn-xs btn-ghost rounded-l px-2 border-r border-base-content/20 disabled:opacity-30"
 			onclick={onZoomOut}
 			disabled={zoom <= 0.25}
-			title="Zoom out (−)"
-			aria-label="Zoom out"
+			title={$uiText("ui.pdf_js_v2.zoom_out_2" /* Zoom out (−) */, "Zoom out (−)")}
+			aria-label={$uiText("ui.pdf_js_v2.zoom_out" /* Zoom out */, "Zoom out")}
 		>
 			<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
 				<line x1="3" y1="8" x2="13" y2="8" />
@@ -100,7 +101,7 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 		<button
 			class="btn btn-xs btn-ghost rounded-none px-3 min-w-[64px] tabular-nums"
 			onclick={() => (showZoomMenu = !showZoomMenu)}
-			title="Zoom presets"
+			title={$uiText("ui.common.zoom_presets", "Zoom presets")}
 		>
 			{pct(zoom)}
 			<svg class="w-2.5 h-2.5 ml-1 opacity-50" viewBox="0 0 10 6" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -112,8 +113,8 @@ CRITICAL: grip onmousedown triggers drag; buttons must not interfere.
 			class="btn btn-xs btn-ghost rounded-r px-2 border-l border-base-content/20 disabled:opacity-30"
 			onclick={onZoomIn}
 			disabled={zoom >= 5.0}
-			title="Zoom in (+)"
-			aria-label="Zoom in"
+			title={$uiText("ui.pdf_js_v2.zoom_in_2" /* Zoom in (+) */, "Zoom in (+)")}
+			aria-label={$uiText("ui.pdf_js_v2.zoom_in" /* Zoom in */, "Zoom in")}
 		>
 			<svg class="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2">
 				<line x1="3" y1="8" x2="13" y2="8" />

@@ -1,74 +1,110 @@
-// 🔍 SEARCH: "language detection" | "cm language mapping" - file extension → CodeMirror 6 language
-// Mirrors the old getMonacoLanguage() coverage; returning [] gives plain text.
-import { css } from '@codemirror/lang-css';
-import { html } from '@codemirror/lang-html';
-import { javascript } from '@codemirror/lang-javascript';
-import { json } from '@codemirror/lang-json';
-import { markdown } from '@codemirror/lang-markdown';
-import { php } from '@codemirror/lang-php';
-import { python } from '@codemirror/lang-python';
-import { sass } from '@codemirror/lang-sass';
-import { sql } from '@codemirror/lang-sql';
-import { cpp } from '@codemirror/lang-cpp';
-import { java } from '@codemirror/lang-java';
-import { rust } from '@codemirror/lang-rust';
-import { xml } from '@codemirror/lang-xml';
 import { StreamLanguage } from '@codemirror/language';
-import type { Extension } from '@codemirror/state';
-import { svelte } from 'codemirror-lang-svelte';
-import { kotlin } from '@codemirror/legacy-modes/mode/clike';
-import { dockerFile } from '@codemirror/legacy-modes/mode/dockerfile';
-import { go } from '@codemirror/legacy-modes/mode/go';
-import { powerShell } from '@codemirror/legacy-modes/mode/powershell';
-import { properties } from '@codemirror/legacy-modes/mode/properties';
-import { ruby } from '@codemirror/legacy-modes/mode/ruby';
-import { shell } from '@codemirror/legacy-modes/mode/shell';
-import { toml } from '@codemirror/legacy-modes/mode/toml';
-import { yaml } from '@codemirror/legacy-modes/mode/yaml';
+import type { Compartment, Extension } from '@codemirror/state';
+import type { EditorView } from '@codemirror/view';
 
-const legacy = {
-	dockerfile: StreamLanguage.define(dockerFile),
-	go: StreamLanguage.define(go),
-	ini: StreamLanguage.define(properties),
-	kotlin: StreamLanguage.define(kotlin),
-	powershell: StreamLanguage.define(powerShell),
-	ruby: StreamLanguage.define(ruby),
-	shell: StreamLanguage.define(shell),
-	toml: StreamLanguage.define(toml),
-	yaml: StreamLanguage.define(yaml)
+// Keep each parser behind a dynamic import so opening an editor loads only the
+// grammar for the current file. Svelte needs its own parser for directives and embeds.
+const loadJavaScript = (ext: string) =>
+	import('@codemirror/lang-javascript').then(({ javascript }) =>
+		javascript({ typescript: ext === 'ts' || ext === 'tsx', jsx: ext === 'jsx' || ext === 'tsx' })
+	);
+const loadHtml = () => import('@codemirror/lang-html').then(({ html }) => html());
+const loadCss = () => import('@codemirror/lang-css').then(({ css }) => css());
+const loadSass = (ext: string) =>
+	import('@codemirror/lang-sass').then(({ sass }) => sass({ indented: ext === 'sass' }));
+const loadMarkdown = () => import('@codemirror/lang-markdown').then(({ markdown }) => markdown());
+const loadXml = () => import('@codemirror/lang-xml').then(({ xml }) => xml());
+const loadYaml = () =>
+	import('@codemirror/legacy-modes/mode/yaml').then(({ yaml }) => StreamLanguage.define(yaml));
+const loadCpp = () => import('@codemirror/lang-cpp').then(({ cpp }) => cpp());
+const loadShell = () =>
+	import('@codemirror/legacy-modes/mode/shell').then(({ shell }) => StreamLanguage.define(shell));
+
+const loaders: Partial<Record<string, (extension: string) => Promise<Extension>>> = {
+	ts: loadJavaScript,
+	tsx: loadJavaScript,
+	js: loadJavaScript,
+	jsx: loadJavaScript,
+	mjs: loadJavaScript,
+	cjs: loadJavaScript,
+	json: () => import('@codemirror/lang-json').then(({ json }) => json()),
+	svelte: () => import('codemirror-lang-svelte').then(({ svelte }) => svelte()),
+	html: loadHtml,
+	htm: loadHtml,
+	css: loadCss,
+	less: loadCss,
+	scss: loadSass,
+	sass: loadSass,
+	md: loadMarkdown,
+	markdown: loadMarkdown,
+	xml: loadXml,
+	svg: loadXml,
+	yaml: loadYaml,
+	yml: loadYaml,
+	toml: () =>
+		import('@codemirror/legacy-modes/mode/toml').then(({ toml }) => StreamLanguage.define(toml)),
+	ini: () =>
+		import('@codemirror/legacy-modes/mode/properties').then(({ properties }) =>
+			StreamLanguage.define(properties)
+		),
+	rs: () => import('@codemirror/lang-rust').then(({ rust }) => rust()),
+	py: () => import('@codemirror/lang-python').then(({ python }) => python()),
+	c: loadCpp,
+	h: loadCpp,
+	cpp: loadCpp,
+	cc: loadCpp,
+	cxx: loadCpp,
+	hpp: loadCpp,
+	java: () => import('@codemirror/lang-java').then(({ java }) => java()),
+	kt: () =>
+		import('@codemirror/legacy-modes/mode/clike').then(({ kotlin }) =>
+			StreamLanguage.define(kotlin)
+		),
+	go: () => import('@codemirror/legacy-modes/mode/go').then(({ go }) => StreamLanguage.define(go)),
+	rb: () =>
+		import('@codemirror/legacy-modes/mode/ruby').then(({ ruby }) => StreamLanguage.define(ruby)),
+	php: () => import('@codemirror/lang-php').then(({ php }) => php()),
+	sh: loadShell,
+	bash: loadShell,
+	zsh: loadShell,
+	ps1: () =>
+		import('@codemirror/legacy-modes/mode/powershell').then(({ powerShell }) =>
+			StreamLanguage.define(powerShell)
+		),
+	sql: () => import('@codemirror/lang-sql').then(({ sql }) => sql()),
+	dockerfile: () =>
+		import('@codemirror/legacy-modes/mode/dockerfile').then(({ dockerFile }) =>
+			StreamLanguage.define(dockerFile)
+		)
 };
 
-// CRITICAL for next agent:
-// 1) .svelte MUST use the Svelte parser, not html() — HTML mode misses directives and
-//    embedded TS/CSS expressions (they would lose the selected palette).
-export function languageForExtension(ext: string): Extension[] {
-	const e = ext.toLowerCase();
-	if (e === 'ts' || e === 'tsx')
-		return [javascript({ typescript: true, jsx: e === 'tsx' })];
-	if (e === 'js' || e === 'jsx' || e === 'mjs' || e === 'cjs')
-		return [javascript({ jsx: e === 'jsx' })];
-	if (e === 'json') return [json()];
-	if (e === 'svelte') return [svelte()];
-	if (e === 'html' || e === 'htm') return [html()];
-	if (e === 'css' || e === 'less') return [css()]; // less: best-effort via CSS parser
-	if (e === 'scss' || e === 'sass') return [sass({ indented: e === 'sass' })];
-	if (e === 'md' || e === 'markdown') return [markdown()];
-	if (e === 'xml' || e === 'svg') return [xml()];
-	if (e === 'yaml' || e === 'yml') return [legacy.yaml];
-	if (e === 'toml') return [legacy.toml];
-	if (e === 'ini') return [legacy.ini];
-	if (e === 'rs') return [rust()];
-	if (e === 'py') return [python()];
-	if (e === 'c' || e === 'h' || e === 'cpp' || e === 'cc' || e === 'cxx' || e === 'hpp')
-		return [cpp()];
-	if (e === 'java') return [java()];
-	if (e === 'kt') return [legacy.kotlin];
-	if (e === 'go') return [legacy.go];
-	if (e === 'rb') return [legacy.ruby];
-	if (e === 'php') return [php()];
-	if (e === 'sh' || e === 'bash' || e === 'zsh') return [legacy.shell];
-	if (e === 'ps1') return [legacy.powershell];
-	if (e === 'sql') return [sql()];
-	if (e === 'dockerfile') return [legacy.dockerfile];
-	return [];
+const languages = new Map<string, Promise<Extension>>();
+
+export function configureEditorLanguage(
+	view: EditorView,
+	compartment: Compartment,
+	extension: string
+) {
+	view.dispatch({ effects: compartment.reconfigure([]) });
+	const key = extension.toLowerCase();
+	const load = Object.prototype.hasOwnProperty.call(loaders, key) ? loaders[key] : undefined;
+	if (!load) return;
+
+	let pending = languages.get(key);
+	if (!pending) {
+		pending = load(key).catch((error: unknown) => {
+			languages.delete(key);
+			console.warn('Could not load editor syntax highlighting', error);
+			return [];
+		});
+		languages.set(key, pending);
+	}
+
+	let current = true;
+	void pending.then((language) => {
+		if (current) view.dispatch({ effects: compartment.reconfigure(language) });
+	});
+	return () => {
+		current = false;
+	};
 }

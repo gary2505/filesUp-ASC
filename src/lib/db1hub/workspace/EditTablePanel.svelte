@@ -4,6 +4,8 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
          Pre-populated from PRAGMA table_info. Supports rename column, add column, full rebuild for type/constraint changes.
 -->
 <script lang="ts">
+	import { uiMessage } from '$lib/features/languages/i18n';
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "edit table panel" | "edit structure" | "alter table rebuild"
 	// CRITICAL for next agent:
 	// 1) ColumnDef has isExisting + originalName — used to categorize changes
@@ -92,7 +94,7 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 		const escapedSchema = sqlSchema.replace(/'/g, "''");
 		if (!(await ensureMssqlDatabaseContext())) {
 			loading = false;
-			loadError = 'Failed to load table structure.';
+			loadError = uiMessage("ui.copy.failed_to_load_table_structure" /* Failed to load table structure. */, "Failed to load table structure.");
 			return;
 		}
 		const sql = driver === 'mssql'
@@ -136,7 +138,7 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 			: `PRAGMA table_info("${safeTable}")`;
 		const res = await safeInvoke<{ rows: Record<string, unknown>[] } | null>('db_query', { connectionId: dbId, sql }, () => null);
 		loading = false;
-		if (!res) { loadError = 'Failed to load table structure.'; return; }
+		if (!res) { loadError = uiMessage("ui.copy.failed_to_load_table_structure" /* Failed to load table structure. */, "Failed to load table structure."); return; }
 		const loaded: ColumnDef[] = res.rows.map((r) => {
 			const dflt    = r['dflt_value'] != null ? String(r['dflt_value']) : '';
 			const colType = String(r['type'] ?? 'TEXT').toUpperCase();
@@ -153,7 +155,7 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 				defaultValue: dflt, originalDefault: dflt,
 			});
 		});
-		if (loaded.length === 0) { loadError = 'Failed to load table structure.'; return; }
+		if (loaded.length === 0) { loadError = uiMessage("ui.copy.failed_to_load_table_structure" /* Failed to load table structure. */, "Failed to load table structure."); return; }
 		columns = loaded;
 		originalColumns = loaded.map((c) => ({ ...c }));
 		selectedColId = loaded[0]?.id ?? '';
@@ -192,7 +194,7 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 			if (errs.length === 0) {
 				for (const c of columns) {
 					if (!c.name.trim()) continue;
-					const sizeErr = validateMssqlSize(c.type, c.size, c.scale);
+					const sizeErr = validateMssqlSize(c.type, c.size, c.scale, $uiText);
 					if (sizeErr) { errs.push(`"${c.name.trim()}": ${sizeErr}`); break; }
 				}
 			}
@@ -618,11 +620,11 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 	<!-- ── Table info bar ───────────────────────────────────────────── -->
 	<div class="flex flex-wrap items-end gap-3 px-5 py-2.5 border-b border-base-300 shrink-0">
 		<div class="flex flex-col gap-0.5">
-			<span class="text-xs opacity-60 font-medium">Table</span>
+			<span class="text-xs opacity-60 font-medium">{$uiText("ui.db1hub.table_2" /* Table */, "Table")}</span>
 			<span class="input input-sm input-bordered font-mono bg-base-200 cursor-default select-all flex items-center px-2">{tableName}</span>
 		</div>
 		{#if changeAnalysis.needsRebuild.length > 0}
-			<span class="self-end text-xs text-warning opacity-80" title="Type or constraint changes require a full table rebuild. Data will be preserved.">⚠ Rebuild required</span>
+			<span class="self-end text-xs text-warning opacity-80" title={$uiText("ui.db1hub.type_or_constraint_changes_require_a_full_table_rebuil" /* Type or constraint changes require a full table rebuild. Data will be preserved. */, "Type or constraint changes require a full table rebuild. Data will be preserved.")}>{$uiText("ui.db1hub.rebuild_required" /* ⚠ Rebuild required */, "⚠ Rebuild required")}</span>
 		{/if}
 		<div class="ml-auto self-end">
 			<button
@@ -633,14 +635,14 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 				title={applyDisabledReason}
 			>
 				{#if applying}<span class="loading loading-spinner loading-xs mr-1"></span>{/if}
-				Apply Changes
+				{$uiText("ui.db1hub.apply_changes" /* Apply Changes */, "Apply Changes")}
 			</button>
 		</div>
 	</div>
 
 	{#if loading}
 		<div class="flex-1 flex items-center justify-center opacity-40">
-			<span class="loading loading-spinner loading-sm mr-2"></span> Loading…
+			<span class="loading loading-spinner loading-sm mr-2"></span> {$uiText("diff.status.loading", "Loading…")}
 		</div>
 	{:else if loadError}
 		<div class="flex-1 p-4 text-sm text-error">{loadError}</div>
@@ -680,8 +682,8 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 				onclick={() => (showSqlPreview = !showSqlPreview)}
 			>
 				<svg class="w-3 h-3 opacity-50 transition-transform {showSqlPreview ? 'rotate-90' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
-				<span class="font-medium">SQL Preview</span>
-				<span class="ml-auto opacity-40 font-normal">read-only</span>
+				<span class="font-medium">{$uiText("ui.common.sql_preview", "SQL Preview")}</span>
+				<span class="ml-auto opacity-40 font-normal">{$uiText("ui.db1hub.read_only" /* read-only */, "read-only")}</span>
 			</button>
 			{#if showSqlPreview}
 				<div class="bg-base-200/50 px-5 py-2 max-h-32 overflow-auto">
@@ -696,7 +698,7 @@ PURPOSE: Edit Table Structure panel — identical UI to CreateTablePanel (column
 				{#if applyError}
 					<p class="text-xs text-error">{applyError}</p>
 				{:else if driver === 'mssql' && changeAnalysis.needsRebuild.length > 0}
-					<p class="text-xs text-info">MSSQL rename/add/alter-column changes are supported. Rebuild-required edits are not supported yet.</p>
+					<p class="text-xs text-info">{$uiText("ui.db1hub.mssql_rename_add_alter_column_changes_are_supported_re" /* MSSQL rename/add/alter-column changes are supported. Rebuild-required edits are not supported yet. */, "MSSQL rename/add/alter-column changes are supported. Rebuild-required edits are not supported yet.")}</p>
 				{:else if errors.length > 0}
 					<p class="text-xs text-warning">{errors[0]}</p>
 				{/if}

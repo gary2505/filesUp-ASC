@@ -11,6 +11,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { TreeNode } from '$lib/shared/core-types';
 	import ExpandButton from './ExpandButton.svelte';
 	import IconSelect from '$lib/folderTree/parts/IconSelect.svelte';
@@ -42,6 +43,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 		type FontSizeSetting
 	} from '$lib/shared/fontSizeUtils';
 	import { normalizePathId } from '$lib/shared/path-id';
+	import { p3PreviewImagePath } from '$lib/P3/Preview/stores/p3.store';
 	import CompareStatusBadge from '$lib/features/compare/CompareStatusBadge.svelte';
 	import { getNodeForAbsPath } from '$lib/features/compare/compare-adapter';
 	import { compareStore } from '$lib/features/compare/compare-store.svelte';
@@ -231,6 +233,8 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 	let triState: 'checked' | 'mixed' | 'unchecked' = $state('unchecked');
 	let isFocused = $state(false);
 	let rowIdN = $derived(node?.item?.path ? normalizePathId(node.item.path) : null);
+	const isPreviewActive = $derived(!node.item.is_directory && !!$p3PreviewImagePath &&
+		normalizePathId($p3PreviewImagePath) === rowIdN);
 
 	$effect(() => {
 		const sel = selection ? $selection : null;
@@ -797,7 +801,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 						}
 					}}
 					aria-expanded={node.expanded}
-					aria-label="Toggle group"
+					aria-label={$uiText("ui.common.toggle_group", "Toggle group")}
 				>
 					<svg
 						class="group-header-chevron"
@@ -858,6 +862,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 		class="tree-row hover"
 		class:selected={isSelected}
 		class:focused={isFocused}
+		class:preview-active={isPreviewActive}
 		class:node-loading={node.loading}
 		style={compareRowBg ? `background-color: color-mix(in srgb, ${compareRowBg} 12%, transparent); --cmp-new: ${$appSettings.compareNewColor}; --cmp-missing: ${$appSettings.compareMissingColor}; --cmp-modified: ${$appSettings.compareModifiedColor}; --cmp-error: ${$appSettings.compareErrorColor};` : ''}
 		data-node-path={node.item.path}
@@ -958,7 +963,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 			class="size-column text-right opacity-80 cursor-pointer hover:text-primary transition-colors"
 			style="width: {$columnWidthsStore.size}%; min-width: 80px; font-size: {secondaryFontSize};"
 			onclick={handleSizeClick}
-			title="Click to open properties"
+			title={$uiText("ui.common.open_properties", "Click to open properties")}
 		>
 			{#if node.item.is_directory}
 				{#if folderSizeLabel}
@@ -967,7 +972,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 					<button
 						class="opacity-50 hover:opacity-100 cursor-pointer"
 						onclick={(e) => { e.stopPropagation(); retryFolderScan(); }}
-						title="Click to retry scan (scan might be stuck)"
+						title={$uiText("ui.p3.click_to_retry_scan_scan_might_be_stuck" /* Click to retry scan (scan might be stuck) */, "Click to retry scan (scan might be stuck)")}
 					>
 						…
 					</button>
@@ -1160,7 +1165,7 @@ CRITICAL: High perf, column layout, focus/selection, no heavy init
 	/* 2. Active/keyboard focus (not selected) → b3 bg + b4 border */
 	.tree-row.focused:not(.selected) {
 		background: oklch(var(--b3)) !important;
-		outline: 2px solid oklch(var(--b4));
+		outline: var(--preview-row-outline, 2px solid oklch(var(--b4)));
 		outline-offset: -2px;
 	}
 

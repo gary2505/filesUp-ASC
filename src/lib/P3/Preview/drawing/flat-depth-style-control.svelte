@@ -5,6 +5,7 @@ PURPOSE: Reusable style-popup row for editing selected flat-shape 3D depth.
 TRIGGER: Rendered inside style popup when 3D mode + flat selection are active.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { DrawingController } from './drawing-controller.svelte';
 
 	interface Props {
@@ -22,7 +23,7 @@ TRIGGER: Rendered inside style popup when 3D mode + flat selection are active.
 3) do-not-break rule: keep controller.selectedFlatDepth/setSelectedFlatDepth as single source of truth. -->
 {#if !templateEditMode && controller.is3DViewing && controller.hasSelectedFlatDepthControl}
 <div class="flex items-center gap-1 mt-1.5">
-	<span class="text-[11px] opacity-80 w-10 shrink-0">Depth</span>
+	<span class="text-[11px] opacity-80 w-10 shrink-0">{$uiText("ui.p3.depth" /* Depth */, "Depth")}</span>
 	<input
 		type="range"
 		class="flex-1 min-w-0 popup-slider"

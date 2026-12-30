@@ -12,6 +12,7 @@ CRITICAL:
   4) Shift+click = additive multi-select.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { PdfAnnotationController, PdfAnnotationRect } from '../services/pdf-annotation-controller.svelte';
 
 	interface Props {
@@ -70,12 +71,12 @@ CRITICAL:
 <!-- 🔍 SEARCH: "pdf objects panel root" | "layers panel list" -->
 <div class="flex flex-col h-full bg-base-100 border-r border-base-300 w-48 shrink-0 overflow-hidden">
 	<div class="px-2 py-1.5 text-[11px] font-semibold text-base-content/70 uppercase tracking-wide border-b border-base-300 select-none">
-		Layers (page {pageNumber})
+		{$uiText("ui.copy.layers_page" /* Layers (page {value1}) */, "Layers (page {value1})", { value1: (pageNumber) })}
 	</div>
 
 	<div class="flex-1 overflow-y-auto overflow-x-hidden">
 		{#if pageAnns.length === 0}
-			<div class="px-3 py-4 text-[11px] text-base-content/40 text-center select-none">No annotations</div>
+			<div class="px-3 py-4 text-[11px] text-base-content/40 text-center select-none">{$uiText("ui.pdf_js_v2.no_annotations" /* No annotations */, "No annotations")}</div>
 		{:else}
 			{#each pageAnns as ann (ann.id)}
 				{@const isSelected = controller.selectedIds.includes(ann.id)}
@@ -119,28 +120,28 @@ CRITICAL:
 						<button
 							type="button"
 							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] {ann.visible ? '' : 'opacity-40'}"
-							title={ann.visible ? 'Hide' : 'Show'}
+							title={ann.visible ? $uiText("ui.db1hub.hide" /* Hide */, "Hide") : $uiText("ui.copy.show" /* Show */, "Show")}
 							onclick={(e) => { e.stopPropagation(); controller.patchSelected({ visible: !ann.visible }); if (!controller.selectedIds.includes(ann.id)) { const prev = controller.selectedIds; controller.selectAnnotation(ann.id, 'replace'); controller.patchSelected({ visible: !ann.visible }); controller.selectMultiple(prev); } }}
 						>👁</button>
 						<!-- Lock -->
 						<button
 							type="button"
 							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px]"
-							title={ann.locked ? 'Unlock' : 'Lock'}
+							title={ann.locked ? $uiText("ui.copy.unlock_2" /* Unlock */, "Unlock") : $uiText("ui.copy.lock_2" /* Lock */, "Lock")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleLock(ann.id); }}
 						>{ann.locked ? '🔒' : '🔓'}</button>
 						<!-- Bookmark -->
 						<button
 							type="button"
 							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] {ann.bookmarked ? 'text-warning' : ''}"
-							title="Bookmark"
+							title={$uiText("ui.pdf_js_v2.bookmark" /* Bookmark */, "Bookmark")}
 							onclick={(e) => { e.stopPropagation(); controller.toggleBookmark(ann.id); }}
 						>★</button>
 						<!-- Delete -->
 						<button
 							type="button"
 							class="btn btn-ghost p-0 w-4 h-4 min-h-0 text-[9px] text-error"
-							title="Delete"
+							title={$uiText("common.delete", "Delete")}
 							onclick={(e) => { e.stopPropagation(); controller.deleteAnnotation(ann.id); }}
 						>×</button>
 					</div>

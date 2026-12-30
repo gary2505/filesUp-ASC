@@ -14,6 +14,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { Snippet } from 'svelte';
 	import PdfPresetRow from './pdf-preset-row.svelte';
 	import { pdfPresetStore } from '../presets/pdf-preset-store.svelte';
@@ -235,7 +236,7 @@ CRITICAL:
 			class="btn btn-ghost btn-xs p-0 min-h-6 h-6 w-6 rounded-[4px]"
 			onclick={editMode ? cancelEdit : onclose}
 			onpointerdown={(e) => e.stopPropagation()}
-			aria-label={editMode ? 'Cancel edit' : 'Close'}
+			aria-label={editMode ? $uiText("ui.copy.cancel_edit" /* Cancel edit */, "Cancel edit") : $uiText("common.close" /* Close */, "Close")}
 		>
 			<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 				<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -263,8 +264,8 @@ CRITICAL:
 	<!-- 🔍 SEARCH: "pdf style shell footer" - edit mode Cancel/Save -->
 	{#if editMode}
 		<div class="px-3 pb-3 flex justify-end gap-2 border-t border-base-300/70 pt-2">
-			<button type="button" class="btn btn-xs btn-ghost" disabled={!hasChanges} onclick={cancelEdit}>Cancel</button>
-			<button type="button" class="btn btn-xs btn-primary" disabled={!hasChanges} onclick={saveEdit}>Save</button>
+			<button type="button" class="btn btn-xs btn-ghost" disabled={!hasChanges} onclick={cancelEdit}>{$uiText("recent.cancel", "Cancel")}</button>
+			<button type="button" class="btn btn-xs btn-primary" disabled={!hasChanges} onclick={saveEdit}>{$uiText("diff.toolbar.save", "Save")}</button>
 		</div>
 	{/if}
 </div>

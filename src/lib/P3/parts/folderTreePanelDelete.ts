@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 import { notifyHint } from '$lib/shared/ui/notify';
 import { normalizePathSafe } from '$lib/P2/utils/breadcrumbPath';
 import type { ContextTarget } from '$lib/folderTree/contextMenu/ContextMenu.svelte';
@@ -392,7 +393,7 @@ export function createDeleteActions(context: DeleteActionsContext): DeleteAction
 					if (allMissing) {
 						failureInfo = {
 							reason: 'not-found',
-							title: 'Already deleted',
+							title: uiMessage("ui.copy.already_deleted" /* Already deleted */, "Already deleted"),
 							details:
 								summary.paths.length === 1
 									? 'This item was already deleted.'

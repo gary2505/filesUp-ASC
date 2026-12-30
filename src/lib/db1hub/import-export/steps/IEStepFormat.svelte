@@ -5,6 +5,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
          Never shows Parquet for SQL Server, never SQL dump for Redis, etc.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: "IEStepFormat" | "import-export format selector"
 	// CRITICAL for next agent:
 	// 1) Format list comes from caps — never hardcode driver checks here
@@ -44,7 +45,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 </script>
 
 <div class="space-y-4 max-w-lg">
-	<p class="text-sm font-medium">Format</p>
+	<p class="text-sm font-medium">{$uiText("ui.db1hub.format" /* Format */, "Format")}</p>
 
 	<!-- Format buttons -->
 	<div class="flex flex-wrap gap-2">
@@ -64,7 +65,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 	<!-- CSV options -->
 	{#if state.format === 'csv' || state.format === 'cassandra_csv'}
 		<div class="border border-base-300 rounded-lg p-3 space-y-3">
-			<p class="text-xs font-medium opacity-70">CSV options</p>
+			<p class="text-xs font-medium opacity-70">{$uiText("ui.db1hub.csv_options" /* CSV options */, "CSV options")}</p>
 
 			{#if isExport}
 				<label class="flex items-center gap-2 cursor-pointer">
@@ -74,13 +75,13 @@ PURPOSE: Step 3 — Format selector + format-specific options
 						checked={state.csvOptions.includeHeaders}
 						onchange={(e) => patch({ csvOptions: { ...state.csvOptions, includeHeaders: e.currentTarget.checked } })}
 					/>
-					<span class="label-text text-xs">Include header row</span>
+					<span class="label-text text-xs">{$uiText("ui.db1hub.include_header_row" /* Include header row */, "Include header row")}</span>
 				</label>
 			{/if}
 
 			<div class="grid grid-cols-2 gap-3">
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Delimiter</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.delimiter" /* Delimiter */, "Delimiter")}</span>
 					<input
 						class="input input-sm input-bordered w-full font-mono"
 						type="text"
@@ -91,7 +92,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 				</label>
 
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">Encoding</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.encoding" /* Encoding */, "Encoding")}</span>
 					<select
 						class="select select-sm select-bordered w-full"
 						value={state.csvOptions.encoding}
@@ -105,11 +106,11 @@ PURPOSE: Step 3 — Format selector + format-specific options
 				</label>
 
 				<label class="form-control">
-					<span class="label-text text-xs mb-1">NULL value</span>
+					<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.null_value" /* NULL value */, "NULL value")}</span>
 					<input
 						class="input input-sm input-bordered w-full"
 						type="text"
-						placeholder="(empty)"
+						placeholder={$uiText("ui.db1hub.empty" /* (empty) */, "(empty)")}
 						value={state.csvOptions.nullValue}
 						oninput={(e) => patch({ csvOptions: { ...state.csvOptions, nullValue: e.currentTarget.value } })}
 					/>
@@ -119,7 +120,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 			<!-- Cassandra PK warning -->
 			{#if state.format === 'cassandra_csv' && !isExport}
 				<div class="alert alert-warning py-2 text-xs">
-					Import requires primary-key values in all rows. For very large datasets, use a bulk loader instead.
+					{$uiText("ui.db1hub.import_requires_primary_key_values_in_all_rows_for_ver" /* Import requires primary-key values in all rows. For very large datasets, use a bulk loader instead. */, "Import requires primary-key values in all rows. For very large datasets, use a bulk loader instead.")}
 				</div>
 			{/if}
 		</div>
@@ -128,7 +129,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 	<!-- JSON options -->
 	{#if state.format === 'json' || state.format === 'jsonl' || state.format === 'extended_json'}
 		<div class="border border-base-300 rounded-lg p-3 space-y-3">
-			<p class="text-xs font-medium opacity-70">JSON options</p>
+			<p class="text-xs font-medium opacity-70">{$uiText("ui.db1hub.json_options" /* JSON options */, "JSON options")}</p>
 
 			{#if isExport && state.format === 'json'}
 				<label class="flex items-center gap-2 cursor-pointer">
@@ -138,7 +139,7 @@ PURPOSE: Step 3 — Format selector + format-specific options
 						checked={state.jsonOptions.pretty}
 						onchange={(e) => patch({ jsonOptions: { ...state.jsonOptions, pretty: e.currentTarget.checked } })}
 					/>
-					<span class="label-text text-xs">Pretty print (indented)</span>
+					<span class="label-text text-xs">{$uiText("ui.db1hub.pretty_print_indented" /* Pretty print (indented) */, "Pretty print (indented)")}</span>
 				</label>
 			{/if}
 
@@ -150,12 +151,12 @@ PURPOSE: Step 3 — Format selector + format-specific options
 						checked={state.jsonOptions.extendedJson}
 						onchange={(e) => patch({ jsonOptions: { ...state.jsonOptions, extendedJson: e.currentTarget.checked } })}
 					/>
-					<span class="label-text text-xs">Use Extended JSON (preserves BSON types)</span>
+					<span class="label-text text-xs">{$uiText("ui.db1hub.use_extended_json_preserves_bson_types" /* Use Extended JSON (preserves BSON types) */, "Use Extended JSON (preserves BSON types)")}</span>
 				</label>
 
 				{#if !state.jsonOptions.extendedJson && isExport}
 					<div class="alert alert-info py-2 text-xs">
-						Relaxed JSON is suitable for reading. For backups, Extended JSON preserves types like ObjectId and Decimal128.
+						{$uiText("ui.db1hub.relaxed_json_is_suitable_for_reading_for_backups_exten" /* Relaxed JSON is suitable for reading. For backups, Extended JSON preserves types like ObjectId and Decimal128. */, "Relaxed JSON is suitable for reading. For backups, Extended JSON preserves types like ObjectId and Decimal128.")}
 					</div>
 				{/if}
 			{/if}
@@ -166,25 +167,25 @@ PURPOSE: Step 3 — Format selector + format-specific options
 	<!-- MongoDB CSV warning (shown when csv is selected for mongodb) -->
 	{#if caps.adapterGroup === 'mongodb' && state.format === 'csv'}
 		<div class="alert alert-warning py-2 text-xs">
-			CSV export may lose type information and is not suitable for backups. Use JSON or Extended JSON instead.
+			{$uiText("ui.db1hub.csv_export_may_lose_type_information_and_is_not_suitab" /* CSV export may lose type information and is not suitable for backups. Use JSON or Extended JSON instead. */, "CSV export may lose type information and is not suitable for backups. Use JSON or Extended JSON instead.")}
 		</div>
 	{/if}
 
 	<!-- Parquet options -->
 	{#if state.format === 'parquet'}
 		<div class="border border-base-300 rounded-lg p-3 space-y-3">
-			<p class="text-xs font-medium opacity-70">Parquet options</p>
+			<p class="text-xs font-medium opacity-70">{$uiText("ui.db1hub.parquet_options" /* Parquet options */, "Parquet options")}</p>
 			<label class="form-control">
-				<span class="label-text text-xs mb-1">Compression</span>
+				<span class="label-text text-xs mb-1">{$uiText("ui.db1hub.compression" /* Compression */, "Compression")}</span>
 				<select
 					class="select select-sm select-bordered w-full"
 					value={state.parquetOptions.compression}
 					onchange={(e) => patch({ parquetOptions: { ...state.parquetOptions, compression: e.currentTarget.value as typeof state.parquetOptions.compression } })}
 				>
-					<option value="snappy">Snappy (recommended)</option>
-					<option value="gzip">Gzip</option>
-					<option value="zstd">Zstandard</option>
-					<option value="none">None</option>
+					<option value="snappy">{$uiText("ui.db1hub.snappy_recommended" /* Snappy (recommended) */, "Snappy (recommended)")}</option>
+					<option value="gzip">{$uiText("ui.db1hub.gzip" /* Gzip */, "Gzip")}</option>
+					<option value="zstd">{$uiText("ui.db1hub.zstandard" /* Zstandard */, "Zstandard")}</option>
+					<option value="none">{$uiText("system.none", "None")}</option>
 				</select>
 			</label>
 		</div>
@@ -193,15 +194,14 @@ PURPOSE: Step 3 — Format selector + format-specific options
 	<!-- Native dump info -->
 	{#if state.format === 'native_dump'}
 		<div class="alert alert-info py-2 text-xs">
-			Uses <strong>{caps.nativeDumpLabel ?? 'native dump tool'}</strong> — runs locally.
-			Ensure the required CLI tool is installed and available in PATH.
+			{$uiText("ui.db1hub.uses" /* Uses */, "Uses")} <strong>{caps.nativeDumpLabel ?? $uiText("ui.copy.native_dump_tool" /* native dump tool */, "native dump tool")}</strong> {$uiText("ui.db1hub.runs_locally_ensure_the_required_cli_tool_is_installed" /* — runs locally. Ensure the required CLI tool is installed and available in PATH. */, "— runs locally. Ensure the required CLI tool is installed and available in PATH.")}
 		</div>
 	{/if}
 
 	<!-- Redis JSON info -->
 	{#if state.format === 'redis_json'}
 		<div class="alert alert-info py-2 text-xs">
-			Exports matching keys as a JSON array. Each entry includes key name, type, TTL, and value.
+			{$uiText("ui.db1hub.exports_matching_keys_as_a_json_array_each_entry_inclu" /* Exports matching keys as a JSON array. Each entry includes key name, type, TTL, and value. */, "Exports matching keys as a JSON array. Each entry includes key name, type, TTL, and value.")}
 		</div>
 	{/if}
 </div>

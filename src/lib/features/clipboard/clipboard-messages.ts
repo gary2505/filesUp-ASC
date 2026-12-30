@@ -1,3 +1,4 @@
+import { uiMessage } from '$lib/features/languages/i18n';
 /**
  * FILE: src/lib/features/clipboard/clipboard-messages.ts
  * USED BY: P2/P3/parts/folderTreePanelClipboard.ts, features/compare/p23-actions-panel.svelte, p23-transfer-validation.ts
@@ -66,11 +67,11 @@ export async function showSameFolderMoveMessage(
 	}
 
 	showMessageToast({
-		message: 'Nothing to move',
+		message: uiMessage("ui.copy.nothing_to_move" /* Nothing to move */, "Nothing to move"),
 		details:
 			items.length === 1
-				? `"${firstName}" is already in this folder.`
-				: 'Everything you cut is already in this folder.',
+				? uiMessage("ui.copy.is_already_in_this_folder_2" /* "{value1}" is already in this folder. */, "\"{value1}\" is already in this folder.", { value1: (firstName) })
+				: uiMessage("ui.copy.everything_you_cut_is_already_in_this_folder" /* Everything you cut is already in this folder. */, "Everything you cut is already in this folder."),
 		extraLine,
 		timeoutMs: 3000,
 		media

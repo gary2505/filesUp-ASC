@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { FileRef, Classified } from '$lib/shared/core-types';
 	// TODO: Fix Tauri v2 convertFileSrc import
 	// import { convertFileSrc } from '@tauri-apps/api/core';
@@ -25,11 +26,11 @@
 	{#if audioError}
 		<div class="text-center">
 			<div class="text-6xl mb-4">🎵</div>
-			<p class="text-lg font-semibold">Unable to load audio</p>
+			<p class="text-lg font-semibold">{$uiText("ui.p3.unable_to_load_audio" /* Unable to load audio */, "Unable to load audio")}</p>
 			<p class="text-sm text-base-content/70 mt-2">
-				File: {file.name}
+				{$uiText("ui.copy.file_2" /* File: {value1} */, "File: {value1}", { value1: (file.name) })}
 			</p>
-			<button class="btn btn-primary mt-4" onclick={() => onclose?.()}> Close </button>
+			<button class="btn btn-primary mt-4" onclick={() => onclose?.()}> {$uiText("gs.close" /* Close */, "Close")} </button>
 		</div>
 	{:else}
 		<div class="flex flex-col items-center justify-center space-y-6">
@@ -37,7 +38,7 @@
 			<div class="text-center">
 				<div class="text-8xl mb-4">🎵</div>
 				<h3 class="text-xl font-semibold mb-2">{file.name}</h3>
-				<p class="text-sm text-base-content/70">Audio file</p>
+				<p class="text-sm text-base-content/70">{$uiText("ui.p3.audio_file" /* Audio file */, "Audio file")}</p>
 			</div>
 
 			<!-- Audio player -->
@@ -57,7 +58,7 @@
 					onloadeddata={handleAudioLoad}
 					onerror={handleAudioError}
 				>
-					Your browser does not support the audio tag.
+					{$uiText("ui.p3.your_browser_does_not_support_the_audio_tag" /* Your browser does not support the audio tag. */, "Your browser does not support the audio tag.")}
 				</audio>
 			</div>
 		</div>

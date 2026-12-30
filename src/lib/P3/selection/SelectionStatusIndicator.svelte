@@ -3,6 +3,7 @@
   Shows current selection state and statistics
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import type { createSelection } from '../store/selection.store';
 
 	interface Props {
@@ -73,7 +74,7 @@
 						class="progress progress-primary w-20 h-2"
 						value={stats.selected}
 						max={stats.total}
-						aria-label="Selection progress"
+						aria-label={$uiText("ui.p3.selection_progress" /* Selection progress */, "Selection progress")}
 					></progress>
 					<span class="progress-text text-xs opacity-70">
 						{stats.percentage}%

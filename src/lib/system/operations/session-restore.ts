@@ -14,12 +14,22 @@ CRITICAL:
 ====================================================================
 */
 import { writable, get } from 'svelte/store';
-import { getSettings, setSettings } from '$lib/features/settings/settings-io';
 import { globalIsTauri } from '$lib/stores/platform-store';
 import { createDebugLogger } from '$lib/system/logging/unified-logger';
 import { safeLocalStorageGet, safeLocalStorageSet } from '$lib/shared/safe-storage';
 import { startupCoordinator } from '$lib/system/operations/startup-coordinator';
-import { isRestoringSession } from './restoration-context';
+import { isAppRefreshing, isRestoringSession } from './restoration-context';
+import { llog } from '$lib/system/logging/llog';
+import { coreModule } from '$lib/settings/registry';
+import {
+	tabs as tabsStore,
+	activeTabId as activeTabIdStore
+} from '$lib/features/tabs/active-tab-store';
+import {
+	tabPathsActions,
+	sanitizeTabPaths,
+	type SavedTabPaths
+} from '$lib/features/tabs/tab-paths.store';
 
 const log = createDebugLogger('SessionRestore');
 const SCOPE = 'session' as const;
@@ -59,6 +69,12 @@ export interface SessionState {
 			viewMode?: string;
 		};
 	};
+	// 🔖 Per-tab paths (explorer tabs). Lives here — core-session.json is freeform JSON;
+	// settings.json is rebuilt by typed Rust save_settings and would drop it. Dynamic tab
+	// ids (addTab/duplicateTab) are intentionally NOT written to settings.json: Rust
+	// save_settings rejects ids outside "1"-"4".
+	tabs?: SavedTabPaths[];
+	activeTabId?: string;
 }
 
 // Type guard for context type
@@ -95,6 +111,23 @@ function createDefaultSessionState(): SessionState {
 }
 
 // Validation function for session state
+function coerceSessionTabs(raw: any): SavedTabPaths[] | undefined {
+	if (!Array.isArray(raw)) return undefined;
+	const out: SavedTabPaths[] = [];
+	for (const t of raw.slice(0, 20)) {
+		if (!t || typeof t.id !== 'string' || !t.id) continue;
+		out.push({
+			id: t.id,
+			title: typeof t.title === 'string' ? t.title : 'file_explorer',
+			prefix: typeof t.prefix === 'string' ? t.prefix : undefined,
+			layoutType: typeof t.layoutType === 'string' ? t.layoutType : 'explorer',
+			visible: t.visible !== false,
+			paths: sanitizeTabPaths(t.paths)
+		});
+	}
+	return out.length ? out : undefined;
+}
+
 function validateSessionState(session: any): SessionState {
 	// Fast path: trust recent sessions (<10s old) to skip validation overhead
 	if (session?.lastSaved && typeof session.lastSaved === 'string') {
@@ -174,6 +207,13 @@ function validateSessionState(session: any): SessionState {
 		}
 	};
 
+	// 🔖 Per-tab paths (optional — absent in pre-tabs sessions)
+	const coercedTabs = coerceSessionTabs(session?.tabs);
+	if (coercedTabs) validatedState.tabs = coercedTabs;
+	if (typeof session?.activeTabId === 'string' && session.activeTabId) {
+		validatedState.activeTabId = session.activeTabId;
+	}
+
 	log.debug(SCOPE, 'validate.complete', 'Validation complete', {
 		outputP1: validatedState.panels.P1.selectedFolder,
 		outputP2: validatedState.panels.P2.selectedFolder,
@@ -194,15 +234,11 @@ export const sessionState = writable<SessionState>(defaultSessionState);
 export const isSessionLoaded = writable<boolean>(false);
 
 // Session management actions
-// Cache for getSettings to avoid repeated IPC calls (infinite cache with write-through)
-let cachedSettings: any = null;
-let saveDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+// CRITICAL for next agent: sessionState lives in core-session.json (module session), NOT
+// settings.json. The typed Rust save_settings path (theme/language etc., fires every boot)
+// rebuilds settings.json from the serde Settings struct and silently DROPS sessionState —
+// storing it there meant the P2 path was wiped before every restart. Same pattern as P3.
 let lastSavedHash: string = '';
-
-// Export function to update settings cache directly (write-through pattern)
-export function updateSettingsCache(settings: any): void {
-	cachedSettings = settings;
-}
 
 // Export function to set wasRestored flag
 export function setWasRestored(value: boolean): void {
@@ -211,7 +247,9 @@ export function setWasRestored(value: boolean): void {
 
 // Compute hash of session state for change detection
 function computeSessionHash(session: SessionState): string {
-	// Hash only fields that matter for persistence
+	// Hash only fields that matter for persistence (incl. per-tab paths so tab
+	// switches/duplicates/adds trigger a save even when panels didn't move)
+	const tabsKey = JSON.stringify(session.tabs ?? []);
 	const key = [
 		session.panels.P1.currentFolder,
 		session.panels.P2.currentFolder,
@@ -221,32 +259,55 @@ function computeSessionHash(session: SessionState): string {
 		session.panels.P3.mode,
 		session.panels.P1.viewMode,
 		session.panels.P2.viewMode,
-		session.panels.P3.viewMode
+		session.panels.P3.viewMode,
+		session.activeTabId ?? '',
+		tabsKey
 	].join('|');
 	return key;
+}
+
+// 🔖 Build session.tabs from the live tab store + path registry. Called at save
+// time (saveSession/flushSave) and by SessionManager's beforeunload path so
+// every write carries the current tab list.
+export function buildSessionTabs(current: SessionState): { tabs?: SavedTabPaths[]; activeTabId?: string } {
+	try {
+		const paths = tabPathsActions.serialize();
+		const tabList = get(tabsStore);
+		if (!tabList.length) return { tabs: current.tabs, activeTabId: current.activeTabId };
+		const tabs: SavedTabPaths[] = tabList
+			.filter((t) => paths[t.id] || t.prefix)
+			.map((t) => ({
+				id: t.id,
+				title: t.title,
+				prefix: t.prefix,
+				layoutType: t.layoutType,
+				visible: t.visible ?? true,
+				paths: paths[t.id] ?? sanitizeTabPaths(undefined)
+			}));
+		const active = get(activeTabIdStore);
+		return { tabs, activeTabId: active || current.activeTabId };
+	} catch (e) {
+		log.warn(SCOPE, 'tabs.serialize', 'Failed to serialize tab paths (non-fatal)', { error: e });
+		return { tabs: current.tabs, activeTabId: current.activeTabId };
+	}
 }
 
 export const sessionActions = {
 	// Load session from storage - BULLETPROOF
 	async loadSession(): Promise<SessionState> {
+		// TLDS: tmp - which storage branch loadSession takes (catch: wrong branch = no logs)
+		llog('SES', 'TLDS', globalIsTauri ? 'tauri' : 'web', 'loadSession enter');
 		try {
 			if (globalIsTauri) {
 				try {
-					// Load from cache if available, otherwise fetch once
-					if (!cachedSettings) {
-						cachedSettings = await getSettings();
-						// 🕐 CHANGED: 2026-06-16 10:15 — trace raw settings on first load
-						// 🔍 SEARCH: "RAW SETTINGS" - show what's in settings file at startup
-						const p2cur = cachedSettings?.sessionState?.panels?.P2?.currentFolder || '';
-						(window as any).llog?.('SES', 'RAW', p2cur, '1st disk fetch');
-					}
-					const settings = cachedSettings;
-					const savedSession = settings?.sessionState;
+					// sessionState lives in core-session.json (module session) — typed settings
+					// saves (theme/language) would otherwise erase it from settings.json.
+					const sf = await coreModule.loadSession();
+					const savedSession = (sf as any)?.sessionState;
 
-					// 🕐 CHANGED: 2026-06-16 10:15 — trace P2 path read from settings on load
-					// 🔍 SEARCH: "LOAD P2 PATH" - llog what P2 path is in stored settings
+					// 🔍 SEARCH: "LOAD P2 PATH" - llog what P2 path is in stored session
 					const p2raw = savedSession?.panels?.P2?.currentFolder || '';
-					(window as any).llog?.('SES', 'LOAD', p2raw, 'raw settings');
+					llog('SES', 'LOAD', p2raw, 'raw core-session');
 
 					if (savedSession && typeof savedSession === 'object') {
 					const validated = validateSessionState(savedSession);
@@ -255,15 +316,19 @@ export const sessionActions = {
 					sessionState.set(validated);
 						isSessionLoaded.set(true);
 						startupCoordinator.completeSessionRestoration();
-						(window as any).llog?.('SES', 'LDV', validated?.panels?.P2?.currentFolder || '', 'validated');
+						llog('SES', 'LDV', validated?.panels?.P2?.currentFolder || '', 'validated');
 						return validated;
 					}
-					(window as any).llog?.('SES', 'LDE', '', 'no session');
+					llog('SES', 'LDE', '', 'no session in core-session.json');
 				} catch (tauriError) {
-					log.error(SCOPE, 'load.tauri.error', 'Tauri settings load failed', { error: tauriError });
+					// TLDE: tmp - module session read threw
+					llog('SES', 'TLDE', '', `core-session load error: ${tauriError}`);
+					log.error(SCOPE, 'load.tauri.error', 'Module session load failed', { error: tauriError });
 				}
 			} else {
 				const savedSession = safeLocalStorageGet<unknown>('filesup-session', null);
+				// TLDB: tmp - web branch session presence
+				llog('SES', 'TLDB', savedSession ? 'obj' : 'null', 'localStorage branch');
 
 				// 🔍 DEEP AUDIT: Log what's in localStorage
 				log.debug(SCOPE, 'load.localStorage', 'Checking localStorage for session', {
@@ -290,6 +355,8 @@ export const sessionActions = {
 
 		const def = createDefaultSessionState();
 		wasRestoredFromValidData = false; // ❌ Using defaults, don't auto-save
+		// TLDD: tmp - fell through to defaults (this is where P2 path is lost)
+		llog('SES', 'TLDD', '', 'defaults used - no valid saved data');
 		log.debug(SCOPE, 'load.defaults', 'Using default session state (no valid saved data)');
 		sessionState.set(def);
 		isSessionLoaded.set(true);
@@ -299,22 +366,26 @@ export const sessionActions = {
 
 	// Save session to storage
 	async saveSession(state?: SessionState): Promise<void> {
+		// TG1..TG5: tmp - P2 path at every early return of saveSession (why a save was skipped)
+		const p2Now = (state || get(sessionState))?.panels?.P2?.currentFolder || '';
 		// 🔍 SEARCH: "session save guard" - block save before session is loaded
-		if (!get(isSessionLoaded)) { /* //llog('Session', 'SAVE_BLOCK', 'session not loaded yet'); */ return; }
+		if (!get(isSessionLoaded)) { /* //llog('Session', 'SAVE_BLOCK', 'session not loaded yet'); */ llog('SES', 'TG1', p2Now, 'save skipped: session not loaded'); return; }
 		// Early hash check — skip silently if nothing changed
 		const currentState = state || get(sessionState);
-		const currentHash = computeSessionHash(currentState);
-		if (currentHash === lastSavedHash) return;
+		const currentTabs = buildSessionTabs(currentState);
+		const currentHash = computeSessionHash({ ...currentState, ...currentTabs });
+		if (currentHash === lastSavedHash) { llog('SES', 'TG2', p2Now, 'save skipped: nothing changed'); return; }
 
 		// Skip during refresh/reset
-		const isRefreshing = typeof window !== 'undefined' && (window as any).__FILESUP_REFRESHING__;
-		if (isRefreshing) {
+		if (isAppRefreshing()) {
+			llog('SES', 'TG3', p2Now, 'save skipped: refresh/reset in progress');
 			log.debug(SCOPE, 'save.skip', 'Skipping session save during refresh/reset');
 			return;
 		}
 		
 		// Skip if no valid saved data yet (first load defaults)
 		if (!wasRestoredFromValidData) {
+			llog('SES', 'TG4', p2Now, 'save skipped: no valid restored data');
 			log.debug(SCOPE, 'save.skip-defaults', 'Skipping auto-save of default state (no prior session)');
 			return;
 		}
@@ -322,12 +393,14 @@ export const sessionActions = {
 		// Skip during session restoration
 		const restoring = get(isRestoringSession);
 		if (restoring) {
+			llog('SES', 'TG5', p2Now, 'save skipped: session restoring');
 			log.debug(SCOPE, 'save.skip', 'Skipping session save during restoration');
 			return;
 		}
 
 		const sessionToSave: SessionState = {
 			...currentState,
+			...currentTabs,
 			lastSaved: new Date().toISOString(),
 			// 🔒 ensure arrays
 			panels: {
@@ -340,35 +413,21 @@ export const sessionActions = {
 
 		try {
 			const saveStart = performance.now();
-			// 🕐 CHANGED: 2026-06-16 10:15 — trace P2 path being queued for save
 			// 🔍 SEARCH: "SAVE QUEUE P2" - llog P2 path at the moment saveSession is called
-			(window as any).llog?.('SES', 'SAV', sessionToSave.panels.P2.currentFolder || '', 'sav called');
+			llog('SES', 'SAV', sessionToSave.panels.P2.currentFolder || '', 'sav called');
 			if (globalIsTauri) {
-				// Load from cache if not available (first save)
-				if (!cachedSettings) {
-					cachedSettings = await getSettings();
-				}
-				const merged = { ...cachedSettings, sessionState: sessionToSave };
-				
-				// 🔍 SEARCH: "Tauri disk debounce 2s" - reduced from 30s to 2s
-				// CRITICAL for next agent: 30s disk debounce meant session lost on crash.
-				// 2s still batches rapid-fire saves but persists quickly enough.
-				// flushSave() on beforeunload/onDestroy bypasses this entirely.
-				if (saveDebounceTimer) clearTimeout(saveDebounceTimer);
-				saveDebounceTimer = setTimeout(async () => {
-					try {
-						// 🕐 CHANGED: 2026-07-09 — trace P2 path actually written to disk
-						// 🔍 SEARCH: "SAVE P2 TO DISK" - llog what P2 path is being persisted
-						(window as any).llog?.('SES', 'SDK', merged?.sessionState?.panels?.P2?.currentFolder || '', 'disk write');
-						await setSettings(merged);
-					} catch (e) {
-						console.error('[Session] Save failed:', e);
-					}
-				}, 2000); // 🔥 Reduced from 30000ms to 2000ms
-				
-				// Write-through: update cache immediately (optimistic)
-				updateSettingsCache(merged);			// Update hash after successful save
-			lastSavedHash = computeSessionHash(sessionToSave);
+				// 🔍 SEARCH: "core module session save" - persist to core-session.json
+				// CRITICAL for next agent: settings.json is rebuilt from the typed Rust Settings
+				// struct on every theme/language save and drops sessionState — core-session.json
+				// (same pattern as P3 preview module) is the only safe home for it.
+				// module-settings saveSession: 500ms debounce, merges against module cache.
+				const p2path = sessionToSave.panels.P2.currentFolder || '';
+				llog('SES', 'SDK', p2path, 'core-session write');
+				coreModule.saveSession({ sessionState: sessionToSave });
+				// TDSK: tmp - confirm queued to core-session.json (tmp log)
+				llog('SES', 'TDSK', p2path, 'P2 path queued to core-session.json');
+
+				lastSavedHash = computeSessionHash(sessionToSave);
 				const duration = performance.now() - saveStart;
 				log.info(SCOPE, 'save', `✓ ${sessionToSave.panels.P1.currentFolder || 'root'}`, {
 					durationMs: Math.round(duration)
@@ -567,8 +626,10 @@ export const sessionActions = {
 			clearTimeout(timeout);
 			log.debug(SCOPE, 'save.debounce', 'Debounced save queued (will fire in 500ms)', {
 				hasState: !!state,
-				isSavingNow: isSaving
-			});
+					isSavingNow: isSaving
+				});
+				// TDBQ: tmp - debounced save scheduled; no SAV/TG* line within ~500ms = lost to a reload
+				llog('SES', 'TDBQ', state?.panels?.P2?.currentFolder || '', 'debounced save scheduled (500ms)');
 
 			timeout = setTimeout(async () => {
 				// ✅ FIX: Guard against concurrent saves
@@ -593,15 +654,11 @@ export const sessionActions = {
 	// 🔍 SEARCH: "flushSave" - bypass all debounces and write session to disk NOW
 	// Intent: onDestroy/beforeunload need guaranteed persistence; 30s debounce loses data on close
 	async flushSave(): Promise<void> {
-		// Clear the 30s Tauri debounce timer so it doesn't fire after we already saved
-		if (saveDebounceTimer) {
-			clearTimeout(saveDebounceTimer);
-			saveDebounceTimer = null;
-		}
-
+		if (isAppRefreshing() || !get(isSessionLoaded) || get(isRestoringSession)) return;
 		const currentState = get(sessionState);
 		const sessionToSave: SessionState = {
 			...currentState,
+			...buildSessionTabs(currentState),
 			lastSaved: new Date().toISOString(),
 			panels: {
 				...currentState.panels,
@@ -611,14 +668,11 @@ export const sessionActions = {
 			}
 		};
 
+		// TFL0: tmp - flush started (beforeunload/onDestroy); a TFL0 without FLS = write lost to unload
+		llog('SES', 'TFL0', sessionToSave.panels.P2.currentFolder || '', 'flush started');
 		try {
 			if (globalIsTauri) {
-				if (!cachedSettings) {
-					cachedSettings = await getSettings();
-				}
-				const merged = { ...cachedSettings, sessionState: sessionToSave };
-				await setSettings(merged);
-				updateSettingsCache(merged);
+				await coreModule.flushSession({ sessionState: sessionToSave });
 			} else {
 				safeLocalStorageSet('filesup-session', sessionToSave);
 			}
@@ -627,9 +681,11 @@ export const sessionActions = {
 			log.info(SCOPE, 'flush', '✓ immediate save', {
 				P2: sessionToSave.panels.P2.currentFolder || 'empty'
 			});
-			(window as any).llog?.('SES', 'FLS', sessionToSave.panels.P2.currentFolder || '', 'flush disk');
+			llog('SES', 'FLS', sessionToSave.panels.P2.currentFolder || '', 'flush core-session');
 		} catch (e) {
 			log.error(SCOPE, 'flush.error', 'Flush save failed', { error: e });
+			// FLE: tmp - flush failed
+			llog('SES', 'FLE', sessionToSave.panels.P2.currentFolder || '', `flush FAILED: ${String(e).slice(0, 120)}`);
 		}
 	}
 };

@@ -38,9 +38,24 @@ export function invokeOp<T = unknown>(
 
 	// Create abort controller for GPS cancel integration
 	const controller = new AbortController();
-	const unsubscribe = gps.onCancel(opId, (reason, info) => {
+	// False until the IPC actually left for Rust: before that there is nothing to stop there.
+	let sent = false;
+	const unsubscribe = gps.onCancel(opId, () => {
 		controller.abort();
+		// Cooperative cancel: tell Rust to stop the work behind this opId (manual cancel,
+		// GPS timeout or a caller's signal all arrive here). Rust keeps a cancel that
+		// lands before the command registered, so the race is safe either way. Best-effort:
+		// the op may have finished in the meantime.
+		if (sent) {
+			void invoke('cancel_operation', { requestId: opId }).catch(() => {});
+		}
 	});
+
+	// A caller's own signal cancels through GPS as well, so every cancel path stops the
+	// backend work exactly once.
+	const onCallerAbort = () => gps.cancelProcess(opId);
+	if (opts.signal?.aborted) onCallerAbort();
+	opts.signal?.addEventListener('abort', onCallerAbort);
 
 	// Combine with external signal if provided
 	const combinedSignal = opts.signal
@@ -56,8 +71,12 @@ export function invokeOp<T = unknown>(
 				latestGate: opts.latestGate
 			},
 			async (signal) => {
-				// Add opId to backend command args
-				const argsWithOpId = { ...args, op_id: opId };
+				// Add opId to backend command args.
+				// CRITICAL for next agent: Tauri matches argument keys by the camelCase name of
+				// the Rust parameter (op_id → opId). A snake_case key is silently dropped, Rust
+				// then registers the op under an id of its own, and cancel_operation can never
+				// find it.
+				const argsWithOpId = { ...args, opId };
 
 				// Check if canceled before invoke
 				if (signal.aborted) {
@@ -65,6 +84,7 @@ export function invokeOp<T = unknown>(
 				}
 
 				// Actual Tauri invoke
+				sent = true;
 				const result = await invoke<T>(command, argsWithOpId);
 
 				// Check if canceled after invoke
@@ -79,6 +99,7 @@ export function invokeOp<T = unknown>(
 			// Cleanup GPS tracking
 			gps.endProcess(opId);
 			unsubscribe();
+			opts.signal?.removeEventListener('abort', onCallerAbort);
 		});
 
 	return {

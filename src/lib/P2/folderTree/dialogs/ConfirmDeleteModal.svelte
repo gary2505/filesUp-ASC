@@ -6,6 +6,7 @@
   No runes, Svelte 5 compatible
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	let {
 		open = $bindable(false),
 		title = 'Confirm Delete',
@@ -61,15 +62,15 @@
 				<div class="alert alert-warning mb-4">
 					<span>
 						<strong>{itemCount}</strong>
-						{itemCount === 1 ? 'item' : 'items'} will be permanently deleted
+						{itemCount === 1 ? $uiText("ui.copy.item" /* item */, "item") : $uiText("ui.copy.items" /* items */, "items")} will be permanently deleted
 					</span>
 				</div>
 			{/if}
 
 			<!-- Actions -->
 			<div class="modal-action">
-				<button class="btn btn-ghost" onclick={handleCancel}> Cancel </button>
-				<button class="btn btn-error" onclick={handleConfirm}> Delete Permanently </button>
+				<button class="btn btn-ghost" onclick={handleCancel}> {$uiText("recent.cancel", "Cancel")} </button>
+				<button class="btn btn-error" onclick={handleConfirm}> {$uiText("ui.p2.delete_permanently" /* Delete Permanently */, "Delete Permanently")} </button>
 			</div>
 		</div>
 
@@ -80,7 +81,7 @@
 			tabindex="-1"
 			onclick={handleCancel}
 			onkeydown={(e) => e.key === 'Escape' && handleCancel()}
-			aria-label="Close modal"
+			aria-label={$uiText("ui.p2.close_modal" /* Close modal */, "Close modal")}
 		></div>
 	</div>
 {/if}

@@ -4,6 +4,7 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
          All settings persist to localStorage under db1hub_settings key.
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	// 🔍 SEARCH: DB1Hub settings panel — uses shared settings.store
 	import { db1hubSettings, toggleSetting, updateSetting, type AIProvider } from '../stores/settings.store';
 	import { resetSettings } from '$lib/features/settings/settings';
@@ -42,20 +43,20 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 <div class="settings-panel flex flex-col h-full overflow-hidden">
 	<!-- Header -->
 	<div class="flex items-center px-4 py-3 border-b border-base-300 bg-base-200 flex-shrink-0">
-		<h2 class="text-sm font-semibold">DB1Hub Settings</h2>
+		<h2 class="text-sm font-semibold">{$uiText("ui.db1hub.db1hub_settings" /* DB1Hub Settings */, "DB1Hub Settings")}</h2>
 	</div>
 
 	<div class="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
 
 		<!-- Behavior -->
 		<section>
-			<p class="text-xs font-semibold uppercase opacity-50 mb-3">Behavior</p>
+			<p class="text-xs font-semibold uppercase opacity-50 mb-3">{$uiText("ui.db1hub.behavior" /* Behavior */, "Behavior")}</p>
 			<div class="flex flex-col gap-3">
 
 				<label class="flex items-center justify-between gap-4 cursor-pointer">
 					<div>
-						<p class="text-sm">Query History</p>
-						<p class="text-xs opacity-50">Save executed queries to history</p>
+						<p class="text-sm">{$uiText("ui.db1hub.query_history" /* Query History */, "Query History")}</p>
+						<p class="text-xs opacity-50">{$uiText("ui.db1hub.save_executed_queries_to_history" /* Save executed queries to history */, "Save executed queries to history")}</p>
 					</div>
 					<input
 						type="checkbox"
@@ -67,8 +68,8 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 				<label class="flex items-center justify-between gap-4 cursor-pointer">
 					<div>
-						<p class="text-sm">Auto-open Result Panel</p>
-						<p class="text-xs opacity-50">Open P3 automatically when running a query</p>
+						<p class="text-sm">{$uiText("ui.db1hub.auto_open_result_panel" /* Auto-open Result Panel */, "Auto-open Result Panel")}</p>
+						<p class="text-xs opacity-50">{$uiText("ui.db1hub.open_p3_automatically_when_running_a_query" /* Open P3 automatically when running a query */, "Open P3 automatically when running a query")}</p>
 					</div>
 					<input
 						type="checkbox"
@@ -80,8 +81,8 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 				<label class="flex items-center justify-between gap-4 cursor-pointer">
 					<div>
-						<p class="text-sm">Compact Mode</p>
-						<p class="text-xs opacity-50">Reduce padding and font sizes in panels</p>
+						<p class="text-sm">{$uiText("ui.db1hub.compact_mode" /* Compact Mode */, "Compact Mode")}</p>
+						<p class="text-xs opacity-50">{$uiText("ui.db1hub.reduce_padding_and_font_sizes_in_panels" /* Reduce padding and font sizes in panels */, "Reduce padding and font sizes in panels")}</p>
 					</div>
 					<input
 						type="checkbox"
@@ -96,11 +97,11 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 		<!-- AI Provider -->
 		<section>
-			<p class="text-xs font-semibold uppercase opacity-50 mb-3">AI Provider</p>
+			<p class="text-xs font-semibold uppercase opacity-50 mb-3">{$uiText("ui.db1hub.ai_provider" /* AI Provider */, "AI Provider")}</p>
 			<div class="flex flex-col gap-3">
 
 				<label class="flex flex-col gap-1">
-					<span class="text-xs opacity-60">Provider</span>
+					<span class="text-xs opacity-60">{$uiText("ui.db1hub.provider" /* Provider */, "Provider")}</span>
 					<select
 						class="select select-sm bg-base-200 border-base-300 w-full max-w-xs"
 						value={settings.aiProvider}
@@ -114,7 +115,7 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 				{#if settings.aiProvider !== 'none'}
 					<label class="flex flex-col gap-1">
-						<span class="text-xs opacity-60">Base URL</span>
+						<span class="text-xs opacity-60">{$uiText("ui.db1hub.base_url" /* Base URL */, "Base URL")}</span>
 						<input
 							type="text"
 							class="input input-sm bg-base-200 border-base-300 w-full max-w-xs font-mono text-xs"
@@ -126,19 +127,19 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 					</label>
 
 					<label class="flex flex-col gap-1">
-						<span class="text-xs opacity-60">Model</span>
+						<span class="text-xs opacity-60">{$uiText("ui.db1hub.model" /* Model */, "Model")}</span>
 						<input
 							type="text"
 							class="input input-sm bg-base-200 border-base-300 w-full max-w-xs font-mono text-xs"
 							value={settings.aiModel}
 							oninput={(e) => updateSetting('aiModel', e.currentTarget.value)}
-							placeholder="e.g. gpt-4o"
+							placeholder={$uiText("ui.db1hub.e_g_gpt_4o" /* e.g. gpt-4o */, "e.g. gpt-4o")}
 							autocomplete="off"
 						/>
 					</label>
 
 					<p class="text-xs opacity-40">
-						API key: store in OS keyring (backend integration pending). Do not paste keys here.
+						{$uiText("ui.db1hub.api_key_store_in_os_keyring_backend_integration_pendin" /* API key: store in OS keyring (backend integration pending). Do not paste keys here. */, "API key: store in OS keyring (backend integration pending). Do not paste keys here.")}
 					</p>
 				{/if}
 			</div>
@@ -146,7 +147,7 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 		<!-- Keyboard Shortcuts reference -->
 		<section>
-			<p class="text-xs font-semibold uppercase opacity-50 mb-3">Keyboard Shortcuts</p>
+			<p class="text-xs font-semibold uppercase opacity-50 mb-3">{$uiText("ui.db1hub.keyboard_shortcuts" /* Keyboard Shortcuts */, "Keyboard Shortcuts")}</p>
 			<table class="table table-xs w-full">
 				<tbody>
 					{#each [
@@ -169,15 +170,15 @@ PURPOSE: DB1Hub settings — appearance, behavior, shortcut reference, export/cl
 
 		<!-- Danger zone -->
 		<section>
-			<p class="text-xs font-semibold uppercase text-error opacity-70 mb-3">Danger Zone</p>
+			<p class="text-xs font-semibold uppercase text-error opacity-70 mb-3">{$uiText("ui.db1hub.danger_zone" /* Danger Zone */, "Danger Zone")}</p>
 			<button
 				class="btn btn-error btn-sm btn-outline"
 				onclick={clearAll}
-				title="Clears all DB1Hub localStorage data and reloads"
+				title={$uiText("ui.db1hub.clears_all_db1hub_localstorage_data_and_reloads" /* Clears all DB1Hub localStorage data and reloads */, "Clears all DB1Hub localStorage data and reloads")}
 			>
-				Reset All DB1Hub Data
+				{$uiText("ui.db1hub.reset_all_db1hub_data" /* Reset All DB1Hub Data */, "Reset All DB1Hub Data")}
 			</button>
-			<p class="text-xs opacity-40 mt-1">Removes all connections, history, and layout state.</p>
+			<p class="text-xs opacity-40 mt-1">{$uiText("ui.db1hub.removes_all_connections_history_and_layout_state" /* Removes all connections, history, and layout state. */, "Removes all connections, history, and layout state.")}</p>
 		</section>
 
 	</div>

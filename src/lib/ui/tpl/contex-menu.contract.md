@@ -11,8 +11,12 @@ Import `ContextMenu` from `$lib/ui/tpl/contex-menu.svelte` and `ContextMenuItem`
 | `open` | `boolean` | `false` | Bindable with `bind:open`. |
 | `point` | `{ x: number; y: number } \| null` | `null` | Viewport coordinates for pointer invocation. Takes precedence over `anchorEl`. |
 | `anchorEl` | `HTMLElement \| null` | `null` | Trigger element used to position the popup when `point` is absent. |
+| `quickIconSize` | `number` | Omitted | Override quick action icon size in pixels. |
 | `quickActions` | `ContextMenuItem[]` | `[]` | Icon actions above the item list. Supply each icon as an SVG path string. |
 | `items` | `ContextMenuItem[]` | `[]` | Text actions in display order. |
+| `layer` | `number` | Omitted | Sets the Popup stacking level when opening over another surface. |
+| `preventBodyScroll` | `boolean` | `true` | Enables the Popup document scroll lock while the menu is open. |
+| `dropdown` | `boolean` | `false` | Aligns the menu below the trigger, hides Popup's visible header and hides the quick actions region when empty. |
 | `onAction` | `(id: string) => void` | Required | Receives the activated action's ID. The menu closes unless the action sets `keepOpen`. |
 | `onClose` | `() => void` | Omitted | Optional dismissal notification. |
 

@@ -4,19 +4,10 @@
 // base64→Blob helpers, safer AbortSignal composition, and small UI helpers.
 // =============================================================================
 
+import { convertFileSrc } from '@tauri-apps/api/core';
+
 // 🚨 DEBUG THUMBNAIL LOGGING - Set to false to prevent console spam
 export const DEBUG_THUMBS = false; // Disabled for production performance
-
-// ⚡ FIX 1: Lazy-load convertFileSrc for disk-cached thumbnails (avoid base64 decode)
-let convertFileSrcSafe: ((p: string) => string) | null = null;
-(async () => {
-	try {
-		const mod = await import('@tauri-apps/api/core');
-		convertFileSrcSafe = (mod as any).convertFileSrc ?? null;
-	} catch {
-		/* web build / not tauri */
-	}
-})();
 
 /** Literal grid sizes used throughout the UI. */
 export type GridSize = 'S' | 'M' | 'L' | 'XL';
@@ -550,16 +541,19 @@ export function wireToCacheEntry(
 	maxSide: number,
 	ttlMs = THUMBNAIL_DEFAULTS.cacheTtlMs
 ): ThumbnailCacheEntry & { key: string } {
-	// ⚡ FIX 1: Prefer disk-cached file (no base64 decode) when available
-	const url =
-		convertFileSrcSafe && wire.cached_path
-			? convertFileSrcSafe(wire.cached_path)
-			: base64PngToObjectUrl(wire.base64_png);
+	let url: string | undefined;
+	if (wire.cached_path) {
+		try {
+			url = convertFileSrc(wire.cached_path);
+		} catch {
+			// The asset protocol is available only in the Tauri WebView.
+		}
+	}
 	const key = makeCacheKey(path, size, maxSide);
 	const now = Date.now();
 	return {
 		key,
-		url,
+		url: url ?? base64PngToObjectUrl(wire.base64_png),
 		timestamp: now,
 		path,
 		size,

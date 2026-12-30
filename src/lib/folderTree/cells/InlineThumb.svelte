@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { useThumbnail } from '$lib/folderTree/thumbnail/use-thumbnail';
 	import { isImageExt, isVideoExt, type GridSize } from '$lib/folderTree/thumbnail/thumbnail.types';
 	import { onMount, onDestroy } from 'svelte';
@@ -146,16 +147,16 @@
 		<div class="w-full h-full grid place-items-center text-base-content/70">
 			{#if isDir}
 				<!-- folder icon -->
-				<span class={cfg.iconSize} role="img" aria-label="folder">📁</span>
+				<span class={cfg.iconSize} role="img" aria-label={$uiText("ui.foldertree.folder" /* folder */, "folder")}>📁</span>
 			{:else if osIconUrl}
 				<!-- OS native icon (PNG) -->
-				<img src={osIconUrl} alt="File icon" class="w-full h-full object-contain" />
+				<img src={osIconUrl} alt={$uiText("ui.foldertree.file_icon" /* File icon */, "File icon")} class="w-full h-full object-contain" />
 			{:else if loadingOSIcon}
 				<!-- Loading placeholder -->
 				<div class="w-4 h-4 animate-pulse bg-base-content/20 rounded"></div>
 			{:else}
 				<!-- Emoji fallback icon based on extension -->
-				<span class={cfg.iconSize} role="img" aria-label="file"
+				<span class={cfg.iconSize} role="img" aria-label={$uiText("ui.foldertree.file" /* file */, "file")}
 					>{getFileIconFromPath(path, false)}</span
 				>
 			{/if}

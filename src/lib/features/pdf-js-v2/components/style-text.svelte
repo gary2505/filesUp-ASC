@@ -10,6 +10,7 @@ CRITICAL:
 ====================================================================
 -->
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 import StylePopupShell from './style-popup-shell.svelte';
 import ColorMiniPalette from '../color-mini-palette.svelte';
 import { isTransparentColor } from './pdf-style-utils';
@@ -235,7 +236,7 @@ const TEXT_FONT_MAX = 99;
 
 <!-- 🔍 SEARCH: "pdf text style popup" - text style popup using shared shell -->
 <StylePopupShell
-title="Text Style"
+title={$uiText("ui.pdf_js_v2.text_style" /* Text Style */, "Text Style")}
 editTitle="Edit Text Preset"
 activeTool="text"
 {controller}
@@ -248,10 +249,10 @@ hasSelection={controller.selectedIds.length > 0}
 <div class="space-y-3">
 <!-- Look -->
 <div>
-<div class="text-sm font-semibold text-base-content/85 mb-1.5">Look</div>
+<div class="text-sm font-semibold text-base-content/85 mb-1.5">{$uiText("ui.pdf_js_v2.look" /* Look */, "Look")}</div>
 <div class="grid grid-cols-3 gap-2">
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Color</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.common.color", "Color")}</div>
 <button bind:this={textFillBtnEl} type="button" class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openTextFillPalette}>
 {#if isTransparentColor(controller.textColor)}
 <div class="w-5 h-5 rounded-sm border border-base-300 fill-swatch-transparent"></div>
@@ -261,7 +262,7 @@ hasSelection={controller.selectedIds.length > 0}
 </button>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Outline</div>
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.pdf_js_v2.outline" /* Outline */, "Outline")}</div>
 <button bind:this={textStrokeBtnEl} type="button" class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openTextStrokePalette}>
 {#if isTransparentColor(controller.textStrokeColor)}
 <div class="w-5 h-5 rounded-sm border border-neutral/40 fill-swatch-transparent"></div>
@@ -271,8 +272,8 @@ hasSelection={controller.selectedIds.length > 0}
 </button>
 </div>
 <div class="text-center">
-<div class="text-[11px] opacity-75 mb-1">Bg</div>
-<button bind:this={textBgBtnEl} type="button" class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openTextBgPalette} aria-label="Text background color" title="Text background color">
+<div class="text-[11px] opacity-75 mb-1">{$uiText("ui.p3.bg" /* Bg */, "Bg")}</div>
+<button bind:this={textBgBtnEl} type="button" class="w-full h-10 rounded border border-base-300 bg-base-100 flex items-center justify-center" onclick={openTextBgPalette} aria-label={$uiText("ui.pdf_js_v2.text_background_color" /* Text background color */, "Text background color")} title={$uiText("ui.pdf_js_v2.text_background_color" /* Text background color */, "Text background color")}>
 <div class="w-5 h-5 rounded-sm border border-base-300 {isTransparentColor(controller.textFillColor) ? 'fill-swatch-transparent' : ''}" style="{isTransparentColor(controller.textFillColor) ? '' : `background:${controller.textFillColor};`}"></div>
 </button>
 </div>
@@ -281,7 +282,7 @@ hasSelection={controller.selectedIds.length > 0}
 
 <!-- Size -->
 <div class="flex items-center gap-1">
-<span class="text-[11px] opacity-75 w-9 shrink-0">Size</span>
+<span class="text-[11px] opacity-75 w-9 shrink-0">{$uiText("sortGroup.size", "Size")}</span>
 <input
 type="range" min="4" max={TEXT_FONT_MAX} step="1"
 class="text-popup-slider flex-1 min-w-0"
@@ -321,7 +322,7 @@ oninput={(e) => setFontSize(Number((e.target as HTMLInputElement).value), editMo
 type="button"
 class="btn btn-xs flex-1 min-h-7 h-7 {controller.textAlign === align.id ? 'btn-primary' : 'btn-ghost'}"
 onclick={() => setTextAlign(align.id as 'left' | 'center' | 'right' | 'justify', editMode, draftPreset, enterPresetModeIfNeeded)}
-title={`Align ${align.id}`}
+title={$uiText("ui.copy.align" /* Align {value1} */, "Align {value1}", { value1: (align.id) })}
 >
 <span class="text-sm w-full">{align.icon}</span>
 </button>
@@ -344,12 +345,12 @@ onclick={toggleTextFontDropdown}
 <div class="absolute left-0 right-0 top-[calc(100%+6px)] z-[720] rounded-[6px] border border-base-300 bg-base-100 shadow-xl overflow-hidden">
 <div class="grid grid-cols-2 bg-base-200/80 text-xs font-semibold">
 <div class="h-9 flex items-center {textFontTab === 'popular' ? 'bg-base-100 text-primary border-b-2 border-primary' : 'text-base-content/60'}">
-<button type="button" class="h-full flex-1 text-left px-2" onclick={() => setTextFontTab('popular')}>Popular</button>
-<button type="button" class="h-full w-6 text-[10px] opacity-70 hover:opacity-100" onclick={(e) => { e.stopPropagation(); closeTextFontDropdown(); }} aria-label="Close">x</button>
+<button type="button" class="h-full flex-1 text-left px-2" onclick={() => setTextFontTab('popular')}>{$uiText("ui.pdf_js_v2.popular" /* Popular */, "Popular")}</button>
+<button type="button" class="h-full w-6 text-[10px] opacity-70 hover:opacity-100" onclick={(e) => { e.stopPropagation(); closeTextFontDropdown(); }} aria-label={$uiText("gs.close" /* Close */, "Close")}>x</button>
 </div>
 <div class="h-9 flex items-center border-l border-base-300/60 {textFontTab === 'all' ? 'bg-base-100 text-primary border-b-2 border-primary' : 'text-base-content/60'}">
-<button type="button" class="h-full flex-1 text-left px-2" onclick={() => setTextFontTab('all')}>All</button>
-<button type="button" class="h-full w-6 text-[10px] opacity-70 hover:opacity-100" onclick={(e) => { e.stopPropagation(); closeTextFontDropdown(); }} aria-label="Close">x</button>
+<button type="button" class="h-full flex-1 text-left px-2" onclick={() => setTextFontTab('all')}>{$uiText("diff.actions.all", "All")}</button>
+<button type="button" class="h-full w-6 text-[10px] opacity-70 hover:opacity-100" onclick={(e) => { e.stopPropagation(); closeTextFontDropdown(); }} aria-label={$uiText("gs.close" /* Close */, "Close")}>x</button>
 </div>
 </div>
 <div class="max-h-48 overflow-auto py-1">
@@ -360,7 +361,7 @@ onclick={toggleTextFontDropdown}
 type="button"
 class="flex-shrink-0 flex items-center justify-center w-8 self-stretch"
 onclick={(e) => toggleFontPopular(font, e)}
-aria-label={popularTextFonts.includes(font) ? 'Remove from Popular' : 'Add to Popular'}
+aria-label={popularTextFonts.includes(font) ? $uiText("ui.db1hub.remove_from_popular" /* Remove from Popular */, "Remove from Popular") : $uiText("ui.copy.add_to_popular" /* Add to Popular */, "Add to Popular")}
 >
 <span class="w-4 h-4 rounded-full border-2 flex items-center justify-center {popularTextFonts.includes(font) ? 'border-primary bg-primary text-primary-content' : 'border-base-content/30'}">
 {#if popularTextFonts.includes(font)}
@@ -392,7 +393,7 @@ onfocus={() => { textFontActiveIndex = idx; }}
 <!-- 🔍 SEARCH: "pdf text popup line letter always" -->
 <div class="space-y-2 rounded-[6px] border border-base-300 bg-base-100 px-2 py-2">
 <div class="flex items-center gap-1">
-<span class="text-[11px] opacity-75 w-9 shrink-0">Line</span>
+<span class="text-[11px] opacity-75 w-9 shrink-0">{$uiText("ui.common.line", "Line")}</span>
 <select class="select select-xs flex-1 min-h-7 h-7" value={controller.textLineHeight} onchange={(e) => controller.setTextLineHeight(Number((e.target as HTMLSelectElement).value))}>
 <option value="1">1x</option>
 <option value="1.25">1.25x</option>
@@ -401,7 +402,7 @@ onfocus={() => { textFontActiveIndex = idx; }}
 </select>
 </div>
 <div class="flex items-center gap-1">
-<span class="text-[11px] opacity-75 w-9 shrink-0">Letter</span>
+<span class="text-[11px] opacity-75 w-9 shrink-0">{$uiText("ui.pdf_js_v2.letter" /* Letter */, "Letter")}</span>
 <input type="range" min="-2" max="20" step="0.5" class="text-popup-slider flex-1 min-w-0" style="--pct:{Math.max(0, Math.min(100, ((controller.textLetterSpacing + 2) / 22) * 100))}%" value={controller.textLetterSpacing} oninput={(e) => controller.setTextLetterSpacing(Number((e.target as HTMLInputElement).value))} />
 <input type="number" min="-2" max="20" step="0.5" class="input input-xs w-11 text-center no-spin border-none rounded-[4px] bg-base-100 px-0 text-[11px] shrink-0" value={controller.textLetterSpacing} oninput={(e) => controller.setTextLetterSpacing(Number((e.target as HTMLInputElement).value))} />
 </div>
@@ -411,21 +412,21 @@ onfocus={() => { textFontActiveIndex = idx; }}
 
 {#snippet palettes(editMode, draftPreset, enterPresetModeIfNeeded)}
 <ColorMiniPalette
-title="Text color" storageKey="pdf-text-fill-colors"
+title={$uiText("ui.pdf_js_v2.text_color" /* Text color */, "Text color")} storageKey="pdf-text-fill-colors"
 currentColor={controller.textColor} allowTransparent={true}
 open={textFillPaletteOpen} anchorRect={textFillPaletteAnchor} zIndex={750}
 onchange={(c) => { setTextColor(c, editMode, draftPreset, enterPresetModeIfNeeded); textFillPaletteOpen = false; }}
 onclose={() => { textFillPaletteOpen = false; }}
 />
 <ColorMiniPalette
-title="Text outline color" storageKey="pdf-text-stroke-colors"
+title={$uiText("ui.pdf_js_v2.text_outline_color" /* Text outline color */, "Text outline color")} storageKey="pdf-text-stroke-colors"
 currentColor={controller.textStrokeColor} allowTransparent={true}
 open={textStrokePaletteOpen} anchorRect={textStrokePaletteAnchor} zIndex={750}
 onchange={(c) => { controller.setTextStrokeColor(c); textStrokePaletteOpen = false; }}
 onclose={() => { textStrokePaletteOpen = false; }}
 />
 <ColorMiniPalette
-title="Text background color" storageKey="pdf-text-bg-colors"
+title={$uiText("ui.pdf_js_v2.text_background_color" /* Text background color */, "Text background color")} storageKey="pdf-text-bg-colors"
 currentColor={controller.textFillColor} allowTransparent={true}
 open={textBgPaletteOpen} anchorRect={textBgPaletteAnchor} zIndex={750}
 onchange={(c) => {

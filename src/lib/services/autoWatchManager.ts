@@ -7,6 +7,7 @@
  */
 
 import { get } from 'svelte/store';
+import { invoke } from '@tauri-apps/api/core';
 import { panelStates } from '$lib/features/sidepanel/side-panel-store';
 import { panelSettings } from '$lib/features/settings/store-settings-type';
 import { startWatching, stopWatching, getActiveWatches, initWatcher } from './fsWatcher';
@@ -146,7 +147,6 @@ class AutoWatchManager {
 
 		// 🔍 SEARCH: "validate watch path" - Skip watching if path doesn't exist (e.g., after rename)
 		try {
-			const { invoke } = await import('@tauri-apps/api/core');
 			const exists = await invoke<boolean>('path_exists', { path });
 			if (!exists) {
 				console.log(`🔍 [AutoWatch] ${panelId} path doesn't exist, skipping watch:`, path);

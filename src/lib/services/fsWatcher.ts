@@ -77,7 +77,7 @@ export function clearWatcherSuppression() {
 export async function initWatcher() {
 	if (eventListener) return;
 
-	eventListener = await listen<string>('directory-changed', (event: Event<string>) => {
+	eventListener = await listen<string>('directory-changed', async (event: Event<string>) => {
 		const path = event.payload;
 		// console.log('📂 [WATCHER] Directory changed:', path);
 
@@ -112,15 +112,46 @@ export async function initWatcher() {
 			}
 		}
 
-		// ✅ Emit event for UI refresh (no source = watcher, panels should check overlay)
-		if (typeof window !== 'undefined') {
-			logFSW('TWCH', path, 'dispatched');
-			window.dispatchEvent(
-					new CustomEvent('filesup:refresh-folders', {
+		// 🔍 SEARCH: "watcher auto-refresh items" - external (Explorer) changes refresh panels.
+		// CRITICAL for next agent: this dispatch was previously disabled because panels did a
+		// FULL navigateTo on every event, which looped ~every 2s at drive roots (C:\ never goes
+		// quiet). Auto-refresh is now safe because of two gates:
+		// 1) Rust fs_watcher filters OS-noise events (only Create/Remove/Rename kinds emit,
+		//    pagefile/$RECYCLE.BIN/System Volume Information never do) — see fs_watcher.rs.
+		// 2) Panels handle source 'watcher' with an item-level refreshChildrenForPath (rows
+		//    update in place — no navigateTo, scroll/selection/view preserved).
+		if (typeof window === 'undefined') {
+			logFSW('TWCH', path, 'no-window');
+			return;
+		}
+
+		// The watched folder itself may be what Explorer deleted: tell panels to
+		// navigate up instead of refreshing a dead directory.
+		try {
+			const exists = await invoke<boolean>('path_exists', { path });
+			if (!exists) {
+				logFSW('TWCH', path, 'dispatch=folder-deleted');
+				// Forget the watch: the Rust side tears its watcher down when the folder
+				// dies (see "dead watcher detection"); dropping our bookkeeping lets a
+				// recreated folder be re-watched by a later startWatching() call.
+				activeWatches.delete(path);
+				window.dispatchEvent(
+					new CustomEvent('filesup:folder-deleted', {
 						detail: { folders: [path], source: 'watcher' }
 					})
-			);
+				);
+				return;
+			}
+		} catch {
+			// path_exists failed (IPC hiccup) — fall through to the normal refresh
 		}
+
+		logFSW('TWCH', path, 'dispatch=refresh-folders');
+		window.dispatchEvent(
+			new CustomEvent('filesup:refresh-folders', {
+				detail: { folders: [path], source: 'watcher' }
+			})
+		);
 	});
 
 	// 🔄 Listen for staging folder cleanup events from backend

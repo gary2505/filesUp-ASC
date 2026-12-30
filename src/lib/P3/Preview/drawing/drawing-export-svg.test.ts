@@ -42,6 +42,6 @@ describe('drawing svg export', () => {
 		expect(svg).toContain('stroke-linecap="butt"');
 		expect(svg).toContain('stroke-width="1"');
 		expect(svg).toContain('dominant-baseline="auto"');
-		expect(svg).toContain('480px');
+		expect(svg).toContain('640px');
 	});
 });

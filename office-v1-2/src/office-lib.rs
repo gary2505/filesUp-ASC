@@ -2,12 +2,18 @@
 mod api;
 #[path = "atomic-save.rs"]
 mod atomic_save;
+pub use atomic_save::save_document_safely;
+#[path = "document-lock.rs"]
+pub mod document_lock;
 #[path = "backend-port.rs"]
 mod backend_port;
 #[path = "edit-command.rs"]
 mod edit_command;
 #[path = "file-io.rs"]
 mod file_io;
+#[path = "font-defaults.rs"]
+mod font_defaults;
+pub use font_defaults::{default_font, pdf_font_families};
 #[path = "office-error.rs"]
 mod office_error;
 #[path = "office-session.rs"]
@@ -47,7 +53,11 @@ pub fn third_party_notices() -> &'static str {
         "\n",
         include_str!("../licenses/noto-emoji-ofl.txt"),
         "\n",
-        include_str!("../licenses/noto-symbols-ofl.txt")
+        include_str!("../licenses/noto-symbols-ofl.txt"),
+        "\nPortions of this software are copyright © 2023 The FreeType Project (www.freetype.org). All rights reserved.\n",
+        include_str!("../licenses/freetype-ftl.txt"),
+        "\nfreetype-rs and freetype-sys\n",
+        include_str!("../licenses/freetype-bindings-mit.txt")
     )
 }
 

@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core';
 import { resolvePolicy, type DiagnosticPolicy } from '../../../../crash-reporting/core/index';
 
 type PolicyInput = NonNullable<Parameters<typeof resolvePolicy>[0]>;
@@ -44,7 +45,6 @@ export function configureDiagnosticPolicy(input: PolicyInput): void {
 			nativeUpdate = nativeUpdate
 				.catch(() => {})
 				.then(async () => {
-					const { invoke } = await import('@tauri-apps/api/core');
 					await invoke('set_diagnostic_policy', next);
 				})
 				.catch(() => {

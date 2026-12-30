@@ -1,6 +1,15 @@
 <script lang="ts">
+	import { tFallback as uiText } from '$lib/features/languages/i18n';
 	import { onDestroy, onMount } from 'svelte';
 	import { statusBarContext, statusBarFormatters } from '$lib/features/statusbar/statusbar.store';
+	import { activeTab } from '$lib/features/tabs/active-tab-store';
+	import { tabLabel } from '$lib/features/tabs/tab-label';
+	import { tabPaths } from '$lib/features/tabs/tab-paths.store';
+	import { tabPanelSizesActions } from '$lib/features/tabs/tab-panel-sizes.store';
+	import { comparisonFor } from '$lib/compare-v1/store.svelte';
+	import Button from '$lib/ui/tpl/button.svelte';
+	import IconButton from '$lib/ui/tpl/icon-btn.svelte';
+	import RefreshIcon from '$lib/ui/icons/refresh.svelte';
 	import StatusBarSection from './status-bar-section.svelte';
 	import StatusBarProgress from './status-bar-progress.svelte';
 	import ClipboardIndicator from './clipboard-indicator.svelte';
@@ -27,6 +36,8 @@
 
 	const log = createDebugLogger('StatusBar');
 	const SCOPE = 'ui' as const;
+	const fileCompare = $derived(comparisonFor($activeTab?.id));
+	const copyFeedback = $derived(fileCompare?.copyFeedback);
 
 	// Navigator indicator state
 	let navigatorState = $state({ visible: false, pinned: false });
@@ -189,39 +200,25 @@
 	});
 
 	// Derive display text from context
-	let contextText = $derived(getContextText(context.tabType));
-	let selectionText = $derived(statusBarFormatters.formatSelection(
+	const contextText = $derived($activeTab ? $tabLabel($activeTab) : 'Ready');
+	const explorerTabId = $derived($activeTab?.layoutType === 'explorer' ? $activeTab.id : '');
+	const drivePath = $derived(explorerTabId ? ($tabPaths[explorerTabId]?.p2Path ?? '') : context.currentPath);
+	const selectionText = $derived(statusBarFormatters.formatSelection(
 		context.selectionCount,
 		context.totalItems,
 		context.selectedSize,
 		context.selectionDetails,
 		context.visibleItems
-	));
-	let pathText = $derived(statusBarFormatters.formatPath(context.currentPath));
+	) || '0 items');
 
 	// Extract disk letter from current path (e.g., "C:\" or "D:\")
-	let diskLetter = $derived(extractDiskLetter(context.currentPath));
+	const diskLetter = $derived(extractDiskLetter(drivePath));
 
 	function extractDiskLetter(path: string): string {
 		if (!path || path === 'This PC') return '';
 		// Match drive letter pattern like "C:\" or "D:"
 		const match = path.match(/^([A-Za-z]:)[\\/]?/);
-		return match ? match[1] + '\\' : '';
-	}
-
-	function getContextText(layoutType: string): string {
-		switch (layoutType) {
-			case 'explorer':
-				return 'Explorer';
-			case 'transfer':
-				return 'Transfer';
-			case 'fileDiff':
-				return 'File Diff';
-			case 'services':
-				return 'Services';
-			default:
-				return 'Ready';
-		}
+		return match ? match[1].toUpperCase() + '\\' : '';
 	}
 
 	// System metrics settings + subscriptions
@@ -301,14 +298,13 @@
 <div class="status-bar" role="status" aria-live="polite">
 	<!-- Left Section: Context Information -->
 	<div class="status-left">
-		<StatusBarSection text={contextText} icon="📁" tooltip="Current tab mode" />
+		<StatusBarSection text={contextText} icon="📁" tooltip={$uiText("ui.statusbar.active_tab" /* Active tab */, "Active tab")} />
 
 		<div class="status-separator"></div>
 
 		<StatusBarSection
 			text={diskLetter}
-			icon="�"
-			tooltip={context.currentPath || 'No folder selected'}
+			tooltip={drivePath || $uiText("ui.copy.no_folder_selected_2" /* No folder selected */, "No folder selected")}
 		/>
 
 		<div class="status-separator"></div>
@@ -316,16 +312,39 @@
 		<StatusBarSection
 			text={selectionText}
 			tooltip={context.selectionCount > 0
-				? `${context.selectionCount} of ${context.totalItems} items selected`
-				: `${context.totalItems} total items`}
+				? $uiText("ui.copy.of_items_selected" /* {value1} of {value2} items selected */, "{value1} of {value2} items selected", { value1: (context.selectionCount), value2: (context.totalItems) })
+				: $uiText("ui.copy.total_items" /* {value1} total items */, "{value1} total items", { value1: (context.totalItems) })}
 		/>
+		{#if explorerTabId}
+			<IconButton
+				id="statusbar-reset-panel-sizes"
+				label={$uiText("ui.statusbar.restore_default_panel_sizes" /* Restore default panel sizes */, "Restore default panel sizes")}
+				class="panel-size-reset"
+				onclick={() => tabPanelSizesActions.reset(explorerTabId)}
+			>
+				<RefreshIcon size={14} title="" />
+			</IconButton>
+		{/if}
 		<div class="status-separator"></div>
 
 		<CompareStatusBar />	</div>
 
 	<!-- Center Section: Operation Status -->
 	<div class="status-center">
-		{#if context.operation}
+		{#if copyFeedback}
+			{@const message = $_(`diff.copy.${copyFeedback.kind}`, { values: { count: copyFeedback.count, target: copyFeedback.target } })}
+			{@const undone = copyFeedback.kind === 'undo'}
+			<div class="flex min-w-0 items-center gap-1">
+				<span class="text-success" aria-hidden="true">✓</span>
+				<span class="truncate" title={message}>{message}</span>
+				<span aria-hidden="true">·</span>
+				<Button id={undone ? 'statusbar-compare-redo' : 'statusbar-compare-undo'} class="btn-ghost btn-xs h-5 min-h-0 shrink-0 px-1" data-compare-history="true"
+					disabled={!fileCompare?.canHistory(copyFeedback.target, undone)}
+					onclick={() => undone ? fileCompare?.redoCopy(copyFeedback.target) : fileCompare?.undoCopy(copyFeedback.target)}>
+					{$_(undone ? 'common.redo' : 'common.undo')}
+				</Button>
+			</div>
+		{:else if context.operation}
 			<StatusBarProgress
 				text={context.operation.text}
 				value={context.operation.progress}
@@ -351,9 +370,9 @@
 		{#if navigatorState.visible || navigatorState.pinned}
 			<span
 				class="text-xs px-2 py-0.5 rounded-full border cursor-default select-none {navigatorState.pinned ? 'bg-primary text-primary-content border-primary' : 'bg-base-200 border-base-300 text-base-content/70'}"
-				title="Navigator minimap {navigatorState.pinned ? '(pinned)' : '(auto)'} — press M to toggle"
+				title={$uiText("ui.copy.navigator_minimap_press_m_to_toggle" /* Navigator minimap {value1} — press M to toggle */, "Navigator minimap {value1} — press M to toggle", { value1: (navigatorState.pinned ? '(pinned)' : '(auto)') })}
 			>
-				🗺️ Nav
+				{$uiText("ui.statusbar.nav" /* 🗺️ Nav */, "🗺️ Nav")}
 			</span>
 		{/if}
 		<ClipboardIndicator />
@@ -363,7 +382,7 @@
 			<button
 				bind:this={langButtonRef}
 				class="btn btn-ghost btn-sm flex items-center gap-1 border border-base-300 rounded-full px-2"
-				aria-label="Change language"
+				aria-label={$uiText("ui.statusbar.change_language" /* Change language */, "Change language")}
 				onclick={(e) => { e.stopPropagation();
 					console.log('🌐 [StatusBar] Language BUTTON clicked!', {
 						target: e.target,
@@ -423,11 +442,11 @@
 				/>
 			</div>
 		{:else}
-			<span style="color: red;">ThemeSwitcher Hidden</span>
+			<span style="color: red;">{$uiText("ui.statusbar.themeswitcher_hidden" /* ThemeSwitcher Hidden */, "ThemeSwitcher Hidden")}</span>
 		{/if}
 
 		{#if showSystemMetrics}
-			<div class="system-metrics" role="region" aria-label="System metrics">
+			<div class="system-metrics" role="region" aria-label={$uiText("ui.statusbar.system_metrics" /* System metrics */, "System metrics")}>
 				<div class="metrics-content tooltip tooltip-top" data-tip={systemTooltip}>
 					<span class="metric">
 						<span>CPU</span>
@@ -445,7 +464,7 @@
 						<span class="metric-separator">|</span>
 						<button class="metric disk-alert" onclick={handleDiskClick} type="button">
 							<span class="metric-icon">⚠</span>
-							Disk {metrics.disk.used_percent.toFixed(0)}% ({metrics.disk.mount_point})
+							{$uiText("ui.copy.disk" /* Disk {value1}% ({value2}) */, "Disk {value1}% ({value2})", { value1: (metrics.disk.used_percent.toFixed(0)), value2: (metrics.disk.mount_point) })}
 						</button>
 					{/if}
 				</div>
@@ -467,11 +486,11 @@
 	>
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 		<div class="modal-box" role="document" onclick={(e) => { e.stopPropagation();}}>
-			<h3 class="modal-title">🌐 Language Changed</h3>
-			<p class="modal-text">Please reload the app to fully apply the language change.</p>
+			<h3 class="modal-title">{$uiText("ui.statusbar.language_changed" /* 🌐 Language Changed */, "🌐 Language Changed")}</h3>
+			<p class="modal-text">{$uiText("ui.statusbar.please_reload_the_app_to_fully_apply_the_language_chan" /* Please reload the app to fully apply the language change. */, "Please reload the app to fully apply the language change.")}</p>
 			<div class="modal-actions">
-				<button class="btn btn-ghost btn-sm" onclick={dismissReloadModal}>Later</button>
-				<button class="btn btn-primary btn-sm" onclick={reloadApp}>Reload Now</button>
+				<button class="btn btn-ghost btn-sm" onclick={dismissReloadModal}>{$uiText("ui.statusbar.later" /* Later */, "Later")}</button>
+				<button class="btn btn-primary btn-sm" onclick={reloadApp}>{$uiText("ui.statusbar.reload_now" /* Reload Now */, "Reload Now")}</button>
 			</div>
 		</div>
 	</div>
@@ -498,6 +517,13 @@
 		align-items: center;
 		flex-shrink: 0;
 		min-width: 0;
+	}
+
+	.status-left :global(.panel-size-reset) {
+		width: 20px;
+		height: 20px;
+		min-height: 0;
+		padding: 0;
 	}
 
 	.status-center {

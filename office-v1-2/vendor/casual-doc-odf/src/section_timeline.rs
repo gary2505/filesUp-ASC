@@ -21,15 +21,14 @@ use casual_doc_model::v1::{
 use quick_xml::NsReader;
 use quick_xml::events::{BytesStart, Event};
 
-use crate::page_style::PageLayoutGeometry;
+use crate::page_style::{PageLayoutGeometry, parse_twips as parse_length};
 use crate::{OdfError, OdfImportLimits};
 
 const STYLE: &[u8] = b"urn:oasis:names:tc:opendocument:xmlns:style:1.0";
-const FO: &[u8] = b"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0";
 
 /// One section-configuration change observed while parsing the body.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) enum SectionEventKind {
+pub enum SectionEventKind {
     /// An outermost `text:section` opened with the named section style; its
     /// column declaration applies from the next body block on.
     SectionStart(String),
@@ -44,7 +43,7 @@ pub(crate) enum SectionEventKind {
 /// A [`SectionEventKind`] anchored at the body block index the new
 /// configuration starts at.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct SectionEvent {
+pub struct SectionEvent {
     /// What changed.
     pub kind: SectionEventKind,
     /// The body block index the new configuration starts at.
@@ -68,7 +67,7 @@ struct RawColumn {
 /// The raw `style:section-properties/style:columns` declaration of one
 /// `style:family="section"` style.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct RawSectionColumns {
+pub(crate) struct RawSectionColumns {
     /// `fo:column-count`.
     count: u16,
     /// `fo:column-gap` in twips.
@@ -173,6 +172,8 @@ fn read_section_styles(
                 } else if columns_depth.is_some() && is_style_element(&reader, &element, b"column")
                 {
                     read_column(&reader, &element, &mut raw)?;
+                } else if columns_depth.is_some() && is_style_element(&reader, &element, b"column-sep") {
+                    raw.separator = Some(crate::content::layout_properties::separator(&reader, &element));
                 }
                 buffer.clear();
             }
@@ -190,6 +191,8 @@ fn read_section_styles(
                     && is_style_element(&reader, &element, b"column")
                 {
                     read_column(&reader, &element, &mut raw)?;
+                } else if columns_depth.is_some() && is_style_element(&reader, &element, b"column-sep") {
+                    raw.separator = Some(crate::content::layout_properties::separator(&reader, &element));
                 }
                 buffer.clear();
             }
@@ -221,18 +224,19 @@ fn read_columns(
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         let value = crate::content::decode_attribute(&attribute)?;
-        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-        if bound(&namespace, FO) && local.as_ref() == b"column-count" {
+        let Some(key) = crate::content::layout_properties::token(reader, attribute.key, &value) else {
+            continue;
+        };
+        if key == b"column-count" {
             raw.count = value
                 .parse::<u16>()
                 .ok()
                 .filter(|count| *count > 0)
                 .unwrap_or(1)
                 .min(64);
-        } else if bound(&namespace, FO) && local.as_ref() == b"column-gap" {
+        } else if key == b"column-gap" {
             raw.gap_twips = parse_length(&value);
-        } else if (bound(&namespace, STYLE) || bound(&namespace, FO))
-            && local.as_ref() == b"column-sep"
+        } else if key == b"column-sep"
         {
             raw.separator = Some(value == "true" || value == "1");
         }
@@ -250,18 +254,20 @@ fn read_column(
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|_| OdfError::MalformedContent)?;
         let value = crate::content::decode_attribute(&attribute)?;
-        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-        if bound(&namespace, STYLE) && local.as_ref() == b"rel-width" {
+        let Some(key) = crate::content::layout_properties::token(reader, attribute.key, &value) else {
+            continue;
+        };
+        if key == b"rel-width" {
             column.rel_width = value
                 .trim_end_matches('*')
                 .parse::<u64>()
                 .ok()
                 .filter(|width| *width > 0);
-        } else if bound(&namespace, STYLE) && local.as_ref() == b"column-width" {
+        } else if key == b"column-width" {
             column.width_twips = parse_length(&value);
-        } else if bound(&namespace, FO) && local.as_ref() == b"start-indent" {
+        } else if key == b"start-indent" {
             column.start_indent = parse_length(&value);
-        } else if bound(&namespace, FO) && local.as_ref() == b"end-indent" {
+        } else if key == b"end-indent" {
             column.end_indent = parse_length(&value);
         }
     }
@@ -329,27 +335,6 @@ fn read_attribute(
     Ok(None)
 }
 
-/// An ODF length (`"0.0693in"`, `"1cm"`, `"12pt"`) to twips, or `None`.
-fn parse_length(value: &str) -> Option<i32> {
-    let value = value.trim();
-    let split = value
-        .find(|character: char| character.is_ascii_alphabetic())
-        .unwrap_or(value.len());
-    let (number, unit) = value.split_at(split);
-    let number = number.parse::<f64>().ok()?;
-    let twips = match unit {
-        "cm" => number * 1440.0 / 2.54,
-        "mm" => number * 1440.0 / 25.4,
-        "in" => number * 1440.0,
-        "pt" => number * 20.0,
-        _ => return None,
-    };
-    if !(0.0..=2_000_000.0).contains(&twips) {
-        return None;
-    }
-    Some(twips.round() as i32)
-}
-
 fn enforce(limit: &'static str, observed: usize, allowed: usize) -> Result<(), OdfError> {
     if observed > allowed {
         return Err(OdfError::LimitExceeded {
@@ -374,13 +359,15 @@ pub(crate) fn plan(
     initial_master: Option<&str>,
     ids: &mut IdGenerator,
 ) -> Result<Vec<(usize, SectionBoundary)>, OdfError> {
-    let mut current = ConfigPlan {
-        geometry: fallback,
-        columns: ColumnPlan::Even(1),
-        separator: None,
-        gap_twips: None,
-        continuous: false,
+    // A continuous section temporarily overrides the active master layout.
+    let page_plan = |geometry: PageLayoutGeometry, continuous| ConfigPlan {
+        geometry,
+        columns: ColumnPlan::Even(geometry.columns),
+        separator: geometry.column_separator,
+        gap_twips: geometry.column_gap_twips,
+        continuous,
     };
+    let mut current = page_plan(fallback, false);
     let mut current_master = initial_master.map(str::to_owned);
     let mut planned: Vec<(usize, ConfigPlan)> = Vec::new();
     for event in events {
@@ -391,33 +378,22 @@ pub(crate) fn plan(
                 }
                 current_master = Some(master.clone());
                 let geometry = master_geometry(master).unwrap_or(current.geometry);
-                ConfigPlan {
-                    geometry,
-                    columns: ColumnPlan::Even(1),
-                    separator: None,
-                    gap_twips: None,
-                    continuous: false,
-                }
+                page_plan(geometry, false)
             }
             SectionEventKind::SectionStart(style) => {
-                let spec = styles.get(style);
+                let Some(spec) = styles.get(style) else { continue };
                 ConfigPlan {
                     geometry: current.geometry,
-                    columns: column_plan(spec, &current.geometry),
-                    separator: spec.and_then(|spec| spec.separator),
-                    gap_twips: spec.and_then(|spec| spec.gap_twips),
+                    columns: column_plan(Some(spec), &current.geometry),
+                    separator: spec.separator,
+                    gap_twips: spec.gap_twips,
                     continuous: true,
                 }
             }
-            SectionEventKind::SectionEnd => ConfigPlan {
-                geometry: current.geometry,
-                columns: ColumnPlan::Even(1),
-                separator: None,
-                gap_twips: None,
-                continuous: true,
-            },
+            SectionEventKind::SectionEnd => page_plan(current.geometry, true),
         };
-        if next.equivalent(&current) {
+        // A master switch starts a page even when both layouts match.
+        if !matches!(&event.kind, SectionEventKind::MasterPage(_)) && next.equivalent(&current) {
             // A no-op change (an unmatched section style, or a section end
             // that returns to the layout already in force).
             current = next;
@@ -426,7 +402,9 @@ pub(crate) fn plan(
         match planned.last_mut() {
             Some((index, config)) if *index == event.index => {
                 // Two changes at one index: the earlier one covers no block.
-                *config = next.clone();
+                let mut combined = next.clone();
+                combined.continuous &= config.continuous;
+                *config = combined;
             }
             Some((index, _)) if *index > event.index => {}
             _ => planned.push((event.index, next.clone())),
@@ -471,7 +449,7 @@ fn column_plan(spec: Option<&RawSectionColumns>, geometry: &PageLayoutGeometry) 
             )
         })
         .collect();
-    let sum_indents: u32 = indents.iter().map(|(start, end)| start + end).sum();
+
     let all_absolute =
         !spec.columns.is_empty() && spec.columns.iter().all(|column| column.width_twips.is_some());
     let boxes: Vec<u128> = if all_absolute {
@@ -492,7 +470,7 @@ fn column_plan(spec: Option<&RawSectionColumns>, geometry: &PageLayoutGeometry) 
         if total == 0 {
             return ColumnPlan::Even(declared);
         }
-        let available = content.saturating_sub(u128::from(sum_indents));
+        let available = content;
         rels.iter()
             .map(|rel| (available * rel * 2 + total) / (total * 2))
             .collect()
@@ -592,10 +570,12 @@ pub(crate) fn apply(
             continue;
         }
         if index == 0 {
-            // The first block already opens under the new configuration; the
-            // initial boundary (which carries the running content) absorbs
-            // it.
-            findings.push("odf.section.leading");
+            let initial = &mut runs[0].1;
+            initial.page_size = boundary.page_size;
+            initial.page_margins = boundary.page_margins;
+            initial.columns = boundary.columns;
+            initial.orientation = boundary.orientation;
+            initial.text_direction = boundary.text_direction;
             continue;
         }
         if !matches!(document.body().get(index - 1), Some(BlockNode::Paragraph(_))) {
